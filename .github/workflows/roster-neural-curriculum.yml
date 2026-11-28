@@ -1,0 +1,26 @@
+name: Roster neural curriculum
+on:
+  pull_request:
+    branches: [develop]
+    paths: ['rust/examples/roster_neural_curriculum.rs','.github/workflows/roster-neural-curriculum.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: roster-neural-curriculum-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Smoke test
+        run: cargo run --release --manifest-path rust/Cargo.toml --example roster_neural_curriculum -- /tmp/roster-smoke 2 smoke
+      - name: Train and compare
+        run: cargo run --release --manifest-path rust/Cargo.toml --example roster_neural_curriculum -- /tmp/roster-neural 2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: roster-neural-curriculum
+          path: /tmp/roster-neural/

@@ -1,12 +1,19 @@
 {
   "schema": "manosaba-held-item-catalog-v1",
   "rules": {
-    "scope": "SV and Champions competitive held items",
+    "scope": "SV and Champions competitive held items with applicable battle effects",
     "megaStones": false,
     "maxSameItemPerTeam": 1,
     "perCharacterRestrictions": false,
     "allowNoItem": true,
-    "retainOriginalActivationConditions": true
+    "retainOriginalActivationConditions": true,
+    "excludeNoApplicableEffect": true,
+    "excludedConditions": [
+      "species or evolution unavailable in this game",
+      "required ability unavailable in this game",
+      "outside-battle-only items"
+    ],
+    "keepItemsForPlannedBattleMechanics": true
   },
   "status": "catalog-only; unimplemented effects are not available in battle yet",
   "sources": [
@@ -90,16 +97,6 @@
       "status": "pending"
     },
     {
-      "name": "いしずえのめん",
-      "kind": "heldItem",
-      "games": [
-        "SV"
-      ],
-      "engineKey": null,
-      "status": "pending",
-      "effectRequires": "オーガポン"
-    },
-    {
       "name": "イトケのみ",
       "kind": "berry",
       "games": [
@@ -108,16 +105,6 @@
       ],
       "engineKey": null,
       "status": "pending"
-    },
-    {
-      "name": "いどのめん",
-      "kind": "heldItem",
-      "games": [
-        "SV"
-      ],
-      "engineKey": null,
-      "status": "pending",
-      "effectRequires": "オーガポン"
     },
     {
       "name": "いのちのたま",
@@ -276,16 +263,6 @@
       "status": "pending"
     },
     {
-      "name": "かまどのめん",
-      "kind": "heldItem",
-      "games": [
-        "SV"
-      ],
-      "engineKey": null,
-      "status": "pending",
-      "effectRequires": "オーガポン"
-    },
-    {
       "name": "カムラのみ",
       "kind": "berry",
       "games": [
@@ -389,26 +366,6 @@
       ],
       "engineKey": null,
       "status": "pending"
-    },
-    {
-      "name": "くちたけん",
-      "kind": "heldItem",
-      "games": [
-        "SV"
-      ],
-      "engineKey": null,
-      "status": "pending",
-      "effectRequires": "ザシアン"
-    },
-    {
-      "name": "くちたたて",
-      "kind": "heldItem",
-      "games": [
-        "SV"
-      ],
-      "engineKey": null,
-      "status": "pending",
-      "effectRequires": "ザマゼンタ"
     },
     {
       "name": "くっつきバリ",
@@ -526,16 +483,6 @@
       "status": "pending"
     },
     {
-      "name": "こころのしずく",
-      "kind": "heldItem",
-      "games": [
-        "SV"
-      ],
-      "engineKey": null,
-      "status": "pending",
-      "effectRequires": "ラティアス・ラティオス"
-    },
-    {
       "name": "こだわりスカーフ",
       "kind": "heldItem",
       "games": [
@@ -590,16 +537,6 @@
       ],
       "engineKey": null,
       "status": "pending"
-    },
-    {
-      "name": "こんごうだま",
-      "kind": "heldItem",
-      "games": [
-        "SV"
-      ],
-      "engineKey": null,
-      "status": "pending",
-      "effectRequires": "ディアルガ"
     },
     {
       "name": "サイコシード",
@@ -707,16 +644,6 @@
       "status": "pending"
     },
     {
-      "name": "しらたま",
-      "kind": "heldItem",
-      "games": [
-        "SV"
-      ],
-      "engineKey": null,
-      "status": "pending",
-      "effectRequires": "パルキア"
-    },
-    {
       "name": "シルクのスカーフ",
       "kind": "heldItem",
       "games": [
@@ -735,16 +662,6 @@
       ],
       "engineKey": null,
       "status": "pending"
-    },
-    {
-      "name": "しんかのきせき",
-      "kind": "heldItem",
-      "games": [
-        "SV"
-      ],
-      "engineKey": null,
-      "status": "pending",
-      "effectRequires": "進化前のポケモン"
     },
     {
       "name": "しんぴのしずく",
@@ -832,26 +749,6 @@
       "status": "pending"
     },
     {
-      "name": "だいこんごうだま",
-      "kind": "heldItem",
-      "games": [
-        "SV"
-      ],
-      "engineKey": null,
-      "status": "pending",
-      "effectRequires": "ディアルガ"
-    },
-    {
-      "name": "だいしらたま",
-      "kind": "heldItem",
-      "games": [
-        "SV"
-      ],
-      "engineKey": null,
-      "status": "pending",
-      "effectRequires": "パルキア"
-    },
-    {
       "name": "だいちのプレート",
       "kind": "heldItem",
       "games": [
@@ -859,16 +756,6 @@
       ],
       "engineKey": null,
       "status": "pending"
-    },
-    {
-      "name": "だいはっきんだま",
-      "kind": "heldItem",
-      "games": [
-        "SV"
-      ],
-      "engineKey": null,
-      "status": "pending",
-      "effectRequires": "ギラティナ"
     },
     {
       "name": "だっしゅつパック",
@@ -986,17 +873,6 @@
       "status": "pending"
     },
     {
-      "name": "でんきだま",
-      "kind": "heldItem",
-      "games": [
-        "SV",
-        "Champions"
-      ],
-      "engineKey": null,
-      "status": "pending",
-      "effectRequires": "ピカチュウ"
-    },
-    {
       "name": "とくせいガード",
       "kind": "heldItem",
       "games": [
@@ -1042,16 +918,6 @@
       ],
       "engineKey": "vest",
       "status": "existing"
-    },
-    {
-      "name": "ながねぎ",
-      "kind": "heldItem",
-      "games": [
-        "Champions"
-      ],
-      "engineKey": null,
-      "status": "pending",
-      "effectRequires": "カモネギ・ネギガナイト"
     },
     {
       "name": "ナゾのみ",
@@ -1138,16 +1004,6 @@
       ],
       "engineKey": null,
       "status": "pending"
-    },
-    {
-      "name": "はっきんだま",
-      "kind": "heldItem",
-      "games": [
-        "SV"
-      ],
-      "engineKey": null,
-      "status": "pending",
-      "effectRequires": "ギラティナ"
     },
     {
       "name": "ハバンのみ",
@@ -1298,15 +1154,6 @@
       "status": "pending"
     },
     {
-      "name": "ビビリだま",
-      "kind": "heldItem",
-      "games": [
-        "SV"
-      ],
-      "engineKey": null,
-      "status": "pending"
-    },
-    {
       "name": "ヒメリのみ",
       "kind": "berry",
       "games": [
@@ -1334,16 +1181,6 @@
       ],
       "engineKey": null,
       "status": "pending"
-    },
-    {
-      "name": "ブーストエナジー",
-      "kind": "heldItem",
-      "games": [
-        "SV"
-      ],
-      "engineKey": null,
-      "status": "pending",
-      "effectRequires": "こだいかっせい・クォークチャージ"
     },
     {
       "name": "ふうせん",

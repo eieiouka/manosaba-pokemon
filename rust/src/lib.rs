@@ -25,14 +25,14 @@ impl State{
         let hits=if m.multi_hit=="silver"{if a.item()=="dice"{6.0}else{3.5}}else{self.limit(m)as f64};
         let second=(ranked(a,5,false)-ranked(d,5,false))*if self.trick>0{-1}else{1}<0;
         let mut v=damage(self,a,d,m,93,a.crit+m.crit_stage>=3,second)as f64*hits;
-        let stage=(a.accuracy-d.evasion).clamp(-6,6);v*=if m.ohko{if a.has(ICE){0.3}else{0.2}}else{(m.accuracy as f64/100.0*(3+stage.max(0))as f64/(3+(-stage).max(0))as f64*if self.gravity>0{5.0/3.0}else{1.0}).min(1.0)};
-        if m.contact&&d.id==NANOKA{v*=0.8}if m.sucker{v*=0.8}v
+        let stage=(a.accuracy-d.evasion).clamp(-6,6);v*=if d.clairvoyant{1.0}else if m.ohko{if a.has(ICE){0.3}else{0.2}}else{(m.accuracy as f64/100.0*(3+stage.max(0))as f64/(3+(-stage).max(0))as f64*if self.gravity>0{5.0/3.0}else{1.0}).min(1.0)};
+        if m.contact&&d.id==NANOKA&&!d.clairvoyant{v*=0.8}if m.sucker{v*=0.8}v
     }
     fn best_hit(&self,a:Fighter,d:Fighter)->f64{(0..4).filter(|&i|a.usable(i)).map(|i|self.attack_value(a,d,&a.c().moves[i])).fold(0.0,f64::max)}
     fn reserve_score(&self,side:usize,i:usize)->f64{
         let mut a=self.teams[side][i];let mut d=self.a(1-side);let frac=a.hp as f64/a.max()as f64;
         if d.hp==0{return frac-if a.id==EMA&&self.living(side)>1{0.6}else{0.0}}
-        a.locked=-1;if a.id==ANAN{d.change(1,-1);d.change(3,-1)}
+        a.locked=-1;if i!=self.active[side]{a.clairvoyant=false;d.clairvoyant=false}if a.id==ANAN{d.change(1,-1);d.change(3,-1)}
         (self.best_hit(a,d)/d.max()as f64).min(1.0)-(self.best_hit(d,a)/a.max()as f64).min(1.0)+0.35*frac+if ranked(a,5,false)>ranked(d,5,false){0.12}else{0.0}+if a.id==MARGO&&self.terrain==0{0.22}else{0.0}-if a.id==EMA&&self.living(side)>1{0.2}else{0.0}
     }
     pub fn rank(&self,side:usize)->Vec<Action>{
@@ -73,7 +73,7 @@ impl State{
         self.teams[side].iter().enumerate().filter(|(_,c)|c.hp>0).map(|(i,c)|{
             let on=i==self.active[side];let mut v=0.65+c.hp as f64/c.max()as f64;
             if c.item()=="sash"&&c.hp==c.max(){v+=0.12}if c.id==HIRO&&!c.revived{v+=0.24}v-=match c.status{BURN=>0.10,SLEEP|FREEZE=>0.13,POISONED=>0.12,TOXIC=>0.13+0.035*c.toxic.min(5)as f64,_=>0.0};
-            if on{v+=c.sub as f64/c.max()as f64;if c.drowsy>0{v-=0.16}if c.confusion>0{v-=0.18}if c.taunt>0&&c.c().moves.iter().any(|m|m.dance||m.swords_dance||m.calm_mind||m.confuse||m.gravity){v-=0.09}v+=0.07*c.evasion as f64+0.035*c.accuracy as f64+0.085*(c.stages[1]+c.stages[3])as f64+0.035*(c.stages[2]+c.stages[4]+c.stages[5])as f64+0.045*c.crit as f64}v
+            if on{if !c.clairvoyant{v+=c.sub as f64/c.max()as f64;}if c.drowsy>0{v-=0.16}if c.confusion>0{v-=0.18}if c.taunt>0&&c.c().moves.iter().any(|m|m.dance||m.swords_dance||m.calm_mind||m.confuse||m.gravity){v-=0.09}v+=0.07*(if c.clairvoyant{0.0}else{c.evasion as f64})+0.035*c.accuracy as f64+0.085*(c.stages[1]+c.stages[3])as f64+0.035*(c.stages[2]+c.stages[4]+c.stages[5])as f64+0.045*c.crit as f64}v
         }).sum()
     }
     fn initiative(&self)->f64{
@@ -91,7 +91,7 @@ impl State{
         for side in 0..2{let sign=if side==0{1.0}else{-1.0};let a=self.a(side);let d=self.a(1-side);
             let living:Vec<_>=self.teams[side].iter().filter(|c|c.hp>0).collect();
             for c in &living{let k=1+c.id*12;let on=c.id==a.id;let frac=c.hp as f64/c.max()as f64;
-                let z=[1.0,frac,on as u8 as f64,if on{(c.stages[1]+c.stages[3])as f64/6.0}else{0.0},if on{(c.stages[2]+c.stages[4])as f64/6.0}else{0.0},if on{c.stages[5]as f64/6.0}else{0.0},if on{c.evasion as f64/6.0}else{0.0},(c.status!=NONE)as u8 as f64,c.item as u8 as f64,if on{c.sub as f64/c.max()as f64}else{0.0},if on{(c.taunt+c.encore+c.confusion)as f64/8.0}else{0.0},(0..4).map(|i|c.pp[i]as f64/c.c().moves[i].pp.max(1)as f64).sum::<f64>()/4.0];for i in 0..12{f[k+i]+=sign*z[i]}}
+                let z=[1.0,frac,on as u8 as f64,if on{(c.stages[1]+c.stages[3])as f64/6.0}else{0.0},if on{(c.stages[2]+c.stages[4])as f64/6.0}else{0.0},if on{c.stages[5]as f64/6.0}else{0.0},if on&&!c.clairvoyant{c.evasion as f64/6.0}else{0.0},(c.status!=NONE)as u8 as f64,c.item as u8 as f64,if on&&!c.clairvoyant{c.sub as f64/c.max()as f64}else{0.0},if on{(c.taunt+c.encore+c.confusion)as f64/8.0}else{0.0},(0..4).map(|i|c.pp[i]as f64/c.c().moves[i].pp.max(1)as f64).sum::<f64>()/4.0];for i in 0..12{f[k+i]+=sign*z[i]}}
             for i in 0..living.len(){for j in i+1..living.len(){let x=living[i].id;let y=living[j].id;f[157+x.min(y)*13+x.max(y)]+=sign}}
             if a.hp>0{f[326+a.id*13+d.id]+=sign}let e=495;
             f[e]+=sign*living.len()as f64/3.0;f[e+1]+=sign*living.iter().map(|c|c.hp as f64/c.max()as f64).sum::<f64>()/3.0;
@@ -118,11 +118,11 @@ pub struct Fighter {
     pub id:usize,pub hp:i32,pub stages:[i32;6],pub pp:[i32;4],pub item:bool,
     pub locked:i32,pub last:i32,pub encore:i32,pub encore_move:i32,pub crit:i32,
     pub accuracy:i32,pub evasion:i32,pub status:i32,pub sleep:i32,pub toxic:i32,
-    pub drowsy:i32,pub streak:i32,pub protect:i32,pub clair:i32,pub sub:i32,
+    pub drowsy:i32,pub streak:i32,pub protect:i32,pub clair:i32,pub clairvoyant:bool,pub sub:i32,
     pub confusion:i32,pub taunt:i32,pub silence:i32,pub trapped:i32,pub revived:bool,
 }
 impl Fighter {
-    pub fn new(id:usize)->Self {let c=&data().chars[id];Self{id,hp:c.stats[0],stages:[0;6],pp:c.moves.each_ref().map(|m|m.pp),item:!c.item.is_empty(),locked:-1,last:-1,encore:0,encore_move:-1,crit:0,accuracy:0,evasion:0,status:0,sleep:0,toxic:0,drowsy:0,streak:0,protect:0,clair:0,sub:0,confusion:0,taunt:0,silence:0,trapped:-1,revived:false}}
+    pub fn new(id:usize)->Self {let c=&data().chars[id];Self{id,hp:c.stats[0],stages:[0;6],pp:c.moves.each_ref().map(|m|m.pp),item:!c.item.is_empty(),locked:-1,last:-1,encore:0,encore_move:-1,crit:0,accuracy:0,evasion:0,status:0,sleep:0,toxic:0,drowsy:0,streak:0,protect:0,clair:0,clairvoyant:false,sub:0,confusion:0,taunt:0,silence:0,trapped:-1,revived:false}}
     pub fn c(&self)->&'static Character{&data().chars[self.id]}
     pub fn max(&self)->i32{self.c().stats[0]}
     pub fn has(&self,t:usize)->bool{self.c().types.contains(&t)}
@@ -158,7 +158,7 @@ pub fn damage(s:&State,a:Fighter,d:Fighter,m:&Move,roll:i32,critical:bool,second
     if m.liquid_control&&d.status!=NONE{p*=2}if s.terrain>0&&m.typ==PSYCHIC&&grounded(a,s){p=half(p,5325,4096)}if a.item()=="neverMeltIce"&&m.typ==ICE{p=half(p,4915,4096)}if m.late_power&&second{p*=2}
     let mut v=22*p*attack/defense/50+2;if critical{v=half(v,3,2)}v=v*roll/100;if !m.struggle&&a.has(m.typ){v=half(v,3,2)}v=v*e/4;if a.status==BURN&&k==1{v=half(v,1,2)}if a.item()=="orb"{v=half(v,5324,4096)}v.max(1)
 }
-fn accuracy(s:&State,a:Fighter,d:Fighter,m:&Move)->f64{if m.ohko{return if a.has(ICE){0.3}else{0.2}}let stage=((if d.id==NOA{0}else{a.accuracy})-(if a.id==NOA{0}else{d.evasion})).clamp(-6,6);(m.accuracy as f64/100.0*(3+stage.max(0))as f64/(3+(-stage).max(0))as f64*if s.gravity>0{5.0/3.0}else{1.0}).min(1.0)}
+fn accuracy(s:&State,a:Fighter,d:Fighter,m:&Move)->f64{if d.clairvoyant&&m.category!="status"{return 1.0}if m.ohko{return if a.has(ICE){0.3}else{0.2}}let stage=((if d.id==NOA{0}else{a.accuracy})-(if a.id==NOA{0}else{d.evasion})).clamp(-6,6);(m.accuracy as f64/100.0*(3+stage.max(0))as f64/(3+(-stage).max(0))as f64*if s.gravity>0{5.0/3.0}else{1.0}).min(1.0)}
 fn crit(a:Fighter,m:&Move)->f64{[1.0/24.0,0.125,0.5,1.0][(a.crit+m.crit_stage).clamp(0,3)as usize]}
 fn move_at(a:Fighter,i:i32)->&'static Move{if i<0{&data().struggle}else{&a.c().moves[i as usize]}}
 fn swap_status(a:Fighter,d:Fighter)->bool{a.status!=NONE&&(d.status==NONE||a.status==TOXIC&&d.status==POISONED)}
@@ -171,7 +171,8 @@ impl State{
     fn seeds(&mut self){if self.terrain>0{for side in 0..2{let mut c=self.a(side);if c.hp>0&&c.item()=="psychicSeed"&&c.stages[4]<6{c.item=false;c.change(4,1);self.put(side,c)}}}}
     fn entry(&mut self,side:usize){let mut a=self.a(side);let mut d=self.a(1-side);match a.id{ANAN if d.hp>0=>{d.change(1,-1);d.change(3,-1);self.put(1-side,d)},MARGO if self.terrain==0=>self.terrain=if a.item()=="terrain"{8}else{5},EMA if self.living(side)==1=>{a.change(3,1);self.put(side,a)},_=>{}}}
     fn enter(&mut self,side:usize){self.entry(side);self.seeds()}
-    fn switch(&mut self,side:usize,i:usize,baton:bool){let mut a=self.a(side);let mut d=self.a(1-side);if d.trapped==a.id as i32{d.trapped=-1;self.put(1-side,d)}let old=a;a.reset();self.put(side,a);self.active[side]=i;if baton{let mut c=self.a(side);c.stages=old.stages;c.accuracy=old.accuracy;c.evasion=old.evasion;c.crit=old.crit;c.sub=old.sub;self.put(side,c)}self.enter(side)}
+    fn clear_clairvoyance(&mut self){for side in 0..2{let mut c=self.a(side);c.clairvoyant=false;self.put(side,c);}}
+    fn switch(&mut self,side:usize,i:usize,baton:bool){self.clear_clairvoyance();let mut a=self.a(side);let mut d=self.a(1-side);if d.trapped==a.id as i32{d.trapped=-1;self.put(1-side,d)}let old=a;a.reset();self.put(side,a);self.active[side]=i;if baton{let mut c=self.a(side);c.stages=old.stages;c.accuracy=old.accuracy;c.evasion=old.evasion;c.crit=old.crit;c.sub=old.sub;self.put(side,c)}self.enter(side)}
     pub fn legal(&self,side:usize)->Vec<Action>{let a=self.a(side);let d=self.a(1-side);let mut out=Vec::with_capacity(6);if a.hp==0||d.hp==0||!(d.id==REIA||a.trapped==d.id as i32&&!a.has(GHOST)){out.extend(self.reserves(side).into_iter().map(Action::Switch));}if a.hp>0{let old=out.len();out.extend((0..4).filter(|&i|a.usable(i)).map(|i|Action::Move(i as i32)));if old==out.len(){out.push(Action::Move(-1))}}out}
     fn limit(&self,m:&Move)->i32{match m.multi_hit.as_str(){"fainted"=>self.teams.iter().flatten().filter(|c|c.hp==0).count()as i32,"silver"=>6,"double"=>2,_=>1}}
     fn blocked(&self,m:&Move,d:Fighter)->bool{self.terrain>0&&m.priority>0&&!m.protect&&!m.clairvoyance&&grounded(d,self)}
@@ -200,7 +201,7 @@ impl State{
             if m.clairvoyance||m.protect{
                 if m.protect&&(pos>0||matches!(actions[1-side],Action::Switch(_))){a.streak=0;a.protect=0;self.put(side,a);continue}
                 let streak=if a.clair.max(a.protect)==self.turn-1{a.streak}else{0};
-                if streak>0&&rng.next()>=(1.0_f64/3.0).powi(streak){a.streak=0}else{a.streak=streak+1;if m.clairvoyance{a.clair=self.turn;a.evasion=(a.evasion+1).min(6)}else{a.protect=self.turn}}self.put(side,a);continue
+                if streak>0&&rng.next()>=(1.0_f64/3.0).powi(streak){a.streak=0}else{a.streak=streak+1;if m.clairvoyance{a.clair=self.turn;a.evasion=(a.evasion+1).min(6);d.clairvoyant=true;self.put(1-side,d)}else{a.protect=self.turn}}self.put(side,a);continue
             }
             if targeted&&(d.clair==self.turn||d.protect==self.turn){continue}
             if m.category=="status"{
@@ -227,9 +228,9 @@ impl State{
             let limit=if m.multi_hit=="silver"&&a.item()!="dice"{1+rng.index(6)as i32}else{self.limit(m)};
             if limit==0||matchup(a,d,m,self)==0{continue}
             let mut hits=0;let mut body=0;let mut total=0;
-            for h in 0..limit{if a.hp==0||d.hp==0{break}if (h==0||!matches!(m.multi_hit.as_str(),"silver"|"double"))&&rng.next()>=accuracy(self,a,d,m){break}if h==0&&m.contact&&d.id==NANOKA&&rng.next()<0.2{break}
+            for h in 0..limit{if a.hp==0||d.hp==0{break}if (h==0||!matches!(m.multi_hit.as_str(),"silver"|"double"))&&rng.next()>=accuracy(self,a,d,m){break}if h==0&&m.contact&&d.id==NANOKA&&!d.clairvoyant&&rng.next()<0.2{break}
                 let critical=!m.ohko&&rng.next()<crit(a,m);let roll=85+rng.index(16)as i32;let dealt=damage(self,a,d,m,roll,critical,pos>0&&matches!(actions[1-side],Action::Move(_)));hits+=1;
-                if d.sub>0&&!m.sound_move{d.sub=(d.sub-dealt).max(0);continue}body+=1;let before=d.hp;if d.item()=="sash"&&d.hp==d.max()&&dealt>=d.hp{d.hp=1;d.item=false}else{d.hurt(dealt)}total+=before-d.hp;d.berry();if m.contact&&d.item()=="helmet"&&a.hp>0{a.hurt(a.max()/6)}
+                if d.sub>0&&!m.sound_move&&!d.clairvoyant{d.sub=(d.sub-dealt).max(0);continue}body+=1;let before=d.hp;if d.item()=="sash"&&d.hp==d.max()&&dealt>=d.hp{d.hp=1;d.item=false}else{d.hurt(dealt)}total+=before-d.hp;d.berry();if m.contact&&d.item()=="helmet"&&a.hp>0{a.hurt(a.max()/6)}
             }
             if hits==0{continue}
             if m.ignite&&a.hp>0{if body>0&&d.hp>0&&d.status==NONE&&!d.has(FIRE){d.status=BURN;d.drowsy=0}a.change(1,1)}
@@ -254,6 +255,36 @@ impl State{
         for side in order{let mut c=self.a(side);if c.hp==0{continue}match c.id{ARISA=>c.change(5,1),MERURU=>{c.status=NONE;c.sleep=0;c.toxic=0;c.heal(c.max()/8)},COCO=>{let up:Vec<_>=(1..6).filter(|&i|c.stages[i]<6).collect();let u=if up.is_empty(){0}else{up[rng.index(up.len())]};let down:Vec<_>=(1..6).filter(|&i|i!=u&&c.stages[i]>-6).collect();if !down.is_empty(){let v=down[rng.index(down.len())];c.change(v,-1)}if u>0{c.change(u,2)}},_=>{}}self.put(side,c)}
         self.clear_traps();let mut revive=[false;2];for side in 0..2{let mut c=self.a(side);if c.hp==0&&c.id==HIRO&&!c.revived&&!self.reserves(side).is_empty(){c.hp=1;c.revived=true;c.status=NONE;c.sleep=0;c.reset();self.put(side,c);revive[side]=true}}
         self.turn+=1;if self.living(0)==0||self.living(1)==0{self.winner=Some(if self.living(0)>0{0}else{1});return}
-        for side in [1,0]{if revive[side]{self.pivot(side,false)}else if self.a(side).hp==0{if let Some(i)=self.pick(side){self.active[side]=i;self.enter(side)}}}
+        for side in [1,0]{if revive[side]{self.pivot(side,false)}else if self.a(side).hp==0{if let Some(i)=self.pick(side){self.clear_clairvoyance();self.active[side]=i;self.enter(side)}}}
     }
+}
+
+#[cfg(test)]
+mod clairvoyance_tests {
+ use super::*;
+ fn mirror()->State{State::new([COCO,SHERRY,EMA],[COCO,HANNA,EMA])}
+ #[test]fn both_mark_and_bypass(){
+  let mut s=mirror();let mut r=Rng(251);
+  s.step([Action::Move(0),Action::Move(0)],&mut r);assert!(s.a(0).clairvoyant&&s.a(1).clairvoyant);
+  s.step([Action::Move(1),Action::Move(1)],&mut r);assert!(s.a(0).sub>0&&s.a(1).sub>0);
+  s.teams[0][0].accuracy=-6;s.teams[0][0].stages[1]=2;s.teams[1][0].evasion=6;
+  let old=s.a(1);assert_eq!(accuracy(&s,s.a(0),old,&s.a(0).c().moves[2]),1.0);
+  s.step([Action::Move(2),Action::Move(1)],&mut r);
+  assert!(s.teams[1][0].hp<old.hp);assert_eq!(s.teams[1][0].sub,old.sub);
+ }
+ #[test]fn either_switch_clears_mark(){
+  for side in 0..2{let mut s=mirror();let mut r=Rng(317);s.step([Action::Move(0),Action::Move(0)],&mut r);
+   let mut a=[Action::Move(2);2];a[side]=Action::Switch(1);s.step(a,&mut r);
+   assert!(s.teams.iter().flatten().all(|c|!c.clairvoyant));
+  }
+ }
+ #[test]fn new_opponent_marked_after_switch(){
+  let mut s=mirror();let mut r=Rng(123);s.step([Action::Move(0),Action::Switch(1)],&mut r);
+  assert!(s.teams[1][1].clairvoyant);assert!(!s.teams[1][0].clairvoyant);
+ }
+ #[test]fn forced_replacement_clears_mark(){
+  let mut s=mirror();let mut r=Rng(321);s.step([Action::Move(0),Action::Move(0)],&mut r);s.teams[0][0].hp=0;
+  s.step([Action::Move(2),Action::Move(2)],&mut r);
+  assert!(s.teams.iter().flatten().all(|c|!c.clairvoyant));
+ }
 }

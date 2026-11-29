@@ -155,7 +155,7 @@ export function coreCocoActions(s,hypotheses,actions){
  // Prefer useful direct pressure over Taunt against attackers, but keep
  // Taunt available to deny recovery/setup and during the Anan PP trap.
  const preferAttack=worthwhilePressure(s,a,d,attack);
- let filtered=allowed.filter(x=>!(x===guard&&a.evasionStage>=6&&!needsMark&&!needsRecovery(s,a,d,sub))&&!(x===sub&&(!canReplaceSub(s,a,d,c.order)||a.hp<=subCost(a)||mirror))&&!(x===taunt&&(d.taunted>0||preferAttack)));
+ let filtered=allowed.filter(x=>!(x===guard&&a.evasionStage>=6&&!needsMark&&!needsRecovery(s,a,d,sub))&&!(x===sub&&(!canReplaceSub(s,a,d,c.order)||a.hp<=subCost(a)||mirror))&&!(x===taunt&&(d.taunted>0||preferAttack||!mirror&&!a.subHp)));
  // Never spend Power Trip on an Anan-switch loop when we can instead
  // accumulate boosts. Actual match lethal and exhausted alternatives are
  // exceptions, so the policy cannot deadlock at zero useful PP.
@@ -183,7 +183,8 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   if(d.id==='coco'&&!d.clairvoyant&&guard&&ready)return pick(guard,'mirrorMark');
   if(mirrorPressure(s,a,d,attack,fast,taunt))return pick(attack,'mirrorPress');
   if(d.id==='coco'&&canAct&&taunt&&!d.taunted&&(!d.clairvoyant||!mirrorKO(s,a,d,usable(a,legalActions(s,1),'storedPower'))))return pick(taunt,'mirrorTaunt');
-  if(d.id!=='coco'&&defensiveFoe(d)&&canAct&&taunt&&!d.taunted&&!sleeping(d)&&(fast||a.hp>worst(s,d,a)||a.subHp&&!bypass))return pick(taunt,'cocoTaunt');
+  // Outside the mirror, secure a Substitute before spending a turn on Taunt.
+  if(d.id!=='coco'&&defensiveFoe(d)&&a.subHp&&canAct&&taunt&&!d.taunted&&!sleeping(d)&&(fast||a.hp>worst(s,d,a)||!bypass))return pick(taunt,'cocoTaunt');
   if(canAct&&capped&&a.subHp&&attack&&(risk.breakable||worthwhilePressure(s,a,d,attack)))return pick(attack,risk.present&&risk.breakable?'ananBreak':'sweep');
   if(canAct&&capped&&guard&&ready&&needsRecovery(s,a,d,usable(a,legalActions(s,1),'substitute')))return pick(guard,'healGuard');
   if(canAct&&a.subHp&&!capped&&guard&&ready)return pick(guard,'subGuard');

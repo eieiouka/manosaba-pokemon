@@ -25,7 +25,7 @@ impl State{
         let hits=if m.multi_hit=="silver"{if a.item()=="dice"{6.0}else{3.5}}else{self.limit(m)as f64};
         let second=(ranked(a,5,false)-ranked(d,5,false))*if self.trick>0{-1}else{1}<0;
         let mut v=damage(self,a,d,m,93,a.crit+m.crit_stage>=3,second)as f64*hits;
-        let stage=(a.accuracy-d.evasion).clamp(-6,6);v*=if d.clairvoyant{1.0}else if m.ohko{if a.has(ICE){0.3}else{0.2}}else{(m.accuracy as f64/100.0*(3+stage.max(0))as f64/(3+(-stage).max(0))as f64*if self.gravity>0{5.0/3.0}else{1.0}).min(1.0)};
+        v*=accuracy(self,a,d,m);
         if m.contact&&d.id==NANOKA&&!d.clairvoyant{v*=0.8}if m.sucker{v*=0.8}v
     }
     fn best_hit(&self,a:Fighter,d:Fighter)->f64{(0..4).filter(|&i|a.usable(i)).map(|i|self.attack_value(a,d,&a.c().moves[i])).fold(0.0,f64::max)}
@@ -59,7 +59,7 @@ impl State{
                     if m.trick_room&&self.trick==0&&ranked(a,5,false)<ranked(d,5,false){v=0.45}
                     if m.parting&&reserves&&!(m.sound_move&&a.silence>0)&&(d.stages[1]>-6||d.stages[3]>-6){v=0.5}
                     if m.gravity&&self.gravity==0&&self.terrain>2&&self.teams[side].iter().any(|c|c.id==HANNA&&c.hp>0){v=0.55}
-                    if m.confuse&&d.confusion==0&&reserves&&!(m.sound_move&&a.silence>0){v=0.55*(m.accuracy as f64/100.0*if self.gravity>0{5.0/3.0}else{1.0}).min(1.0)}
+                    if m.confuse&&d.confusion==0&&reserves&&!(m.sound_move&&a.silence>0){v=0.55*accuracy(self,a,d,m)}
                     if m.taunt&&d.taunt==0&&d.c().moves.iter().any(|m|m.dance||m.swords_dance||m.calm_mind||m.gravity){v=0.35}v
                 }else{let dmg=self.attack_value(a,d,m);let mut v=dmg/dh;if dmg>=dh&&m.priority>0{v+=0.7}
                     if m.ignite&&dmg>0.0{v+=if d.status==NONE&&!d.has(FIRE)&&d.sub==0{0.65}else{0.0}+if a.stages[1]<6{0.3}else{0.0}}
@@ -286,5 +286,19 @@ mod clairvoyance_tests {
   let mut s=mirror();let mut r=Rng(321);s.step([Action::Move(0),Action::Move(0)],&mut r);s.teams[0][0].hp=0;
   s.step([Action::Move(2),Action::Move(2)],&mut r);
   assert!(s.teams.iter().flatten().all(|c|!c.clairvoyant));
+ }
+}
+
+#[cfg(test)]
+mod unaware_accuracy_tests{
+ use super::*;
+ #[test]fn unaware_prediction_matches_real_hit_chance(){
+  let s=State::new([NOA,EMA,HANNA],[SHERRY,EMA,HANNA]);
+  let mut a=s.a(0);let mut d=s.a(1);let m=&a.c().moves[1];let hit=s.attack_value(a,d,m);
+  d.evasion=6;assert_eq!(accuracy(&s,a,d,m),1.0);assert_eq!(s.attack_value(a,d,m),hit);
+  a.accuracy=-2;assert!(s.attack_value(a,d,m)<hit);
+  let mut attacker=s.a(1);let mut defender=s.a(0);let m=&attacker.c().moves[1];let base=s.attack_value(attacker,defender,m);
+  attacker.accuracy=6;assert_eq!(s.attack_value(attacker,defender,m),base);
+  defender.evasion=2;assert!(s.attack_value(attacker,defender,m)<base);
  }
 }

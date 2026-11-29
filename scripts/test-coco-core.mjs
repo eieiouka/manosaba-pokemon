@@ -47,6 +47,19 @@ assert.equal(fastLearnedCpu(probe,{recommendations:true,proofBudget:0})[0].detai
 // Clairvoyance with increasing probability, including actual sampled play.
 const cycle=position('sherry'),cc=cycle.teams[1][0];cycle.teams[0].forEach(x=>x.seen=true);
 const rec=s=>fastLearnedCpu(s,{recommendations:true,proofBudget:0,budget:5,maxRounds:1});
+// Coco mirror: first apply Clairvoyance, even when already faster. Then
+// attack early at >=70% minimum damage, including with an Anan reserve.
+const mirror=startSequence(['coco','anan','ema'],cpuCoreIds,null,{cpuBuilds:cpuCoreBuilds}).at(-1).state;
+mirror.teams[0].forEach(x=>x.seen=true);mirror.teams[1][0].stages[5]=2;
+assert.equal(rec(mirror)[0].detail.reason,'mirrorMark');
+const marked=transition(mirror,{kind:'move',index:0},{kind:'move',index:0},()=>.5);const ma=marked.teams[1][0],md=marked.teams[0][0];
+assert(ma.clairvoyant&&md.clairvoyant);ma.stages=[0,0,0,0,0,2];md.subHp=42;
+assert(damage(ma,md,ma.moves[2],85,false,false,marked)<Math.ceil(md.maxHp*.7));assert(!allowed(marked).some(x=>x.kind==='move'&&x.index===2));
+ma.stages=[0,1,1,0,0,2];assert(damage(ma,md,ma.moves[2],85,false,false,marked)>=Math.ceil(md.maxHp*.7));
+assert.equal(rec(marked)[0].detail.reason,'mirrorPress');assert.equal(rec(marked)[0].index,2);
+const pressed=transition(marked,{kind:'move',index:3},{kind:'move',index:2},()=>.5);assert(pressed.teams[0][0].hp<md.hp*.4);assert.equal(pressed.teams[0][0].subHp,42);
+assert.equal(rec(pressed)[0].detail.reason,'mirrorPress');
+const cappedMirror=position('coco');cappedMirror.teams[1][0].evasionStage=6;assert.equal(rec(cappedMirror)[0].detail.reason,'mirrorMark');
 // A speed boost covering every possible reserve permits Clairvoyance even
 // before the first substitute. A revealed faster Scarf reserve still calls
 // for the doll, and the existing +6 PP conservation remains intact.

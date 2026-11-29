@@ -1,4 +1,4 @@
-import {roster,items} from './data.js';
+import {roster,items,types} from './data.js';
 
 // 構築用の候補。現行の固定対戦とは分離して管理する。
 const existing=name=>roster.flatMap(c=>c.moves).find(m=>m.name===name);
@@ -11,8 +11,10 @@ const additions={
  miria:[extra('ちからをすいとる','grass','status',0,100,10,'相手の攻撃実数値に応じてHPを回復し、相手の攻撃を1段階下げる。',{strengthSap:true})],
  arisa:[existing('インファイト'),extra('フレアドライブ','fire','physical',120,100,15,'与えたダメージの1/3の反動を受ける。10%の確率で相手をやけどにする。',{recoil:1/3,burnChance:10})],
 };
+const moveTypeOrder=Object.keys(types);
+const moveTypeRank=type=>{const i=moveTypeOrder.indexOf(type);return i<0?moveTypeOrder.length:i};
 export function learnableMoves(character){
- return [...new Map([...character.moves,...common.map(existing),...(additions[character.id]??[])].filter(Boolean).map(m=>[m.name,m])).values()];
+ return [...new Map([...character.moves,...common.map(existing),...(additions[character.id]??[])].filter(Boolean).map(m=>[m.name,m])).values()].sort((a,b)=>moveTypeRank(a.type)-moveTypeRank(b.type));
 }
 export function abilityOptions(character){
  return [{name:character.ability,description:character.abilityDescription}];

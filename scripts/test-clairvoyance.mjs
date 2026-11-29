@@ -1,6 +1,7 @@
 
 import assert from 'node:assert/strict';
-import {startSequence,resolveSequence,accuracyChance} from '../src/battle.js';
+import {readFileSync} from 'node:fs';
+import {startSequence,resolveSequence,accuracyChance,makeTeam,hitLimit} from '../src/battle.js';
 const move=index=>({kind:'move',index}),sw=index=>({kind:'switch',index});
 const start=()=>startSequence(['coco','sherry','ema'],['coco','hanna','ema']).at(-1).state;
 const step=(s,a,b,rng=()=>0.99)=>resolveSequence(s,a,rng,{opponentAction:b,chooseSwitch:()=>1}).at(-1).state;
@@ -26,3 +27,26 @@ noa.accuracyStage=-2;assert.equal(accuracyChance(nm,noa,sherry,u),60);
 sherry.accuracyStage=6;assert.equal(accuracyChance(sm,sherry,noa,u),90);
 noa.evasionStage=2;assert.equal(accuracyChance(sm,sherry,noa,u),54);
 console.log('Unaware accuracy tests passed');
+
+const [reia,anan]=makeTeam(['reia','anan']);
+assert.deepEqual(reia.base,[71,96,65,54,68,79]);
+assert.deepEqual(reia.stats,[148,148,85,66,88,144]);
+assert.equal(reia.moves[0].power,120);
+assert.equal(hitLimit(u,reia.moves[0]),1);
+assert.equal(reia.moves[0].accuracy,100);
+assert.equal(reia.moves[0].selfDefenseDown,true);
+assert.equal(reia.moves[0].pp,8);
+assert.equal(anan.moves[2].name,'なまける');
+assert.equal(anan.moves[2].type,'normal');
+assert.equal(anan.moves[2].recover,true);
+assert.equal(anan.moves[2].pp,8);
+const recovery=startSequence(['anan','ema','hanna'],['coco','ema','hanna']).at(-1).state;
+recovery.teams[0][0].hp=1;
+const healed=step(recovery,move(2),move(1));
+assert(healed.teams[0][0].hp>=1+Math.floor(anan.maxHp/2));
+const rust=JSON.parse(readFileSync(new URL('../rust/data.json',import.meta.url),'utf8'));
+assert.deepEqual(rust.chars.find(c=>c.id==='reia').stats,reia.stats);
+assert.equal(rust.chars.find(c=>c.id==='reia').moves[0].power,120);
+assert(!rust.chars.find(c=>c.id==='reia').moves[0].multiHit);
+assert.equal(rust.chars.find(c=>c.id==='anan').moves[2].name,'なまける');
+console.log('Reia and Anan balance tests passed');

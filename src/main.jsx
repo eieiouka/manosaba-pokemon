@@ -324,6 +324,15 @@ function BattleApp({onTitle}){
   if(d.nextPlan?.length)lines.push('次のターンは「'+d.nextPlan.join('」か「')+'」で繋ぐ展開もあり、実際の行動を見て再評価します。');
   if(d.alternatives?.length)lines.push('比較した候補：'+d.alternatives.slice(0,4).map(x=>x.label).join('、')+'。');
   if(d.gap>.001)lines.push('この手と最善候補は評価が近いので、どちらも有力です。');
+ }else if(d.method==='noaBurn'){
+  lines.push('推奨行動割合：'+(d.probability*100).toFixed(1)+'％（勝率ではありません）。ノアは'+d.depth+'ターン先まで、熱湯のやけど成功・失敗とその後の攻防を比較しています。');
+  const m=a.kind==='move'?active[0].moves[a.index]:null;
+  if(m?.burnChance)lines.push('熱湯でやけどを狙います。物理火力を落とし、状態異常になれば液体操作の威力も2倍になります。');
+  else if(m?.liquidControl)lines.push('この場面はやけどを狙うより液体操作で攻撃する展開を評価。状態異常時の威力2倍や、草・水への抜群も考慮しています。');
+  else if(m?.rest)lines.push('HPを回復して、次の攻撃ややけどを狙う余裕を作るプランです。');
+  else if(m?.amnesia)lines.push('特殊攻撃への耐久を上げて、以降の対面を有利にするプランです。');
+  else if(a.kind==='switch')lines.push('ノアを温存して控えで対応する展開を有力と評価しました。');
+  if(d.provisional)lines.push('暫定結果です。乱数サンプルを追加して再評価します。');
  }else if(d.method==='cocoSetup'){
   lines.push('推奨行動割合：'+(d.probability*100).toFixed(1)+'％（勝率ではありません）。ココは'+d.depth+'ターン先まで試し、身代わり・回避率・きまぐれによる積みとHPの温存を比較しています。');
   if(a.kind==='switch')lines.push('この対面ではココで積み続けるより、控えに引く方が安全な展開を想定しています。');

@@ -39,6 +39,31 @@ pc.subHp=30;assert(allowed(probe).every(x=>x.kind==='move'));pc.subHp=0;
 for(const back of probe.teams[1].slice(1))back.hp=1;
 assert.equal(plan(probe).detail.reason,'lastResort');assert(allowed(probe).every(x=>x.kind==='move'));
 assert.equal(fastLearnedCpu(probe,{recommendations:true,proofBudget:0})[0].detail.reason,'lastResort');
+// First substitute is deterministic; subsequent replacement attempts mix in
+// Clairvoyance with increasing probability, including actual sampled play.
+const cycle=position('sherry'),cc=cycle.teams[1][0];cycle.teams[0].forEach(x=>x.seen=true);
+const rec=s=>fastLearnedCpu(s,{recommendations:true,proofBudget:0,budget:5,maxRounds:1});
+assert.equal(rec(cycle)[0].index,1);
+for(const [attempts,p] of [[1,1/3],[2,1/2],[3,2/3],[4,4/5]]){
+ cc.substituteAttempts=attempts;const rows=rec(cycle);assert.equal(rows.length,2);assert.equal(rows.find(x=>x.index===0).detail.probability,p);
+ assert.equal(fastLearnedCpu(cycle,{rng:()=>0,proofBudget:0}).index,0);assert.equal(fastLearnedCpu(cycle,{rng:()=>.999,proofBudget:0}).index,1);
+}
+cc.subHp=35;assert.equal(rec(cycle)[0].detail.reason,'subGuard');cc.evasionStage=6;assert.equal(rec(cycle)[0].detail.reason,'sweep');assert(!allowed(cycle).some(x=>x.kind==='move'&&x.index===0));
+cc.subHp=0;cc.hp=30;assert.equal(rec(cycle)[0].detail.reason,'healGuard');
+// Engine records use of Substitute even when it is broken, and resets the
+// attempt counter when Coco leaves the field.
+const counter=position('sherry');const played=transition(counter,{kind:'move',index:1},{kind:'move',index:1},()=>.5);assert.equal(played.teams[1][0].substituteAttempts,1);
+const switched=transition(played,{kind:'move',index:3},{kind:'switch',index:1},()=>.5);assert.equal(switched.teams[1][0].substituteAttempts,0);
+// The attacker must break a fresh HB Anan AFTER the incoming -1 rank drop.
+const stall=startSequence(['sherry','anan','ema'],cpuCoreIds,[['sherry','anan','ema','hiro','hanna','reia'],cpuCoreIds],{cpuBuilds:cpuCoreBuilds}).at(-1).state;
+const sc=stall.teams[1][0];stall.teams[0].forEach(x=>x.seen=true);Object.assign(sc,{evasionStage:6,subHp:30,stages:[0,0,0,0,0,0]});
+assert(!allowed(stall).some(x=>x.kind==='move'&&[0,2].includes(x.index)));assert.equal(rec(stall)[0].detail.reason,'ananWait');
+sc.stages=[0,4,0,0,0,0];assert(damage(sc,stall.teams[0][1],sc.moves[2],85,false,false,stall)>=stall.teams[0][1].maxHp);assert.equal(rec(stall)[0].detail.reason,'ananWait');
+sc.stages=[0,6,6,6,6,6];assert.equal(rec(stall)[0].detail.reason,'ananBreak');
+sc.stages=[0,0,0,0,0,0];stall.teams[0][1].hp=0;assert.equal(rec(stall)[0].detail.reason,'sweep');
+// Never use hidden selection information: an unseen Anan in the six-member
+// preview counts even if the actual three selected by the player omit it.
+const unknown=position('sherry');unknown.preview=[['sherry','anan','ema','hiro','hanna','reia'],cpuCoreIds];Object.assign(unknown.teams[1][0],{evasionStage:6,subHp:30});assert.equal(rec(unknown)[0].detail.reason,'ananWait');
 // Actual engine Yawn -> Protect -> Sleep -> slow pivot into Coco.
 s=position('sherry');s.active[1]=1;for(const x of s.teams[0].slice(1)){x.hp=0;x.seen=true;x.fainted=true;}
 assert.equal(plan(s).detail.reason,'yawn');let next=transition(s,{kind:'move',index:3},{kind:'move',index:2},()=>.5);assert.equal(next.teams[0][0].drowsy,1);assert.equal(plan(next).detail.reason,'waitSleep');

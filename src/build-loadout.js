@@ -21,7 +21,7 @@ export function itemOptions(){
  return [{id:null,name:'持ち物なし',description:'持ち物を持っていません。'},...Object.entries(items).map(([id,item])=>({id,...item}))];
 }
 export function normalizeLoadout(character,custom){
- const pool=learnableMoves(character),names=custom?.moves;
+ const pool=learnableMoves(character),names=character.id==='anan'&&pool.some(m=>m.name==='なまける')&&Array.isArray(custom?.moves)?custom.moves.map(n=>n==='つきのひかり'?'なまける':n):custom?.moves;
  const ability=abilityOptions(character).find(a=>a.name===custom?.ability)?.name??character.ability;
  const moves=Array.isArray(names)&&names.length===4&&new Set(names).size===4&&names.every(n=>pool.some(m=>m.name===n))?names:character.moves.map(m=>m.name);
  const item=custom?.item===null||Object.hasOwn(items,custom?.item)?custom.item:character.item??null;

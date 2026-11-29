@@ -401,7 +401,7 @@ main.title-screen.title-portrait{width:390px;height:700px;padding:20px 14px 20px
 .training-row{border:1px solid #403b54;border-radius:7px;background:#181825;min-height:39px}
 .training-row label{font-size:13px;color:#dfd9ee;white-space:nowrap}
 .training-row input[type=range]{width:100%;min-width:0;accent-color:#b6a0ef;cursor:pointer;margin:0}
-.training-full .training-row input[type=range]{accent-color:#f9df69}
+.training-full .training-row input[type=range]{accent-color:#9162ef}
 .training-points,.training-actual{text-align:center;font-weight:800;font-variant-numeric:tabular-nums;color:#f48bbd;font-size:15px}
 .training-points{color:#f9df69}
 .training-actual{font-size:19px}

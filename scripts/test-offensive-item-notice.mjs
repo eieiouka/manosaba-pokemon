@@ -13,4 +13,10 @@ const dice=attack(make('nanoka','dice'),0);assert(!dice.some(x=>x.itemNotice?.it
 const mismatched=attack(make('hiro','specs'),1);assert.equal(mismatched.at(-1).state.teams[1][0].revealedItem,null);
 const noBoost=attack(make('ema','scarf'),1);assert.equal(noBoost.at(-1).state.teams[1][0].revealedItem,null);
 const immune=initialState(['nanoka','sherry','anan'],['hiro','ema','coco']);const hit=resolveSequence(immune,move(3),()=>.5,{opponentAction:move(1)});assert.equal(hit.at(-1).state.teams[1][0].revealedItem,null);
+const vest=make('ema','scarf');vest.teams[0][0].item='vest';vest.teams[0][0].revealedItem=null;
+const takeSpecial=s=>resolveSequence(s,move(0),()=>.5,{opponentAction:move(1)});
+const v=takeSpecial(vest),notice=v.find(x=>x.itemNotice?.item===items.vest.name);
+assert(notice);assert.equal(notice.itemNotice.side,0);assert.equal(notice.state.teams[0][0].hp,vest.teams[0][0].hp);assert.equal(notice.state.logs.at(-1),'とつげきチョッキの効果でダメージが抑えられた！');
+const v2=takeSpecial(v.at(-1).state);assert(!v2.some(x=>x.itemNotice?.item===items.vest.name));assert.equal(v2.at(-1).state.teams[0][0].revealedItem,'vest');
+const physical=make('hiro','band');physical.teams[0][0].item='vest';assert.equal(resolveSequence(physical,move(0),()=>.5,{opponentAction:move(1)}).at(-1).state.teams[0][0].revealedItem,null);
 console.log('Repeated offensive item notices, multi-hit, timing and hidden item checks passed.');

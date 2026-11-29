@@ -16,10 +16,10 @@ export function features(s){
    f[k+3]+=sign*(on?(c.stages[1]+c.stages[3])/6:0);
    f[k+4]+=sign*(on?(c.stages[2]+c.stages[4])/6:0);
    f[k+5]+=sign*(on?c.stages[5]/6:0);
-   f[k+6]+=sign*(on?(c.evasionStage??0)/6:0);
+   f[k+6]+=sign*(on&&!c.clairvoyant?(c.evasionStage??0)/6:0);
    f[k+7]+=sign*(c.status?1:0);
    f[k+8]+=sign*(c.item?1:0);
-   f[k+9]+=sign*(on?(c.subHp??0)/c.maxHp:0);
+   f[k+9]+=sign*(on&&!c.clairvoyant?(c.subHp??0)/c.maxHp:0);
    f[k+10]+=sign*(on?((c.taunted??0)+(c.encoreTurns??0)+(c.confusion??0))/8:0);
    f[k+11]+=sign*c.pp.reduce((v,p,j)=>v+p/(c.moves[j].pp||1),0)/Math.max(1,c.pp.length);
   }

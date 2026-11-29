@@ -136,6 +136,17 @@ fullD.hp--;assert.equal(rec(full)[0].detail.reason,'cocoKO');
 const pressure=id=>{const p=position(id),a=p.teams[1][0];p.teams[0].forEach(c=>c.seen=true);Object.assign(a,{subHp:40,stages:[0,1,1,0,0,2],lastMove:0,clairvoyanceTurn:1,protectStreak:1});p.turn=2;return p;};
 const offense=pressure('hiro'),oa=offense.teams[1][0],od=offense.teams[0][0];oa.stages[1]=4;assert(damage(oa,od,oa.moves[2],85,false,false,offense)>=od.maxHp*.3);
 assert(!allowed(offense).some(x=>x.index===3));assert.equal(rec(offense)[0].index,2);
+// A possible Anan reserve must not override a guaranteed KO against Reia.
+// Use the live core and a six-member preview, including hidden Anan.
+const reiaKO=startSequence(['reia','anan','ema'],liveIds,[['reia','anan','ema','hiro','hanna','noa'],liveIds],{cpuBuilds:liveBuilds}).at(-1).state;
+reiaKO.active[1]=2;const ra=reiaKO.teams[1][2],rd=reiaKO.teams[0][0];rd.hp=1;ra.stages[5]=2;ra.evasionStage=3;
+for(const subHp of [0,40]){ra.subHp=subHp;assert.equal(rec(reiaKO)[0].detail.reason,'cocoKO');assert.equal(rec(reiaKO)[0].index,2);assert.equal(fastLearnedCpu(reiaKO,{proofBudget:0}).index,2);}
+reiaKO.teams[0][1].seen=true;assert.equal(rec(reiaKO)[0].detail.reason,'cocoKO');
+const reiaDefeated=transition(reiaKO,{kind:'move',index:0},fastLearnedCpu(reiaKO,{proofBudget:0}),()=>.5);assert.equal(reiaDefeated.teams[0][0].hp,0);
+// At capped evasion, even nonlethal damage against Reia is more useful
+// than wasting Taunt; this also covers imperfect accuracy from Moody.
+ra.evasionStage=6;ra.accuracyStage=-1;assert.equal(rec(reiaKO)[0].index,2);
+rd.hp=rd.maxHp;assert(!allowed(reiaKO).some(x=>x.index===3));assert.equal(rec(reiaKO)[0].index,2);assert.notEqual(rec(reiaKO)[0].detail.reason,'cocoKO');
 for(const id of ['noa','anan']){const wall=pressure(id);assert.equal(rec(wall)[0].detail.reason,'cocoTaunt');assert.equal(rec(wall)[0].index,3);wall.teams[0][0].taunted=2;assert(!allowed(wall).some(x=>x.index===3));}
 // Actual engine Yawn -> Yawn -> Yawn: pressure each switch until the opposing
 // three are public. Then use a seeded 1/3 Flip Turn lure if a slow reserve exists.

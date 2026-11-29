@@ -388,8 +388,10 @@ main.title-screen.title-portrait{width:390px;height:700px;padding:20px 14px 20px
 .builder-info .stat-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
 .builder-info .stat-tabs{margin:8px 0 4px}
 .builder-info .ability-info-button,.builder-info .character-move{touch-action:manipulation;user-select:none;-webkit-touch-callout:none}
-.loadout-hint{margin-top:7px;font-size:14px;font-weight:700;line-height:1.5;text-align:center;color:#e0d5ff}
+.loadout-hint{margin-top:7px;font-size:14px;font-weight:700;line-height:1.5;text-align:center;color:#f9df69}
 .loadout-options{display:grid;gap:6px;margin-top:10px}
+.item-option-group{display:grid;gap:6px}
+.info-dialog .item-category-heading{font-size:14px;color:#c9b5fb;margin:9px 0 1px;padding:4px 7px;border-bottom:1px solid #4d455f}
 .loadout-option{display:flex;align-items:center;gap:6px;border:1px solid #403b54;border-radius:8px;background:#181825;padding:5px}
 .loadout-option.current{border-color:#b6a0ef}
 .loadout-select{flex:1;display:flex;align-items:center;gap:8px;min-width:0;background:none;border:0;color:inherit;text-align:left;padding:6px}

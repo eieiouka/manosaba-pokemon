@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {startSequence,resolveSequence} from '../src/battle.js';
-import {cpuCoreIds,cpuCoreBuilds} from '../src/cpu-core.js';
+import {cpuCoreBuilds} from '../src/cpu-core.js';
 
 const recoilCase=()=>{
- const s=startSequence(['hiro','hanna','ema'],cpuCoreIds,null,{cpuBuilds:cpuCoreBuilds}).at(-1).state;
+ const s=startSequence(['hiro','hanna','ema'],['anan','nanoka','coco'],null,{cpuBuilds:cpuCoreBuilds}).at(-1).state;
  s.teams[0][0].hp=1;s.teams[1][0].hp=150;return s;
 };
 const s=recoilCase(),oldPP=s.teams[1][0].pp[2];

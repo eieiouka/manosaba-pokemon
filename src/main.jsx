@@ -295,7 +295,13 @@ function readSavedParty(){
  }catch{return []}
 }
 function TitleScreen({onBuild,onBattle}){
- return <main className="title-screen">
+ const measure=()=>{
+  const width=window.innerWidth,height=window.innerHeight,portrait=width<=680&&width<height;
+  return {portrait,scale:Math.min(width/(portrait?390:920),height/(portrait?700:640))};
+ };
+ const [layout,setLayout]=useState(measure);
+ useLayoutEffect(()=>{const resize=()=>setLayout(measure());resize();window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize)},[]);
+ return <main className={'title-screen'+(layout.portrait?' title-portrait':'')} style={{'--title-scale':layout.scale}}>
   <div className="title-layout">
    <div className="title-copy">
     <div className="title-kicker">MANOSABA POKEMON</div>

@@ -6,7 +6,7 @@ import {start,startSequence,resolveSequence,makeTeam,canUseMove,damageRange,isTr
 import './style.css';
 import {chooseCpuTeam,chooseReserve,rankActions,legalActions} from './ai.js';
 import {thinkCpu} from './cpu-request.js';
-import {MAX_STAT_POINTS,normalizeTraining,calculateTrainingStats,changeTrainingPoint,changeTrainingNature} from './training.js';
+import {MAX_STAT_POINTS,TOTAL_TRAINING_POINTS,trainingTotal,normalizeTraining,calculateTrainingStats,changeTrainingPoint,changeTrainingNature} from './training.js';
 import {learnableMoves,abilityOptions,normalizeLoadout,configuredMoves} from './build-loadout.js';
 // Selection simulations run outside React's UI thread.
 function selectionRequest(own,opponent,kind='recommend'){
@@ -89,7 +89,8 @@ function MoveButton({m,pp,range,disabled,locked,onUse,onInspect,recommended}){
 }
 function TrainingEditor({character,training,onChange}){
  const actual=calculateTrainingStats(character,training);
- return <div className="training-editor">
+ const full=trainingTotal(training.points)===TOTAL_TRAINING_POINTS;
+ return <div className={'training-editor'+(full?' training-full':'')}>
   <div className="training-table" role="group" aria-label="育成ポイントと性格補正">
    <div className="training-labels"><span>能力</span><span>育成ポイント</span><span>値</span><span>実数値</span><span>↑</span><span>↓</span></div>
    {statLabels.map((label,i)=><div className="training-row" key={label}><label htmlFor={`training-point-${i}`}>{label}</label><input id={`training-point-${i}`} type="range" min={0} max={MAX_STAT_POINTS} step={1} value={training.points[i]} onChange={e=>onChange(changeTrainingPoint(training,i,Number(e.target.value)))} aria-label={`${label}の育成ポイント`}/><output className="training-points">{training.points[i]}</output><output className="training-actual" aria-label={`${label}の実数値`}>{actual[i]}</output>{i===0?<><span className="training-na">—</span><span className="training-na">—</span></>:<>{[110,90].map(n=><button key={n} type="button" className={'nature-choice '+(n===110?'nature-up':'nature-down')} aria-label={`${label}を${n===110?'上昇':'下降'}`} aria-pressed={training.nature[i]===n} onClick={()=>onChange(changeTrainingNature(training,i,n))}>{n===110?'▲':'▼'}</button>)}</>}</div>)}

@@ -137,7 +137,14 @@ function predictedFreeEntry(s,side,index){
 }
 export function policyActions(s,side,actions=legalActions(s,side),hypotheses=[s]){
  const safe=actions.filter(a=>a.kind!=='switch'||s.teams[side][a.index]?.id!=='coco'||hypotheses.every(h=>predictedFreeEntry(h,side,a.index)));
- return safe.length?safe:actions;
+ const allowed=safe.length?safe:actions,own=active(s,side),team=s.teams[side];
+ // The dedicated Yawn/Protect loop exists to create free Coco entries.
+ // Once Coco has fainted, attack or make a useful switch instead.
+ if(own.id==='noa'&&isCocoCoreTeam(team)&&team.some(c=>c.id==='coco'&&c.hp<=0)){
+  const offense=allowed.filter(a=>a.kind==='switch'||a.index<0||own.moves[a.index]?.category!=='status');
+  if(offense.length)return offense;
+ }
+ return allowed;
 }
 export function quickAction(s,side){const ranked=rankActions(s,side),allowed=policyActions(s,side,ranked.map(x=>x.action));return ranked.find(x=>allowed.some(a=>a.kind===x.action.kind&&a.index===x.action.index))?.action}
 function rollout(s,rng,turns,valueFn=evaluate){

@@ -1,0 +1,26 @@
+name: Roster neural residual
+on:
+  pull_request:
+    branches: [develop]
+    paths: ['rust/examples/roster_neural_residual.rs','.github/workflows/roster-neural-residual.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: roster-neural-residual-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Smoke test
+        run: cargo run --release --manifest-path rust/Cargo.toml --example roster_neural_residual -- /tmp/residual-smoke 2 smoke
+      - name: Train and benchmark
+        run: cargo run --release --manifest-path rust/Cargo.toml --example roster_neural_residual -- /tmp/roster-residual 2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: roster-neural-residual
+          path: /tmp/roster-residual/

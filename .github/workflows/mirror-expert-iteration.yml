@@ -1,0 +1,26 @@
+name: Mirror expert iteration
+on:
+  pull_request:
+    branches: [develop]
+    paths: ['rust/examples/mirror_expert_iteration.rs','.github/workflows/mirror-expert-iteration.yml']
+  workflow_dispatch:
+concurrency:
+  group: mirror-expert-iteration-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Smoke test
+        run: cargo run --release --manifest-path rust/Cargo.toml --example mirror_expert_iteration -- /tmp/expert-smoke 2 3 16 12
+      - name: Expert iteration (fixed trio)
+        run: cargo run --release --manifest-path rust/Cargo.toml --example mirror_expert_iteration -- /tmp/mirror-expert 2 3 8000 2000
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mirror-expert-iteration
+          path: /tmp/mirror-expert/

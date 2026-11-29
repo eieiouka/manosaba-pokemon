@@ -115,11 +115,15 @@ const stall=startSequence(['sherry','anan','ema'],cpuCoreIds,[['sherry','anan','
 const sc=stall.teams[1][0];stall.teams[0].forEach(x=>x.seen=true);stall.teams[0][0].pp[3]=0;Object.assign(sc,{evasionStage:6,subHp:30,stages:[0,0,0,0,0,0]});
 assert(!allowed(stall).some(x=>x.kind==='move'&&[0,2].includes(x.index)));assert.equal(rec(stall)[0].detail.reason,'ananWait');
 sc.stages=[0,4,0,0,0,0];assert(damage(sc,stall.teams[0][1],sc.moves[2],85,false,false,stall)>=stall.teams[0][1].maxHp);assert.equal(rec(stall)[0].detail.reason,'ananWait');
-sc.stages=[0,6,6,6,6,6];assert.equal(rec(stall)[0].detail.reason,'ananBreak');
+sc.stages=[0,6,6,6,6,6];assert.equal(rec(stall)[0].detail.reason,'cocoKO');
 sc.stages=[0,0,0,0,0,0];stall.teams[0][1].hp=0;assert.equal(rec(stall)[0].detail.reason,'sweep');
 // Never use hidden selection information: an unseen Anan in the six-member
 // preview counts even if the actual three selected by the player omit it.
 const unknown=position('sherry');unknown.preview=[['sherry','anan','ema','hiro','hanna','reia'],cpuCoreIds];unknown.teams[0][0].pp[3]=0;Object.assign(unknown.teams[1][0],{evasionStage:6,subHp:30});assert.equal(rec(unknown)[0].detail.reason,'ananWait');
+// A certain current KO no longer waits for all six evasion boosts.
+const nowKO=position('ema');nowKO.teams[0].forEach(c=>c.seen=true);nowKO.teams[0][0].hp=1;nowKO.teams[1][0].stages[5]=2;
+assert.equal(rec(nowKO)[0].detail.reason,'cocoKO');assert.equal(rec(nowKO)[0].index,2);
+nowKO.teams[0][0].subHp=30;assert.notEqual(rec(nowKO)[0].detail.reason,'cocoKO');
 // Actual engine Yawn -> Yawn -> Yawn: pressure each switch until the opposing
 // three are public. Then use a seeded 1/3 Flip Turn lure if a slow reserve exists.
 const loop=position('sherry');loop.active[1]=1;

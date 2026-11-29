@@ -125,8 +125,26 @@ function mirrorPressure(s,a,d,attack,fast,taunt){
  if(d.id!=='coco'||!d.clairvoyant||!attack||!fast||['sleep','freeze'].includes(a.status)||a.confusion)return false;
  return mirrorKO(s,a,d,attack)||d.taunted>0||!taunt&&damage(a,d,a.moves[attack.index],85,false,false,s)>=Math.ceil(d.maxHp*.7);
 }
+// A reliable knockout of the current foe is useful even if other opponents
+// remain. Respect the established Anan-switch PP trap and possible hits
+// before Coco can act; no need to finish all six evasion boosts first.
+function cocoImmediateKO(s,hypotheses,actions){
+ const a=active(s,1),d=active(s,0),attack=usable(a,actions,'storedPower');
+ if(a.id!=='coco'||!attack||['sleep','freeze'].includes(a.status)||a.confusion||d.subHp&&!d.clairvoyant||!guaranteedKO(s,a,d,a.moves[attack.index]))return null;
+ const risk=ananRisk(s,hypotheses,a);
+ if(d.id!=='anan'&&risk.present&&!risk.breakable&&hypotheses.some(h=>legalActions(h,0).some(x=>x.kind==='switch'&&h.teams[0][x.index].id==='anan')))return null;
+ if(sleeping(d))return attack;
+ const fast=publicSpeedOrder(s,1)==='faster';
+ const early=moves(d).filter(m=>(m.priority??0)>0||!fast&&(m.priority??0)===0);
+ for(const m of early){
+  if(a.subHp&&!a.clairvoyant&&!m.soundMove&&hitLimit(s,m)<=1)continue;
+  if(m.ohko||damage(d,a,m,100,(d.critRank??0)+(m.critStage??0)>=3,false,s)*hitLimit(s,m)>=a.hp)return null;
+ }
+ return attack;
+}
 export function coreCocoActions(s,hypotheses,actions){
  if(active(s,1).id!=='coco'||!active(s,1).hp||!isCocoCoreTeam(s.teams[1]))return actions;
+ const finish=cocoImmediateKO(s,hypotheses,actions);if(finish)return [finish];
  const a=active(s,1),d=active(s,0),c=cocoConditions(s,actions),allowed=c.stay?actions.filter(x=>x.kind==='move'):c.backs;
  if(!allowed.length||!c.stay)return allowed.length?allowed:actions;
  const guard=usable(a,allowed,'clairvoyance'),sub=usable(a,allowed,'substitute'),attack=usable(a,allowed,'storedPower'),taunt=usable(a,allowed,'taunt'),risk=ananRisk(s,hypotheses,a);
@@ -150,6 +168,7 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
  const pick=(action,reason)=>action?(recommendations?[{...action,detail:{method:'corePlan',reason,probability:1}}]:action):null;
  const mix=(a,b,p,reasonA,reasonB)=>recommendations?[{...a,detail:{method:'corePlan',reason:reasonA,probability:1-p}},{...b,detail:{method:'corePlan',reason:reasonB,probability:p}}].sort((a,b)=>b.detail.probability-a.detail.probability):rng()<p?b:a;
  if(a.id==='coco'){
+  const finish=cocoImmediateKO(s,hypotheses,actions);if(finish)return pick(finish,'cocoKO');
   const guard=usable(a,actions,'clairvoyance'),sub=usable(a,actions,'substitute'),attack=usable(a,actions,'storedPower'),taunt=usable(a,actions,'taunt');
   const conditions=cocoConditions(s,legalActions(s,1)),{fast,order,ready,backs,stay,tankSub,sleepSetup}=conditions,cost=Math.floor(a.maxHp/4),bypass=a.clairvoyant||moves(d).some(m=>m.soundMove);
   const capped=a.evasionStage>=6,risk=ananRisk(s,hypotheses,a),canAct=!['sleep','freeze'].includes(a.status)&&!a.confusion;

@@ -176,7 +176,6 @@ function OpponentPartyModal({battle,party,onClose}){
  const entries=opponentPartyEntries(battle,party);
  return createPortal(<div className="info-backdrop" onClick={onClose}><section role="dialog" aria-modal="true" aria-label="相手の構築" className="info-dialog opponent-party-dialog" onClick={e=>e.stopPropagation()}>
   <div className="info-heading"><h2>相手の構築</h2><button ref={closeRef} className="ghost" onClick={onClose}>閉じる</button></div>
-  <p className="opponent-party-legend"><span aria-hidden="true"/>黄色枠：場に出たキャラ</p>
   <div className="opponent-party-grid">{entries.map(({character:c,seen,fainted,hpRatio})=><div key={c.id} className={'opponent-party-card'+(seen?' appeared':'')+(fainted?' fainted':'')} aria-label={c.name+(fainted?'（ひんし）':seen?'（登場済み）':'（未登場）')}>
    <Portrait c={c} fainted={fainted}/><strong>{c.short}</strong><div className="type-list">{c.types.map(type=><Type type={type} key={type}/>)}</div>
    <div className="opponent-party-hp-slot">{hpRatio!==null&&<><small className="opponent-party-state">{`${fainted?'ひんし · ':''}${Math.ceil(hpRatio*100)}%`}</small>

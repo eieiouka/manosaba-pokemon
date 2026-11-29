@@ -6,6 +6,7 @@ import {start,startSequence,resolveSequence,makeTeam,canUseMove,damageRange,isTr
 import './style.css';
 import {chooseCpuTeam,chooseReserve,rankActions,legalActions} from './ai.js';
 import {thinkCpu} from './cpu-request.js';
+import {MAX_STAT_POINTS,TOTAL_TRAINING_POINTS,trainingTotal,normalizeTraining,calculateTrainingStats,changeTrainingPoint,changeTrainingNature,neutralTrainingNature} from './training.js';
 // Selection simulations run outside React's UI thread.
 function selectionRequest(own,opponent,kind='recommend'){
  return new Promise(resolve=>{
@@ -85,18 +86,30 @@ function MoveButton({m,pp,range,disabled,locked,onUse,onInspect,recommended}){
  useEffect(()=>()=>clearTimeout(hold.current),[]);
  return <button type="button" className="move-button" style={recommended?hintStyle:undefined} disabled={disabled} aria-disabled={locked||undefined} onPointerDown={e=>{if(e.button!==0)return;cancel();pressed.current=false;origin.current=[e.clientX,e.clientY];hold.current=setTimeout(()=>{pressed.current=true;onInspect(m)},500)}} onPointerMove={e=>{if(origin.current&&Math.hypot(e.clientX-origin.current[0],e.clientY-origin.current[1])>10)cancel()}} onPointerUp={cancel} onPointerCancel={cancel} onPointerLeave={cancel} onContextMenu={e=>e.preventDefault()} onClick={e=>{if(pressed.current){pressed.current=false;e.preventDefault();return}if(!locked)onUse()}}><div className="move-meta"><Type type={m.type}/>{range.label&&range.label!=='変化'&&<span className={"effect-tag "+(range.label.includes('抜群')?'effective':range.label.includes('半減')?'resisted':'ineffective')}>{range.label}</span>}{m.pp!=null&&<small className="move-pp">PP {pp}/{m.pp}</small>}</div><div className="move-name-row"><strong>{m.name}</strong>{recommended&&<span style={hintBadge}>AI ★</span>}</div><small className="damage-range">{range.min===null?<span className="damage-value" aria-hidden="true">&nbsp;</span>:null}{range.min!==null&&<><span className="damage-value">{range.min===0&&range.max===0?'0':`${range.min}～${range.max}`}％</span><span className="damage-suffix">ダメージ</span></>}</small></button>
 }
-function InfoModal({character,move:initialMove,item,onClose,inBattle,opponent=false,analysis,builder=false}){
+function TrainingEditor({character,training,onChange}){
+ const actual=calculateTrainingStats(character,training);
+ const used=trainingTotal(training.points);
+ return <div className="training-editor">
+  <div className="training-summary"><strong>育成ポイント <span>{used}/{TOTAL_TRAINING_POINTS}</span></strong><button type="button" className="ghost" onClick={()=>onChange(neutralTrainingNature(training))}>性格補正なし</button></div>
+  <div className="training-table" role="group" aria-label="育成ポイントと性格補正">
+   <div className="training-labels"><span>能力</span><span>育成ポイント</span><span>値</span><span>実数値</span><span>↑</span><span>↓</span></div>
+   {statLabels.map((label,i)=><div className="training-row" key={label}><label htmlFor={`training-point-${i}`}>{label}</label><input id={`training-point-${i}`} type="range" min={0} max={MAX_STAT_POINTS} step={1} value={training.points[i]} onChange={e=>onChange(changeTrainingPoint(training,i,Number(e.target.value)))} aria-label={`${label}の育成ポイント`}/><output className="training-points">{training.points[i]}</output><output className="training-actual" aria-label={`${label}の実数値`}>{actual[i]}</output>{i===0?<><span className="training-na">—</span><span className="training-na">—</span></>:<>{[110,90].map(n=><button key={n} type="button" className={'nature-choice '+(n===110?'nature-up':'nature-down')} aria-label={`${label}を${n===110?'上昇':'下降'}`} aria-pressed={training.nature[i]===n} onClick={()=>onChange(changeTrainingNature(training,i,n))}>{n===110?'▲':'▼'}</button>)}</>}</div>)}
+  </div>
+  <small>各能力0〜32・合計66まで。性格補正は上昇と下降を1つずつ選択（HPは対象外）。</small>
+ </div>
+}
+function InfoModal({character,move:initialMove,item,onClose,inBattle,opponent=false,analysis,builder=false,training,onTrainingChange}){
  const [detailMove,setDetailMove]=useState(null);
  const move=initialMove??detailMove;
  const [statTab,setStatTab]=useState('base');
  const closeRef=useRef(null);
  useEffect(()=>{const previous=document.activeElement;closeRef.current?.focus();const key=e=>{if(e.key==='Escape')onClose()};window.addEventListener('keydown',key);return()=>{window.removeEventListener('keydown',key);previous?.focus?.()}},[onClose]);
- return createPortal(<div className="info-backdrop" onClick={onClose}><section role="dialog" aria-modal="true" aria-label={analysis?'AIの判断根拠':item?item.name+'の詳細':move?move.name+'の詳細':character?character.name+'の種族値':'How to play'} className="info-dialog" onClick={e=>e.stopPropagation()}>
+ return createPortal(<div className="info-backdrop" onClick={onClose}><section role="dialog" aria-modal="true" aria-label={analysis?'AIの判断根拠':item?item.name+'の詳細':move?move.name+'の詳細':character?character.name+'の種族値':'How to play'} className={'info-dialog'+(builder?' builder-info':'')} onClick={e=>e.stopPropagation()}>
  <div className="info-heading"><h2>{analysis?'AIの判断根拠':item?item.name:move?move.name:character?character.name:'How to play'}</h2><button ref={closeRef} className="ghost" onClick={detailMove?()=>setDetailMove(null):onClose}>{detailMove?"戻る":"閉じる"}</button></div>
  {analysis?<><p>{analysis.intro}</p>{analysis.rows.map((row,i)=><div key={i} style={{marginTop:12,borderTop:'1px solid #49445d',paddingTop:8}}><h3 style={{color:'#f9df69'}}>{row.title}</h3>{row.lines.map((line,j)=><p key={j}>{line}</p>)}</div>)}</>:item?<><h3>持ち物の効果</h3><p>{item.description}</p></>:move?<><div className="type-list"><Type type={move.type}/><span>{move.category==='physical'?'物理':move.category==='status'?'変化':'特殊'}</span></div><dl className="stats-list move-stats"><div><dt>威力</dt><dd>{move.power||'－'}</dd></div><div><dt>命中</dt><dd>{move.category==='status'&&!move.sleep&&!move.taunt&&!move.confuse&&!move.toxic&&!move.ignite&&!move.encore?'－':move.accuracy??'－'}</dd></div><div><dt>PP</dt><dd>{move.pp??'－'}</dd></div></dl><h3>技の効果</h3><p>{(move.priority??(move.name==='かげうち'?1:0))>0&&!/^優先度\+\d/.test(move.description??'')?`優先度+${move.priority??1}。`:''}{move.description??(move.name==='かげうち'?'相手より先に攻撃する。':move.name==='サイコカッター'?'急所に当たりやすい攻撃。':'相手に'+(move.category==='physical'?'物理':'特殊')+'ダメージを与える。')}</p></>:character?<><div className="info-character"><Portrait c={character}/><div className="info-character-meta"><div className="type-list">{character.types.map(t=><Type key={t} type={t}/>)}</div>{inBattle&&<span className={"held-item"+(opponent&&!character.revealedItem?" empty":!character.item?" spent":"")}>{opponent&&!character.revealedItem?"？？？":items[opponent?character.revealedItem:(character.item??character.initialItem??roster.find(c=>c.id===character.id)?.item)]?.name??"持ち物なし"}</span>}</div><div className="ability-info-button"><small>特性</small><strong>{opponent&&!character.revealedAbility?"？？？":character.ability??"なし"}</strong></div></div><div className="ability-description"><p>{opponent&&!character.revealedAbility?"？？？":character.abilityDescription??"特性の効果はありません。"}</p></div><div className="character-moves" aria-label="技一覧">{Array.from({length:4},(_,i)=>{const m=opponent?character.moves[character.revealedMoves?.[i]]:character.moves[i];return <button type="button" key={i} className="character-move" disabled={!m} onClick={()=>m&&setDetailMove(m)}>{m?<><Type type={m.type}/><strong>{m.name}</strong></>:<strong>？？？</strong>}</button>})}</div>
- <div className="stat-tabs" role="group" aria-label="能力表示">{[['base','種族値'],['actual','実数値'],['stage','能力変化']].map(([id,label])=><button key={id} type="button" aria-pressed={statTab===id} className={statTab===id?'active':''} onClick={()=>setStatTab(id)}>{label}</button>)}</div>
- <dl className={'stats-list '+(statTab==='stage'?'stage-list':'')}>{(statTab==='stage'?stageLabels:statLabels).map((label,i)=><div key={label}><dt>{label}</dt><dd style={statTab==='actual'?{color:'#f48bbd',...(opponent?{whiteSpace:'nowrap'}:{})}:undefined}>{statTab==='base'?character.base[i]:statTab==='actual'?(opponent?statRange(character.base[i],i,character.stages?.[i]??0):stageAdjusted((character.stats??makeTeam([character.id])[0].stats)[i],i,character.stages?.[i]??0)):<StageMarks stage={stageValues(character)[i]??0}/>}</dd></div>)}</dl></>:<>
- {builder?<><h3>構築</h3><p>13人から6人を選び、構築を保存します。選んだキャラをタップすると構築から外せます。</p><h3>ステータスの確認</h3><p>上のキャラ枠を長押しすると、種族値・実数値・特性・技を確認できます。</p><h3>持ち物の確認</h3><p>キャラの下に表示された持ち物名を長押しすると、効果を確認できます。</p></>:<>{inBattle?<><h3>毎ターンの行動</h3><p>技を選ぶか、控えの魔法少女に交代します。基本的に素早さの高い側から行動しますが、先制技や交代は優先されます。</p>
+ <div className="stat-tabs" role="group" aria-label="能力表示">{(builder?[['base','種族値'],['actual','実数値（育成）']]:[['base','種族値'],['actual','実数値'],['stage','能力変化']]).map(([id,label])=><button key={id} type="button" aria-pressed={statTab===id} className={statTab===id?'active':''} onClick={()=>setStatTab(id)}>{label}</button>)}</div>
+ {builder&&statTab==='actual'&&training?<TrainingEditor character={character} training={training} onChange={onTrainingChange}/>:<dl className={'stats-list '+(statTab==='stage'?'stage-list':'')}>{(statTab==='stage'?stageLabels:statLabels).map((label,i)=><div key={label}><dt>{label}</dt><dd style={statTab==='actual'?{color:'#f48bbd',...(opponent?{whiteSpace:'nowrap'}:{})}:undefined}>{statTab==='base'?character.base[i]:statTab==='actual'?(opponent?statRange(character.base[i],i,character.stages?.[i]??0):stageAdjusted((character.stats??makeTeam([character.id])[0].stats)[i],i,character.stages?.[i]??0)):<StageMarks stage={stageValues(character)[i]??0}/>}</dd></div>)}</dl>}</>:<>
+ {builder?<><h3>構築</h3><p>13人から6人を選び、構築を保存します。選んだキャラをタップすると構築から外せます。</p><h3>育成・ステータスの確認</h3><p>上のキャラ枠を長押しすると、種族値・特性・技を確認できます。「実数値（育成）」では各能力の育成ポイントと性格補正を変更できます。各能力は最大32、合計66ポイントまでです。</p><h3>持ち物の確認</h3><p>キャラの下に表示された持ち物名を長押しすると、効果を確認できます。</p></>:<>{inBattle?<><h3>毎ターンの行動</h3><p>技を選ぶか、控えの魔法少女に交代します。基本的に素早さの高い側から行動しますが、先制技や交代は優先されます。</p>
  <h3>勝利条件</h3><p>魔法少女のHPが0になると倒れ、控えと交代します。相手の3人を全員倒すと勝利です。</p><h3>技の確認</h3><p>技ボタンを長押しすると、威力・命中・効果を確認できます。</p></>:<><h3>選出</h3><p>6人の魔法少女から、バトルに参加させる3人を選びます。1人目に選んだ魔法少女が最初に場に出ます。</p></>}
  {!inBattle&&<><h3>持ち物の確認</h3><p>持ち物名を長押しすると、効果を確認できます。</p></>}<h3>ステータスの確認</h3><p>{inBattle?'立ち絵を長押しすると、魔法少女の種族値・実数値・能力変化を確認できます。':'キャラの選出カードを長押しすると、魔法少女の種族値・実数値・能力変化を確認できます。'}</p></>}
  </>}
@@ -290,9 +303,11 @@ function BattleApp({onTitle}){
 const BUILD_STORAGE_KEY='manosaba-pokemon-party-v1';
 function readSavedParty(){
  try{
-  const ids=JSON.parse(localStorage.getItem(BUILD_STORAGE_KEY)??'[]');
-  return Array.isArray(ids)?[...new Set(ids)].filter(id=>roster.some(c=>c.id===id)).slice(0,6):[];
- }catch{return []}
+  const saved=JSON.parse(localStorage.getItem(BUILD_STORAGE_KEY)??'[]');
+  const raw=Array.isArray(saved)?saved:saved?.ids;
+  const ids=Array.isArray(raw)?[...new Set(raw)].filter(id=>roster.some(c=>c.id===id)).slice(0,6):[];
+  return {ids,training:Object.fromEntries(ids.map(id=>[id,normalizeTraining(roster.find(c=>c.id===id),saved?.training?.[id])]))};
+ }catch{return {ids:[],training:{}}}
 }
 function TitleScreen({onBuild,onBattle}){
  const creditDialog=useRef(null);
@@ -333,18 +348,23 @@ function BuilderPressButton({children,onClick,onHold,...props}){
  return <button type="button" {...props} onPointerDown={start} onPointerMove={e=>{if(origin.current&&Math.hypot(e.clientX-origin.current[0],e.clientY-origin.current[1])>10)cancel()}} onPointerUp={cancel} onPointerCancel={cancel} onPointerLeave={cancel} onContextMenu={e=>e.preventDefault()} onClick={e=>{if(pressed.current&&e.detail!==0){pressed.current=false;e.preventDefault();return}onClick?.()}}>{children}</button>;
 }
 function TeamBuilder({onTitle}){
- const [selected,setSelected]=useState(readSavedParty),[notice,setNotice]=useState(''),[info,setInfo]=useState(null);
+ const [saved]=useState(readSavedParty);
+ const [selected,setSelected]=useState(saved.ids),[notice,setNotice]=useState(''),[info,setInfo]=useState(null),[trainingById,setTrainingById]=useState(saved.training);
+ const measure=()=>{const width=window.innerWidth,height=window.innerHeight,portrait=width<=680&&width<height;return {portrait,scale:Math.min(1,width/(portrait?390:920),height/(portrait?700:640))}};
+ const [layout,setLayout]=useState(measure);
+ useLayoutEffect(()=>{const resize=()=>setLayout(measure());resize();window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize)},[]);
  const closeInfo=useCallback(()=>setInfo(null),[]);
  const toggle=id=>{setNotice('');setSelected(s=>s.includes(id)?s.filter(x=>x!==id):s.length<6?[...s,id]:s)};
- const save=()=>{if(selected.length!==6)return;try{localStorage.setItem(BUILD_STORAGE_KEY,JSON.stringify(selected));setNotice('構築を保存しました')}catch{setNotice('この端末では保存できませんでした')}};
- return <main className="builder-screen">
+ const save=()=>{if(selected.length!==6)return;try{const training=Object.fromEntries(selected.map(id=>[id,normalizeTraining(roster.find(c=>c.id===id),trainingById[id])]));localStorage.setItem(BUILD_STORAGE_KEY,JSON.stringify({ids:selected,training}));setNotice('構築を保存しました')}catch{setNotice('この端末では保存できませんでした')}};
+ const training=info?.character?normalizeTraining(info.character,trainingById[info.character.id]):null;
+ const changeTraining=next=>{if(!info?.character)return;setNotice('');setTrainingById(old=>({...old,[info.character.id]:next}))};
+ return <main className={'builder-screen'+(layout.portrait?' builder-portrait':'')} style={{'--builder-scale':layout.scale}}>
   <header className="builder-header"><div><div className="eyebrow">TEAM BUILDING</div><h1>構築を組む</h1></div><div className="builder-header-actions"><button className="badge help-button" onClick={()=>setInfo({})}>How to play</button><button className="ghost" onClick={onTitle}>タイトルに戻る</button></div></header>
   <div className="builder-intro"><span>13人から6人を選んでください</span><strong>{selected.length} / 6</strong></div>
   <div className="builder-slots">{Array.from({length:6},(_,i)=>{const c=roster.find(x=>x.id===selected[i]);return c?<div className="builder-slot filled" key={i}><BuilderPressButton className="builder-slot-character" onClick={()=>toggle(c.id)} onHold={()=>setInfo({character:c})} aria-label={`${c.name}を外す（長押しで詳細）`}><img src={`/characters/${c.id}.png`} alt=""/><div className="builder-slot-meta"><strong>{c.name}</strong><div className="type-list">{c.types.map(t=><Type key={t} type={t}/>)}</div></div><span className="builder-slot-index">{i+1}</span></BuilderPressButton>{items[c.item]?<BuilderPressButton className="builder-item" onClick={()=>setInfo({item:items[c.item]})} onHold={()=>setInfo({item:items[c.item]})}>{items[c.item].name}</BuilderPressButton>:<span className="builder-item empty">持ち物なし</span>}</div>:<div className="builder-slot" key={i}>{i+1}</div>})}</div>
   <div className="builder-grid">{roster.map(c=>{const i=selected.indexOf(c.id);return <button type="button" className={'builder-character'+(i>=0?' chosen':'')} key={c.id} aria-label={c.name} aria-pressed={i>=0} disabled={i<0&&selected.length===6} onClick={()=>toggle(c.id)}><img src={`/characters/${c.id}.png`} alt=""/><strong>{c.short}</strong></button>})}</div>
   <div className="builder-save"><span role="status">{notice}</span><button className="primary" disabled={selected.length!==6} onClick={save}>構築を保存</button></div>
-  <p className="builder-note">技・持ち物の編集と保存した構築での対戦は今後追加予定です。</p>
-  {info&&<InfoModal builder character={info.character} item={info.item} onClose={closeInfo} inBattle={false}/>}
+  {info&&<InfoModal builder character={info.character} item={info.item} onClose={closeInfo} inBattle={false} training={training} onTrainingChange={changeTraining}/>}
  </main>
 }
 function App(){

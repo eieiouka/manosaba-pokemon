@@ -1,0 +1,21 @@
+name: Clairvoyance rule validation
+on:
+  pull_request:
+    branches: [develop]
+    paths: ['src/battle.js','src/data.js','src/ai.js','src/main.jsx','src/learned-value.js','rust/src/lib.rs','rust/data.json','scripts/test-clairvoyance.mjs','.github/workflows/clairvoyance-rule.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.12'
+      - run: node scripts/test-clairvoyance.mjs
+      - run: cargo test --manifest-path rust/Cargo.toml
+      - run: npm ci
+      - run: npm run build

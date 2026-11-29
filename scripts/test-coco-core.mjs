@@ -3,7 +3,7 @@ import {cpuCoreIds,cpuCoreBuilds,cpuCoreParty} from '../src/cpu-core.js';
 import {startSequence,rankedStat,damage,hitLimit,publicSpeedOrder,damageRange} from '../src/battle.js';
 import {roster} from '../src/data.js';
 import {learnableMoves} from '../src/build-loadout.js';
-import {legalActions,transition,seededRandom,chooseReserve} from '../src/ai.js';
+import {legalActions,transition,seededRandom,chooseReserve,policyActions,quickAction} from '../src/ai.js';
 import {corePlan,coreCocoActions} from '../src/core-strategy.js';
 import {fastLearnedCpu} from '../src/league-cpu.js';
 const position=id=>startSequence([id,'hiro','ema'].map((x,i)=>i&&x===id?'hanna':x),cpuCoreIds,null,{cpuBuilds:cpuCoreBuilds}).at(-1).state;
@@ -136,4 +136,14 @@ const iced=position('meruru');iced.active[1]=1;assert.equal(plan(iced).detail.re
 const dead=position('hanna');dead.active[1]=1;dead.teams[1][1].hp=0;Object.assign(dead.teams[0][0],{status:'sleep',sleepTurns:2});assert.equal(chooseReserve(dead,1,[0,2],{freeEntry:true}),0);
 const sacrifice=position('hanna');sacrifice.active[1]=1;sacrifice.teams[1][1].hp=1;sacrifice.teams[0][0].drowsy=1;
 const after=transition(sacrifice,{kind:'move',index:0},{kind:'move',index:0},()=>.5);assert.equal(after.teams[1][1].hp,0);assert.equal(after.teams[0][0].status,'sleep');assert.equal(after.teams[1][after.active[1]].id,'coco');
+// When the win condition is gone, the ordinary search and its rollout both
+// stop the Yawn/Protect loop, but retain damaging pivots and valid switches.
+const noCoco=position('sherry');noCoco.active[1]=1;noCoco.teams[1][0].hp=0;
+for(const drowsy of [0,1]){noCoco.teams[0][0].drowsy=drowsy;
+ const candidates=policyActions(noCoco,1);assert(candidates.some(x=>x.kind==='switch'&&x.index===2));assert(candidates.every(x=>x.kind==='switch'||x.index===0||x.index===1));
+ assert(rec(noCoco).every(x=>x.kind==='switch'||x.index===0||x.index===1));
+ const q=quickAction(noCoco,1);assert(q.kind==='switch'||q.index===0||q.index===1);
+}
+noCoco.teams[1][2].hp=0;assert(rec(noCoco).every(x=>x.kind==='move'&&[0,1].includes(x.index)));
+noCoco.teams[1][1].pp[1]=0;assert.equal(rec(noCoco)[0].index,0);
 console.log('Fixed core builds, random preview, speed plan, Yawn loop, safe pivot and Meruru counter passed.');

@@ -372,13 +372,13 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(m.type==='ground'&&d.ability==='ふゆう'&&!n.gravity){d.revealedAbility=true;emit(`${name(d,1-side)}のふゆう！`,950,'activate',{side:1-side,name:d.name,ability:d.ability})}
     if(e===0){emit(`${side===0?'相手の':''}${d.name}には効果がないようだ…`);continue}
     // Reveal offensive held items when their effect contributes to a hit.
-    // Do this once per attack (not per hit), even if already revealed.
+    // Only announce the first successful hit that reveals the held item.
     const powerItem=!m.struggle&&!m.ohko&&(a.item==='band'&&atkIndex===1||a.item==='specs'&&atkIndex===3||a.item==='neverMeltIce'&&m.type==='ice')?a.item:null;
     let hits=0,totalDamage=0,bodyHits=0;
     for(let i=0;i<limit&&d.hp>0&&a.hp>0;i++){
       if((!['silver','double'].includes(m.multiHit)||i===0)&&!pct(accuracyChance(m,a,d,n))){if(!hits)emit('しかし外れてしまった！');break}
       if(i===0&&m.contact&&d.ability==='げんし'&&coin(.2)){d.revealedAbility=true;emit(`${name(d,1-side)}のげんし！`,950,'activate',{side:1-side,name:d.name,ability:d.ability});emit(`${name(d,1-side)}は攻撃をかわした！`);break}
-      if(i===0&&powerItem)activateItem(a,side,powerItem,`${items[powerItem].name}の効果で威力が増した！`);
+      if(i===0&&powerItem&&a.revealedItem!==powerItem)activateItem(a,side,powerItem,`${items[powerItem].name}の効果で威力が増した！`);
       const critical=!m.ohko&&coin(criticalChance(m,a));
       const roll=85+integer(16);
       const dealt=damage(a,d,m,roll,critical,side===order[1]&&actions[1-side].kind==='move',n);

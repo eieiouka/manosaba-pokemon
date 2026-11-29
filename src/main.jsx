@@ -178,8 +178,8 @@ function OpponentPartyModal({battle,party,onClose}){
   <p className="opponent-party-legend"><span aria-hidden="true"/>黄色枠：場に出たキャラ</p>
   <div className="opponent-party-grid">{entries.map(({character:c,seen,fainted,hpRatio})=><div key={c.id} className={'opponent-party-card'+(seen?' appeared':'')+(fainted?' fainted':'')} aria-label={c.name+(fainted?'（ひんし）':seen?'（登場済み）':'（未登場）')}>
    <Portrait c={c} fainted={fainted}/><strong>{c.short}</strong><div className="type-list">{c.types.map(type=><Type type={type} key={type}/>)}</div>
-   <small className="opponent-party-state">{hpRatio===null?'HP —':`${fainted?'ひんし · ':''}${Math.ceil(hpRatio*100)}%`}</small>
-   <div className={'hp opponent-party-hp'+(hpRatio===null?' unknown':'')} role={hpRatio===null?undefined:'meter'} aria-label={hpRatio===null?'HP不明':'HP'} aria-valuemin={hpRatio===null?undefined:0} aria-valuemax={hpRatio===null?undefined:100} aria-valuenow={hpRatio===null?undefined:Math.ceil(hpRatio*100)}>{hpRatio!==null&&<div style={{width:(hpRatio*100)+'%',background:hpRatio<.25?'#e26a6a':hpRatio<.5?'#e0b45d':'#69cf9c'}}/>}</div>
+   <div className="opponent-party-hp-slot">{hpRatio!==null&&<><small className="opponent-party-state">{`${fainted?'ひんし · ':''}${Math.ceil(hpRatio*100)}%`}</small>
+    <div className="hp opponent-party-hp" role="meter" aria-label="HP" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.ceil(hpRatio*100)}><div style={{width:(hpRatio*100)+'%',background:hpRatio<.25?'#e26a6a':hpRatio<.5?'#e0b45d':'#69cf9c'}}/></div></>}</div>
   </div>)}</div>
  </section></div>,document.body);
 }

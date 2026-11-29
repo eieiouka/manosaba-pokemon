@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {cpuCoreIds,cpuCoreBuilds,cpuCoreParty} from '../src/cpu-core.js';
-import {startSequence,rankedStat,damage,hitLimit} from '../src/battle.js';
+import {startSequence,rankedStat,damage,hitLimit,publicSpeedOrder,damageRange} from '../src/battle.js';
 import {roster} from '../src/data.js';
 import {learnableMoves} from '../src/build-loadout.js';
 import {legalActions,transition,seededRandom,chooseReserve} from '../src/ai.js';
@@ -8,15 +8,16 @@ import {corePlan,coreCocoActions} from '../src/core-strategy.js';
 import {fastLearnedCpu} from '../src/league-cpu.js';
 const position=id=>startSequence([id,'hiro','ema'].map((x,i)=>i&&x===id?'hanna':x),cpuCoreIds,null,{cpuBuilds:cpuCoreBuilds}).at(-1).state;
 const plan=s=>corePlan(s,[s],legalActions(s,1),true)?.[0];
+const observe=(s,first)=>{s.speedObservation={signature:JSON.stringify([!!s.trickRoom,...s.teams.map((t,i)=>{const c=t[s.active[i]];return [c.id,c.stages[5],c.revealedItem==='scarf'];})]),first}};
 for(let i=0;i<20;i++){const p=cpuCoreParty(seededRandom(Math.imul(i,0x9e3779b9)>>>0)),ids=p.map(c=>c.id);assert.equal(new Set(ids).size,6);assert(cpuCoreIds.every(id=>ids.includes(id)));}
 let s=position('sherry');const [c,n,k]=s.teams[1];assert.deepEqual([c.id,n.id,k.id],cpuCoreIds);assert.equal(c.stats[5],157);assert.equal(n.item,'sitrus');assert.equal(n.stats[2],147);assert.equal(k.item,'vest');assert.equal(rankedStat(k,4),222);
 assert.deepEqual(n.moves.map(m=>m.name),['えきたいそうさ','クイックターン','あくび','まもる']);assert.deepEqual(k.moves.map(m=>m.name),['アイアンヘッド','かげぬい','インファイト','バレットパンチ']);
 assert.equal(fastLearnedCpu(s,{recommendations:true,proofBudget:0})[0].index,1);c.hp=Math.floor(c.maxHp*.79);assert.equal(plan(s).detail.reason,'sherryGuard');
-const fast=position('hanna');const fc=fast.teams[1][0];assert.equal(fastLearnedCpu(fast,{recommendations:true,proofBudget:0})[0].index,0);fc.lastMove=0;fc.clairvoyanceTurn=1;fc.protectStreak=1;fast.turn=2;fc.stages[5]=2;assert.equal(plan(fast).detail.reason,'fastSub');
-// A slower actual spread does not establish a speed advantage against the
-// opponent's possible maximum speed. Only a guaranteed guard is free here.
-const probe=position('meruru');const pc=probe.teams[1][0];probe.teams[0][0].stats[5]=1;assert.equal(plan(probe).detail.reason,'speedProbe');
-pc.lastMove=0;pc.clairvoyanceTurn=1;pc.protectStreak=1;probe.turn=2;probe.teams[0][0].stats[5]=180;
+const fast=position('hanna');const fc=fast.teams[1][0];assert.equal(fastLearnedCpu(fast,{recommendations:true,proofBudget:0})[0].detail.reason,'scoutSub');fc.lastMove=0;fc.clairvoyanceTurn=1;fc.protectStreak=1;fast.turn=2;fc.stages[5]=2;assert.equal(plan(fast).detail.reason,'fastSub');
+// Unknown training is not read from actual stats: scout before the order is
+// observed, then protect or retreat when the opponent is known to be faster.
+const probe=position('meruru');const pc=probe.teams[1][0];probe.teams[0][0].stats[5]=1;assert.equal(plan(probe).detail.reason,'scoutSub');
+pc.lastMove=0;pc.clairvoyanceTurn=1;pc.protectStreak=1;probe.turn=2;probe.teams[0][0].stats[5]=180;observe(probe,0);
 const allowed=s=>coreCocoActions(s,[s],legalActions(s,1));
 assert.equal(plan(probe).kind,'switch');assert.equal(plan(probe).index,2);assert(allowed(probe).every(x=>x.kind==='switch'));
 // +2 evasion is not enough by itself, +3 is an independent stay condition.
@@ -26,14 +27,14 @@ assert(fastLearnedCpu(probe,{recommendations:true,proofBudget:0,budget:10,maxRou
 // Condition 5: a faster status-free foe whose biggest hit still leaves HP
 // for Substitute; the exact 1/4 HP boundary is insufficient.
 const tank=position('hanna');const tc=tank.teams[1][0],th=tank.teams[0][0];
-Object.assign(tc,{lastMove:0,clairvoyanceTurn:1,protectStreak:1});tank.turn=2;tc.stages[2]=2;th.stages[1]=-2;
+Object.assign(tc,{lastMove:0,clairvoyanceTurn:1,protectStreak:1});tank.turn=2;tc.stages[2]=2;th.stages[1]=-2;observe(tank,0);
 const maxHit=Math.max(...learnableMoves(roster.find(x=>x.id==='hanna')).filter(m=>m.category!=='status'&&!m.sucker&&!m.snore).map(m=>damage(th,tc,m,100,false,false,tank)*hitLimit(tank,m)));
 tc.hp=maxHit+Math.floor(tc.maxHp/4)+1;assert(tc.hp<=tc.maxHp);assert.equal(plan(tank).detail.reason,'tankSub');assert(allowed(tank).every(x=>x.kind==='move'));
 assert.equal(fastLearnedCpu(tank,{recommendations:true,proofBudget:0})[0].detail.reason,'tankSub');
 tc.hp--;assert(allowed(tank).every(x=>x.kind==='switch'));
 // Even if Meruru has not revealed a freeze move, the species can learn one.
 const hiddenStatus=position('meruru');const hc=hiddenStatus.teams[1][0],hm=hiddenStatus.teams[0][0];
-Object.assign(hc,{lastMove:0,clairvoyanceTurn:1,protectStreak:1});hiddenStatus.turn=2;hm.stages[1]=-6;hm.stages[3]=-6;hm.moves=[hm.moves.find(m=>m.name==='こおりのつぶて')];hm.pp=[16];
+Object.assign(hc,{lastMove:0,clairvoyanceTurn:1,protectStreak:1});hiddenStatus.turn=2;hm.stages[1]=-6;hm.stages[3]=-6;hm.moves=[hm.moves.find(m=>m.name==='こおりのつぶて')];hm.pp=[16];observe(hiddenStatus,0);
 assert(allowed(hiddenStatus).every(x=>x.kind==='switch'));
 pc.subHp=30;assert(allowed(probe).every(x=>x.kind==='move'));pc.subHp=0;
 for(const back of probe.teams[1].slice(1))back.hp=1;
@@ -43,6 +44,18 @@ assert.equal(fastLearnedCpu(probe,{recommendations:true,proofBudget:0})[0].detai
 // Clairvoyance with increasing probability, including actual sampled play.
 const cycle=position('sherry'),cc=cycle.teams[1][0];cycle.teams[0].forEach(x=>x.seen=true);
 const rec=s=>fastLearnedCpu(s,{recommendations:true,proofBudget:0,budget:5,maxRounds:1});
+// Existing doll can be replaced after a faster hit breaks it. The real
+// battle engine records the equal-priority turn and keeps the new doll.
+const replace=position('hanna'),rc=replace.teams[1][0];Object.assign(rc,{subHp:42,lastMove:0,clairvoyanceTurn:1,protectStreak:1});replace.turn=2;
+assert.equal(publicSpeedOrder(replace,1),'unknown');assert.equal(rec(replace)[0].detail.reason,'scoutSub');
+assert.equal(damageRange(replace,rc,replace.teams[0][0],rc.moves[1]).label,'変化');
+const renewed=transition(replace,{kind:'move',index:0},{kind:'move',index:1},()=>.5);assert.equal(renewed.teams[1][0].subHp,42);assert.equal(publicSpeedOrder(renewed,1),'slower');assert.equal(rec(renewed)[0].detail.reason,'subGuard');
+const guarded=transition(renewed,{kind:'move',index:0},{kind:'move',index:0},()=>.5);assert.equal(rec(guarded)[0].detail.reason,'replaceSub');
+// An observed faster Coco does not waste another Substitute on a surviving doll.
+const quicker=position('hanna');quicker.teams[0][0].stats[5]=100;quicker.teams[1][0].subHp=42;
+const observed=transition(quicker,{kind:'move',index:3},{kind:'move',index:1},()=>.5);assert.equal(publicSpeedOrder(observed,1),'faster');assert(!allowed(observed).some(x=>x.kind==='move'&&x.index===1));
+// Speed-rank changes invalidate the observation rather than reading hidden S.
+observed.teams[1][0].stages[5]--;assert.equal(publicSpeedOrder(observed,1),'slower');
 assert.equal(rec(cycle)[0].index,1);
 for(const [attempts,p] of [[1,1/3],[2,1/2],[3,2/3],[4,4/5]]){
  cc.substituteAttempts=attempts;const rows=rec(cycle);assert.equal(rows.length,2);assert.equal(rows.find(x=>x.index===0).detail.probability,p);
@@ -56,14 +69,14 @@ const counter=position('sherry');const played=transition(counter,{kind:'move',in
 const switched=transition(played,{kind:'move',index:3},{kind:'switch',index:1},()=>.5);assert.equal(switched.teams[1][0].substituteAttempts,0);
 // The attacker must break a fresh HB Anan AFTER the incoming -1 rank drop.
 const stall=startSequence(['sherry','anan','ema'],cpuCoreIds,[['sherry','anan','ema','hiro','hanna','reia'],cpuCoreIds],{cpuBuilds:cpuCoreBuilds}).at(-1).state;
-const sc=stall.teams[1][0];stall.teams[0].forEach(x=>x.seen=true);Object.assign(sc,{evasionStage:6,subHp:30,stages:[0,0,0,0,0,0]});
+const sc=stall.teams[1][0];stall.teams[0].forEach(x=>x.seen=true);stall.teams[0][0].pp[3]=0;Object.assign(sc,{evasionStage:6,subHp:30,stages:[0,0,0,0,0,0]});
 assert(!allowed(stall).some(x=>x.kind==='move'&&[0,2].includes(x.index)));assert.equal(rec(stall)[0].detail.reason,'ananWait');
 sc.stages=[0,4,0,0,0,0];assert(damage(sc,stall.teams[0][1],sc.moves[2],85,false,false,stall)>=stall.teams[0][1].maxHp);assert.equal(rec(stall)[0].detail.reason,'ananWait');
 sc.stages=[0,6,6,6,6,6];assert.equal(rec(stall)[0].detail.reason,'ananBreak');
 sc.stages=[0,0,0,0,0,0];stall.teams[0][1].hp=0;assert.equal(rec(stall)[0].detail.reason,'sweep');
 // Never use hidden selection information: an unseen Anan in the six-member
 // preview counts even if the actual three selected by the player omit it.
-const unknown=position('sherry');unknown.preview=[['sherry','anan','ema','hiro','hanna','reia'],cpuCoreIds];Object.assign(unknown.teams[1][0],{evasionStage:6,subHp:30});assert.equal(rec(unknown)[0].detail.reason,'ananWait');
+const unknown=position('sherry');unknown.preview=[['sherry','anan','ema','hiro','hanna','reia'],cpuCoreIds];unknown.teams[0][0].pp[3]=0;Object.assign(unknown.teams[1][0],{evasionStage:6,subHp:30});assert.equal(rec(unknown)[0].detail.reason,'ananWait');
 // Actual engine Yawn -> Yawn -> Yawn: pressure each switch until the opposing
 // three are public. Then use a seeded 1/3 Flip Turn lure if a slow reserve exists.
 const loop=position('sherry');loop.active[1]=1;
@@ -77,6 +90,11 @@ assert.equal(fastLearnedCpu(y,{rng:()=>0,proofBudget:0}).index,1);assert.equal(f
 const slowLure=transition(y,{kind:'switch',index:0},pivot,()=>.5);assert.equal(slowLure.teams[1][slowLure.active[1]].id,'coco');
 const fastLure=transition(y,{kind:'switch',index:1},pivot,()=>.5);assert.equal(fastLure.teams[1][fastLure.active[1]].id,'nanoka');
 const stays=transition(y,{kind:'move',index:1},yawn,()=>.5);assert.equal(stays.teams[0][2].status,'sleep');assert.equal(rec(stays)[0].detail.reason,'sleepPivot');
+// The opponent stays with Drowsy: after its action, even a faster foe can
+// be pivoted on and Coco can make a free Substitute during its sleep turn.
+const sleepy=position('hanna');sleepy.active[1]=1;sleepy.teams[0][0].drowsy=1;
+const entered=transition(sleepy,{kind:'move',index:3},pivot,()=>.5);assert.equal(entered.teams[1][entered.active[1]].id,'coco');assert.equal(entered.teams[0][0].status,'sleep');
+entered.teams[1][0].stages[5]=-2;assert.equal(publicSpeedOrder(entered,1),'slower');assert.equal(rec(entered)[0].detail.reason,'sleepSub');
 const fastOnly=startSequence(['sherry','hanna','nanoka'],cpuCoreIds,null,{cpuBuilds:cpuCoreBuilds}).at(-1).state;
 fastOnly.active[1]=1;fastOnly.teams[0].forEach(c=>c.seen=true);fastOnly.teams[0][0].drowsy=1;
 assert.equal(rec(fastOnly)[0].detail.reason,'yawnSwitch');assert.equal(rec(fastOnly)[0].detail.probability,1);

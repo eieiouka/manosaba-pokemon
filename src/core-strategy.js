@@ -2,7 +2,7 @@ import {isCocoCoreTeam} from './cpu-core.js';
 import {learnableMoves} from './build-loadout.js';
 import {roster} from './data.js';
 import {legalActions} from './ai.js';
-import {canUseMove,damage,rankedStat,hitLimit,guaranteedFaster} from './battle.js';
+import {canUseMove,damage,rankedStat,hitLimit,guaranteedFaster,publicSpeedOrder} from './battle.js';
 
 const active=(s,i)=>s.teams[i][s.active[i]];
 const faster=(s,a,d)=>(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)>0;
@@ -42,10 +42,12 @@ function survivesForSubstitute(s,a,d){
 function cocoConditions(s,actions){
  const a=active(s,1),d=active(s,0),guard=usable(a,actions,'clairvoyance');
  const canAct=a.status!=='sleep'&&a.status!=='freeze'&&!a.confusion;
- const ready=!!guard&&canAct&&guardReady(s,a),fast=guaranteedFaster(s,a,d),sub=!!a.subHp;
- const tankSub=canAct&&!!usable(a,actions,'substitute')&&survivesForSubstitute(s,a,d),evasion=(a.evasionStage??0)>=3;
+ const order=publicSpeedOrder(s,1),ready=!!guard&&canAct&&guardReady(s,a),fast=order==='faster',sub=!!a.subHp;
+ const canSub=canAct&&!!usable(a,actions,'substitute')&&a.hp>Math.floor(a.maxHp/4)&&!a.clairvoyant;
+ const scout=canSub&&order==='unknown'&&!moves(d).some(m=>m.soundMove),sleepSetup=canSub&&sleeping(d);
+ const tankSub=canSub&&survivesForSubstitute(s,a,d),evasion=(a.evasionStage??0)>=3;
  const backs=actions.filter(x=>x.kind==='switch'&&viableBack(s,x));
- return {ready,fast,sub,tankSub,evasion,backs,stay:ready||fast||sub||!backs.length||tankSub||evasion};
+ return {ready,fast,order,sub,tankSub,scout,sleepSetup,evasion,backs,stay:ready||fast||sub||!backs.length||tankSub||evasion||scout||sleepSetup};
 }
 function matchLethal(s,hypotheses,actions){
  const a=active(s,1),d=active(s,0);return hypotheses.length===1&&hypotheses[0].teams[0].filter(c=>c.hp>0).length===1&&!d.subHp&&actions.some(x=>x.kind==='move'&&x.index>=0&&a.moves[x.index].category!=='status'&&damage(a,d,a.moves[x.index],85,false,false,s)>=d.hp);
@@ -66,6 +68,13 @@ function ananRisk(s,hypotheses,a){
 }
 const subCost=a=>Math.floor(a.maxHp/4);
 const priorityDanger=(s,a,d)=>worst(s,d,a,moves(d).filter(m=>(m.priority??0)>0&&!m.sucker));
+// The engine checks Substitute at execution, not at command selection. A
+// faster attack may break the existing doll before Coco's action.
+function canReplaceSub(s,a,d,order){
+ if(!a.subHp)return true;
+ if(sleeping(d)||a.clairvoyant)return false;
+ return moves(d).some(m=>!m.sucker&&!m.soundMove&&(order!=='faster'||(m.priority??0)>0)&&damage(d,a,m,100,true,false,s)*hitLimit(s,m)>=a.subHp);
+}
 function needsRecovery(s,a,d,sub){
  return !!sub&&!a.subHp&&a.item==='leftovers'&&a.hp<a.maxHp&&a.hp<=subCost(a)+priorityDanger(s,a,d);
 }
@@ -78,7 +87,7 @@ export function coreCocoActions(s,hypotheses,actions){
  const a=active(s,1),d=active(s,0),c=cocoConditions(s,actions),allowed=c.stay?actions.filter(x=>x.kind==='move'):c.backs;
  if(!allowed.length||!c.stay)return allowed.length?allowed:actions;
  const guard=usable(a,allowed,'clairvoyance'),sub=usable(a,allowed,'substitute'),attack=usable(a,allowed,'storedPower'),risk=ananRisk(s,hypotheses,a);
- let filtered=allowed.filter(x=>!(x===guard&&a.evasionStage>=6&&!needsRecovery(s,a,d,sub))&&!(x===sub&&(a.subHp||a.hp<=subCost(a))));
+ let filtered=allowed.filter(x=>!(x===guard&&a.evasionStage>=6&&!needsRecovery(s,a,d,sub))&&!(x===sub&&(!canReplaceSub(s,a,d,c.order)||a.hp<=subCost(a))));
  // Never spend Power Trip on an Anan-switch loop when we can instead
  // accumulate boosts. Actual match lethal and exhausted alternatives are
  // exceptions, so the policy cannot deadlock at zero useful PP.
@@ -97,16 +106,18 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
  const mix=(a,b,p,reasonA,reasonB)=>recommendations?[{...a,detail:{method:'corePlan',reason:reasonA,probability:1-p}},{...b,detail:{method:'corePlan',reason:reasonB,probability:p}}].sort((a,b)=>b.detail.probability-a.detail.probability):rng()<p?b:a;
  if(a.id==='coco'){
   const guard=usable(a,actions,'clairvoyance'),sub=usable(a,actions,'substitute'),attack=usable(a,actions,'storedPower'),taunt=usable(a,actions,'taunt');
-  const conditions=cocoConditions(s,legalActions(s,1)),{fast,ready,backs,stay,tankSub}=conditions,cost=Math.floor(a.maxHp/4),bypass=a.clairvoyant||moves(d).some(m=>m.soundMove);
+  const conditions=cocoConditions(s,legalActions(s,1)),{fast,order,ready,backs,stay,tankSub,scout,sleepSetup}=conditions,cost=Math.floor(a.maxHp/4),bypass=a.clairvoyant||moves(d).some(m=>m.soundMove);
   const capped=a.evasionStage>=6,risk=ananRisk(s,hypotheses,a),canAct=!['sleep','freeze'].includes(a.status)&&!a.confusion;
   if(!stay){const allowed=backs.filter(x=>actions.some(y=>y.kind===x.kind&&y.index===x.index));const back=(d.id==='meruru'?allowed.find(x=>s.teams[1][x.index].id==='nanoka'):null)??bestBack(s,allowed)??allowed[0];return pick(back,d.id==='meruru'?'meruruBack':'back');}
   if(canAct&&capped&&a.subHp&&attack&&risk.breakable)return pick(attack,risk.present?'ananBreak':'sweep');
   if(canAct&&capped&&guard&&ready&&needsRecovery(s,a,d,usable(a,legalActions(s,1),'substitute')))return pick(guard,'healGuard');
   if(canAct&&a.subHp&&!capped&&guard&&ready)return pick(guard,'subGuard');
+  if(!a.subHp&&sleepSetup&&sub)return pick(sub,'sleepSub');
+  if(canAct&&a.subHp&&sub&&a.hp>cost&&!bypass&&canReplaceSub(s,a,d,order))return pick(sub,order==='unknown'?'scoutSub':'replaceSub');
+  if(!a.subHp&&scout&&sub)return pick(sub,'scoutSub');
   if(d.id==='sherry'&&a.hp<a.maxHp*.8&&guard&&ready&&a.evasionStage<6)return pick(guard,'sherryGuard');
   if(!capped&&!a.subHp&&!fast&&ready&&guard)return pick(guard,'speedProbe');
-  // When already behind a substitute, the deeper setup search manages its
-  // protection cycle. Never pay HP for an existing substitute.
+  // Known faster: use the normal mixed replacement policy when exposed.
   if(!a.subHp&&fast&&sub&&!bypass&&!['sleep','freeze'].includes(a.status)&&!a.confusion){
    const priority=moves(d).filter(m=>(m.priority??0)>0&&!m.sucker),danger=worst(s,d,a,priority);
    if(a.hp>cost+danger){const p=!capped&&ready&&guard?guardShare(a.substituteAttempts):0;return p>0?mix(sub,guard,p,'mixedSub','mixedGuard'):pick(sub,'fastSub');}

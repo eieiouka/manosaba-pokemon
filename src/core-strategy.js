@@ -122,19 +122,18 @@ function coversSwitchSpeed(a,hypotheses){
 // rival is taunted. The earlier 70% threshold is a fallback if Taunt is gone.
 const defensiveFoe=d=>['noa','anan','coco'].includes(d.id);
 const bodyDamage=(s,a,d,attack)=>attack&&(!d.subHp||d.clairvoyant)?damage(a,d,a.moves[attack.index],85,false,false,s):0;
+const worthwhilePressure=(s,a,d,attack)=>{const hit=bodyDamage(s,a,d,attack);return !defensiveFoe(d)&&hit>0&&(d.id==='reia'||hit>=Math.ceil(d.maxHp*.3)||d.hp<d.maxHp&&hit>=d.hp);};
 function mirrorKO(s,a,d,attack){return d.hp<d.maxHp&&!!attack&&bodyDamage(s,a,d,attack)>=d.hp;}
 function mirrorPressure(s,a,d,attack,fast,taunt){
  if(d.id!=='coco'||!d.clairvoyant||!attack||!fast||['sleep','freeze'].includes(a.status)||a.confusion)return false;
  return mirrorKO(s,a,d,attack)||d.taunted>0||!taunt&&damage(a,d,a.moves[attack.index],85,false,false,s)>=Math.ceil(d.maxHp*.7);
 }
 // A reliable knockout of the current foe is useful even if other opponents
-// remain. Respect the established Anan-switch PP trap and possible hits
-// before Coco can act; no need to finish all six evasion boosts first.
+// remain. The Anan-switch PP trap must never veto a reliable knockout
+// of the active foe. Still check hits that could prevent Coco from acting.
 function cocoImmediateKO(s,hypotheses,actions){
  const a=active(s,1),d=active(s,0),attack=usable(a,actions,'storedPower');
  if(a.id!=='coco'||!attack||d.hp>=d.maxHp||['sleep','freeze'].includes(a.status)||a.confusion||d.subHp&&!d.clairvoyant||!guaranteedKO(s,a,d,a.moves[attack.index]))return null;
- const risk=ananRisk(s,hypotheses,a);
- if(d.id!=='anan'&&risk.present&&!risk.breakable&&hypotheses.some(h=>legalActions(h,0).some(x=>x.kind==='switch'&&h.teams[0][x.index].id==='anan')))return null;
  if(sleeping(d))return attack;
  const fast=publicSpeedOrder(s,1)==='faster';
  const early=moves(d).filter(m=>(m.priority??0)>0||!fast&&(m.priority??0)===0);
@@ -153,13 +152,13 @@ export function coreCocoActions(s,hypotheses,actions){
  const mirror=d.id==='coco',needsMark=mirror&&!d.clairvoyant,press=mirrorPressure(s,a,d,attack,c.fast,taunt);
  // Prefer useful direct pressure over Taunt against attackers, but keep
  // Taunt available to deny recovery/setup and during the Anan PP trap.
- const preferAttack=!defensiveFoe(d)&&risk.breakable&&bodyDamage(s,a,d,attack)>=Math.ceil(d.maxHp*.3);
+ const preferAttack=worthwhilePressure(s,a,d,attack);
  let filtered=allowed.filter(x=>!(x===guard&&a.evasionStage>=6&&!needsMark&&!needsRecovery(s,a,d,sub))&&!(x===sub&&(!canReplaceSub(s,a,d,c.order)||a.hp<=subCost(a)||mirror))&&!(x===taunt&&(d.taunted>0||preferAttack)));
  // Never spend Power Trip on an Anan-switch loop when we can instead
  // accumulate boosts. Actual match lethal and exhausted alternatives are
  // exceptions, so the policy cannot deadlock at zero useful PP.
  const waitingMirror=mirror&&!press&&(needsMark&&guard||d.clairvoyant&&!d.taunted&&taunt&&!mirrorKO(s,a,d,attack)||c.fast&&d.clairvoyant);
- if(!press&&(waitingMirror||risk.present&&!risk.breakable)&&!matchLethal(s,hypotheses,allowed)&&filtered.some(x=>x!==attack))filtered=filtered.filter(x=>x!==attack);
+ if(!press&&!preferAttack&&(waitingMirror||risk.present&&!risk.breakable)&&!matchLethal(s,hypotheses,allowed)&&filtered.some(x=>x!==attack))filtered=filtered.filter(x=>x!==attack);
  return filtered.length?filtered:allowed;
 }
 // High-level plan only. Uncertain or unsafe cases fall back to the normal
@@ -182,7 +181,7 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   if(mirrorPressure(s,a,d,attack,fast,taunt))return pick(attack,'mirrorPress');
   if(d.id==='coco'&&canAct&&taunt&&!d.taunted&&(!d.clairvoyant||!mirrorKO(s,a,d,usable(a,legalActions(s,1),'storedPower'))))return pick(taunt,'mirrorTaunt');
   if(d.id!=='coco'&&defensiveFoe(d)&&canAct&&taunt&&!d.taunted&&!sleeping(d)&&(fast||a.hp>worst(s,d,a)||a.subHp&&!bypass))return pick(taunt,'cocoTaunt');
-  if(canAct&&capped&&a.subHp&&attack&&risk.breakable)return pick(attack,risk.present?'ananBreak':'sweep');
+  if(canAct&&capped&&a.subHp&&attack&&(risk.breakable||worthwhilePressure(s,a,d,attack)))return pick(attack,risk.present&&risk.breakable?'ananBreak':'sweep');
   if(canAct&&capped&&guard&&ready&&needsRecovery(s,a,d,usable(a,legalActions(s,1),'substitute')))return pick(guard,'healGuard');
   if(canAct&&a.subHp&&!capped&&guard&&ready)return pick(guard,'subGuard');
   if(!a.subHp&&sleepSetup&&sub)return pick(sub,'sleepSub');
@@ -204,7 +203,7 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   if(!capped&&!fast&&!a.subHp&&!backs.length&&guard&&canAct)return pick(guard,'lastResort');
   // The established protection/substitute plan still takes precedence.
   // If the remaining decision is pressure versus Taunt, prefer damage.
-  if(canAct&&attack&&!defensiveFoe(d)&&risk.breakable&&bodyDamage(s,a,d,attack)>0&&(fast||a.hp>earlyHit(s,d,a)||a.subHp&&!bypass))return pick(attack,'cocoPressure');
+  if(canAct&&attack&&!defensiveFoe(d)&&(risk.breakable||worthwhilePressure(s,a,d,attack))&&bodyDamage(s,a,d,attack)>0&&(fast||a.hp>earlyHit(s,d,a)||a.subHp&&!bypass))return pick(attack,'cocoPressure');
   return null;
  }
  if(a.id==='anan'&&a.moves.some(m=>m.yawn)){

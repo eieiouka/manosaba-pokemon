@@ -68,7 +68,9 @@ const afterSherryGuard=transition(sherryLead,{kind:'move',index:0},{kind:'move',
 const afterSherrySub=transition(sherryLead,{kind:'move',index:0},{kind:'move',index:1},()=>.5);assert.equal(rec(afterSherrySub)[0].index,0);
 const sherryPP=structuredClone(sherryLead),sa=sherryPP.teams[1][0],sd=sherryPP.teams[0][0];Object.assign(sa,{subHp:42,evasionStage:6,stages:[0,3,3,3,3,3]});sd.clairvoyant=true;
 assert(damage(sa,sd,sa.moves[2],85,false,false,sherryPP)<sd.maxHp*.7);assert.equal(rec(sherryPP)[0].detail.reason,'sherryReplace');
-const noMach=structuredClone(sherryPP);noMach.teams[0][0].pp[3]=0;assert.equal(rec(noMach)[0].detail.reason,'sherryWait');
+const noMach=structuredClone(sherryPP);noMach.teams[0][0].pp[3]=0;assert.equal(rec(noMach)[0].detail.reason,'sherryReplace');assert(!allowed(noMach).some(x=>x.index===3));
+const lowHpSherry=structuredClone(sherryPP);lowHpSherry.teams[1][0].hp=30;assert.notEqual(rec(lowHpSherry)[0].index,3);assert(!allowed(lowHpSherry).some(x=>x.index===3));
+const outOfSub=structuredClone(sherryPP);outOfSub.teams[1][0].pp[1]=0;assert.notEqual(rec(outOfSub)[0].index,3);assert(!allowed(outOfSub).some(x=>x.index===3));
 sa.stages=[0,4,4,4,4,4];assert(damage(sa,sd,sa.moves[2],85,false,false,sherryPP)<sd.maxHp*.7);assert((damage(sa,sd,sa.moves[2],92,false,false,sherryPP)+damage(sa,sd,sa.moves[2],93,false,false,sherryPP))/2>=sd.maxHp*.7);assert.equal(rec(sherryPP)[0].detail.reason,'sherryAttack');
 sa.stages=[0,0,0,0,0,0];sd.hp=1;assert.equal(rec(sherryPP)[0].index,2);
 // Coco mirror: alternate Clairvoyance and Power Trip, retry immediately
@@ -163,13 +165,14 @@ const switched=transition(played,{kind:'move',index:3},{kind:'switch',index:1},(
 // The attacker must break a fresh HB Anan AFTER the incoming -1 rank drop.
 const stall=startSequence(['sherry','anan','ema'],cpuCoreIds,[['sherry','anan','ema','hiro','hanna','reia'],cpuCoreIds],{cpuBuilds:cpuCoreBuilds}).at(-1).state;
 const sc=stall.teams[1][0];stall.teams[0].forEach(x=>x.seen=true);stall.teams[0][0].pp[3]=0;Object.assign(sc,{evasionStage:6,subHp:30,stages:[0,0,0,0,0,0]});
-assert(!allowed(stall).some(x=>x.kind==='move'&&[0,2].includes(x.index)));assert.equal(rec(stall)[0].detail.reason,'ananWait');
-sc.stages=[0,4,0,0,0,0];assert(damage(sc,stall.teams[0][1],sc.moves[2],85,false,false,stall)>=stall.teams[0][1].maxHp);assert.equal(rec(stall)[0].detail.reason,'ananWait');
+assert(!allowed(stall).some(x=>x.kind==='move'&&[0,2,3].includes(x.index)));assert.equal(rec(stall)[0].detail.reason,'sherryReplace');
+sc.stages=[0,4,0,0,0,0];assert(damage(sc,stall.teams[0][1],sc.moves[2],85,false,false,stall)>=stall.teams[0][1].maxHp);assert.equal(rec(stall)[0].detail.reason,'sherryReplace');
 sc.stages=[0,6,6,6,6,6];assert.equal(rec(stall)[0].detail.reason,'ananBreak');
-sc.stages=[0,0,0,0,0,0];stall.teams[0][1].hp=0;assert.equal(rec(stall)[0].detail.reason,'sherryWait');
+sc.stages=[0,0,0,0,0,0];stall.teams[0][1].hp=0;assert.equal(rec(stall)[0].detail.reason,'sherryReplace');
 // Never use hidden selection information: an unseen Anan in the six-member
 // preview counts even if the actual three selected by the player omit it.
-const unknown=position('sherry');unknown.preview=[['sherry','anan','ema','hiro','hanna','reia'],cpuCoreIds];unknown.teams[0][0].pp[3]=0;Object.assign(unknown.teams[1][0],{evasionStage:6,subHp:30});assert.equal(rec(unknown)[0].detail.reason,'ananWait');
+const unknown=position('sherry');unknown.preview=[['sherry','anan','ema','hiro','hanna','reia'],cpuCoreIds];unknown.teams[0][0].pp[3]=0;Object.assign(unknown.teams[1][0],{evasionStage:6,subHp:30});assert.equal(rec(unknown)[0].detail.reason,'sherryReplace');
+const normalWait=startSequence(['hiro','anan','ema'],['coco','anan','noa'],null,{cpuBuilds:currentBuilds}).at(-1).state;normalWait.teams[0].forEach(c=>c.seen=true);Object.assign(normalWait.teams[1][0],{subHp:42,evasionStage:6,stages:[0,0,0,0,0,2]});assert.equal(rec(normalWait)[0].detail.reason,'ananWait');assert.equal(rec(normalWait)[0].index,3);
 // A certain current KO no longer waits for all six evasion boosts.
 const nowKO=position('ema');nowKO.teams[0].forEach(c=>c.seen=true);nowKO.teams[0][0].hp=1;nowKO.teams[1][0].stages[5]=2;
 assert.equal(rec(nowKO)[0].detail.reason,'cocoKO');assert.equal(rec(nowKO)[0].index,2);

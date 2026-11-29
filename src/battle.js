@@ -203,7 +203,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     else emit(`${name(c,side)}の特攻はこれ以上上がらない！`,850,null,ability);
   };
   const faint=(c,side)=>{if(!c.hp&&!c.fainted){c.fainted=true;if(current(1-side).trappedBy===c.id)current(1-side).trappedBy=null;emit(`${name(c,side)}は倒れた！`,side===1?2300:1100,'faint')}};
-  const activateItem=(c,side,item)=>{emit(null,650);c.revealedItem=item;const notice=itemNotice(c,side,item);emit(`${name(c,side)}の${items[item].name}！`,950,'activate',null,notice);return notice};
+  const activateItem=(c,side,item,message)=>{emit(null,650);c.revealedItem=item;const notice=itemNotice(c,side,item);emit(message??`${name(c,side)}の${items[item].name}！`,950,'activate',null,notice);return notice};
   const psychicSeeds=()=>{
     if(!n.psychicTerrain)return;
     for(const side of [0,1]){const c=current(side);if(c.hp<=0||c.item!=='psychicSeed'||c.stages[4]>=6)continue;
@@ -378,7 +378,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     for(let i=0;i<limit&&d.hp>0&&a.hp>0;i++){
       if((!['silver','double'].includes(m.multiHit)||i===0)&&!pct(accuracyChance(m,a,d,n))){if(!hits)emit('しかし外れてしまった！');break}
       if(i===0&&m.contact&&d.ability==='げんし'&&coin(.2)){d.revealedAbility=true;emit(`${name(d,1-side)}のげんし！`,950,'activate',{side:1-side,name:d.name,ability:d.ability});emit(`${name(d,1-side)}は攻撃をかわした！`);break}
-      if(i===0&&powerItem)activateItem(a,side,powerItem);
+      if(i===0&&powerItem)activateItem(a,side,powerItem,`${items[powerItem].name}の効果で威力が増した！`);
       const critical=!m.ohko&&coin(criticalChance(m,a));
       const roll=85+integer(16);
       const dealt=damage(a,d,m,roll,critical,side===order[1]&&actions[1-side].kind==='move',n);

@@ -1,5 +1,5 @@
 // Adaptive live search. Preview hypotheses never use unrevealed selections.
-import {cpuView,legalActions,rankActions,quickAction,transition,seededRandom} from './ai.js';
+import {cpuView,legalActions,rankActions,quickAction,transition,seededRandom,policyActions} from './ai.js';
 import {struggle,roster} from './data.js';
 import {learnedValue,validateModel} from './learned-value.js';
 import {guaranteedFinish} from './battle.js';
@@ -12,8 +12,9 @@ const model=validateModel(checkpoint);
 const score=s=>-learnedValue(s,model);
 const seedOf=rng=>Math.floor(rng()*4294967296);
 export function fastLearnedCpu(s,{budget=45,maxRounds=6,rng=Math.random,recommendations=false,onProgress,proofBudget}={}){
- const actions=legalActions(s,1);
- const single=a=>recommendations?(a?[{...a,detail:{method:actions.length===1?'only':'quick'}}]:[]):a;
+ let actions=legalActions(s,1);
+ const legalCount=actions.length;
+ const single=a=>recommendations?(a?[{...a,detail:{method:legalCount===1?'only':'quick'}}]:[]):a;
  const near=(order,depth=1)=>recommendations?order.filter(x=>order[0].v-x.v<=.05).map(x=>({...x.a,detail:{method:'learned',value:x.v,gap:order[0].v-x.v,depth,samples:batch.length,...Object.fromEntries(Object.entries(outcomes[x.i]).map(([k,v])=>[k,v/batch.length])),prediction:topNames(opponentPredictions),opponentChoices:Object.entries(opponentPredictions).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([label,w])=>({label,weight:w/batch.length})),nextPlan:topNames(plans[x.i]),hypotheses:teamSummary(),branches:branchSummary(x.i).map(b=>({...b,alternative:(()=>{const other=order.find(y=>y.i!==x.i);const v=other&&scenarios[other.i].get(b.label);return v?{label:actionName(s,1,other.a),value:v.value/v.weight,ownHp:v.ownHp/v.weight,foeHp:v.foeHp/v.weight}:null})()})),alternatives:order.filter(y=>y.i!==x.i).map(y=>({label:actionName(s,1,y.a),value:y.v})),alternative:(()=>{const other=order.find(y=>y.i!==x.i);return other?{label:actionName(s,1,other.a),ownHp:outcomes[other.i].ownHp/batch.length,foeHp:outcomes[other.i].foeHp/batch.length,ownLoss:outcomes[other.i].ownLoss/batch.length}:null})()}})):order[0].a;
  if(actions.length<=1)return single(actions[0]);
  const hypotheses=cpuView(s);
@@ -28,6 +29,8 @@ export function fastLearnedCpu(s,{budget=45,maxRounds=6,rng=Math.random,recommen
    if(proof.proven)return recommendations?[{...proof.action,detail:{method:'finish',depth:proof.depth,probability:1,replays:proof.replays}}]:{...proof.action,proofDepth:proof.depth,proofPlan:proof.plan};
   }catch{/* Optional proof failure must not disable the normal AI. */}
  }
+ actions=policyActions(s,1,actions,hypotheses);
+ if(actions.length<=1)return single(actions[0]);
  try{const coco=cocoSearch(s,hypotheses,actions,{budget,maxRounds,rng,recommendations,onProgress,score});if(coco)return coco;}catch{/* Retain the normal policy if the specialised search cannot complete. */}
  try{const noa=noaSearch(s,hypotheses,actions,{budget,maxRounds,rng,recommendations,onProgress,score});if(noa)return noa;}catch{/* Retain the normal policy if the specialised search cannot complete. */}
  try{const anan=ananSearch(s,hypotheses,actions,{budget,maxRounds,rng,recommendations,onProgress,score});if(anan)return anan;}catch{/* Retain the normal policy if the specialised search cannot complete. */}

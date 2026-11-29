@@ -36,7 +36,7 @@ export function proveForcedWin(s,{side=1,maxDepth=3,budget=20,maxReplays=2500}={
    const oracle={integer,coin:p=>p<=0?false:p>=1?true:integer(2)===1};
    const a=side===0?ours:theirs,b=side===1?ours:theirs;
    try{
-    const steps=resolveSequence(state,a,()=>{throw Error('Unenumerated RNG in forced-win search')},{opponentAction:b,fast:true,chanceOracle:oracle,chooseSwitch:(next,who,list)=>who===side?chooseReserve(next,who,list):list[integer(list.length)]});
+    const steps=resolveSequence(state,a,()=>{throw Error('Unenumerated RNG in forced-win search')},{opponentAction:b,fast:true,chanceOracle:oracle,chooseSwitch:(next,who,list,context)=>who===side?chooseReserve(next,who,list,context):list[integer(list.length)]});
     const next=steps.at(-1)?.state;
     if(!next||next.pendingSwitch)return false;
     const k=key(next);if(!seen.has(k)){seen.add(k);if(!accept(next))return false;}

@@ -102,7 +102,9 @@ const priorityDanger=(s,a,d)=>worst(s,d,a,moves(d).filter(m=>(m.priority??0)>0&&
 // faster attack may break the existing doll before Coco's action.
 function canReplaceSub(s,a,d,order){
  if(!a.subHp)return true;
- if(sleeping(d)||a.clairvoyant)return false;
+ // Once normal move order is known to be favorable, never gamble on the
+ // foe choosing a priority attack just to replace an intact Substitute.
+ if(order==='faster'||sleeping(d)||a.clairvoyant)return false;
  if(order==='unknown')return true; // Scout only while already protected.
  return moves(d).some(m=>!m.sucker&&!m.soundMove&&(order!=='faster'||(m.priority??0)>0)&&damage(d,a,m,100,true,false,s)*hitLimit(s,m)>=a.subHp);
 }
@@ -124,8 +126,8 @@ function coversSwitchSpeed(a,hypotheses){
 // rival is taunted. The earlier 70% threshold is a fallback if Taunt is gone.
 const defensiveFoe=d=>['noa','anan','coco'].includes(d.id);
 const bodyDamage=(s,a,d,attack)=>attack&&(!d.subHp||d.clairvoyant)?damage(a,d,a.moves[attack.index],85,false,false,s):0;
-const sherryReady=(s,a,d,attack)=>bodyDamage(s,a,d,attack)>=Math.ceil(d.maxHp*.7);
-const worthwhilePressure=(s,a,d,attack)=>{const hit=bodyDamage(s,a,d,attack);return !defensiveFoe(d)&&hit>0&&(d.id==='reia'||hit>=Math.ceil(d.maxHp*(d.id==='sherry'?.7:.3))||d.hp<d.maxHp&&hit>=d.hp);};
+const sherryReady=(s,a,d,attack)=>!!attack&&(!d.subHp||d.clairvoyant)&&(damage(a,d,a.moves[attack.index],92,false,false,s)+damage(a,d,a.moves[attack.index],93,false,false,s))/2>=d.maxHp*.5;
+const worthwhilePressure=(s,a,d,attack)=>{const hit=bodyDamage(s,a,d,attack);return !defensiveFoe(d)&&hit>0&&(d.id==='reia'||(d.id==='sherry'?sherryReady(s,a,d,attack):hit>=Math.ceil(d.maxHp*.3))||d.hp<d.maxHp&&hit>=d.hp);};
 function mirrorKO(s,a,d,attack){return d.hp<d.maxHp&&!!attack&&bodyDamage(s,a,d,attack)>=d.hp;}
 function mirrorPressure(s,a,d,attack,fast,taunt){
  if(d.id!=='coco'||!d.clairvoyant||!attack||!fast||['sleep','freeze'].includes(a.status)||a.confusion)return false;
@@ -174,7 +176,7 @@ export function coreCocoActions(s,hypotheses,actions){
  const mirror=d.id==='coco',needsMark=mirror&&!d.clairvoyant,press=mirrorPressure(s,a,d,attack,c.fast,taunt);
  // Prefer useful direct pressure over Taunt against attackers, but keep
  // Taunt available to deny recovery/setup and during the Anan PP trap.
- const preferAttack=worthwhilePressure(s,a,d,attack),sherryWait=d.id==='sherry'&&!sherryReady(s,a,d,attack)&&a.subHp>0;
+ const preferAttack=worthwhilePressure(s,a,d,attack),sherryWait=d.id==='sherry'&&(!sherryReady(s,a,d,attack)||!risk.breakable)&&a.subHp>0;
  let filtered=allowed.filter(x=>!(x===guard&&a.evasionStage>=6&&!needsMark&&!needsRecovery(s,a,d,sub))&&!(x===sub&&(!canReplaceSub(s,a,d,c.order)||a.hp<=subCost(a)||mirror))&&!(x===taunt&&(!sherryWait&&(d.taunted>0||preferAttack)||!mirror&&!a.subHp)));
  // In the Sherry matchup, conserve Power Trip PP until the damage is
  // sufficient to overcome Gorilla Punch's recovery. Keep harmless Taunt

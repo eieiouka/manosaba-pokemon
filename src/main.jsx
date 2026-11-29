@@ -2,6 +2,7 @@ import React,{useState,useLayoutEffect,useEffect,useCallback,useRef} from 'react
 import {createRoot} from 'react-dom/client';
 import {createPortal} from 'react-dom';
 import {roster,types,colors,items,struggle} from './data.js';
+import {cpuCoreParty,cpuCoreIds,cpuCoreBuilds} from './cpu-core.js';
 import {start,startSequence,resolveSequence,makeTeam,canUseMove,damageRange,isTrapped} from './battle.js';
 import './style.css';
 import {chooseCpuTeam,chooseReserve,rankActions,legalActions,policyActions,cpuView} from './ai.js';
@@ -197,9 +198,9 @@ function BattleApp({onTitle}){
  const closeInfo=useCallback(()=>setInfo(null),[]);
  const inspect=useCallback((c,opponent=false)=>setInfo({character:c,opponent}),[]);
  useLayoutEffect(()=>{const resize=()=>setGameScale(Math.min(1,window.innerWidth/920,window.innerHeight/640));resize();window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize)},[]);
- const [parties,setParties]=useState(()=>[randomSix(),randomSix()]);
+ const [parties,setParties]=useState(()=>[randomSix(),cpuCoreParty()]);
  const [selected,setSelected]=useState([]),[battle,setBattle]=useState(null),[tab,setTab]=useState('move');
- const expireSelection=useCallback(()=>setBattle(b=>b??startSequence(parties[0].slice(0,3).map(c=>c.id),chooseCpuTeam(Math.random,parties[1].map(c=>c.id)),parties.map(p=>p.map(c=>c.id))).at(-1).state),[parties]);
+ const expireSelection=useCallback(()=>setBattle(b=>b??startSequence(parties[0].slice(0,3).map(c=>c.id),cpuCoreIds,parties.map(p=>p.map(c=>c.id)),{cpuBuilds:cpuCoreBuilds}).at(-1).state),[parties]);
  const toggle=id=>setSelected(s=>s.includes(id)?s.filter(x=>x!==id):s.length<3?[...s,id]:s);
  const [busy,setBusy]=useState(false);
  const [selectionHint,setSelectionHint]=useState(null),[selectionDetail,setSelectionDetail]=useState(null),[actionHint,setActionHint]=useState(null);
@@ -248,14 +249,14 @@ function BattleApp({onTitle}){
   };
   play(0);
  };
- const beginBattle=async()=>{if(battle||busyRef.current)return;unlockAttackAudio();busyRef.current=true;setBusy(true);const preview=parties.map(p=>p.map(c=>c.id));const chosen=await selectionRequest(preview[1],preview[0],'choose')??chooseCpuTeam(Math.random,preview[1]);const steps=startSequence(selected,chosen,preview);const play=i=>{if(i>=steps.length){setAbilityNotice(null);setItemNotice(null);setStatNotice(null);busyRef.current=false;setBusy(false);return}const step=steps[i];setBattle(step.state);setAbilityNotice(step.ability??null);setItemNotice(step.itemNotice??null);setStatNotice(step.statNotice??null);if(step.sound)playAttackSound(step.sound);playbackTimer.current=setTimeout(()=>play(i+1),step.delay)};play(0)};
+ const beginBattle=async()=>{if(battle||busyRef.current)return;unlockAttackAudio();busyRef.current=true;setBusy(true);const preview=parties.map(p=>p.map(c=>c.id));const steps=startSequence(selected,cpuCoreIds,preview,{cpuBuilds:cpuCoreBuilds});const play=i=>{if(i>=steps.length){setAbilityNotice(null);setItemNotice(null);setStatNotice(null);busyRef.current=false;setBusy(false);return}const step=steps[i];setBattle(step.state);setAbilityNotice(step.ability??null);setItemNotice(step.itemNotice??null);setStatNotice(step.statNotice??null);if(step.sound)playAttackSound(step.sound);playbackTimer.current=setTimeout(()=>play(i+1),step.delay)};play(0)};
  const surrender=()=>{
   closeInfo();if(!battle||busyRef.current||battle.winner!==null)return;
   proofPlanRef.current=null;cpuThinkRef.current=null;setActionHint(null);
   setBattle({...battle,winner:1,pendingSwitch:null,logs:[...battle.logs,'降参しました。']});
   unlockAttackAudio();playAttackSound('defeat');
  };
- const reset=()=>{proofPlanRef.current=null;setInfo(null);setParties([randomSix(),randomSix()]);setBattle(null);setSelected([]);setTab('move')};
+ const reset=()=>{proofPlanRef.current=null;setInfo(null);setParties([randomSix(),cpuCoreParty()]);setBattle(null);setSelected([]);setTab('move')};
  const active=battle?.teams.map((t,i)=>t[battle.active[i]]);
  const trapped=!!battle&&!battle.pendingSwitch&&isTrapped(battle,0);
  const hints=!busy&&actionHint?.state===battle?actionHint.actions:[];
@@ -343,6 +344,9 @@ function BattleApp({onTitle}){
   else if(m?.amnesia)lines.push('特殊攻撃への耐久を上げて、以降の対面を有利にするプランです。');
   else if(a.kind==='switch')lines.push('ノアを温存して控えで対応する展開を有力と評価しました。');
   if(d.provisional)lines.push('暫定結果です。乱数サンプルを追加して再評価します。');
+ }else if(d.method==='corePlan'){
+  const reasons={sherryGuard:'シェリーの先制技に備え、HPと回避率を温存するため千里眼を挟みます。',fastSub:'相手より先に動けるので、身代わりを置いて積むプランです。',back:'ココまたはノアを温存して安全な控えに交代します。',meruruBack:'メルルの治癒の魔法・氷技に対してナノカを合わせます。',sleepPivot:'相手が眠っているため、クイックターンでココを無償降臨させます。',breakSub:'あくびが身代わりに防がれるので、先に液体操作で壊します。',yawnSwitch:'相手の交代を予測し、交代先にもあくびを入れます。',waitSleep:'相手が眠るまで、まもるでターンを稼ぎます。',drowsyPivot:'あくびで眠るまでの間に後攻クイックターンで対面を操作します。',yawn:'あくびで交代を誘い、ココを安全に出す機会を作ります。'};
+  lines.push(reasons[d.reason]??'ココ・ノア・ナノカの基本戦術を優先しています。');
  }else if(d.method==='cocoSpeed'){
   lines.push('ココの素早さ '+d.ownSpeed+'、相手 '+d.foeSpeed+'。'+(d.trickRoom?'トリックルームも考慮しています。':''));
   if(d.plan==='substitute')lines.push('対戦を決めるリーサルがないので、先に動けるうちに身代わりを作り、相手の後続まで倒せるように積むプランです。');

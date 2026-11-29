@@ -7,6 +7,7 @@ import {proveForcedWin} from './forced-win.js';
 import {cocoSearch} from './coco-strategy.js';
 import {noaSearch} from './noa-strategy.js';
 import {ananSearch} from './anan-strategy.js';
+import {corePlan} from './core-strategy.js';
 import {solveMixed,drawMixed} from './mixed-policy.js';
 import checkpoint from './league-champion.json' with {type:'json'};
 const model=validateModel(checkpoint);
@@ -61,6 +62,7 @@ export function fastLearnedCpu(s,{budget=45,maxRounds=6,rng=Math.random,recommen
  }
  actions=policyActions(s,1,actions,hypotheses);
  if(actions.length<=1)return single(actions[0]);
+ const planned=corePlan(s,hypotheses,actions,recommendations);if(planned)return planned;
  try{const coco=cocoSearch(s,hypotheses,actions,{budget,maxRounds,rng,recommendations,onProgress,score});if(coco)return coco;}catch{/* Retain the normal policy if the specialised search cannot complete. */}
  try{const noa=noaSearch(s,hypotheses,actions,{budget,maxRounds,rng,recommendations,onProgress,score});if(noa)return noa;}catch{/* Retain the normal policy if the specialised search cannot complete. */}
  try{const anan=ananSearch(s,hypotheses,actions,{budget,maxRounds,rng,recommendations,onProgress,score});if(anan)return anan;}catch{/* Retain the normal policy if the specialised search cannot complete. */}

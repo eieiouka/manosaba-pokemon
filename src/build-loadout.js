@@ -1,4 +1,5 @@
 import {roster,items,types} from './data.js';
+import {coreMoveOptions} from './cpu-core.js';
 
 // 構築用の候補。現行の固定対戦とは分離して管理する。
 const existing=name=>roster.flatMap(c=>c.moves).find(m=>m.name===name);
@@ -23,7 +24,7 @@ const additions={
 const moveTypeOrder=Object.keys(types);
 const moveTypeRank=type=>{const i=moveTypeOrder.indexOf(type);return i<0?moveTypeOrder.length:i};
 export function learnableMoves(character){
- return [...new Map([...character.moves,...common,...(additions[character.id]??[])].filter(Boolean).map(m=>[m.name,m])).values()].sort((a,b)=>moveTypeRank(a.type)-moveTypeRank(b.type));
+ return [...new Map([...character.moves,...common,...(additions[character.id]??[]),...(coreMoveOptions[character.id]??[])].filter(Boolean).map(m=>[m.name,m])).values()].sort((a,b)=>moveTypeRank(a.type)-moveTypeRank(b.type));
 }
 export function abilityOptions(character){
  return [{name:character.ability,description:character.abilityDescription}];

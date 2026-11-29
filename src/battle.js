@@ -113,6 +113,26 @@ export function guaranteedKO(s,a,d,m){
  }
  return false;
 }
+// A finish that is independent of the opponent's reply and damage RNG.
+// This is intentionally conservative: a merely likely knockout is left to search.
+export function guaranteedFinish(s,side){
+ if(s.winner!==null||s.pendingSwitch||s.teams[1-side].filter(c=>c.hp>0).length!==1)return null;
+ const a=s.teams[side][s.active[side]],d=s.teams[1-side][s.active[1-side]];
+ if(a.hp<=0||d.hp<=0||a.status==='sleep'||a.status==='freeze'||a.confusion>0||d.protectTurn===s.turn||d.clairvoyanceTurn===s.turn)return null;
+ const replies=d.moves.filter((m,i)=>canUseMove(d,i));
+ if(!replies.length)replies.push(struggle);
+ const speed=(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1);
+ for(let i=0;i<a.moves.length;i++){
+  const m=a.moves[i];
+  if(!canUseMove(a,i)||m.category==='status'||m.sucker&&replies.some(n=>n.category==='status'))continue;
+  if(!replies.every(n=>movePriority(m)>movePriority(n)||movePriority(m)===movePriority(n)&&speed>0))continue;
+  if(d.subHp&&!m.soundMove&&!d.clairvoyant||m.contact&&d.item==='helmet')continue;
+  // A recoil or residual KO of our own last character is not a proven win.
+  if(s.teams[side].filter(c=>c.hp>0).length===1&&(a.status==='burn'||a.status==='poison'||a.status==='toxic'||a.item==='orb'&&a.hp<=Math.max(1,Math.floor(a.maxHp/10))||m.recoil))continue;
+  if(guaranteedKO(s,a,d,m))return {kind:'move',index:i};
+ }
+ return null;
+}
 export function chooseCpu(s){
  const a=s.teams[1][s.active[1]],d=s.teams[0][s.active[0]];
  const best=a.moves.map((m,i)=>({i,score:moveScore(s,a,d,m),ko:guaranteedKO(s,a,d,m),priority:movePriority(m)})).filter(({i})=>canUseMove(a,i)).sort((x,y)=>(y.ko?y.priority:0)-(x.ko?x.priority:0)||y.score-x.score||y.priority-x.priority)[0];

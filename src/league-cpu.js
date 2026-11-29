@@ -7,7 +7,7 @@ import {proveForcedWin} from './forced-win.js';
 import {cocoSearch} from './coco-strategy.js';
 import {noaSearch} from './noa-strategy.js';
 import {ananSearch} from './anan-strategy.js';
-import {corePlan,coreCocoActions} from './core-strategy.js';
+import {corePlan,coreCocoActions,coreMirrorPlan} from './core-strategy.js';
 import checkpoint from './league-champion.json' with {type:'json'};
 const model=validateModel(checkpoint);
 const score=s=>-learnedValue(s,model);
@@ -26,6 +26,7 @@ export function fastLearnedCpu(s,{budget=45,maxRounds=6,rng=Math.random,recommen
  const foe=s.teams[0][s.active[0]],cocoSashRisk=s.teams[1][s.active[1]].id==='coco'&&foe.hp>=foe.maxHp;
  const finish=lastFoe&&!cocoSashRisk?guaranteedFinish(hypotheses[0],1):null;
  if(finish)return recommendations?[{...finish,detail:{method:'finish',depth:1,probability:1}}]:finish;
+ const mirror=coreMirrorPlan(s,actions,recommendations);if(mirror)return mirror;
  // Certainties take precedence over numerical evaluation. No hidden reserve is read.
  if(!cocoSashRisk&&hypotheses.length===1&&hypotheses[0].teams[0].filter(c=>c.hp>0).length<=2){
   try{

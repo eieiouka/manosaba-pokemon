@@ -145,8 +145,27 @@ function cocoImmediateKO(s,hypotheses,actions){
  }
  return attack;
 }
+// Dedicated mirror policy: enter directly even when the opponent could
+// attack, then alternate a fresh Clairvoyance with Taunt or Power Trip.
+// A confirmed KO still takes precedence over additional setup.
+export function coreMirrorPlan(s,actions,recommendations=false){
+ if(!isCocoCoreTeam(s.teams[1]))return null;
+ const a=active(s,1),d=active(s,0);if(d.id!=='coco'||!d.hp)return null;
+ const pick=(x,reason)=>x?(recommendations?[{...x,detail:{method:'corePlan',reason,probability:1}}]:x):null;
+ if(a.id!=='coco')return pick(actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='coco'&&s.teams[1][x.index].hp>0),'mirrorSwitch');
+ const finish=cocoImmediateKO(s,[],actions);if(finish)return pick(finish,'cocoKO');
+ const guard=usable(a,actions,'clairvoyance'),taunt=usable(a,actions,'taunt'),attack=usable(a,actions,'storedPower');
+ const canAct=!['sleep','freeze'].includes(a.status)&&!a.confusion;
+ if(canAct&&guard&&guardReady(s,a)&&!a.moves[a.lastMove]?.clairvoyance&&(a.evasionStage<6||!d.clairvoyant))return pick(guard,d.clairvoyant?'mirrorGuard':'mirrorMark');
+ if(attack&&mirrorKO(s,a,d,attack))return pick(attack,'mirrorPress');
+ if(canAct&&taunt&&!d.taunted)return pick(taunt,'mirrorTaunt');
+ if(attack)return pick(attack,'mirrorPress');
+ if(guard&&guardReady(s,a))return pick(guard,'mirrorGuard');
+ return null;
+}
 export function coreCocoActions(s,hypotheses,actions){
  if(active(s,1).id!=='coco'||!active(s,1).hp||!isCocoCoreTeam(s.teams[1]))return actions;
+ const mirrorChoice=coreMirrorPlan(s,actions);if(mirrorChoice)return [mirrorChoice];
  const finish=cocoImmediateKO(s,hypotheses,actions);if(finish)return [finish];
  const a=active(s,1),d=active(s,0),c=cocoConditions(s,actions),allowed=c.stay?actions.filter(x=>x.kind==='move'):c.backs;
  if(!allowed.length||!c.stay)return allowed.length?allowed:actions;
@@ -168,6 +187,7 @@ export function coreCocoActions(s,hypotheses,actions){
 export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.random){
  if(!isCocoCoreTeam(s.teams[1])||!hypotheses.length)return null;
  const a=active(s,1),d=active(s,0);if(!a.hp||!d.hp)return null;
+ const mirrorChoice=coreMirrorPlan(s,actions,recommendations);if(mirrorChoice)return mirrorChoice;
  const vestNoa=a.id==='noa'&&a.moves.some(m=>m.burnChance)&&a.moves.some(m=>m.liquidControl)&&!a.moves.some(m=>m.yawn);
  const coco=s.teams[1].find(c=>c.id==='coco'),canCoco=coco?.hp>Math.floor(coco?.maxHp/4)&&coco.moves.some((m,i)=>m.substitute&&canUseMove(coco,i))&&healthy(coco);
  // Match lethal is not the same as taking one opposing Pokemon down.

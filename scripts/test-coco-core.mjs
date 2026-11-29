@@ -71,10 +71,18 @@ assert(damage(ma,md,ma.moves[2],85,false,false,marked)<Math.ceil(md.maxHp*.7));a
 ma.stages=[0,1,1,0,0,2];assert(damage(ma,md,ma.moves[2],85,false,false,marked)>=Math.ceil(md.maxHp*.7));
 assert.equal(rec(marked)[0].detail.reason,'mirrorTaunt');
 const killable=structuredClone(marked);killable.teams[0][0].hp=100;assert.equal(rec(killable)[0].detail.reason,'mirrorPress');
-const taunted=transition(marked,{kind:'move',index:1},{kind:'move',index:3},()=>.5);assert(taunted.teams[0][0].taunted>0);assert.equal(rec(taunted)[0].detail.reason,'mirrorPress');assert(!allowed(taunted).some(x=>x.kind==='move'&&x.index===3));
-const pressed=transition(taunted,{kind:'move',index:2},{kind:'move',index:2},()=>.5);assert(pressed.teams[0][0].hp<md.hp*.4);assert.equal(pressed.teams[0][0].subHp,42);
-if(pressed.teams[0][0].hp>0)assert.equal(rec(pressed)[0].detail.reason,'mirrorPress');
+const taunted=transition(marked,{kind:'move',index:1},{kind:'move',index:3},()=>.5);assert(taunted.teams[0][0].taunted>0);assert.equal(rec(taunted)[0].detail.reason,'mirrorGuard');assert(!allowed(taunted).some(x=>x.kind==='move'&&x.index===3));
+const guardedMirror=transition(taunted,{kind:'move',index:2},{kind:'move',index:0},()=>.5);assert(guardedMirror.teams[0][0].taunted>0);assert.equal(rec(guardedMirror)[0].index,2);
+const pressed=transition(guardedMirror,{kind:'move',index:2},{kind:'move',index:2},()=>.5);assert(pressed.teams[0][0].hp<md.hp*.4);assert.equal(pressed.teams[0][0].subHp,42);
+if(pressed.teams[0][0].hp>0)assert([0,2].includes(rec(pressed)[0].index));
 const cappedMirror=position('coco');cappedMirror.teams[1][0].evasionStage=6;assert.equal(rec(cappedMirror)[0].detail.reason,'mirrorMark');
+// Noa/Anan/Nanoka must enter the mirror directly, not attempt Flip Turn.
+for(const receiver of ['noa','nanoka']){
+ const entry=startSequence(['coco','hiro','ema'],['anan',receiver,'coco'],null,{cpuBuilds:currentBuilds}).at(-1).state;
+ for(const i of [0,1]){entry.active[1]=i;assert.deepEqual([rec(entry)[0].kind,rec(entry)[0].index,rec(entry)[0].detail.reason],['switch',2,'mirrorSwitch']);assert(policyActions(entry,1).some(x=>x.kind==='switch'&&x.index===2));}
+ entry.teams[1][0].hp=0;assert.equal(chooseReserve(entry,1,[1,2],{freeEntry:true}),2);
+}
+const slowMirror=structuredClone(mirror);slowMirror.teams[1][0].stages[5]=-2;slowMirror.teams[1][0].taunted=2;assert.equal(rec(slowMirror)[0].index,2);
 // A speed boost covering every possible reserve permits Clairvoyance even
 // before the first substitute. A revealed faster Scarf reserve still calls
 // for the doll, and the existing +6 PP conservation remains intact.

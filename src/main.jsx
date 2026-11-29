@@ -6,6 +6,7 @@ import {start,startSequence,resolveSequence,makeTeam,canUseMove,damageRange,isTr
 import './style.css';
 import {chooseCpuTeam,chooseReserve,rankActions,legalActions} from './ai.js';
 import {thinkCpu} from './cpu-request.js';
+import {followForcedWin} from './forced-win.js';
 import {MAX_STAT_POINTS,TOTAL_TRAINING_POINTS,trainingTotal,normalizeTraining,calculateTrainingStats,changeTrainingPoint,changeTrainingNature} from './training.js';
 import {learnableMoves,abilityOptions,itemOptions,normalizeLoadout,normalizeTeamLoadouts,heldItemOwners,configuredMoves} from './build-loadout.js';
 // Selection simulations run outside React's UI thread.
@@ -199,18 +200,20 @@ function BattleApp({onTitle}){
  const [abilityNotice,setAbilityNotice]=useState(null);
  const [itemNotice,setItemNotice]=useState(null);
  const [statNotice,setStatNotice]=useState(null);
- const busyRef=useRef(false),playbackTimer=useRef(null),cpuThinkRef=useRef(null);
+ const busyRef=useRef(false),playbackTimer=useRef(null),cpuThinkRef=useRef(null),proofPlanRef=useRef(null);
+ const chooseForBattle=state=>Promise.resolve(followForcedWin(state,proofPlanRef.current)??thinkCpu(state));
  useEffect(()=>()=>clearTimeout(playbackTimer.current),[]);
  useEffect(()=>{
   if(!battle||busy||battle.winner!==null||battle.pendingSwitch||!battle.teams[0][battle.active[0]].hp){cpuThinkRef.current=null;return}
-  cpuThinkRef.current={state:battle,promise:thinkCpu(battle)};
+  cpuThinkRef.current={state:battle,promise:chooseForBattle(battle)};
  },[battle,busy]);
  const act=async(action)=>{
   if(busyRef.current||!battle)return;
   unlockAttackAudio();
   busyRef.current=true;setBusy(true);
-  const cpuAction=battle.pendingSwitch||!battle.teams[0][battle.active[0]].hp?undefined:await (cpuThinkRef.current?.state===battle?cpuThinkRef.current.promise:thinkCpu(battle));
-  const steps=resolveSequence(battle,action,Math.random,{opponentAction:cpuAction,cpuChooseSwitch:chooseReserve});
+  const cpuAction=battle.pendingSwitch||!battle.teams[0][battle.active[0]].hp?undefined:await (cpuThinkRef.current?.state===battle?cpuThinkRef.current.promise:chooseForBattle(battle));
+  if(cpuAction)proofPlanRef.current=cpuAction.proofPlan??null;
+  const steps=resolveSequence(battle,action,Math.random,{opponentAction:cpuAction?{kind:cpuAction.kind,index:cpuAction.index}:undefined,cpuChooseSwitch:chooseReserve});
   if(!steps.length){busyRef.current=false;setBusy(false);return;}
   busyRef.current=true;setBusy(true);setTab('move');
   const play=i=>{
@@ -222,7 +225,7 @@ function BattleApp({onTitle}){
   play(0);
  };
  const beginBattle=async()=>{if(battle||busyRef.current)return;unlockAttackAudio();busyRef.current=true;setBusy(true);const preview=parties.map(p=>p.map(c=>c.id));const chosen=await selectionRequest(preview[1],preview[0],'choose')??chooseCpuTeam(Math.random,preview[1]);const steps=startSequence(selected,chosen,preview);const play=i=>{if(i>=steps.length){setAbilityNotice(null);setItemNotice(null);setStatNotice(null);busyRef.current=false;setBusy(false);return}const step=steps[i];setBattle(step.state);setAbilityNotice(step.ability??null);setItemNotice(step.itemNotice??null);setStatNotice(step.statNotice??null);if(step.sound)playAttackSound(step.sound);playbackTimer.current=setTimeout(()=>play(i+1),step.delay)};play(0)};
- const reset=()=>{setParties([randomSix(),randomSix()]);setBattle(null);setSelected([]);setTab('move')};
+ const reset=()=>{proofPlanRef.current=null;setParties([randomSix(),randomSix()]);setBattle(null);setSelected([]);setTab('move')};
  const active=battle?.teams.map((t,i)=>t[battle.active[i]]);
  const trapped=!!battle&&!battle.pendingSwitch&&isTrapped(battle,0);
  const hints=!busy&&actionHint?.state===battle?actionHint.actions:[];
@@ -291,7 +294,7 @@ function BattleApp({onTitle}){
   if(d.nextPlan?.length)lines.push('次のターンは「'+d.nextPlan.join('」か「')+'」で繋ぐ展開もあり、実際の行動を見て再評価します。');
   if(d.alternatives?.length)lines.push('比較した候補：'+d.alternatives.slice(0,4).map(x=>x.label).join('、')+'。');
   if(d.gap>.001)lines.push('この手と最善候補は評価が近いので、どちらも有力です。');
- }else if(d.method==='finish')lines.push('相手は残り1人。相手のどの行動に対しても先に動け、最低乱数でも倒せるので、この技で勝利できます。');
+ }else if(d.method==='finish')lines.push(d.depth>1?'相手のどの合法手・乱数結果でも、最長'+d.depth+'ターン以内に勝利できることを確認しました。最短の確定勝ちを優先します。':'相手のどの合法手・乱数結果でも、このターンに勝利できることを確認しました。');
  else if(d.method==='only')lines.push('現在選べる行動はこれだけです。PP・こだわり・挑発・交代制限などを考慮しています。');
  else if(d.method==='forced')lines.push('交代必須。残りHPと現在の対面での攻防を比較し、控えから選びました。');
  else {

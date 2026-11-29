@@ -2,6 +2,7 @@
 import {cpuView,legalActions,rankActions,quickAction,transition,seededRandom} from './ai.js';
 import {struggle,roster,items} from './data.js';
 import {learnedValue,validateModel} from './learned-value.js';
+import {guaranteedFinish} from './battle.js';
 import {solveMixed,drawMixed} from './mixed-policy.js';
 import checkpoint from './league-champion.json' with {type:'json'};
 const model=validateModel(checkpoint);
@@ -42,6 +43,12 @@ export function fastLearnedCpu(s,{budget=45,maxRounds=6,rng=Math.random,recommen
  if(actions.length<=1)return single(actions[0]);
  const deadline=performance.now()+budget, hypotheses=cpuView(s);
  if(!hypotheses.length)return single(undefined);
+ const lastFoe=hypotheses.length===1&&hypotheses[0].teams[0].filter(c=>c.hp>0).length===1;
+ const finish=lastFoe?guaranteedFinish(hypotheses[0],1):null;
+ if(finish)return recommendations?[{...finish,detail:{method:'finish',probability:1}}]:finish;
+ // Discount unresolved endgames, so a high learned value cannot compete
+ // with an immediate actual win as if both had already ended the battle.
+ const decisionScore=n=>score(n)*(lastFoe&&n.winner===null?.80:1);
  for(let i=hypotheses.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[hypotheses[i],hypotheses[j]]=[hypotheses[j],hypotheses[i]]}
  const batch=[],outcomes=actions.map(()=>({ownHp:0,foeHp:0,ownLoss:0,foeLoss:0,boost:0}));
  const opponentPredictions={},plans=actions.map(()=>({})),scenarios=actions.map(()=>new Map()),teamCounts=new Map();
@@ -112,7 +119,7 @@ export function fastLearnedCpu(s,{budget=45,maxRounds=6,rng=Math.random,recommen
 
   if(recommendations){foes.forEach((f,z)=>add(opponentPredictions,actionName(h,0,f,false),weights[z]));const key=h.teams[0].filter(c=>!known.includes(c.id)).map(c=>c.short).sort().join('・')||'未判明なし';teamCounts.set(key,(teamCounts.get(key)??0)+1);}
   actions.forEach((a,i)=>{for(let z=0;z<foes.length;z++){
-   const next=transition(h,foes[z],a,seededRandom(seed)),weight=weights[z],nextScore=score(next);matrix[i][z]=nextScore;
+   const next=transition(h,foes[z],a,seededRandom(seed)),weight=weights[z],nextScore=decisionScore(next);matrix[i][z]=nextScore;
    if(recommendations){const delta={ownHp:hp(next.teams[1])-hp(h.teams[1]),foeHp:hp(h.teams[0])-hp(next.teams[0]),ownLoss:alive(h.teams[1])-alive(next.teams[1]),foeLoss:alive(h.teams[0])-alive(next.teams[0])};trace(i,h,next,foes[z],weight,nextScore,delta);const o=outcomes[i];for(const k of Object.keys(delta))o[k]+=weight*delta[k];const before=h.teams[1][h.active[1]],after=next.teams[1].find(c=>c.id===before.id);if(after)o.boost+=weight*after.stages.reduce((sum,v,k)=>sum+Math.max(0,v-before.stages[k]),0);}
   }});
   batch.push({h,foes,weights,seed,matrix});
@@ -129,7 +136,7 @@ export function fastLearnedCpu(s,{budget=45,maxRounds=6,rng=Math.random,recommen
    for(let z=0;z<foes.length;z++){
     const rand=seededRandom(seed);let n=transition(h,foes[z],actions[i],rand);
     if(n.winner===null){const a=quickAction(n,0),b=quickAction(n,1);if(a&&b){if(recommendations)add(plans[i],actionName(n,1,b),weights[z]);n=transition(n,a,b,seededRandom((seed^0x785ab)>>>0))}}
-    matrix[i][z]=.45*matrix[i][z]+.55*score(n);
+    matrix[i][z]=.45*matrix[i][z]+.55*decisionScore(n);
    }
   }rounds++;
  }

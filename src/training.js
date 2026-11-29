@@ -6,8 +6,9 @@ export const trainingTotal=points=>points.reduce((sum,n)=>sum+n,0);
 const validPoints=p=>Array.isArray(p)&&p.length===6&&p.every(n=>Number.isInteger(n)&&n>=0&&n<=MAX_STAT_POINTS)&&trainingTotal(p)<=TOTAL_TRAINING_POINTS;
 const validNature=n=>Array.isArray(n)&&n.length===6&&n[0]===100&&n.every(v=>[90,100,110].includes(v))&&n.filter(v=>v===90).length===n.filter(v=>v===110).length&&n.filter(v=>v===90).length<=1;
 export function normalizeTraining(character,custom){
- const defaultPoints=validPoints(character.points)?character.points:Array(6).fill(0);
- const defaultNature=validNature(character.nature)?character.nature:neutral();
+ // プレイヤー育成の初期値。CPUの既定育成はdata.js/battle.jsで管理する。
+ const defaultPoints=Array(6).fill(0);
+ const defaultNature=neutral();
  return {points:[...(validPoints(custom?.points)?custom.points:defaultPoints)],nature:[...(validNature(custom?.nature)?custom.nature:defaultNature)]};
 }
 export function calculateTrainingStats(character,training){

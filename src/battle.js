@@ -292,7 +292,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(m.substitute){
       const cost=Math.max(1,Math.floor(a.maxHp/4));
       if(a.subHp||a.hp<=cost){emit('しかし上手く決まらなかった！');continue}
-      a.hp-=cost;a.subHp=cost;emit(`${name(a,side)}は身代わりを出した！`,850,'protect');berry(a,side);continue;
+      a.hp-=cost;a.subHp=cost;emit(`${name(a,side)}は身代わりを出した！`,850,'substitute');berry(a,side);continue;
     }
     if(m.baton){
       if(!reserves(side).length){emit('しかし上手く決まらなかった！');continue}

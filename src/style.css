@@ -139,6 +139,7 @@ button[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
 .opponent-party-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .opponent-party-card{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;min-width:0;border:2px solid #49445d;border-radius:10px;background:#1d1b2e;padding:8px 4px;text-align:center}
 .opponent-party-card.appeared{border-color:#f9df69;background:#332d35}
+.opponent-party-card.appeared.fainted{border-color:#83713b;background:#24212b}
 .opponent-party-card .portrait{width:64px;height:64px}
 .opponent-party-card strong{font-size:14px;line-height:1.2}
 .opponent-party-card .type-list{justify-content:center;gap:3px;min-height:20px}

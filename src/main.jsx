@@ -4,7 +4,7 @@ import {createPortal} from 'react-dom';
 import {roster,types,colors,items,struggle} from './data.js';
 import {start,startSequence,resolveSequence,makeTeam,canUseMove,damageRange,isTrapped} from './battle.js';
 import './style.css';
-import {chooseCpuTeam,chooseReserve,rankActions,legalActions} from './ai.js';
+import {chooseCpuTeam,chooseReserve,rankActions,legalActions,policyActions,cpuView} from './ai.js';
 import {thinkCpu} from './cpu-request.js';
 import {followForcedWin} from './forced-win.js';
 import {opponentPartyEntries} from './opponent-party.js';
@@ -210,7 +210,8 @@ function BattleApp({onTitle}){
   const mirror={...battle,teams:[battle.teams[1],battle.teams[0]],active:[battle.active[1],battle.active[0]],preview:battle.preview?[battle.preview[1],battle.preview[0]]:null};
   const legal=legalActions(battle,0);
   const valid=a=>legal.some(x=>x.kind===a?.kind&&x.index===a?.index);
-  const ranked=rankActions(mirror,1).find(x=>valid(x.action));const fallback=ranked?{...ranked.action,detail:{method:'quick',value:ranked.score}}:legal[0];
+  const allowed=policyActions(mirror,1,legal,cpuView(mirror));
+  const ranked=rankActions(mirror,1).find(x=>valid(x.action)&&allowed.some(a=>a.kind===x.action.kind&&a.index===x.action.index));const fallback=ranked?{...ranked.action,detail:{method:'quick',value:ranked.score}}:allowed[0];
   if(fallback)setActionHint({state:battle,actions:[fallback]});
   const accept=actions=>{const hints=(Array.isArray(actions)?actions:[]).filter(valid);if(current&&hints.length)setActionHint({state:battle,actions:hints})};
   const controller=new AbortController();

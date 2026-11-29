@@ -290,15 +290,16 @@ main:has(.arena) .moves .move-button{row-gap:4px}
 @media(max-width:680px){.field-indicators{gap:4px;font-size:11px}.field-indicators span{padding:3px 5px}.field-indicators strong{font-size:15px}}
 
 /* Title and team builder are responsive pages; the battle keeps its own canvas. */
-html:has(.title-screen),body:has(.title-screen),#root:has(.title-screen),
 html:has(.builder-screen),body:has(.builder-screen),#root:has(.builder-screen){height:auto;min-height:100%;overflow:visible}
-main.title-screen,main.builder-screen{position:relative;top:auto;left:auto;width:100%;height:auto;max-width:920px;margin:0 auto;transform:none;padding:24px 24px 20px}
-.title-screen{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;isolation:isolate}
-.title-screen::before{content:'';position:absolute;z-index:-1;inset:0;background:radial-gradient(ellipse at 67% 44%,#6e528b35,transparent 58%);pointer-events:none}
-.title-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);align-items:center;gap:24px;flex:1;padding:36px 0}
+main.builder-screen{position:relative;top:auto;left:auto;width:100%;height:auto;max-width:920px;margin:0 auto;transform:none;padding:24px 24px 20px}
+html:has(.title-screen),body:has(.title-screen),#root:has(.title-screen){width:100%;height:100%;min-height:0;overflow:hidden}
+body:has(.title-screen){background-color:#100d1b;background-image:radial-gradient(circle at 20% 18%,#c4b4f17a 0 1px,transparent 2px),radial-gradient(circle at 72% 64%,#e7c77845 0 1px,transparent 2px),radial-gradient(ellipse at 70% 39%,#65427e80,transparent 63%),radial-gradient(ellipse at 15% 12%,#34255a,transparent 65%),linear-gradient(145deg,#171127,#100b18 55%,#281b40);background-size:113px 113px,167px 167px,100% 100%,100% 100%,100% 100%;background-repeat:repeat,repeat,no-repeat,no-repeat,no-repeat}
+main.title-screen{position:absolute;top:50%;left:50%;width:920px;height:640px;min-height:0;max-width:none;margin:0;padding:22px 30px 28px;transform:translate(-50%,-50%) scale(var(--title-scale,1));transform-origin:center;display:flex;flex-direction:column;justify-content:center;isolation:isolate}
+.title-screen::before{content:'';position:absolute;z-index:-1;inset:12px;border:1px solid #c1a16b40;background:radial-gradient(ellipse at 67% 42%,#9b6fc637,transparent 60%),linear-gradient(125deg,#1b122c60,transparent);pointer-events:none}
+.title-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);align-items:center;gap:24px;flex:1;min-height:0;padding:12px 0}
 .title-copy{min-width:0;padding:20px 6px}
 .title-kicker{font-size:14px;letter-spacing:.23em;color:#b9a6ec;font-weight:750;margin-bottom:12px}
-.title-screen h1{font-size:clamp(34px,5.8vw,59px);line-height:1.22;letter-spacing:.035em;white-space:nowrap;text-shadow:0 5px 22px #0009}
+.title-screen h1{font-size:56px;line-height:1.22;letter-spacing:.035em;white-space:nowrap;text-shadow:0 5px 22px #0009}
 .title-menu{display:grid;gap:13px;margin-top:37px;max-width:340px}
 .title-button{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:64px;padding:16px 24px;border:1px solid #6b6089;border-radius:12px;background:#262438;color:#f3f0fa;font-size:20px;font-weight:800;text-align:left;transition:background .15s,border-color .15s}
 .title-button span{font-size:30px;line-height:1;color:#c3b1f1;font-weight:500}
@@ -307,10 +308,20 @@ main.title-screen,main.builder-screen{position:relative;top:auto;left:auto;width
 .title-button:hover,.title-button:focus-visible{border-color:#decfff;background:#39314f;outline-offset:4px}
 .title-button-primary:hover,.title-button-primary:focus-visible{background:#cdbcf9}
 .title-art{position:relative;display:grid;place-items:center;min-width:0;aspect-ratio:1;isolation:isolate}
-.title-art::before{content:'';position:absolute;inset:7%;border-radius:50%;background:radial-gradient(circle,#6e577b55 0%,#4c3c7040 60%,transparent 72%);border:1px solid #b6a0ef38;z-index:-1}
+.title-art::before{content:'';position:absolute;inset:3%;border-radius:50%;background:radial-gradient(circle,#9a78cd34 0%,#6a4e9a40 58%,transparent 72%);border:1px solid #d4b97965;box-shadow:0 0 0 9px #d4b97913,inset 0 0 0 14px #b6a0ef16,0 0 40px #a56de145;z-index:-1}
 .title-art img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 14px 18px #0007)}
-.title-credits{text-align:center;color:#f3d280;font-size:30px;font-weight:700;line-height:1.55;letter-spacing:.06em;padding:16px 0 3px;font-family:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif;text-shadow:0 1px 0 #624919,0 2px 12px #dcb34a40}
-.title-credits small{display:block;font-size:22px;color:#e6bd69;font-weight:600;letter-spacing:.045em}
+.title-credits{text-align:center;color:#f3d280;font-size:36px;font-weight:700;line-height:1.45;letter-spacing:.05em;padding:8px 0 0;margin:0 0 34px;font-family:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif;text-shadow:0 1px 0 #624919,0 2px 12px #dcb34a40}
+.title-credits small{display:block;font-size:26px;color:#e6bd69;font-weight:600;letter-spacing:.045em}
+main.title-screen.title-portrait{width:390px;height:700px;padding:20px 14px 20px}
+.title-portrait .title-layout{display:flex;flex-direction:column;justify-content:center;gap:5px;padding:10px 0 5px}
+.title-portrait .title-copy{display:contents;text-align:center}
+.title-portrait .title-kicker{order:0;font-size:12px;margin:0}
+.title-portrait h1{order:1;white-space:nowrap;text-align:center;font-size:42px;letter-spacing:.01em}
+.title-portrait .title-art{order:2;width:225px;margin:8px 0 2px}
+.title-portrait .title-menu{order:3;width:340px;max-width:none;margin-top:6px;gap:10px}
+.title-portrait .title-button{min-height:58px;font-size:20px;padding:14px 20px}
+.title-portrait .title-credits{font-size:28px;letter-spacing:.015em;padding-top:10px;margin-bottom:34px;white-space:nowrap}
+.title-portrait .title-credits small{font-size:22px}
 .result-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
 .result-actions button{min-width:140px;padding:12px 18px;font-weight:800}
 .builder-header{padding-bottom:13px;gap:10px}
@@ -335,17 +346,7 @@ main.title-screen,main.builder-screen{position:relative;top:auto;left:auto;width
 .builder-save [role=status]{color:#a9e5bf;font-size:13px}
 .builder-note{text-align:right;font-size:12px;color:#bcb7cc;margin-top:8px}
 @media(max-width:680px){
- main.title-screen,main.builder-screen{padding:20px 14px 16px}
- .title-screen{justify-content:flex-start}
- .title-layout{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:22px 0 12px}
- .title-copy{display:contents;text-align:center}
- .title-kicker{order:0;font-size:11px;margin:0}
- .title-screen h1{order:1;white-space:normal;text-align:center;font-size:clamp(28px,8.3vw,44px)}
- .title-art{order:2;width:min(58vw,240px);margin:7px 0 2px}
- .title-menu{order:3;width:min(100%,340px);margin-top:7px;gap:10px}
- .title-button{min-height:57px;font-size:18px;padding:14px 20px}
- .title-credits{font-size:clamp(20px,6vw,27px);padding-top:12px}
- .title-credits small{font-size:clamp(16px,4.7vw,20px)}
+ main.builder-screen{padding:20px 14px 16px}
  .builder-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
  .builder-slots{gap:4px;margin-bottom:10px}
  .builder-slot{min-height:56px;padding:3px}

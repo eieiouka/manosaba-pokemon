@@ -1,6 +1,6 @@
 
 import assert from 'node:assert/strict';
-import {startSequence,resolveSequence} from '../src/battle.js';
+import {startSequence,resolveSequence,accuracyChance} from '../src/battle.js';
 const move=index=>({kind:'move',index}),sw=index=>({kind:'switch',index});
 const start=()=>startSequence(['coco','sherry','ema'],['coco','hanna','ema']).at(-1).state;
 const step=(s,a,b,rng=()=>0.99)=>resolveSequence(s,a,rng,{opponentAction:b,chooseSwitch:()=>1}).at(-1).state;
@@ -18,3 +18,11 @@ assert(afterSwitch.teams[1][1].clairvoyant);assert(!afterSwitch.teams[1][0].clai
 const forced=step(start(),move(0),move(1));forced.teams[0][0].hp=0;clear(step(forced,sw(1),move(2)));
 const guard=step(start(),move(0),move(2));assert.equal(guard.teams[0][0].hp,guard.teams[0][0].maxHp);
 console.log('Clairvoyance mark tests passed');
+
+const u=startSequence(['noa','ema','hanna'],['sherry','ema','hanna']).at(-1).state;
+const noa=u.teams[0][0],sherry=u.teams[1][0];const nm=noa.moves[1],sm=sherry.moves[1];
+sherry.evasionStage=6;assert.equal(accuracyChance(nm,noa,sherry,u),100);
+noa.accuracyStage=-2;assert.equal(accuracyChance(nm,noa,sherry,u),60);
+sherry.accuracyStage=6;assert.equal(accuracyChance(sm,sherry,noa,u),90);
+noa.evasionStage=2;assert.equal(accuracyChance(sm,sherry,noa,u),54);
+console.log('Unaware accuracy tests passed');

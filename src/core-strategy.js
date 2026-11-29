@@ -2,7 +2,7 @@ import {isCocoCoreTeam} from './cpu-core.js';
 import {learnableMoves} from './build-loadout.js';
 import {roster} from './data.js';
 import {legalActions} from './ai.js';
-import {canUseMove,damage,rankedStat,hitLimit,guaranteedFaster,publicSpeedOrder,guaranteedKO} from './battle.js';
+import {canUseMove,damage,rankedStat,hitLimit,guaranteedFaster,publicSpeedOrder,guaranteedKO,needsPriority} from './battle.js';
 
 const active=(s,i)=>s.teams[i][s.active[i]];
 const faster=(s,a,d)=>(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)>0;
@@ -41,6 +41,20 @@ function wallSwitch(s,actions,id){
  if(!x)return null;
  const c=s.teams[1][x.index],own=worst(s,d,a),other=worst(s,entryFoe(d,c),c);
  return (own>=a.hp||own>a.maxHp*.50)&&other/c.hp<own/a.hp*.75?x:null;
+}
+// An AV attacker should stay only if its ordinary damage race is favorable.
+// Count minimum-roll hits and maximum incoming normal hits, including sash,
+// priority and Substitute; otherwise preserve it through the physical wall.
+function nanokaWinningAttack(s,a,d,attacks){
+ const threat=worst(s,d,a),wins=[];
+ for(const x of attacks){const m=a.moves[x.index],hit=damage(a,d,m,85,false,false,s)*hitLimit(s,m);if(!hit||m.accuracy<100||m.contact&&d.ability==='げんし'||(a.accuracyStage??0)<(d.evasionStage??0)||s.psychicTerrain&&(m.priority??0)>0&&(s.gravity||!d.types.includes('flying')&&d.ability!=='ふゆう'))continue;
+  let hits=guaranteedKO(s,a,d,m)?1:Math.max(d.item==='sash'&&d.hp===d.maxHp?2:1,Math.ceil((d.hp+(d.item==='sitrus'?Math.floor(d.maxHp/4):0))/hit));
+  if(d.subHp&&!d.clairvoyant&&!m.soundMove)hits+=Math.ceil(d.subHp/hit);
+  if(hits>2||hits>1&&d.moves.some((v,i)=>(v.recover||v.rest)&&canUseMove(d,i)))continue;
+  const p=m.priority??0,early=sleeping(d)?0:worst(s,d,a,moves(d).filter(v=>!v.sucker&&((v.priority??0)>p||(v.priority??0)===p&&!faster(s,a,d))));
+  if(a.hp>early+threat*(hits-1))wins.push({x,hits,hit});
+ }
+ return wins.sort((a,b)=>a.hits-b.hits||b.hit-a.hit)[0]?.x;
 }
 // Judge the species' public learnset rather than assuming that an unrevealed
 // status move is absent. Secondary burns/freezes and status transfer count.
@@ -132,7 +146,7 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
  const a=active(s,1),d=active(s,0);if(!a.hp||!d.hp)return null;
  const coco=s.teams[1].find(c=>c.id==='coco'),canCoco=coco?.hp>Math.floor(coco?.maxHp/4)&&coco.moves.some((m,i)=>m.substitute&&canUseMove(coco,i))&&healthy(coco);
  // Match lethal is not the same as taking one opposing Pokemon down.
- if(matchLethal(s,hypotheses,actions)&&!(a.id==='coco'&&d.id==='coco'))return null;
+ if(matchLethal(s,hypotheses,actions)&&!(a.id==='coco'&&d.id==='coco')&&!(a.id==='anan'&&d.id==='meruru'&&receiver(s,actions,'nanoka')))return null;
  const pick=(action,reason)=>action?(recommendations?[{...action,detail:{method:'corePlan',reason,probability:1}}]:action):null;
  const mix=(a,b,p,reasonA,reasonB)=>recommendations?[{...a,detail:{method:'corePlan',reason:reasonA,probability:1-p}},{...b,detail:{method:'corePlan',reason:reasonB,probability:p}}].sort((a,b)=>b.detail.probability-a.detail.probability):rng()<p?b:a;
  if(a.id==='coco'){
@@ -148,6 +162,9 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   if(canAct&&a.subHp&&!capped&&guard&&ready)return pick(guard,'subGuard');
   if(!a.subHp&&sleepSetup&&sub)return pick(sub,'sleepSub');
   if(canAct&&a.subHp&&sub&&a.hp>cost&&!bypass&&canReplaceSub(s,a,d,order))return pick(sub,order==='unknown'?'scoutSub':'replaceSub');
+  // When no reserve can take the matchup, alternate Clairvoyance with
+  // Substitute and hope the opponent misses. Avoid consecutive protection.
+  if(canAct&&!fast&&!a.subHp&&!backs.length&&sub&&!bypass&&a.hp>cost&&a.moves[a.lastMove]?.clairvoyance)return pick(sub,'lastResortSub');
   if(d.id==='sherry'&&a.hp<a.maxHp*.8&&guard&&ready&&a.evasionStage<6)return pick(guard,'sherryGuard');
   if(!capped&&!a.subHp&&!fast&&ready&&guard)return pick(guard,'speedProbe');
   if(!capped&&!a.subHp&&fast&&ready&&guard&&coversSwitchSpeed(a,hypotheses))return pick(guard,'boostedGuard');
@@ -165,7 +182,10 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
  if(a.id==='anan'&&a.moves.some(m=>m.yawn)){
   const toxic=usable(a,actions,'toxic'),yawn=usable(a,actions,'yawn'),heal=usable(a,actions,'recover'),puppet=usable(a,actions,'puppet');
   const threat=worst(s,d,a),early=earlyHit(s,d,a),canAct=!['sleep','freeze'].includes(a.status)&&!a.confusion,canHeal=canAct&&heal&&a.hp>early;
-  const back=wallSwitch(s,actions,'noa');
+  const hasNanoka=s.teams[1].some(c=>c.id==='nanoka');
+  const iceBack=hasNanoka&&d.id==='meruru'&&receiver(s,actions,'nanoka');
+  const back=wallSwitch(s,actions,hasNanoka?'nanoka':'noa');
+  if(iceBack)return pick(iceBack,'meruruBack');
   if(canAct&&puppet&&a.hp>early&&(!d.subHp||d.clairvoyant)&&guaranteedKO(s,a,d,a.moves[puppet.index]))return pick(puppet,'ananKO');
   if(canCoco&&sleeping(d)){const entry=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='coco');if(entry)return pick(entry,'ananSleep');}
   if(back&&(!canHeal||threat>a.maxHp*.5||a.hp<=early))return pick(back,'wallBack');
@@ -189,6 +209,18 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   if(canHeal&&a.hp<a.maxHp*.75)return pick(heal,'ananHeal');
   if(puppet&&a.hp>early)return pick(puppet,'ananPuppet');
   return back?pick(back,'wallBack'):null;
+ }
+ if(a.id==='nanoka'&&s.teams[1].some(c=>c.id==='anan')){
+  if(['sleep','freeze'].includes(a.status)||a.confusion)return null;
+  const attacks=actions.filter(x=>x.kind==='move'&&x.index>=0&&a.moves[x.index].category!=='status');
+  const priorityKO=needsPriority(s,a,d)&&attacks.find(x=>(a.moves[x.index].priority??0)>0&&(!d.subHp||d.clairvoyant)&&guaranteedKO(s,a,d,a.moves[x.index]));
+  if(priorityKO)return pick(priorityKO,'nanokaKO');
+  if(d.id==='meruru'){const iron=attacks.find(x=>a.moves[x.index].name==='アイアンヘッド');if(iron)return pick(iron,'nanokaIce');}
+  if(canCoco&&sleeping(d)){const entry=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='coco');if(entry)return pick(entry,'ananSleep');}
+  const win=nanokaWinningAttack(s,a,d,attacks);if(win)return pick(win,'nanokaWin');
+  const anan=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='anan'&&viableBack(s,x));
+  if(anan){const c=s.teams[1][anan.index];if(worst(s,entryFoe(d,c),c)<=c.maxHp*.5)return pick(anan,'nanokaSave');}
+  const back=wallSwitch(s,actions,'anan');if(back)return pick(back,'wallBack');
  }
  if(a.id!=='noa'||a.status==='sleep'||a.status==='freeze'||a.confusion>0)return null;
  const yawn=usable(a,actions,'yawn'),pivot=usable(a,actions,'pivot'),protect=usable(a,actions,'protect'),liquid=usable(a,actions,'liquidControl');

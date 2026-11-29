@@ -1,7 +1,7 @@
 // Simultaneous-action search for offline analysis and live CPU battles.
 import {roster,struggle} from './data.js';
 import {isCocoCoreTeam} from './cpu-core.js';
-import {makeTeam,resolveSequence,canUseMove,isTrapped,damage,hitLimit,rankedStat,chooseCpu,startSequence,canSwapStatus,guaranteedKO,cocoEntrySafe,guaranteedFaster} from './battle.js';
+import {makeTeam,resolveSequence,canUseMove,isTrapped,damage,hitLimit,rankedStat,chooseCpu,startSequence,canSwapStatus,guaranteedKO,cocoEntrySafe,guaranteedFaster,needsPriority} from './battle.js';
 export function seededRandom(seed=1){let x=seed>>>0;return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296}}
 const active=(s,i)=>s.teams[i][s.active[i]];
 const priority=m=>m?.priority??(m?.name==='かげうち'?1:0);
@@ -90,7 +90,7 @@ export function rankActions(s,side){
  const best=bestHit(s,a,d),incoming=bestHit(s,d,a);
  // Extra damage beyond a KO is worthless if a reliable priority finisher
  // is available. Keep the original damage ranking in ordinary matchups.
- const priorityFinishers=new Set(a.moves.map((m,i)=>({m,i})).filter(({m,i})=>priority(m)>0&&canUseMove(a,i)&&!d.subHp&&guaranteedKO(s,a,d,m)).map(({i})=>i));
+ const preferPriority=needsPriority(s,a,d),priorityFinishers=new Set(a.moves.map((m,i)=>({m,i})).filter(({m,i})=>preferPriority&&priority(m)>0&&canUseMove(a,i)&&!d.subHp&&guaranteedKO(s,a,d,m)).map(({i})=>i));
  const ranked=[];
  for(const x of actions){
   let v;
@@ -119,7 +119,7 @@ export function rankActions(s,side){
     if(m.gravity&&!s.gravity&&s.psychicTerrain>2&&s.teams[side].some(c=>c.id==='hanna'&&c.hp>0))v=.55;
     if(m.confuse&&!d.confusion&&!(m.soundMove&&a.silenced>0)&&s.teams[side].some((c,i)=>i!==s.active[side]&&c.hp>0))v=.55*Math.min(1,m.accuracy/100*(s.gravity?5/3:1));
     if(m.taunt&&!d.taunted&&d.moves.some(t=>t.dance||t.swordsDance||t.calmMind||t.gravity))v=.35;
-   }else{const dmg=attackValue(s,a,d,m);v=dmg/Math.max(1,d.hp);if(priorityFinishers.size)v=Math.min(1,v);if(priorityFinishers.has(x.index)||dmg>=d.hp&&priority(m)>0)v+=.7;
+   }else{const dmg=attackValue(s,a,d,m);v=dmg/Math.max(1,d.hp);if(priorityFinishers.size)v=Math.min(1,v);if(priorityFinishers.has(x.index)||preferPriority&&dmg>=d.hp&&priority(m)>0)v+=.7;
     if(m.ignite&&dmg>0)v+=(!d.status&&!d.types.includes('fire')&&!d.subHp?.65:0)+(a.stages[1]<6?.3:0);
     if(m.swapStages){const weights=[0,.15,.1,.15,.1,.1];const gain=d.stages.reduce((sum,x,i)=>sum+Math.max(0,x-a.stages[i])*weights[i],0)+.08*['accuracyStage','evasionStage','critRank'].reduce((sum,key)=>sum+Math.max(0,(d[key]??0)-(a[key]??0)),0);const status=(canSwapStatus(a,d)?.35:0)+['confusion','drowsy','taunted','silenced'].reduce((sum,key)=>sum+.12*Math.max(0,(a[key]??0)-(d[key]??0)),0);if(gain+status>0)v+=.15+gain+status;}
    }

@@ -2,7 +2,7 @@
 import {cpuView,legalActions,rankActions,quickAction,transition,seededRandom,policyActions} from './ai.js';
 import {struggle,roster,items} from './data.js';
 import {learnedValue,validateModel} from './learned-value.js';
-import {guaranteedFinish} from './battle.js';
+import {guaranteedFinish,priorityFinisher} from './battle.js';
 import {proveForcedWin} from './forced-win.js';
 import {cocoSearch} from './coco-strategy.js';
 import {noaSearch} from './noa-strategy.js';
@@ -61,6 +61,7 @@ export function fastLearnedCpu(s,{budget=45,maxRounds=6,rng=Math.random,recommen
   }catch{/* Optional proof failure must not disable the normal AI. */}
  }
  actions=policyActions(s,1,actions,hypotheses);
+ const priority=priorityFinisher(s,1);if(priority&&actions.some(x=>x.kind==='move'&&x.index===priority.index))return recommendations?[{...priority,detail:{method:'corePlan',reason:'priorityKO',probability:1}}]:priority;
  actions=coreCocoActions(s,hypotheses,actions);
  const planned=corePlan(s,hypotheses,actions,recommendations,rng);if(planned)return planned;
  if(actions.length<=1)return single(actions[0]);

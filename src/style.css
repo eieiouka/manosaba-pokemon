@@ -133,6 +133,19 @@ button[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
 @media(max-width:680px){.fighter-info{flex:1;width:auto;min-width:0}.fighter-meta{gap:3px 6px}.fighter-meta .hp-number{font-size:16px}}
 
 .battle-timer{margin-left:0;color:#c9b5fb;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tabs .opponent-party-button{margin-left:auto;flex-shrink:0;white-space:nowrap;color:#f9df69;font-size:13px;font-weight:700;padding:6px 12px}
+.opponent-party-dialog .opponent-party-legend{display:flex;align-items:center;gap:7px;font-size:12px;color:#d9d1ed;margin:0 0 12px}
+.opponent-party-legend span{width:13px;height:13px;border:2px solid #f9df69;border-radius:3px;flex:none}
+.opponent-party-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.opponent-party-card{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;min-width:0;border:2px solid #49445d;border-radius:10px;background:#1d1b2e;padding:8px 4px;text-align:center}
+.opponent-party-card.appeared{border-color:#f9df69;background:#332d35}
+.opponent-party-card .portrait{width:64px;height:64px}
+.opponent-party-card strong{font-size:14px;line-height:1.2}
+.opponent-party-card .type-list{justify-content:center;gap:3px;min-height:20px}
+.opponent-party-card .type{font-size:10px;padding:2px 4px}
+.opponent-party-state{font-size:11px;color:#f9df69;min-height:14px;line-height:1.2}
+@media(max-width:680px){.tabs .opponent-party-button{padding:6px 7px;font-size:12px}.opponent-party-grid{gap:5px}.opponent-party-card{padding:6px 2px}.opponent-party-card .portrait{width:52px;height:52px}.opponent-party-card strong{font-size:13px}}
+@media(max-width:375px){main:has(.arena) .tabs button{padding:6px 8px;font-size:13px}.tabs .opponent-party-button{padding:6px 6px;font-size:11px}.battle-timer{font-size:17px}}
 
 /* Long-press move details */
 .move-button{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}

@@ -1,6 +1,6 @@
 // Simultaneous-action search for offline analysis and live CPU battles.
 import {roster,struggle} from './data.js';
-import {makeTeam,resolveSequence,canUseMove,isTrapped,damage,hitLimit,rankedStat,chooseCpu,startSequence,canSwapStatus} from './battle.js';
+import {makeTeam,resolveSequence,canUseMove,isTrapped,damage,hitLimit,rankedStat,chooseCpu,startSequence,canSwapStatus,cocoEntrySafe} from './battle.js';
 export function seededRandom(seed=1){let x=seed>>>0;return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296}}
 const active=(s,i)=>s.teams[i][s.active[i]];
 const priority=m=>m?.priority??(m?.name==='かげうち'?1:0);
@@ -24,13 +24,14 @@ function attackValue(s,a,d,m){
 function bestHit(s,a,d){
  return Math.max(0,...a.moves.map((m,i)=>canUseMove(a,i)?attackValue(s,a,d,m):0));
 }
-function reserveValue(s,side,i){
+function reserveValue(s,side,i,context={}){
  const a=s.teams[side][i],d=active(s,1-side);if(d.hp<=0)return a.hp/a.maxHp+(a.id==='ema'&&s.teams[side].filter(c=>c.hp>0).length>1?-.6:0);
  const sent={...a,lockedMove:null};const weakened=a.ability==='せんのう'?{...d,stages:d.stages.map((v,i)=>i===1||i===3?Math.max(-6,v-1):v)}:d;const attack=bestHit(s,sent,weakened)/d.maxHp,defense=bestHit(s,weakened,sent)/a.maxHp;
- const cocoEntry=a.id==='coco'&&a.ability==='きまぐれ'&&i!==s.active[side]&&!a.status&&a.hp>a.maxHp/4&&a.moves.some((m,j)=>m.substitute&&canUseMove(a,j))&&(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)>0&&!d.moves.some((m,j)=>m.category!=='status'&&m.soundMove&&canUseMove(d,j))&&defense<a.hp/a.maxHp-.25;
- return Math.min(1,attack)-Math.min(1,defense)+.35*a.hp/a.maxHp+(rankedStat(a,5)>rankedStat(d,5)?.12:0)+(cocoEntry?.20:0)+(a.id==='margo'&&!s.psychicTerrain?.22:0)-(a.id==='ema'&&s.teams[side].filter(c=>c.hp>0).length>1?.2:0);
+ const incomingCoco=a.id==='coco'&&i!==s.active[side],safeEntry=cocoEntrySafe(s,side,i,context);
+ const cocoEntry=incomingCoco&&safeEntry&&a.ability==='きまぐれ'&&!a.status&&a.hp>a.maxHp/4&&a.moves.some((m,j)=>m.substitute&&canUseMove(a,j))&&(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)>0&&!d.moves.some((m,j)=>m.category!=='status'&&m.soundMove&&canUseMove(d,j));
+ return Math.min(1,attack)-Math.min(1,defense)+.35*a.hp/a.maxHp+(rankedStat(a,5)>rankedStat(d,5)?.12:0)+(cocoEntry?.50:0)-(incomingCoco&&!safeEntry?1.2:0)+(a.id==='margo'&&!s.psychicTerrain?.22:0)-(a.id==='ema'&&s.teams[side].filter(c=>c.hp>0).length>1?.2:0);
 }
-export function chooseReserve(s,side,list){return list.reduce((best,i)=>best==null||reserveValue(s,side,i)>reserveValue(s,side,best)?i:best,null)}
+export function chooseReserve(s,side,list,context={}){const safe=list.filter(i=>cocoEntrySafe(s,side,i,context));return (safe.length?safe:list).reduce((best,i)=>best==null||reserveValue(s,side,i,context)>reserveValue(s,side,best,context)?i:best,null)}
 export function initialState(a,b){
  return startSequence(a,b).at(-1).state;
 }
@@ -111,7 +112,21 @@ export function rankActions(s,side){
  }
  return ranked.sort((a,b)=>b.score-a.score);
 }
-export function quickAction(s,side){return rankActions(s,side)[0]?.action}
+// A highly preferred switch or harmless setup/recovery action can also
+// create a predicted free entry. Keep all replies legal for the root matrix.
+function predictedFreeEntry(s,side,index){
+ if(cocoEntrySafe(s,side,index))return true;
+ const d=active(s,1-side),ranked=rankActions(s,1-side),top=ranked[0];if(!top)return false;
+ const harmless=x=>x.action.kind==='switch'||(()=>{const m=d.moves[x.action.index];return m?.category==='status'&&!m.toxic&&!m.yawn&&!m.sleep&&!m.confuse&&!m.taunt&&!m.encore;})();
+ if(!harmless(top))return false;
+ const bestThreat=Math.max(-Infinity,...ranked.filter(x=>!harmless(x)).map(x=>x.score));
+ return top.score>=bestThreat+.40;
+}
+export function policyActions(s,side,actions=legalActions(s,side),hypotheses=[s]){
+ const safe=actions.filter(a=>a.kind!=='switch'||s.teams[side][a.index]?.id!=='coco'||hypotheses.every(h=>predictedFreeEntry(h,side,a.index)));
+ return safe.length?safe:actions;
+}
+export function quickAction(s,side){const ranked=rankActions(s,side),allowed=policyActions(s,side,ranked.map(x=>x.action));return ranked.find(x=>allowed.some(a=>a.kind===x.action.kind&&a.index===x.action.index))?.action}
 function rollout(s,rng,turns,valueFn=evaluate){
  for(let i=0;i<turns&&s.winner===null;i++){
   const a=quickAction(s,0),b=quickAction(s,1);if(!a||!b)break;

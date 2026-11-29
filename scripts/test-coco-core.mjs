@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {cpuCoreIds,cpuCoreBuilds,cpuCoreParty} from '../src/cpu-core.js';
-import {startSequence,rankedStat,damage} from '../src/battle.js';
+import {startSequence,rankedStat,damage,hitLimit} from '../src/battle.js';
+import {roster} from '../src/data.js';
+import {learnableMoves} from '../src/build-loadout.js';
 import {legalActions,transition,seededRandom,chooseReserve} from '../src/ai.js';
 import {corePlan,coreCocoActions} from '../src/core-strategy.js';
 import {fastLearnedCpu} from '../src/league-cpu.js';
@@ -17,6 +19,22 @@ const probe=position('meruru');const pc=probe.teams[1][0];probe.teams[0][0].stat
 pc.lastMove=0;pc.clairvoyanceTurn=1;pc.protectStreak=1;probe.turn=2;probe.teams[0][0].stats[5]=180;
 const allowed=s=>coreCocoActions(s,[s],legalActions(s,1));
 assert.equal(plan(probe).kind,'switch');assert.equal(plan(probe).index,2);assert(allowed(probe).every(x=>x.kind==='switch'));
+// +2 evasion is not enough by itself, +3 is an independent stay condition.
+pc.evasionStage=2;assert(allowed(probe).every(x=>x.kind==='switch'));
+pc.evasionStage=3;assert(allowed(probe).every(x=>x.kind==='move'));
+assert(fastLearnedCpu(probe,{recommendations:true,proofBudget:0,budget:10,maxRounds:1}).every(x=>x.kind==='move'));pc.evasionStage=0;
+// Condition 5: a faster status-free foe whose biggest hit still leaves HP
+// for Substitute; the exact 1/4 HP boundary is insufficient.
+const tank=position('hanna');const tc=tank.teams[1][0],th=tank.teams[0][0];
+Object.assign(tc,{lastMove:0,clairvoyanceTurn:1,protectStreak:1});tank.turn=2;tc.stages[2]=2;th.stages[1]=-2;
+const maxHit=Math.max(...learnableMoves(roster.find(x=>x.id==='hanna')).filter(m=>m.category!=='status'&&!m.sucker&&!m.snore).map(m=>damage(th,tc,m,100,false,false,tank)*hitLimit(tank,m)));
+tc.hp=maxHit+Math.floor(tc.maxHp/4)+1;assert(tc.hp<=tc.maxHp);assert.equal(plan(tank).detail.reason,'tankSub');assert(allowed(tank).every(x=>x.kind==='move'));
+assert.equal(fastLearnedCpu(tank,{recommendations:true,proofBudget:0})[0].detail.reason,'tankSub');
+tc.hp--;assert(allowed(tank).every(x=>x.kind==='switch'));
+// Even if Meruru has not revealed a freeze move, the species can learn one.
+const hiddenStatus=position('meruru');const hc=hiddenStatus.teams[1][0],hm=hiddenStatus.teams[0][0];
+Object.assign(hc,{lastMove:0,clairvoyanceTurn:1,protectStreak:1});hiddenStatus.turn=2;hm.stages[1]=-6;hm.stages[3]=-6;hm.moves=[hm.moves.find(m=>m.name==='こおりのつぶて')];hm.pp=[16];
+assert(allowed(hiddenStatus).every(x=>x.kind==='switch'));
 pc.subHp=30;assert(allowed(probe).every(x=>x.kind==='move'));pc.subHp=0;
 for(const back of probe.teams[1].slice(1))back.hp=1;
 assert.equal(plan(probe).detail.reason,'lastResort');assert(allowed(probe).every(x=>x.kind==='move'));

@@ -3,7 +3,15 @@ import {roster,items,types} from './data.js';
 // 構築用の候補。現行の固定対戦とは分離して管理する。
 const existing=name=>roster.flatMap(c=>c.moves).find(m=>m.name===name);
 const extra=(name,type,category,power,accuracy,pp,description,other={})=>({name,type,category,power,accuracy,pp:Math.floor(pp*8/5),description,contact:category==='physical',...other});
-const common=['まもる','みがわり','ねむる'];
+// 第9世代の汎用TMと、旧世代の汎用技でチャンピオンズにもあるもの。
+const common=[
+ existing('まもる'),existing('みがわり'),existing('ねむる'),
+ extra('ねごと','normal','status',0,100,10,'眠っている間だけ使える。自分が覚えている他の技からランダムに1つを出す。',{sleepTalk:true}),
+ extra('こらえる','normal','status',0,100,10,'そのターン、ひんしになる攻撃を受けてもHPが1残る。まもるなどと連続で成功すると、次の成功率が1/3になる。',{endure:true,priority:4}),
+ extra('からげんき','normal','physical',70,100,20,'自分がどく・もうどく・まひ・やけどなら威力が2倍になる。やけどによる物理ダメージ半減を無視する。',{facade:true}),
+ extra('いびき','normal','special',50,100,15,'眠っている間だけ使える音技。30%の確率で相手をひるませる。',{snore:true,soundMove:true,flinchChance:30}),
+ extra('りんしょう','normal','special',60,100,15,'音技なので身代わりを貫通する。ダブルバトルでは同じターンに味方が使うと連携して威力が上がる。',{round:true,soundMove:true})
+];
 const additions={
  ema:[extra('ムーンフォース','fairy','special',95,100,15,'30%の確率で相手の特攻を1段階下げる。',{lowerSpAChance:30})],
  hanna:[existing('とんぼがえり')],
@@ -14,7 +22,7 @@ const additions={
 const moveTypeOrder=Object.keys(types);
 const moveTypeRank=type=>{const i=moveTypeOrder.indexOf(type);return i<0?moveTypeOrder.length:i};
 export function learnableMoves(character){
- return [...new Map([...character.moves,...common.map(existing),...(additions[character.id]??[])].filter(Boolean).map(m=>[m.name,m])).values()].sort((a,b)=>moveTypeRank(a.type)-moveTypeRank(b.type));
+ return [...new Map([...character.moves,...common,...(additions[character.id]??[])].filter(Boolean).map(m=>[m.name,m])).values()].sort((a,b)=>moveTypeRank(a.type)-moveTypeRank(b.type));
 }
 export function abilityOptions(character){
  return [{name:character.ability,description:character.abilityDescription}];

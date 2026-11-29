@@ -37,13 +37,19 @@ for(let i=0;i<100;i++){
  times.push(performance.now()-start);
  if(action.kind==='switch'&&action.index===1)switches++;
 }
-// Sampling can be noisy on a slow machine; the expected preference must be clear.
-assert.ok(switches>=95,`Only ${switches}/100 sacrifice switches`);
+// With the dance still legal, a mixed policy can also threaten to stay in.
+// It must favor unlocking, but need not take that action every time.
+assert.ok(switches>=60,`Only ${switches}/100 sacrifice switches`);
 const recommendation=fastLearnedCpu(state,{...opts(42),recommendations:true});
 assert.equal(recommendation[0].kind,'switch');
 assert.equal(recommendation[0].detail.depth,2);
 assert.ok(recommendation[0].detail.nextPlan.includes('ふいうち'));
 assert.ok(recommendation[0].detail.branches.some(b=>b.label==='しっとのまい'));
+assert.ok(Math.abs(recommendation.reduce((v,a)=>v+a.detail.probability,0)-1)<1e-8);
+const noDance=makePosition();noDance.teams[0][0].pp[3]=0;
+const forcedWin=fastLearnedCpu(noDance,{...opts(42),recommendations:true});
+assert.equal(forcedWin[0].kind,'switch');
+assert.equal(forcedWin[0].detail.probability,1);
 
 for(const f of [0,1,2]){
  let wins=0,losses=0,unfinished=0;

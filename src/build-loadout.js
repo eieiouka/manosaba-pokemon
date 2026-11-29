@@ -27,6 +27,20 @@ export function normalizeLoadout(character,custom){
  const item=custom?.item===null||Object.hasOwn(items,custom?.item)?custom.item:character.item??null;
  return {ability,moves:[...moves],item};
 }
+// The first holder in the team keeps an item; subsequent duplicate holders are cleared.
+export function normalizeTeamLoadouts(ids,custom={}){
+ const seen=new Set();
+ return Object.fromEntries(ids.map(id=>{
+  const loadout=normalizeLoadout(roster.find(c=>c.id===id),custom[id]);
+  if(loadout.item!==null){if(seen.has(loadout.item))loadout.item=null;else seen.add(loadout.item)}
+  return [id,loadout];
+ }));
+}
+export function heldItemOwners(ids,loadouts,excludeId){
+ const owners=new Map();
+ for(const id of ids){if(id===excludeId)continue;const c=roster.find(x=>x.id===id);const item=normalizeLoadout(c,loadouts[id]).item;if(item!==null)owners.set(item,c.short)}
+ return owners;
+}
 export function configuredMoves(character,loadout){
  const pool=learnableMoves(character);
  return normalizeLoadout(character,loadout).moves.map(name=>pool.find(m=>m.name===name));

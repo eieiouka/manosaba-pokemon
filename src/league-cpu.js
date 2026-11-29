@@ -5,6 +5,7 @@ import {learnedValue,validateModel} from './learned-value.js';
 import {guaranteedFinish} from './battle.js';
 import {proveForcedWin} from './forced-win.js';
 import {cocoSearch} from './coco-strategy.js';
+import {noaSearch} from './noa-strategy.js';
 import checkpoint from './league-champion.json' with {type:'json'};
 const model=validateModel(checkpoint);
 const score=s=>-learnedValue(s,model);
@@ -27,6 +28,7 @@ export function fastLearnedCpu(s,{budget=45,maxRounds=6,rng=Math.random,recommen
   }catch{/* Optional proof failure must not disable the normal AI. */}
  }
  try{const coco=cocoSearch(s,hypotheses,actions,{budget,maxRounds,rng,recommendations,onProgress,score});if(coco)return coco;}catch{/* Retain the normal policy if the specialised search cannot complete. */}
+ try{const noa=noaSearch(s,hypotheses,actions,{budget,maxRounds,rng,recommendations,onProgress,score});if(noa)return noa;}catch{/* Retain the normal policy if the specialised search cannot complete. */}
  const deadline=performance.now()+budget;
  const decisionScore=n=>score(n)*(lastFoe&&n.winner===null?.80:1);
  for(let i=hypotheses.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[hypotheses[i],hypotheses[j]]=[hypotheses[j],hypotheses[i]]}

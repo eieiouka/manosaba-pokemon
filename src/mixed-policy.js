@@ -1,10 +1,11 @@
 // Solve the sampled simultaneous-action game with linear programming.
 // Each group is a possible enemy team, with its own legal response set.
 // A single distribution p is shared across all groups (no hidden-team leak).
-const EPS=1e-10;
+const EPS=1e-9;
 
-// Maximise c*x subject to A*x<=b, x>=0, with b>=0. Bland's rule
-// is used for both pivot choices, including degenerate zero-RHS rows.
+// Maximise c*x subject to A*x<=b, x>=0, with b>=0. Prefer large
+// pivots among tied leaving rows to avoid numerical cancellation when
+// several actions have virtually identical evaluations.
 function simplex(A,b,c){
  const m=b.length,n=c.length,rhs=n+m;
  const t=Array.from({length:m+1},()=>new Float64Array(rhs+1));
@@ -13,7 +14,7 @@ function simplex(A,b,c){
  for(let j=0;j<n;j++)t[m][j]=-c[j];
  for(let step=0;step<10000;step++){
   let enter=-1;
-  for(let j=0;j<rhs;j++)if(t[m][j]<-EPS){enter=j;break}
+  for(let j=0;j<rhs;j++)if(t[m][j]<-EPS&&(enter<0||t[m][j]<t[m][enter]-EPS))enter=j;
   if(enter<0){
    const x=Array(n).fill(0);
    for(let i=0;i<m;i++)if(basis[i]<n)x[basis[i]]=Math.max(0,t[i][rhs]);
@@ -22,7 +23,7 @@ function simplex(A,b,c){
   let leave=-1,ratio=Infinity;
   for(let i=0;i<m;i++)if(t[i][enter]>EPS){
    const q=Math.max(0,t[i][rhs])/t[i][enter];
-   if(q<ratio-EPS||Math.abs(q-ratio)<=EPS&&(leave<0||basis[i]<basis[leave])){ratio=q;leave=i}
+   if(q<ratio-EPS||Math.abs(q-ratio)<=EPS&&(leave<0||t[i][enter]>t[leave][enter]+EPS||Math.abs(t[i][enter]-t[leave][enter])<=EPS&&basis[i]<basis[leave])){ratio=q;leave=i}
   }
   if(leave<0)throw Error('Unbounded mixed policy');
   const pivot=t[leave][enter];for(let j=0;j<=rhs;j++)t[leave][j]/=pivot;
@@ -71,7 +72,7 @@ export function solveMixed(groups,{priorShare=0}={}){
  });
  const values=Array.from({length:size},(_,i)=>groups.reduce((v,g,k)=>v+weights[k]*g.matrix[i].reduce((s,x,j)=>s+x*responses[k][j],0),0));
  const gap=Math.max(0,Math.max(...values)-value);
- if(!Number.isFinite(gap)||gap>1e-6)throw Error('Mixed policy LP certificate failed');
+ if(!Number.isFinite(gap)||gap>1e-6)throw Error('Mixed policy LP certificate failed '+JSON.stringify({gap,priorShare,probabilities,value,values,dual,x,groups:groups.map(({matrix,prior,weight})=>({matrix,prior,weight}))}));
  return {probabilities,responses,values,value,gap};
 }
 export function drawMixed(probabilities,rng=Math.random){

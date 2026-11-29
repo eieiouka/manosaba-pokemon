@@ -78,7 +78,7 @@ function cocoConditions(s,actions){
  return {ready,fast,order,sub,tankSub,sleepSetup,evasion,backs,stay:ready||fast||sub||!backs.length||tankSub||evasion||sleepSetup||mirrorTaunt};
 }
 function matchLethal(s,hypotheses,actions){
- const a=active(s,1),d=active(s,0);return hypotheses.length===1&&hypotheses[0].teams[0].filter(c=>c.hp>0).length===1&&!d.subHp&&actions.some(x=>x.kind==='move'&&x.index>=0&&a.moves[x.index].category!=='status'&&damage(a,d,a.moves[x.index],85,false,false,s)>=d.hp);
+ const a=active(s,1),d=active(s,0);return (a.id!=='coco'||d.hp<d.maxHp)&&hypotheses.length===1&&hypotheses[0].teams[0].filter(c=>c.hp>0).length===1&&!d.subHp&&actions.some(x=>x.kind==='move'&&x.index>=0&&a.moves[x.index].category!=='status'&&damage(a,d,a.moves[x.index],85,false,false,s)>=d.hp);
 }
 // An unrevealed Anan in a public selection hypothesis is still a potential
 // switch-in. Use maximum HP/Defense and apply the NEXT brainwashing drop
@@ -120,7 +120,9 @@ function coversSwitchSpeed(a,hypotheses){
 // A mirror should end before the rival finishes stacking Moody. Mark first,
 // stop further setup with Taunt if we cannot one-shot, then press while the
 // rival is taunted. The earlier 70% threshold is a fallback if Taunt is gone.
-function mirrorKO(s,a,d,attack){return !!attack&&damage(a,d,a.moves[attack.index],85,false,false,s)>=d.hp;}
+const defensiveFoe=d=>['noa','anan','coco'].includes(d.id);
+const bodyDamage=(s,a,d,attack)=>attack&&(!d.subHp||d.clairvoyant)?damage(a,d,a.moves[attack.index],85,false,false,s):0;
+function mirrorKO(s,a,d,attack){return d.hp<d.maxHp&&!!attack&&bodyDamage(s,a,d,attack)>=d.hp;}
 function mirrorPressure(s,a,d,attack,fast,taunt){
  if(d.id!=='coco'||!d.clairvoyant||!attack||!fast||['sleep','freeze'].includes(a.status)||a.confusion)return false;
  return mirrorKO(s,a,d,attack)||d.taunted>0||!taunt&&damage(a,d,a.moves[attack.index],85,false,false,s)>=Math.ceil(d.maxHp*.7);
@@ -130,7 +132,7 @@ function mirrorPressure(s,a,d,attack,fast,taunt){
 // before Coco can act; no need to finish all six evasion boosts first.
 function cocoImmediateKO(s,hypotheses,actions){
  const a=active(s,1),d=active(s,0),attack=usable(a,actions,'storedPower');
- if(a.id!=='coco'||!attack||['sleep','freeze'].includes(a.status)||a.confusion||d.subHp&&!d.clairvoyant||!guaranteedKO(s,a,d,a.moves[attack.index]))return null;
+ if(a.id!=='coco'||!attack||d.hp>=d.maxHp||['sleep','freeze'].includes(a.status)||a.confusion||d.subHp&&!d.clairvoyant||!guaranteedKO(s,a,d,a.moves[attack.index]))return null;
  const risk=ananRisk(s,hypotheses,a);
  if(d.id!=='anan'&&risk.present&&!risk.breakable&&hypotheses.some(h=>legalActions(h,0).some(x=>x.kind==='switch'&&h.teams[0][x.index].id==='anan')))return null;
  if(sleeping(d))return attack;
@@ -149,7 +151,10 @@ export function coreCocoActions(s,hypotheses,actions){
  if(!allowed.length||!c.stay)return allowed.length?allowed:actions;
  const guard=usable(a,allowed,'clairvoyance'),sub=usable(a,allowed,'substitute'),attack=usable(a,allowed,'storedPower'),taunt=usable(a,allowed,'taunt'),risk=ananRisk(s,hypotheses,a);
  const mirror=d.id==='coco',needsMark=mirror&&!d.clairvoyant,press=mirrorPressure(s,a,d,attack,c.fast,taunt);
- let filtered=allowed.filter(x=>!(x===guard&&a.evasionStage>=6&&!needsMark&&!needsRecovery(s,a,d,sub))&&!(x===sub&&(!canReplaceSub(s,a,d,c.order)||a.hp<=subCost(a)||mirror))&&!(x===taunt&&mirror&&d.taunted>0));
+ // Prefer useful direct pressure over Taunt against attackers, but keep
+ // Taunt available to deny recovery/setup and during the Anan PP trap.
+ const preferAttack=!defensiveFoe(d)&&risk.breakable&&bodyDamage(s,a,d,attack)>=Math.ceil(d.maxHp*.3);
+ let filtered=allowed.filter(x=>!(x===guard&&a.evasionStage>=6&&!needsMark&&!needsRecovery(s,a,d,sub))&&!(x===sub&&(!canReplaceSub(s,a,d,c.order)||a.hp<=subCost(a)||mirror))&&!(x===taunt&&(d.taunted>0||preferAttack)));
  // Never spend Power Trip on an Anan-switch loop when we can instead
  // accumulate boosts. Actual match lethal and exhausted alternatives are
  // exceptions, so the policy cannot deadlock at zero useful PP.
@@ -176,6 +181,7 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   if(d.id==='coco'&&!d.clairvoyant&&guard&&ready)return pick(guard,'mirrorMark');
   if(mirrorPressure(s,a,d,attack,fast,taunt))return pick(attack,'mirrorPress');
   if(d.id==='coco'&&canAct&&taunt&&!d.taunted&&(!d.clairvoyant||!mirrorKO(s,a,d,usable(a,legalActions(s,1),'storedPower'))))return pick(taunt,'mirrorTaunt');
+  if(d.id!=='coco'&&defensiveFoe(d)&&canAct&&taunt&&!d.taunted&&!sleeping(d)&&(fast||a.hp>worst(s,d,a)||a.subHp&&!bypass))return pick(taunt,'cocoTaunt');
   if(canAct&&capped&&a.subHp&&attack&&risk.breakable)return pick(attack,risk.present?'ananBreak':'sweep');
   if(canAct&&capped&&guard&&ready&&needsRecovery(s,a,d,usable(a,legalActions(s,1),'substitute')))return pick(guard,'healGuard');
   if(canAct&&a.subHp&&!capped&&guard&&ready)return pick(guard,'subGuard');
@@ -196,6 +202,9 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   if(!a.subHp&&tankSub&&sub&&!bypass)return pick(sub,'tankSub');
   if(canAct&&capped&&a.subHp&&risk.present&&!risk.breakable&&taunt)return pick(taunt,'ananWait');
   if(!capped&&!fast&&!a.subHp&&!backs.length&&guard&&canAct)return pick(guard,'lastResort');
+  // The established protection/substitute plan still takes precedence.
+  // If the remaining decision is pressure versus Taunt, prefer damage.
+  if(canAct&&attack&&!defensiveFoe(d)&&risk.breakable&&bodyDamage(s,a,d,attack)>0&&(fast||a.hp>earlyHit(s,d,a)||a.subHp&&!bypass))return pick(attack,'cocoPressure');
   return null;
  }
  if(a.id==='anan'&&a.moves.some(m=>m.yawn)){

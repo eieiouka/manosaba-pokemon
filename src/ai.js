@@ -1,7 +1,7 @@
 // Simultaneous-action search for offline analysis and live CPU battles.
 import {roster,struggle} from './data.js';
 import {isCocoCoreTeam} from './cpu-core.js';
-import {makeTeam,resolveSequence,canUseMove,isTrapped,damage,hitLimit,rankedStat,chooseCpu,startSequence,canSwapStatus,guaranteedKO,cocoEntrySafe} from './battle.js';
+import {makeTeam,resolveSequence,canUseMove,isTrapped,damage,hitLimit,rankedStat,chooseCpu,startSequence,canSwapStatus,guaranteedKO,cocoEntrySafe,guaranteedFaster} from './battle.js';
 export function seededRandom(seed=1){let x=seed>>>0;return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296}}
 const active=(s,i)=>s.teams[i][s.active[i]];
 const priority=m=>m?.priority??(m?.name==='かげうち'?1:0);
@@ -33,11 +33,14 @@ function reserveValue(s,side,i,context={}){
  return Math.min(1,attack)-Math.min(1,defense)+.35*a.hp/a.maxHp+(rankedStat(a,5)>rankedStat(d,5)?.12:0)+(cocoEntry?.50:0)-(incomingCoco&&!safeEntry?1.2:0)+(a.id==='margo'&&!s.psychicTerrain?.22:0)-(a.id==='ema'&&s.teams[side].filter(c=>c.hp>0).length>1?.2:0);
 }
 export function chooseReserve(s,side,list,context={}){
- const safe=list.filter(i=>cocoEntrySafe(s,side,i,context)),a=active(s,side),d=active(s,1-side);
- if(a.id==='noa'&&d.hp>0&&d.id!=='meruru'&&isCocoCoreTeam(s.teams[side])){
+ let safe=list.filter(i=>cocoEntrySafe(s,side,i,context));const a=active(s,side),d=active(s,1-side);
+ if(a.id==='noa'&&d.hp>0&&isCocoCoreTeam(s.teams[side])){
   const i=safe.find(i=>{const c=s.teams[side][i];return c.id==='coco'&&!c.status&&c.hp>Math.floor(c.maxHp/4)&&c.moves.some((m,j)=>m.substitute&&canUseMove(c,j))});
   if(i!==undefined){const c=s.teams[side][i],free=context.freeEntry||!a.hp;
-   if(d.status==='sleep'&&d.sleepTurns>0||free&&(a.hp>0||(rankedStat(c,5)-rankedStat(d,5))*(s.trickRoom?-1:1)>0))return i;
+   if(d.id!=='meruru'&&(d.status==='sleep'&&d.sleepTurns>0||free&&((d.drowsy===1&&!d.status)||guaranteedFaster(s,c,d))))return i;
+   // A successful quick turn against a faster switch-in is not the
+   // desired Coco setup matchup. Keep Coco in reserve if another exists.
+   if(free&&a.hp>0&&safe.some(j=>j!==i))safe=safe.filter(j=>j!==i);
   }
  }
  return (safe.length?safe:list).reduce((best,i)=>best==null||reserveValue(s,side,i,context)>reserveValue(s,side,best,context)?i:best,null)

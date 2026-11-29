@@ -6,6 +6,14 @@ export function rankedStat(c,index,ignore=false){
  const value=Math.max(1,Math.floor(c.stats[index]*(stage>=0?2+stage:2)/(stage>=0?2:2-stage)))*(index===1&&c.ability==='ちからもち'?2:1);
  return items[c.item]?.stat===index?Math.floor(value*1.5):value;
 }
+// Compare to the fastest (or slowest in Trick Room) possible opposing
+// training without reading its hidden speed spread. Respect revealed Scarf.
+export function guaranteedFaster(s,a,d){
+ const extreme=s.trickRoom?Math.floor((d.base[5]+5)*.9):Math.floor((d.base[5]+52)*1.1);
+ const stats=[...d.stats];stats[5]=extreme;
+ const other={...d,stats,item:d.revealedItem==='scarf'?'scarf':null};
+ return (rankedStat(a,5)-rankedStat(other,5))*(s.trickRoom?-1:1)>0;
+}
 const roundHalfDown=(value,numerator,denominator)=>Math.floor((value*numerator+Math.floor((denominator-1)/2))/denominator);
 const grounded=(c,s)=>!!s?.gravity||(!c.types.includes('flying')&&c.ability!=='ふゆう');
 const typeMatchup=(m,d,s)=>m.struggle?1:m.liquidControl?d.types.reduce((v,t)=>v*(t==='water'||t==='grass'?2:effectiveness(m.type,[t])),1):m.freezeDry?d.types.reduce((v,t)=>v*(t==='water'?2:effectiveness(m.type,[t])),1):m.type==='ground'&&s?.gravity?effectiveness(m.type,d.types.filter(t=>t!=='flying')):effectiveness(m.type,d.types);
@@ -41,6 +49,9 @@ const accuracyChance=(m,a,d,s)=>{if(m.ohko)return a.types.includes('ice')?30:20;
 const criticalChance=(m,a)=>[1/24,1/8,1/2,1][Math.max(0,Math.min(3,(a.critRank??0)+(m.critStage??(m.name==='サイコカッター'?1:0))))];
 export function startSequence(ids,enemy=roster.map(c=>c.id).sort(()=>Math.random()-.5).slice(0,3),preview=null,{cpuBuilds={}}={}){
  const s={preview,teams:[makeTeam(ids),makeTeam(enemy,cpuBuilds)],active:[0,0],turn:1,logs:['バトル開始！'],winner:null,psychicTerrain:0,gravity:0,trickRoom:0};
+ // Both leads have already been revealed, even if neither triggers an
+ // entry ability that would otherwise produce a new battle snapshot.
+ for(const team of s.teams)team[0].seen=true;
  const steps=[{state:structuredClone(s),delay:950}];
  for(const side of [0,1]){
   const c=s.teams[side][0];c.seen=true;if(c.ability==='しせんゆうどう'){

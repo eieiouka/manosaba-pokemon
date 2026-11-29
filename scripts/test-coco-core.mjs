@@ -64,7 +64,24 @@ sc.stages=[0,0,0,0,0,0];stall.teams[0][1].hp=0;assert.equal(rec(stall)[0].detail
 // Never use hidden selection information: an unseen Anan in the six-member
 // preview counts even if the actual three selected by the player omit it.
 const unknown=position('sherry');unknown.preview=[['sherry','anan','ema','hiro','hanna','reia'],cpuCoreIds];Object.assign(unknown.teams[1][0],{evasionStage:6,subHp:30});assert.equal(rec(unknown)[0].detail.reason,'ananWait');
-// Actual engine Yawn -> Protect -> Sleep -> slow pivot into Coco.
+// Actual engine Yawn -> Yawn -> Yawn: pressure each switch until the opposing
+// three are public. Then use a seeded 1/3 Flip Turn lure if a slow reserve exists.
+const loop=position('sherry');loop.active[1]=1;
+const yawn={kind:'move',index:2},pivot={kind:'move',index:1};
+let y=transition(loop,{kind:'move',index:3},yawn,()=>.5);
+assert.equal(rec(y)[0].detail.reason,'yawnSwitch');assert.equal(rec(y)[0].detail.probability,1);
+y=transition(y,{kind:'switch',index:1},yawn,()=>.5);assert.equal(y.teams[0][1].drowsy,1);assert.equal(rec(y)[0].detail.reason,'yawnSwitch');assert.equal(rec(y)[0].detail.probability,1);
+y=transition(y,{kind:'switch',index:2},yawn,()=>.5);assert(y.teams[0].every(c=>c.seen));assert.equal(y.teams[0][2].drowsy,1);
+const mixed=rec(y);assert.equal(mixed.length,2);assert.equal(mixed.find(x=>x.index===1).detail.probability,1/3);assert.equal(mixed.find(x=>x.index===2).detail.probability,1-1/3);
+assert.equal(fastLearnedCpu(y,{rng:()=>0,proofBudget:0}).index,1);assert.equal(fastLearnedCpu(y,{rng:()=>.99,proofBudget:0}).index,2);
+const slowLure=transition(y,{kind:'switch',index:0},pivot,()=>.5);assert.equal(slowLure.teams[1][slowLure.active[1]].id,'coco');
+const fastLure=transition(y,{kind:'switch',index:1},pivot,()=>.5);assert.equal(fastLure.teams[1][fastLure.active[1]].id,'nanoka');
+const stays=transition(y,{kind:'move',index:1},yawn,()=>.5);assert.equal(stays.teams[0][2].status,'sleep');assert.equal(rec(stays)[0].detail.reason,'sleepPivot');
+const fastOnly=startSequence(['sherry','hanna','nanoka'],cpuCoreIds,null,{cpuBuilds:cpuCoreBuilds}).at(-1).state;
+fastOnly.active[1]=1;fastOnly.teams[0].forEach(c=>c.seen=true);fastOnly.teams[0][0].drowsy=1;
+assert.equal(rec(fastOnly)[0].detail.reason,'yawnSwitch');assert.equal(rec(fastOnly)[0].detail.probability,1);
+// Actual engine Yawn -> Protect -> Sleep -> slow pivot into Coco when the
+// opponent has no living reserves.
 s=position('sherry');s.active[1]=1;for(const x of s.teams[0].slice(1)){x.hp=0;x.seen=true;x.fainted=true;}
 assert.equal(plan(s).detail.reason,'yawn');let next=transition(s,{kind:'move',index:3},{kind:'move',index:2},()=>.5);assert.equal(next.teams[0][0].drowsy,1);assert.equal(plan(next).detail.reason,'waitSleep');
 next=transition(next,{kind:'move',index:3},{kind:'move',index:3},()=>.5);assert.equal(next.teams[0][0].status,'sleep');assert.equal(plan(next).detail.reason,'sleepPivot');next=transition(next,{kind:'move',index:3},{kind:'move',index:1},()=>.5);assert.equal(next.teams[1][next.active[1]].id,'coco');

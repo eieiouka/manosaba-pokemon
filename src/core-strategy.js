@@ -89,16 +89,25 @@ const guardShare=attempts=>[0,1/3,1/2,2/3,4/5][Math.min(4,Math.max(0,attempts??0
 function coversSwitchSpeed(a,hypotheses){
  return a.stages[5]>0&&hypotheses.every(h=>legalActions(h,0).filter(x=>x.kind==='switch').every(x=>guaranteedFaster(h,a,h.teams[0][x.index])));
 }
+// A mirror should end before the rival finishes stacking Moody. Mark the
+// rival first so that Substitute cannot absorb the attacks, then press when
+// ahead on speed and the minimum roll removes at least 70% of full HP (or KOs).
+function mirrorPressure(s,a,d,attack,fast){
+ if(d.id!=='coco'||!d.clairvoyant||!attack||!fast||['sleep','freeze'].includes(a.status)||a.confusion)return false;
+ return damage(a,d,a.moves[attack.index],85,false,false,s)>=Math.min(d.hp,Math.ceil(d.maxHp*.7));
+}
 export function coreCocoActions(s,hypotheses,actions){
  if(active(s,1).id!=='coco'||!active(s,1).hp||!isCocoCoreTeam(s.teams[1]))return actions;
  const a=active(s,1),d=active(s,0),c=cocoConditions(s,actions),allowed=c.stay?actions.filter(x=>x.kind==='move'):c.backs;
  if(!allowed.length||!c.stay)return allowed.length?allowed:actions;
  const guard=usable(a,allowed,'clairvoyance'),sub=usable(a,allowed,'substitute'),attack=usable(a,allowed,'storedPower'),risk=ananRisk(s,hypotheses,a);
- let filtered=allowed.filter(x=>!(x===guard&&a.evasionStage>=6&&!needsRecovery(s,a,d,sub))&&!(x===sub&&(!canReplaceSub(s,a,d,c.order)||a.hp<=subCost(a))));
+ const mirror=d.id==='coco',needsMark=mirror&&!d.clairvoyant,press=mirrorPressure(s,a,d,attack,c.fast);
+ let filtered=allowed.filter(x=>!(x===guard&&a.evasionStage>=6&&!needsMark&&!needsRecovery(s,a,d,sub))&&!(x===sub&&(!canReplaceSub(s,a,d,c.order)||a.hp<=subCost(a)||mirror&&a.clairvoyant)));
  // Never spend Power Trip on an Anan-switch loop when we can instead
  // accumulate boosts. Actual match lethal and exhausted alternatives are
  // exceptions, so the policy cannot deadlock at zero useful PP.
- if(risk.present&&!risk.breakable&&!matchLethal(s,hypotheses,allowed)&&filtered.some(x=>x!==attack))filtered=filtered.filter(x=>x!==attack);
+ const waitingMirror=mirror&&!press&&(needsMark&&guard||c.fast&&d.clairvoyant);
+ if(!press&&(waitingMirror||risk.present&&!risk.breakable)&&!matchLethal(s,hypotheses,allowed)&&filtered.some(x=>x!==attack))filtered=filtered.filter(x=>x!==attack);
  return filtered.length?filtered:allowed;
 }
 // High-level plan only. Uncertain or unsafe cases fall back to the normal
@@ -108,7 +117,7 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
  const a=active(s,1),d=active(s,0);if(!a.hp||!d.hp)return null;
  const coco=s.teams[1].find(c=>c.id==='coco'),canCoco=coco?.hp>Math.floor(coco?.maxHp/4)&&coco.moves.some((m,i)=>m.substitute&&canUseMove(coco,i))&&healthy(coco);
  // Match lethal is not the same as taking one opposing Pokemon down.
- if(matchLethal(s,hypotheses,actions))return null;
+ if(matchLethal(s,hypotheses,actions)&&!(a.id==='coco'&&d.id==='coco'))return null;
  const pick=(action,reason)=>action?(recommendations?[{...action,detail:{method:'corePlan',reason,probability:1}}]:action):null;
  const mix=(a,b,p,reasonA,reasonB)=>recommendations?[{...a,detail:{method:'corePlan',reason:reasonA,probability:1-p}},{...b,detail:{method:'corePlan',reason:reasonB,probability:p}}].sort((a,b)=>b.detail.probability-a.detail.probability):rng()<p?b:a;
  if(a.id==='coco'){
@@ -116,6 +125,8 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   const conditions=cocoConditions(s,legalActions(s,1)),{fast,order,ready,backs,stay,tankSub,sleepSetup}=conditions,cost=Math.floor(a.maxHp/4),bypass=a.clairvoyant||moves(d).some(m=>m.soundMove);
   const capped=a.evasionStage>=6,risk=ananRisk(s,hypotheses,a),canAct=!['sleep','freeze'].includes(a.status)&&!a.confusion;
   if(!stay){const allowed=backs.filter(x=>actions.some(y=>y.kind===x.kind&&y.index===x.index));const back=(d.id==='meruru'?allowed.find(x=>s.teams[1][x.index].id==='nanoka'):null)??bestBack(s,allowed)??allowed[0];return pick(back,d.id==='meruru'?'meruruBack':'back');}
+  if(d.id==='coco'&&!d.clairvoyant&&guard&&ready)return pick(guard,'mirrorMark');
+  if(mirrorPressure(s,a,d,attack,fast))return pick(attack,'mirrorPress');
   if(canAct&&capped&&a.subHp&&attack&&risk.breakable)return pick(attack,risk.present?'ananBreak':'sweep');
   if(canAct&&capped&&guard&&ready&&needsRecovery(s,a,d,usable(a,legalActions(s,1),'substitute')))return pick(guard,'healGuard');
   if(canAct&&a.subHp&&!capped&&guard&&ready)return pick(guard,'subGuard');

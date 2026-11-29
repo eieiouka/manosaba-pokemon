@@ -1,5 +1,5 @@
 const attacks=['hit','explosion','cut','gun_shot','electrical_shot'];
-const status=['up','down','heal','poison','paralysis','sleep','burn','freeze','protect'];
+const status=['up','down','heal','poison','paralysis','sleep','burn','freeze','protect','substitute'];
 const battle=['switch','faint','victory','defeat','activate'];
 const names=[...attacks,...status,...battle];
 let context=null;

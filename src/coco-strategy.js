@@ -1,7 +1,7 @@
 // Coco's Moody strategy is evaluated over a short protection cycle, not by
 // immediate damage alone. Every root reply is legal in a public hypothesis.
 import {legalActions,rankActions,quickAction,transition,seededRandom} from './ai.js';
-import {canUseMove,damage,guaranteedFinish,guaranteedKO,rankedStat} from './battle.js';
+import {canUseMove,damage,guaranteedFinish,guaranteedKO,rankedStat,hitLimit} from './battle.js';
 import {struggle} from './data.js';
 import {solveMixed,drawMixed} from './mixed-policy.js';
 
@@ -23,6 +23,36 @@ function safeKo(s,c,d,a){
  const m=move(s,1,a),speed=(rankedStat(c,5)-rankedStat(d,5))*(s.trickRoom?-1:1);
  return guaranteedKO(s,c,d,m)&&d.moves.every((n,i)=>!canUseMove(d,i)||((m.priority??0)>(n.priority??0)||((m.priority??0)===(n.priority??0)&&speed>0)));
 }
+const faster=(s,c,d)=>(rankedStat(c,5)-rankedStat(d,5))*(s.trickRoom?-1:1)>0;
+const possibleKo=(s,c,d,a)=>!!a&&(!d.subHp||d.clairvoyant)&&!(d.item==='sash'&&d.hp===d.maxHp)&&damage(c,d,move(s,1,a),100,false,false,s)>=d.hp;
+function worstHit(s,attacker,defender,moves=damagingMoves(attacker)){
+ return Math.max(0,...moves.map(m=>damage(attacker,defender,m,100,(attacker.critRank??0)+(m.critStage??0)>=3,false,s)*hitLimit(s,m)));
+}
+function safeReceivers(s,actions){
+ const foe=active(s,0);
+ return actions.filter(a=>a.kind==='switch'&&(()=>{const c=s.teams[1][a.index];if(!c?.hp)return false;
+  const attacker=c.ability==='せんのう'?{...foe,stages:foe.stages.map((v,i)=>i===1||i===3?Math.max(-6,v-1):v)}:foe;
+  return worstHit(s,attacker,c)<c.hp*.70;
+ })());
+}
+// The opening rule is conditional on no immediate KO, a legal/usable
+// substitute and the actual speed order (ranks, scarf, and Trick Room).
+function speedPlan(s,actions){
+ const c=active(s,1),d=active(s,0),attack=moveAction(c,'storedPower'),sub=moveAction(c,'substitute'),guard=moveAction(c,'clairvoyance');
+ // Lethal means ending the match, not just KO'ing the current opponent.
+ const matchLethal=s.teams[0].filter(x=>x.hp>0).length===1&&possibleKo(s,c,d,attack);
+ if(!canBuild(s,c,d)||matchLethal||c.subHp)return null;
+ const cost=Math.floor(c.maxHp/4),bypass=c.clairvoyant||damagingMoves(d).some(m=>m.soundMove);
+ if(faster(s,c,d)){
+  const priorityHits=damagingMoves(d).filter(m=>(m.priority??0)>0);
+  if(sub&&!bypass&&c.hp>cost+worstHit(s,d,c,priorityHits))return {plan:'substitute',actions:[sub]};
+  return null;
+ }
+ const attempted=c.lastMove!=null&&c.moves[c.lastMove]?.clairvoyance;
+ if(!attempted&&guard&&guardReady(s,c))return {plan:'probe',actions:[guard]};
+ if(attempted){const receivers=safeReceivers(s,actions);if(receivers.length)return {plan:'retreat',actions:receivers};}
+ return null;
+}
 // Fixed continuation policy for rollout only. The root still compares every
 // legal action, including retreat and attacks, against every possible reply.
 function continuation(s){
@@ -30,8 +60,9 @@ function continuation(s){
  if(c.id!=='coco'||!c.hp||!d.hp)return quickAction(s,1);
  const finish=guaranteedFinish(s,1);if(finish)return finish;
  const attack=moveAction(c,'storedPower'),guard=moveAction(c,'clairvoyance'),sub=moveAction(c,'substitute'),taunt=moveAction(c,'taunt');
- if(safeKo(s,c,d,attack))return attack;
- if(!canBuild(s,c,d))return quickAction(s,1);
+ if(!canBuild(s,c,d))return safeKo(s,c,d,attack)?attack:quickAction(s,1);
+ if(s.teams[0].filter(x=>x.hp>0).length===1&&possibleKo(s,c,d,attack))return quickAction(s,1);
+ const opening=speedPlan(s,legalActions(s,1));if(opening)return rankActions(s,1).map(x=>x.action).find(a=>opening.actions.some(b=>a.kind===b.kind&&a.index===b.index))??opening.actions[0];
  const threaten=d.moves.some((m,i)=>m.category==='status'&&canUseMove(d,i)&&!m.protect&&!m.clairvoyance&&!m.substitute);
  if(taunt&&!d.taunted&&threaten&&rankedStat(c,5)>rankedStat(d,5)&&!s.trickRoom&&c.subHp&&!c.clairvoyant)return taunt;
  if(guard&&guardReady(s,c))return guard;
@@ -39,7 +70,7 @@ function continuation(s){
   const faster=(rankedStat(c,5)-rankedStat(d,5))*(s.trickRoom?-1:1)>0;
   if(faster||damagingMoves(d).every(m=>damage(d,c,m,100,true,false,s)<c.hp-Math.floor(c.maxHp/4)))return sub;
  }
- return quickAction(s,1);
+ return safeKo(s,c,d,attack)?attack:quickAction(s,1);
 }
 function positionScore(s,base){
  const value=base(s);if(s.winner!==null)return value;
@@ -68,6 +99,9 @@ export function cocoSearch(s,hypotheses,actions,{budget,maxRounds,rng,recommenda
  // not a reason to stall merely because the foe has raised its evasion.
  // The ordinary search/forced-win solver handles the remaining hit risk.
  if(hypotheses.length===1&&hypotheses[0].teams[0].filter(x=>x.hp>0).length===1&&(!d.subHp||d.clairvoyant)&&damage(c,d,attack,85,false,false,s)>=d.hp)return null;
+ const opening=speedPlan(hypotheses[0],actions);
+ if(opening?.actions.length===1){const action=opening.actions[0];return recommendations?[{...action,detail:{method:'cocoSpeed',plan:opening.plan,probability:1,ownSpeed:rankedStat(c,5),foeSpeed:rankedStat(d,5),trickRoom:!!s.trickRoom}}]:action;}
+ if(opening)actions=opening.actions;
  const deadline=performance.now()+(budget<=20?budget:Math.max(90,budget)),groups=new Map();
  const order=[...hypotheses];for(let i=order.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
  const horizon=budget<=20?2:3;
@@ -75,7 +109,7 @@ export function cocoSearch(s,hypotheses,actions,{budget,maxRounds,rng,recommenda
  const result=()=>{
   const matrices=[...groups.values()].map(g=>({...g,weight:g.count,matrix:g.matrix.map(row=>row.map(v=>v/g.count))}));
   const solution=solveMixed(matrices);
-  const rows=actions.map((a,i)=>({...a,detail:{method:'cocoSetup',depth:horizon,samples,probability:solution.probabilities[i],value:solution.values[i]}})).filter(a=>a.detail.probability>0).sort((a,b)=>b.detail.probability-a.detail.probability);
+  const rows=actions.map((a,i)=>({...a,detail:{method:opening?'cocoSpeed':'cocoSetup',plan:opening?.plan,depth:horizon,samples,probability:solution.probabilities[i],value:solution.values[i],ownSpeed:rankedStat(c,5),foeSpeed:rankedStat(d,5),trickRoom:!!s.trickRoom}})).filter(a=>a.detail.probability>0).sort((a,b)=>b.detail.probability-a.detail.probability);
   if(recommendations)return rows;
   return actions[drawMixed(solution.probabilities,rng)];
  };

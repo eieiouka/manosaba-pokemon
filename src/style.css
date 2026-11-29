@@ -91,6 +91,16 @@ main:has(.arena) footer{margin-top:4px}
 /* Help and long-press character information */
 .help-button{background:#252337;font:inherit;font-size:13px;font-weight:700}
 .help-button:hover{background:#39334e}
+.surrender-button{background:#3a2534;color:#ffb4bb;font-weight:700}
+.surrender-button:hover:not(:disabled){background:#543343}
+.ai-explanation-button{background:#252337;color:#f9df69;font-size:12px;font-weight:700;white-space:nowrap;flex-shrink:0;padding:6px 9px}
+.battle-log{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.battle-log>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.surrender-dialog{max-width:360px}
+.surrender-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
+.surrender-actions button{padding:10px 6px;border-radius:8px;font-weight:700}
+.surrender-confirm{background:#ad5268;border:1px solid #d28090;color:#fff}
+.surrender-confirm:hover{background:#bc6177}
 .portrait{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .portrait img{pointer-events:none;-webkit-user-drag:none}
 button[aria-disabled="true"]{opacity:.45;cursor:not-allowed}

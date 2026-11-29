@@ -323,6 +323,14 @@ function BattleApp({onTitle}){
   if(d.nextPlan?.length)lines.push('次のターンは「'+d.nextPlan.join('」か「')+'」で繋ぐ展開もあり、実際の行動を見て再評価します。');
   if(d.alternatives?.length)lines.push('比較した候補：'+d.alternatives.slice(0,4).map(x=>x.label).join('、')+'。');
   if(d.gap>.001)lines.push('この手と最善候補は評価が近いので、どちらも有力です。');
+ }else if(d.method==='cocoSetup'){
+  lines.push('推奨行動割合：'+(d.probability*100).toFixed(1)+'％（勝率ではありません）。ココは'+d.depth+'ターン先まで試し、身代わり・回避率・きまぐれによる積みとHPの温存を比較しています。');
+  if(a.kind==='switch')lines.push('この対面ではココで積み続けるより、控えに引く方が安全な展開を想定しています。');
+  else if(active[0].moves[a.index]?.clairvoyance)lines.push('無理に攻撃せず、千里眼で相手の攻撃をしのぎながら回避率と能力上昇を狙うプランです。');
+  else if(active[0].moves[a.index]?.substitute)lines.push('身代わりで攻撃を受ける余裕を作り、千里眼ときまぐれでさらに積むプランです。');
+  else if(active[0].moves[a.index]?.taunt)lines.push('相手の変化技による妨害を抑え、積む機会を確保するプランです。');
+  else lines.push('積みを続ける場合と比較して、今攻撃する展開を有力と評価しました。');
+  if(d.provisional)lines.push('暫定結果です。乱数サンプルを追加して再評価します。');
  }else if(d.method==='finish')lines.push(d.depth>1?'相手のどの合法手・乱数結果でも、最長'+d.depth+'ターン以内に勝利できることを確認しました。最短の確定勝ちを優先します。':'相手のどの合法手・乱数結果でも、このターンに勝利できることを確認しました。');
  else if(d.method==='only')lines.push('現在選べる行動はこれだけです。PP・こだわり・挑発・交代制限などを考慮しています。');
  else if(d.method==='forced')lines.push('交代必須。残りHPと現在の対面での攻防を比較し、控えから選びました。');

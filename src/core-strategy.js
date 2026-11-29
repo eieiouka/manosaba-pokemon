@@ -191,18 +191,21 @@ export function coreCocoActions(s,hypotheses,actions){
  const mirror=d.id==='coco',needsMark=mirror&&!d.clairvoyant,press=mirrorPressure(s,a,d,attack,c.fast,taunt);
  // Prefer useful direct pressure over Taunt against attackers, but keep
  // Taunt available to deny recovery/setup and during the Anan PP trap.
- const preferAttack=worthwhilePressure(s,a,d,attack),sherryWait=d.id==='sherry'&&(!sherryReady(s,a,d,attack)||!risk.breakable)&&a.subHp>0;
- let filtered=allowed.filter(x=>!(x===guard&&a.evasionStage>=6&&!needsMark&&!needsRecovery(s,a,d,sub))&&!(x===sub&&(!canReplaceSub(s,a,d,c.order)||a.hp<=subCost(a)||mirror))&&!(x===taunt&&(!sherryWait&&(d.taunted>0||preferAttack)||!mirror&&!a.subHp)));
- // In the Sherry matchup, conserve Power Trip PP until the damage is
- // sufficient to overcome Gorilla Punch's recovery. Keep harmless Taunt
- // as a waiting move while an existing doll protects Coco.
+ const preferAttack=worthwhilePressure(s,a,d,attack),sherry=d.id==='sherry';
+ const sherryWait=sherry&&(!sherryReady(s,a,d,attack)||!risk.breakable)&&a.subHp>0&&!a.clairvoyant;
+ const sherryHeal=sherry&&(!sub||a.hp<=subCost(a)||a.clairvoyant)&&guardReady(s,a);
+ let filtered=allowed.filter(x=>!(x===guard&&a.evasionStage>=6&&!needsMark&&!needsRecovery(s,a,d,sub)&&!sherryHeal)&&!(x===sub&&(!sherryWait&&!canReplaceSub(s,a,d,c.order)||a.hp<=subCost(a)||mirror))&&!(x===taunt&&(sherry||d.taunted>0||preferAttack||!mirror&&!a.subHp)));
+ // Never use Taunt as a waiting move against Sherry. Even if the doll is
+ // still intact, choose Substitute to cover a possible Mach Punch.
  if(d.id==='sherry'&&!sherryReady(s,a,d,attack)&&filtered.some(x=>x!==attack))filtered=filtered.filter(x=>x!==attack);
  // Never spend Power Trip on an Anan-switch loop when we can instead
  // accumulate boosts. Actual match lethal and exhausted alternatives are
  // exceptions, so the policy cannot deadlock at zero useful PP.
  const waitingMirror=mirror&&!press&&(needsMark&&guard||d.clairvoyant&&!d.taunted&&taunt&&!mirrorKO(s,a,d,attack)||c.fast&&d.clairvoyant);
  if(!press&&!preferAttack&&(waitingMirror||risk.present&&!risk.breakable)&&!matchLethal(s,hypotheses,allowed)&&filtered.some(x=>x!==attack))filtered=filtered.filter(x=>x!==attack);
- return filtered.length?filtered:allowed;
+ if(filtered.length)return filtered;
+ if(d.id==='sherry'){const alternatives=actions.filter(x=>x.kind!=='move'||!a.moves[x.index]?.taunt);if(alternatives.length)return alternatives;}
+ return allowed;
 }
 // High-level plan only. Uncertain or unsafe cases fall back to the normal
 // mixed search, and proven wins are checked by the caller before this rule.
@@ -235,8 +238,8 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
    }
    if(!capped&&!a.subHp&&a.hp<a.maxHp*.8&&guard&&ready)return pick(guard,'sherryGuard');
    if(a.subHp&&!capped&&guard&&ready)return pick(guard,'subGuard');
-   if(safeSub&&canReplaceSub(s,a,d,order))return pick(sub,a.subHp?'sherryReplace':'fastSub');
-   if(a.subHp&&taunt&&!enough)return pick(taunt,risk.present&&!risk.breakable?'ananWait':'sherryWait');
+   if(safeSub&&(!enough||canReplaceSub(s,a,d,order)))return pick(sub,a.subHp?'sherryReplace':'fastSub');
+   if(!enough&&guard&&ready)return pick(guard,'healGuard');
   }
   // Outside the mirror, secure a Substitute before spending a turn on Taunt.
   if(d.id!=='coco'&&defensiveFoe(d)&&a.subHp&&canAct&&taunt&&!d.taunted&&!sleeping(d)&&(fast||a.hp>worst(s,d,a)||!bypass))return pick(taunt,'cocoTaunt');
@@ -258,7 +261,7 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
    if(!capped&&ready&&guard)return pick(guard,'speedProbe');
   }
   if(!a.subHp&&tankSub&&sub&&!bypass)return pick(sub,'tankSub');
-  if(canAct&&capped&&a.subHp&&risk.present&&!risk.breakable&&taunt)return pick(taunt,'ananWait');
+  if(d.id!=='sherry'&&canAct&&capped&&a.subHp&&risk.present&&!risk.breakable&&taunt)return pick(taunt,'ananWait');
   if(!capped&&!fast&&!a.subHp&&!backs.length&&guard&&canAct)return pick(guard,'lastResort');
   // The established protection/substitute plan still takes precedence.
   // If the remaining decision is pressure versus Taunt, prefer damage.

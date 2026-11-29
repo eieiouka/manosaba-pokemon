@@ -47,6 +47,16 @@ assert.equal(fastLearnedCpu(probe,{recommendations:true,proofBudget:0})[0].detai
 // Clairvoyance with increasing probability, including actual sampled play.
 const cycle=position('sherry'),cc=cycle.teams[1][0];cycle.teams[0].forEach(x=>x.seen=true);
 const rec=s=>fastLearnedCpu(s,{recommendations:true,proofBudget:0,budget:5,maxRounds:1});
+// A speed boost covering every possible reserve permits Clairvoyance even
+// before the first substitute. A revealed faster Scarf reserve still calls
+// for the doll, and the existing +6 PP conservation remains intact.
+const boosted=position('sherry'),bc=boosted.teams[1][0];bc.stages[5]=1;
+assert.equal(rec(boosted)[0].detail.reason,'boostedGuard');
+Object.assign(bc,{lastMove:0,clairvoyanceTurn:1,protectStreak:1});boosted.turn=2;assert.equal(rec(boosted)[0].detail.reason,'fastSub');
+bc.protectStreak=0;bc.evasionStage=6;assert.equal(rec(boosted)[0].detail.reason,'fastSub');
+const scarfThreat=startSequence(['sherry','hanna','ema'],cpuCoreIds,null,{cpuBuilds:cpuCoreBuilds}).at(-1).state;
+scarfThreat.teams[0].forEach(x=>x.seen=true);scarfThreat.teams[0][1].revealedItem='scarf';scarfThreat.teams[1][0].stages[5]=1;
+assert.equal(rec(scarfThreat)[0].detail.reason,'fastSub');scarfThreat.teams[1][0].stages[5]=2;assert.equal(rec(scarfThreat)[0].detail.reason,'boostedGuard');
 // Existing doll can be replaced after a faster hit breaks it. The real
 // battle engine records the equal-priority turn and keeps the new doll.
 const replace=position('hanna'),rc=replace.teams[1][0];Object.assign(rc,{subHp:42,lastMove:0,clairvoyanceTurn:1,protectStreak:1});replace.turn=2;

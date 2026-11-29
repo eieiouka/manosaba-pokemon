@@ -295,6 +295,7 @@ function readSavedParty(){
  }catch{return []}
 }
 function TitleScreen({onBuild,onBattle}){
+ const creditDialog=useRef(null);
  const measure=()=>{
   const width=window.innerWidth,height=window.innerHeight,portrait=width<=680&&width<height;
   return {portrait,scale:Math.min(width/(portrait?390:920),height/(portrait?700:640))};
@@ -313,7 +314,16 @@ function TitleScreen({onBuild,onBattle}){
    </div>
    <div className="title-art" aria-hidden="true"><img src="/characters/nanoka.png" alt=""/></div>
   </div>
-  <div className="title-credits"><div>計画性のないナノカちゃん作</div><small>イラスト：緑地モロヘイヤ</small></div>
+  <div className="title-credits"><div>計画性のないナノカちゃん作</div><small>イラスト：緑地モロヘイヤ</small><button type="button" className="credit-button" onClick={()=>creditDialog.current?.showModal()}>クレジット</button></div>
+  {createPortal(<dialog className="credit-dialog" ref={creditDialog} aria-labelledby="credit-dialog-title" onClick={e=>{if(e.target===e.currentTarget)creditDialog.current?.close()}}>
+   <div className="credit-dialog-content">
+    <h2 id="credit-dialog-title">クレジット</h2>
+    <p>制作：計画性のないナノカちゃん<br/>イラスト：緑地モロヘイヤ</p>
+    <p>本ゲームで使用しているゲーム用立ち絵は、イラスト制作者の緑地モロヘイヤ様ご本人からDMで使用許可をいただいた素材です。</p>
+    <p>これらの立ち絵素材を本ゲーム以外の用途へ転用すること、無断で転載・再配布することを禁止します。</p>
+    <button type="button" className="credit-close" onClick={()=>creditDialog.current?.close()}>閉じる</button>
+   </div>
+  </dialog>,document.body)}
  </main>
 }
 function TeamBuilder({onTitle}){

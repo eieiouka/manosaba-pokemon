@@ -18,7 +18,9 @@ const speedSignature=s=>JSON.stringify([!!s.trickRoom,...s.teams.map((t,i)=>{con
 // Learn only from observed equal-priority action order, never the opponent's
 // hidden speed stat. Changes to ranks, field, or participants invalidate it.
 export function publicSpeedOrder(s,side){
- const signature=speedSignature(s),obs=s.speedObservation,history=s.speedObservations??{};
+ const signature=speedSignature(s),obs=s.speedObservation,history={...(s.speedObservations??{}),...(obs?.signature?{[obs.signature]:obs.first}:{})};
+ const a=s.teams[side][s.active[side]],d=s.teams[1-side][s.active[1-side]];
+ if(guaranteedFaster(s,a,d))return 'faster';
  const known=first=>first==null?'tie':first===side?'faster':'slower';
  if(Object.hasOwn(history,signature))return known(history[signature]);
  if(obs?.signature===signature)return known(obs.first);
@@ -33,8 +35,6 @@ export function publicSpeedOrder(s,side){
   if(first===1-side&&own<=0&&foe>=0)implied.add('slower');
  }
  if(implied.size===1)return [...implied][0];
- const a=s.teams[side][s.active[side]],d=s.teams[1-side][s.active[1-side]];
- if(guaranteedFaster(s,a,d))return 'faster';
  const stats=[...d.stats];stats[5]=s.trickRoom?Math.floor((d.base[5]+52)*1.1):Math.floor((d.base[5]+5)*.9);
  const other={...d,stats,item:d.revealedItem==='scarf'?'scarf':null};
  return (rankedStat(a,5)-rankedStat(other,5))*(s.trickRoom?-1:1)<0?'slower':'unknown';
@@ -298,7 +298,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   const priority=side=>actions[side].kind==='switch'?6:movePriority(current(side).moves[actions[side].index]);
   const difference=priority(0)-priority(1)||(rankedStat(current(0),5)-rankedStat(current(1),5))*(n.trickRoom&&actions.every(x=>x.kind==='move')?-1:1);
   const order=pending?.order??(difference>0?[0,1]:difference<0?[1,0]:coin(.5)?[0,1]:[1,0]);
-  if(!pending&&actions.every(x=>x.kind==='move')&&priority(0)===priority(1)){
+  if(!pending&&actions.every(x=>x.kind==='move')&&priority(0)===0&&priority(1)===0){
     const signature=speedSignature(n),old=n.speedObservation,history=n.speedObservations??{};
     const previous=Object.hasOwn(history,signature)?history[signature]:old?.signature===signature?old.first:undefined;
     const first=previous!==undefined&&previous!==order[0]?null:order[0];

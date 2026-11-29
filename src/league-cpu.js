@@ -4,6 +4,7 @@ import {struggle,roster,items} from './data.js';
 import {learnedValue,validateModel} from './learned-value.js';
 import {guaranteedFinish} from './battle.js';
 import {proveForcedWin} from './forced-win.js';
+import {cocoSearch} from './coco-strategy.js';
 import {solveMixed,drawMixed} from './mixed-policy.js';
 import checkpoint from './league-champion.json' with {type:'json'};
 const model=validateModel(checkpoint);
@@ -55,6 +56,7 @@ export function fastLearnedCpu(s,{budget=45,maxRounds=6,rng=Math.random,recommen
    if(proof.proven)return recommendations?[{...proof.action,detail:{method:'finish',depth:proof.depth,probability:1,replays:proof.replays}}]:{...proof.action,proofDepth:proof.depth,proofPlan:proof.plan};
   }catch{/* Optional proof failure must not disable the normal AI. */}
  }
+ try{const coco=cocoSearch(s,hypotheses,actions,{budget,maxRounds,rng,recommendations,onProgress,score});if(coco)return coco;}catch{/* Retain the normal policy if the specialised search cannot complete. */}
  const deadline=performance.now()+budget;
  // Discount unresolved endgames, so a high learned value cannot compete
  // with an immediate actual win as if both had already ended the battle.

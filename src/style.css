@@ -155,6 +155,10 @@ button[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
 .opponent-party-card .type-list{justify-content:center;gap:3px;min-height:20px}
 .opponent-party-card .type{font-size:10px;padding:2px 4px}
 .opponent-party-state{font-size:11px;color:#f9df69;min-height:14px;line-height:1.2}
+.opponent-party-card .opponent-party-hp{height:7px;width:85%;margin:0 0 2px;flex-shrink:0}
+.opponent-party-hp.unknown{background:#514b60;opacity:.55}
+.opponent-party-card:not(.appeared) .opponent-party-state{color:#a9a2b7}
+.opponent-party-card.fainted .opponent-party-state{color:#a99b74}
 @media(max-width:680px){.tabs .opponent-party-button{padding:6px 7px;font-size:12px}.opponent-party-grid{gap:5px}.opponent-party-card{padding:6px 2px}.opponent-party-card .portrait{width:52px;height:52px}.opponent-party-card strong{font-size:13px}}
 @media(max-width:375px){main:has(.arena) .tabs button{padding:6px 8px;font-size:13px}.tabs .opponent-party-button{padding:6px 6px;font-size:11px}.battle-timer{font-size:17px}}
 

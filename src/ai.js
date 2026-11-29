@@ -1,6 +1,6 @@
 // Simultaneous-action search for offline analysis and live CPU battles.
 import {roster,struggle} from './data.js';
-import {makeTeam,resolveSequence,canUseMove,isTrapped,damage,hitLimit,rankedStat,chooseCpu,startSequence,canSwapStatus} from './battle.js';
+import {makeTeam,resolveSequence,canUseMove,isTrapped,damage,hitLimit,rankedStat,chooseCpu,startSequence,canSwapStatus,accuracyChance} from './battle.js';
 export function seededRandom(seed=1){let x=seed>>>0;return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296}}
 const active=(s,i)=>s.teams[i][s.active[i]];
 const priority=m=>m?.priority??(m?.name==='かげうち'?1:0);
@@ -17,7 +17,7 @@ function attackValue(s,a,d,m){
  if(!m||m.category==='status'||m.soundMove&&a.silenced>0||s.psychicTerrain&&priority(m)>0&&ground(d,s))return 0;
  const hits=m.multiHit==='silver'?(a.item==='dice'?6:3.5):hitLimit(s,m);
  let value=damage(a,d,m,93,crit(a,m),(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)<0,s)*hits;
- const stage=Math.max(-6,Math.min(6,(a.accuracyStage??0)-(d.evasionStage??0)));value*=d.clairvoyant?1:m.ohko?(a.types.includes('ice')?.3:.2):Math.min(1,m.accuracy/100*(stage>=0?(3+stage)/3:3/(3-stage))*(s.gravity?5/3:1));if(m.contact&&d.ability==='げんし'&&!d.clairvoyant)value*=.8;
+ value*=accuracyChance(m,a,d,s)/100;if(m.contact&&d.ability==='げんし'&&!d.clairvoyant)value*=.8;
  if(m.sucker)value*=.8;
  return value;
 }
@@ -99,7 +99,7 @@ export function rankActions(s,side){
     if(m.trickRoom&&!s.trickRoom&&rankedStat(a,5)<rankedStat(d,5))v=.45;
     if(m.parting&&s.teams[side].some((c,i)=>i!==s.active[side]&&c.hp>0)&&!(m.soundMove&&a.silenced>0)&&(d.stages[1]>-6||d.stages[3]>-6))v=.5;
     if(m.gravity&&!s.gravity&&s.psychicTerrain>2&&s.teams[side].some(c=>c.id==='hanna'&&c.hp>0))v=.55;
-    if(m.confuse&&!d.confusion&&!(m.soundMove&&a.silenced>0)&&s.teams[side].some((c,i)=>i!==s.active[side]&&c.hp>0))v=.55*Math.min(1,m.accuracy/100*(s.gravity?5/3:1));
+    if(m.confuse&&!d.confusion&&!(m.soundMove&&a.silenced>0)&&s.teams[side].some((c,i)=>i!==s.active[side]&&c.hp>0))v=.55*(accuracyChance(m,a,d,s)/100);
     if(m.taunt&&!d.taunted&&d.moves.some(t=>t.dance||t.swordsDance||t.calmMind||t.gravity))v=.35;
    }else{const dmg=attackValue(s,a,d,m);v=dmg/Math.max(1,d.hp);if(dmg>=d.hp&&priority(m)>0)v+=.7;
     if(m.ignite&&dmg>0)v+=(!d.status&&!d.types.includes('fire')&&!d.subHp?.65:0)+(a.stages[1]<6?.3:0);

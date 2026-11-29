@@ -5,6 +5,7 @@ const existing=name=>roster.flatMap(c=>c.moves).find(m=>m.name===name);
 const extra=(name,type,category,power,accuracy,pp,description,other={})=>({name,type,category,power,accuracy,pp:Math.floor(pp*8/5),description,contact:category==='physical',...other});
 // 第9世代の汎用TMと、旧世代の汎用技でチャンピオンズにもあるもの。
 const common=[
+ extra('たいあたり','normal','physical',40,100,35,'相手に体当たりして攻撃する。'),
  existing('まもる'),existing('みがわり'),existing('ねむる'),
  extra('ねごと','normal','status',0,100,10,'眠っている間だけ使える。自分が覚えている他の技からランダムに1つを出す。',{sleepTalk:true}),
  extra('こらえる','normal','status',0,100,10,'そのターン、ひんしになる攻撃を受けてもHPが1残る。まもるなどと連続で成功すると、次の成功率が1/3になる。',{endure:true,priority:4}),
@@ -51,8 +52,9 @@ export function groupedItemOptions(){
 export function normalizeLoadout(character,custom){
  const pool=learnableMoves(character),names=custom?.moves;
  const ability=abilityOptions(character).find(a=>a.name===custom?.ability)?.name??character.ability;
- const moves=Array.isArray(names)&&names.length===4&&new Set(names).size===4&&names.every(n=>pool.some(m=>m.name===n))?names:character.moves.map(m=>m.name);
- const item=custom?.item===null||Object.hasOwn(items,custom?.item)?custom.item:character.item??null;
+ const learned=Array.isArray(names)?names.filter(n=>n!==null):[];
+ const moves=Array.isArray(names)&&names.length===4&&learned.length>0&&new Set(learned).size===learned.length&&learned.every(n=>pool.some(m=>m.name===n))?names:['たいあたり',null,null,null];
+ const item=Object.hasOwn(items,custom?.item)?custom.item:null;
  return {ability,moves:[...moves],item};
 }
 // The first holder in the team keeps an item; subsequent duplicate holders are cleared.
@@ -71,5 +73,5 @@ export function heldItemOwners(ids,loadouts,excludeId){
 }
 export function configuredMoves(character,loadout){
  const pool=learnableMoves(character);
- return normalizeLoadout(character,loadout).moves.map(name=>pool.find(m=>m.name===name));
+ return normalizeLoadout(character,loadout).moves.map(name=>name===null?null:pool.find(m=>m.name===name));
 }

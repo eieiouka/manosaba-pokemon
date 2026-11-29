@@ -1,5 +1,5 @@
 // 仮設定。種族値は HP / A / B / C / D / S の順。
-const ppTable={'まじょごろし':10,'マジカルフレイム':10,'ハイパーボイス':10,'あくのはどう':15,'ゴリラパンチ':10,'じゃれつく':10,'じごくづき':15,'マッハパンチ':30,'リーフブレード':15,'つじぎり':15,'かぜのやいば':5,'ふいうち':5,'しっとのまい':20,'サイコカッター':20,'インファイト':5,'ひかきぼう':10,'とんぼがえり':20,'アイアンヘッド':15,'シャドーボール':15,'かげうち':30,'かみくだく':15,'どくづき':20,'ラスターカノン':10,'10まんボルト':15,'だいちのちから':10,'げんわくのこえ':10,'トリックルーム':5,'すてゼリフ':20,'イカサマ':15,'じゅうりょく':5,'ちょうはつ':20,'シルバーバレット':5,'かげぬい':10,'シャドークロー':15,'どくどく':10,'あくび':10,'まもる':10,'ねっとう':15,'ドわすれ':20,'ねむる':5,'アンコール':5,'きりさくレイピア':5,'れいとうビーム':10,'フリーズドライ':20,'ぜったいれいど':5,'こおりのつぶて':30,'せんりがん':5,'つけあがる':10,'こうそくいどう':30,'すばやいはっか':10,'みがわり':10,'バトンタッチ':40,'いれかわり':5,'めいそう':20,'アシストパワー':10,'ムーンフォース':15,'つきのひかり':5,'なまける':5,'あさのひかり':5,'しんそく':5,'つるぎのまい':20,'ほろびのうた':5,'ドレインキッス':10,'フレアドライブ':15,'ちからをすいとる':10,'リフレクター':20,'ひかりのかべ':30};
+const ppTable={'まじょごろし':10,'マジカルフレイム':10,'ハイパーボイス':10,'あくのはどう':15,'ゴリラパンチ':10,'じゃれつく':10,'じごくづき':15,'マッハパンチ':30,'リーフブレード':15,'つじぎり':15,'かぜのやいば':5,'ふいうち':5,'しっとのまい':20,'サイコカッター':20,'インファイト':5,'ひかきぼう':10,'とんぼがえり':20,'アイアンヘッド':15,'シャドーボール':15,'かげうち':30,'かみくだく':15,'どくづき':20,'ラスターカノン':10,'10まんボルト':15,'だいちのちから':10,'げんわくのこえ':10,'トリックルーム':5,'すてゼリフ':20,'イカサマ':15,'じゅうりょく':5,'ちょうはつ':20,'シルバーバレット':5,'かげぬい':10,'シャドークロー':15,'どくどく':10,'あくび':10,'まもる':10,'ねっとう':15,'ドわすれ':20,'ねむる':5,'アンコール':5,'きりさくレイピア':5,'れいとうビーム':10,'フリーズドライ':20,'ぜったいれいど':5,'こおりのつぶて':30,'せんりがん':5,'つけあがる':10,'こうそくいどう':30,'すばやいはっか':10,'みがわり':10,'バトンタッチ':40,'いれかわり':5,'めいそう':20,'アシストパワー':10,'ムーンフォース':15,'つきのひかり':5,'なまける':5,'あさのひかり':5,'しんそく':5,'つるぎのまい':20,'ほろびのうた':5,'ドレインキッス':10,'フレアドライブ':15,'ちからをすいとる':10,'リフレクター':20,'ひかりのかべ':30,'ねごと':10,'こらえる':10,'からげんき':20};
 const nonContactMoves=new Set(['かぜのやいば','シルバーバレット','かげぬい']);
 const move=(name,type,category,power,accuracy=100,extra={})=>({name,type,category,power,accuracy,pp:Math.floor((ppTable[name]??10)*8/5),contact:category==='physical'&&!nonContactMoves.has(name),...extra});
 export const struggle=move('わるあがき','normal','physical',50,100,{pp:null,struggle:true,description:'使える技がないときだけ使う。最大HPの1/4の反動を受ける。'});
@@ -61,7 +61,28 @@ export const extraLearnableMoves={
  miria:[move('ちからをすいとる','grass','status',0,100,{strengthSap:true,description:'相手の攻撃の数値分HPを回復し、相手の攻撃を1段階下げる。'})],
  hanna:[move('とんぼがえり','bug','physical',70,100,{pivot:true,description:'攻撃した後、控えの魔法少女と交代する。'})]
 };
-export const getLearnableMoves=id=>[...(roster.find(c=>c.id===id)?.moves??[]),...(extraLearnableMoves[id]??[])];
+// 全員共通の習得技。固定の4技とは別に管理する。
+export const commonLearnableMoves=[
+ move('まもる','normal','status',0,100,{protect:true,priority:4,description:'先制して相手の技から身を守る。連続で成功すると次の成功率が1/3ずつ下がる。'}),
+ move('みがわり','normal','status',0,100,{substitute:true,description:'最大HPの1/4を消費して身代わりを作る。'}),
+ move('ねむる','psychic','status',0,100,{rest:true,description:'HPを全回復し、状態異常を治す。その後2ターン眠る。'}),
+ move('ねごと','normal','status',0,100,{sleepTalk:true,description:'自分が眠っているときに、ほかの使用可能な技をランダムに使う。'}),
+ move('こらえる','normal','status',0,100,{endure:true,priority:4,description:'このターンに攻撃を受けてもHPを最低1残す。連続使用では成功率が下がる。'}),
+ move('からげんき','normal','physical',70,100,{facade:true,description:'自分がどく・もうどく・まひ・やけどなら威力が2倍になる。やけどによる攻撃ダメージ半減を受けない。'})
+];
+export const getLearnableMoves=id=>{
+ const c=roster.find(c=>c.id===id);
+ if(!c)return [];
+ const seen=new Set();
+ return [...c.moves,...(extraLearnableMoves[id]??[]),...commonLearnableMoves].filter(m=>{
+  if(seen.has(m.name))return false;
+  seen.add(m.name);return true;
+ });
+};
+export const getAdditionalLearnableMoves=id=>{
+ const equipped=new Set(roster.find(c=>c.id===id)?.moves.map(m=>m.name)??[]);
+ return getLearnableMoves(id).filter(m=>!equipped.has(m.name));
+};
 // 攻撃側のタイプ相性。記載なしは等倍。
 const chart={
 normal:[[],['rock','steel'],['ghost']],fire:[['grass','ice','bug','steel'],['fire','water','rock','dragon'],[]],water:[['fire','ground','rock'],['water','grass','dragon'],[]],electric:[['water','flying'],['electric','grass','dragon'],['ground']],grass:[['water','ground','rock'],['fire','grass','poison','flying','bug','dragon','steel'],[]],ice:[['grass','ground','flying','dragon'],['fire','water','ice','steel'],[]],fighting:[['normal','ice','rock','dark','steel'],['poison','flying','psychic','bug','fairy'],['ghost']],poison:[['grass','fairy'],['poison','ground','rock','ghost'],['steel']],ground:[['fire','electric','poison','rock','steel'],['grass','bug'],['flying']],flying:[['grass','fighting','bug'],['electric','rock','steel'],[]],psychic:[['fighting','poison'],['psychic','steel'],['dark']],bug:[['grass','psychic','dark'],['fire','fighting','poison','flying','ghost','steel','fairy'],[]],rock:[['fire','ice','flying','bug'],['fighting','ground','steel'],[]],ghost:[['psychic','ghost'],['dark'],['normal']],dragon:[['dragon'],['steel'],['fairy']],dark:[['psychic','ghost'],['fighting','dark','fairy'],[]],steel:[['ice','rock','fairy'],['fire','water','electric','steel'],[]],fairy:[['fighting','dragon','dark'],['fire','poison','steel'],[]]};

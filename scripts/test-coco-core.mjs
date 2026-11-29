@@ -17,10 +17,10 @@ for(let i=0;i<20;i++){const p=cpuCoreParty(seededRandom(Math.imul(i,0x9e3779b9)>
 // member. Both candidate receivers must be present in the CPU preview.
 for(const threats of [[],['hiro'],['meruru'],['hiro','meruru']]){
  const own=[...threats,'ema','sherry','hanna','margo','reia','coco'].slice(0,6),other=cpuCoreParty(seededRandom(15)).map(c=>c.id);
- const ids=chooseCoreTeam(own),expected=threats.includes('meruru')?'nanoka':'anan';
- assert.deepEqual(ids,['noa',expected,'coco']);assert(ids.every(id=>other.includes(id)));
+ const ids=chooseCoreTeam(own),expected=threats.includes('meruru')?'nanoka':'noa';
+ assert.deepEqual(ids,['anan',expected,'coco']);assert(ids.every(id=>other.includes(id)));
  assert.deepEqual(chooseCoreTeam(own.map(id=>roster.find(c=>c.id===id))),ids);
- for(const selection of [own.slice(0,3),own.slice(-3)]){const state=startSequence(selection,ids,[own,other],{cpuBuilds:currentBuilds}).at(-1).state;assert.deepEqual(state.teams[1].map(c=>c.id),ids);assert.equal(state.teams[1][state.active[1]].id,'noa');}
+ for(const selection of [own.slice(0,3),own.slice(-3)]){const state=startSequence(selection,ids,[own,other],{cpuBuilds:currentBuilds}).at(-1).state;assert.deepEqual(state.teams[1].map(c=>c.id),ids);assert.equal(state.teams[1][state.active[1]].id,'anan');}
 }
 let s=position('sherry');const [c,n,k]=s.teams[1];assert.deepEqual([c.id,n.id,k.id],cpuCoreIds);assert.equal(c.stats[5],157);assert.equal(n.item,'sitrus');assert.equal(n.stats[2],147);assert.equal(k.item,'vest');assert.equal(rankedStat(k,4),222);
 assert.deepEqual(n.moves.map(m=>m.name),['えきたいそうさ','クイックターン','あくび','まもる']);assert.deepEqual(k.moves.map(m=>m.name),['アイアンヘッド','かげぬい','インファイト','バレットパンチ']);

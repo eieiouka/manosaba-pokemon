@@ -24,7 +24,7 @@ const s=duel('sherry');assert.equal(simulate(s,true).teams[0][0].status,'burn');
 const h=duel('hiro');assert.notEqual(simulate(h,true).teams[0][0].status,'burn');
 const d=duel('nanoka');d.teams[0][0].status='poison';assert.equal(simulate(d,true).teams[0][0].status,'poison');
 // Current public core: Water/Fairy AV Noa, with Nano as the Meruru answer.
-const live=(id,meruru=false)=>{const party=[id,meruru&&id!=='meruru'?'meruru':'sherry',id==='ema'?'hiro':'ema'];return startSequence(party,chooseCoreTeam(party),null,{cpuBuilds:cpuCoreBuilds}).at(-1).state;};
+const live=(id,meruru=false)=>{const party=[id,meruru&&id!=='meruru'?'meruru':'sherry',id==='ema'?'hiro':'ema'];return startSequence(party,meruru?chooseCoreTeam(party):['noa','anan','coco'],null,{cpuBuilds:cpuCoreBuilds}).at(-1).state;};
 const rec=s=>fastLearnedCpu(s,{budget:5,maxRounds:1,proofBudget:0,rng:seededRandom(42),recommendations:true})[0];
 const n=live('hiro'),noa=n.teams[1][0];assert.deepEqual(noa.types,['water','fairy']);assert.equal(noa.item,'vest');assert.deepEqual(noa.moves.map(m=>m.name),['ねっとう','えきたいそうさ','クイックターン','マジカルシャイン']);assert(isCocoCoreTeam(n.teams[1]));
 assert(learnableMoves(roster.find(c=>c.id==='noa')).some(m=>m.name==='マジカルシャイン'&&m.power===80&&m.pp===16));
@@ -37,7 +37,7 @@ const escaped=resolveSequence(escape,{kind:'move',index:0},()=>.5,{opponentActio
 escape.teams[0][0].hp=1;escape.teams[1][0].hp=200;assert.notEqual(rec(escape).index,2);
 const winningReia=live('reia');winningReia.teams[0][0].status='burn';assert(damage(winningReia.teams[1][0],winningReia.teams[0][0],winningReia.teams[1][0].moves[1],85,false,false,winningReia)<winningReia.teams[0][0].hp);assert.equal(rec(winningReia).index,1);
 const asleep=live('ema');asleep.teams[0][0].status='sleep';asleep.teams[0][0].sleepTurns=2;assert.equal(rec(asleep).index,1);
-const ice=live('meruru',true),nano=ice.teams[1][1],meruru=ice.teams[0][0];assert.deepEqual(ice.teams[1].map(c=>c.id),['noa','nanoka','coco']);assert(isCocoCoreTeam(ice.teams[1]));assert.equal(nano.item,'sitrus');assert.equal(rankedStat(nano,5),Math.floor((meruru.base[5]+52)*1.1)+1);assert.equal(nano.points.reduce((a,b)=>a+b),66);
+const ice=live('meruru',true),nano=ice.teams[1][1],meruru=ice.teams[0][0];assert.deepEqual(ice.teams[1].map(c=>c.id),['anan','nanoka','coco']);assert(isCocoCoreTeam(ice.teams[1]));assert.equal(nano.item,'sitrus');assert.equal(rankedStat(nano,5),Math.floor((meruru.base[5]+52)*1.1)+1);assert.equal(nano.points.reduce((a,b)=>a+b),66);
 assert.equal(rec(ice).detail.reason,'meruruBack');ice.active[1]=1;assert.equal(rec(ice).detail.reason,'nanokaIce');assert(damage(nano,meruru,nano.moves[0],85,false,false,ice)>=meruru.hp);
 const back=live('hiro',true);back.active[1]=1;assert.deepEqual([rec(back).kind,rec(back).index],['switch',0]);
 console.log('Noa Scald → Liquid Control, burn branching and immunity checks passed.');

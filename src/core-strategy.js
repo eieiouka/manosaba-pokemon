@@ -45,14 +45,16 @@ function wallSwitch(s,actions,id){
 // An AV attacker should stay only if its ordinary damage race is favorable.
 // Count minimum-roll hits and maximum incoming normal hits, including sash,
 // priority and Substitute; otherwise preserve it through the physical wall.
-function nanokaWinningAttack(s,a,d,attacks){
+function winningAttack(s,a,d,attacks,maxHits=2){
  const threat=worst(s,d,a),wins=[];
  for(const x of attacks){const m=a.moves[x.index],hit=damage(a,d,m,85,false,false,s)*hitLimit(s,m);if(!hit||m.accuracy<100||m.contact&&d.ability==='げんし'||(a.accuracyStage??0)<(d.evasionStage??0)||s.psychicTerrain&&(m.priority??0)>0&&(s.gravity||!d.types.includes('flying')&&d.ability!=='ふゆう'))continue;
   let hits=guaranteedKO(s,a,d,m)?1:Math.max(d.item==='sash'&&d.hp===d.maxHp?2:1,Math.ceil((d.hp+(d.item==='sitrus'?Math.floor(d.maxHp/4):0))/hit));
   if(d.subHp&&!d.clairvoyant&&!m.soundMove)hits+=Math.ceil(d.subHp/hit);
-  if(hits>2||hits>1&&d.moves.some((v,i)=>(v.recover||v.rest)&&canUseMove(d,i)))continue;
+  if(hits>maxHits||hits>1&&d.moves.some((v,i)=>(v.recover||v.rest)&&canUseMove(d,i)))continue;
   const p=m.priority??0,early=sleeping(d)?0:worst(s,d,a,moves(d).filter(v=>!v.sucker&&((v.priority??0)>p||(v.priority??0)===p&&!faster(s,a,d))));
-  if(a.hp>early+threat*(hits-1))wins.push({x,hits,hit});
+  let hp=a.hp,sitrus=a.item==='sitrus',survives=true;
+  for(const incoming of [early,...Array(hits-1).fill(threat)]){hp-=incoming;if(hp<=0){survives=false;break;}if(sitrus&&hp<=a.maxHp/2){hp+=Math.floor(a.maxHp/4);sitrus=false;}}
+  if(survives)wins.push({x,hits,hit});
  }
  return wins.sort((a,b)=>a.hits-b.hits||b.hit-a.hit)[0]?.x;
 }
@@ -166,9 +168,10 @@ export function coreCocoActions(s,hypotheses,actions){
 export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.random){
  if(!isCocoCoreTeam(s.teams[1])||!hypotheses.length)return null;
  const a=active(s,1),d=active(s,0);if(!a.hp||!d.hp)return null;
+ const vestNoa=a.id==='noa'&&a.moves.some(m=>m.burnChance)&&a.moves.some(m=>m.liquidControl)&&!a.moves.some(m=>m.yawn);
  const coco=s.teams[1].find(c=>c.id==='coco'),canCoco=coco?.hp>Math.floor(coco?.maxHp/4)&&coco.moves.some((m,i)=>m.substitute&&canUseMove(coco,i))&&healthy(coco);
  // Match lethal is not the same as taking one opposing Pokemon down.
- if(matchLethal(s,hypotheses,actions)&&!(a.id==='coco'&&d.id==='coco')&&!(a.id==='anan'&&d.id==='meruru'&&receiver(s,actions,'nanoka')))return null;
+ if(matchLethal(s,hypotheses,actions)&&!vestNoa&&!(a.id==='coco'&&d.id==='coco')&&!(a.id==='anan'&&d.id==='meruru'&&receiver(s,actions,'nanoka')))return null;
  const pick=(action,reason)=>action?(recommendations?[{...action,detail:{method:'corePlan',reason,probability:1}}]:action):null;
  const mix=(a,b,p,reasonA,reasonB)=>recommendations?[{...a,detail:{method:'corePlan',reason:reasonA,probability:1-p}},{...b,detail:{method:'corePlan',reason:reasonB,probability:p}}].sort((a,b)=>b.detail.probability-a.detail.probability):rng()<p?b:a;
  if(a.id==='coco'){
@@ -237,20 +240,49 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   if(puppet&&a.hp>early)return pick(puppet,'ananPuppet');
   return back?pick(back,'wallBack'):null;
  }
- if(a.id==='nanoka'&&s.teams[1].some(c=>c.id==='anan')){
+ if(a.id==='nanoka'&&s.teams[1].some(c=>['anan','noa'].includes(c.id))){
   if(['sleep','freeze'].includes(a.status)||a.confusion)return null;
   const attacks=actions.filter(x=>x.kind==='move'&&x.index>=0&&a.moves[x.index].category!=='status');
   const priorityKO=needsPriority(s,a,d)&&attacks.find(x=>(a.moves[x.index].priority??0)>0&&(!d.subHp||d.clairvoyant)&&guaranteedKO(s,a,d,a.moves[x.index]));
   if(priorityKO)return pick(priorityKO,'nanokaKO');
   if(d.id==='meruru'){const iron=attacks.find(x=>a.moves[x.index].name==='アイアンヘッド');if(iron)return pick(iron,'nanokaIce');}
   if(canCoco&&sleeping(d)){const entry=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='coco');if(entry)return pick(entry,'ananSleep');}
-  const win=nanokaWinningAttack(s,a,d,attacks);if(win)return pick(win,'nanokaWin');
+  const win=winningAttack(s,a,d,attacks);if(win)return pick(win,'nanokaWin');
   const anan=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='anan'&&viableBack(s,x));
   if(anan){const c=s.teams[1][anan.index];if(worst(s,entryFoe(d,c),c)<=c.maxHp*.5)return pick(anan,'nanokaSave');}
   const back=wallSwitch(s,actions,'anan');if(back)return pick(back,'wallBack');
+  // When Meruru is in the preview the selected trio has Noa, not Anan.
+  // Preserve the anti-Meruru attacker through the remaining safe receiver.
+  const noa=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='noa'&&viableBack(s,x));
+  if(noa){const c=s.teams[1][noa.index];if(worst(s,d,c)<=c.maxHp*.5)return pick(noa,'nanokaSaveNoa');}
+  const waterBack=wallSwitch(s,actions,'noa');if(waterBack)return pick(waterBack,'wallBack');
+  // If staying is fatal, a receiver surviving the entry hit is still better
+  // than losing Nanoka, even if two consecutive maximum rolls are unsafe.
+  if(worst(s,d,a)>=a.hp){const emergency=receiver(s,actions,'anan')??receiver(s,actions,'noa');if(emergency)return pick(emergency,s.teams[1][emergency.index].id==='anan'?'nanokaSave':'nanokaSaveNoa');}
  }
  if(a.id!=='noa'||a.status==='sleep'||a.status==='freeze'||a.confusion>0)return null;
  const yawn=usable(a,actions,'yawn'),pivot=usable(a,actions,'pivot'),protect=usable(a,actions,'protect'),liquid=usable(a,actions,'liquidControl');
+ const scald=usable(a,actions,'burnChance');
+ // Assault Vest Noa: spread burns first, exploit any existing major status,
+ // and avoid resisted Scald against Water/Grass. Switch to a true receiver
+ // if the damage race is dangerous; save Nanoka for Meruru.
+ if(vestNoa){
+  const waterGrass=d.types.some(t=>t==='water'||t==='grass'),water=(d.status||waterGrass?liquid??scald:scald??liquid),fairy=actions.find(x=>x.kind==='move'&&x.index>=0&&a.moves[x.index].type==='fairy'&&a.moves[x.index].category!=='status');
+  const hit=x=>x?damage(a,d,a.moves[x.index],85,false,false,s):0;
+  const preferred=hit(fairy)>hit(water)?fairy:water??fairy;
+  const attacks=actions.filter(x=>x.kind==='move'&&x.index>=0&&a.moves[x.index].category!=='status'&&x!==pivot);
+  const kills=attacks.filter(x=>a.hp>earlyHit(s,d,a)&&(!d.subHp||d.clairvoyant||a.moves[x.index].soundMove)&&guaranteedKO(s,a,d,a.moves[x.index]));
+  const finish=kills.find(x=>x===preferred)??kills.sort((x,y)=>hit(y)-hit(x))[0];
+  if(d.id==='meruru'){const ice=receiver(s,actions,'nanoka');if(ice)return pick(ice,'meruruBack');}
+  if(finish)return pick(finish,'noaAttack');
+  // Flip Turn is an escape from Reia's trapping ability, not a routine
+  // pivot. If ordinary attacks win the matchup, stay even while trapped.
+  if(d.id==='reia'&&d.ability==='しせんゆうどう'&&pivot&&s.teams[1].some(c=>c!==a&&c.hp>0)&&!winningAttack(s,a,d,attacks,4))return pick(pivot,'noaEscape');
+  const back=wallSwitch(s,actions,'anan')??wallSwitch(s,actions,'nanoka');if(back)return pick(back,'wallBack');
+  if(preferred&&hit(preferred)>0)return pick(preferred,preferred===fairy?'noaFairy':d.status?'noaStatus':waterGrass?'noaWaterGrass':'noaScald');
+  const fallback=attacks.sort((x,y)=>hit(y)-hit(x))[0];
+  return pick(fallback??pivot,'noaAttack');
+ }
  const anan=s.teams[1].some(c=>c.id==='anan');
  if(anan){
   if(canCoco&&sleeping(d)&&pivot)return pick(pivot,'sleepPivot');

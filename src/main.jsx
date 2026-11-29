@@ -341,6 +341,12 @@ function BattleApp({onTitle}){
   else if(m?.amnesia)lines.push('特殊攻撃への耐久を上げて、以降の対面を有利にするプランです。');
   else if(a.kind==='switch')lines.push('ノアを温存して控えで対応する展開を有力と評価しました。');
   if(d.provisional)lines.push('暫定結果です。乱数サンプルを追加して再評価します。');
+ }else if(d.method==='cocoSpeed'){
+  lines.push('ココの素早さ '+d.ownSpeed+'、相手 '+d.foeSpeed+'。'+(d.trickRoom?'トリックルームも考慮しています。':''));
+  if(d.plan==='substitute')lines.push('対戦を決めるリーサルがないので、先に動けるうちに身代わりを作り、相手の後続まで倒せるように積むプランです。');
+  else if(d.plan==='probe')lines.push('相手の方が先に動くため、まず千里眼で被弾を避けて、きまぐれの素早さ上昇を狙います。');
+  else if(d.plan==='retreat')lines.push('千里眼を使った後も上から身代わりを置けないため、ココを温存して受け出し可能な控えに交代します。');
+  if(d.probability!=null)lines.push('推奨行動割合：'+(d.probability*100).toFixed(1)+'％（勝率ではありません）。');
  }else if(d.method==='cocoSetup'){
   lines.push('推奨行動割合：'+(d.probability*100).toFixed(1)+'％（勝率ではありません）。ココは'+d.depth+'ターン先まで試し、身代わり・回避率・きまぐれによる積みとHPの温存を比較しています。');
   if(a.kind==='switch')lines.push('この対面ではココで積み続けるより、控えに引く方が安全な展開を想定しています。');

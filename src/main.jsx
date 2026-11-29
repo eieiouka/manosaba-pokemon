@@ -265,7 +265,7 @@ function BattleApp({onTitle}){
  const d=a.detail??{},name=a.kind==='switch'?'交代：'+battle.teams[0][a.index]?.name:(a.index<0?struggle:active[0].moves[a.index])?.name;
  const lines=[];
  if(d.method==='learned'){
-  if(d.probability!=null)lines.push('推奨行動割合：'+(d.probability*100).toFixed(1)+'％。相手の対抗手も考慮した混合戦術の目安（勝率ではありません）。');
+  if(d.probability!=null)lines.push('推奨行動割合：'+(d.probability*100).toFixed(1)+'％。相手がこちらにとって最も不利な対応を選ぶと仮定し、探索結果から求めた混合比率です（勝率ではありません）。');
   if(d.provisional)lines.push('暫定の探索結果（'+d.samples+'サンプル）。追加探索で更新します。');
   else if(d.limited)lines.push('短時間探索の結果（'+d.samples+'サンプル）。詳細探索の結果を取得できなかったため、この範囲で判断しています。');
   const h=d.hypotheses,other=d.alternative;

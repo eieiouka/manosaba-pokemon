@@ -1,0 +1,1703 @@
+{
+  "schema": "manosaba-held-item-catalog-v1",
+  "rules": {
+    "scope": "SV and Champions competitive held items",
+    "megaStones": false,
+    "maxSameItemPerTeam": 1,
+    "perCharacterRestrictions": false,
+    "allowNoItem": true,
+    "retainOriginalActivationConditions": true
+  },
+  "status": "catalog-only; unimplemented effects are not available in battle yet",
+  "sources": [
+    "https://game8.jp/pokemon-sv/494897",
+    "https://hyperwiki.jp/pokemonsv/have/",
+    "https://hyperwiki.jp/pokemonsv/nuts/",
+    "https://game8.jp/pokemon-champions/775655"
+  ],
+  "items": [
+    {
+      "name": "あおぞらプレート",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "あかいいと",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "あついいわ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "アッキのみ",
+      "kind": "berry",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "あつぞこブーツ",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "イアのみ",
+      "kind": "berry",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "いかさまダイス",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": "dice",
+      "status": "existing"
+    },
+    {
+      "name": "いかずちプレート",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "いしずえのめん",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending",
+      "effectRequires": "オーガポン"
+    },
+    {
+      "name": "イトケのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "いどのめん",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending",
+      "effectRequires": "オーガポン"
+    },
+    {
+      "name": "いのちのたま",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": "orb",
+      "status": "existing"
+    },
+    {
+      "name": "イバンのみ",
+      "kind": "berry",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ウイのみ",
+      "kind": "berry",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ウタンのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "エレキシード",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "おうじゃのしるし",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "おおきなねっこ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "オッカのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "オボンのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": "sitrus",
+      "status": "existing"
+    },
+    {
+      "name": "オレンのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "おんみつマント",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "かいがらのすず",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "かえんだま",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "カゴのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": "chesto",
+      "status": "existing"
+    },
+    {
+      "name": "カシブのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "かたいいし",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "かまどのめん",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending",
+      "effectRequires": "オーガポン"
+    },
+    {
+      "name": "カムラのみ",
+      "kind": "berry",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "からぶりほけん",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "かるいし",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "がんせきプレート",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "きあいのタスキ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": "sash",
+      "status": "existing"
+    },
+    {
+      "name": "きあいのハチマキ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "キーのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "きせきのタネ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "きゅうこん",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "きれいなぬけがら",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ぎんのこな",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "くちたけん",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending",
+      "effectRequires": "ザシアン"
+    },
+    {
+      "name": "くちたたて",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending",
+      "effectRequires": "ザマゼンタ"
+    },
+    {
+      "name": "くっつきバリ",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "グラスシード",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "クラボのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "グランドコート",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": "terrain",
+      "status": "existing"
+    },
+    {
+      "name": "クリアチャーム",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "くろいてっきゅう",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "くろいヘドロ",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": "blackSludge",
+      "status": "existing"
+    },
+    {
+      "name": "くろいメガネ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "くろおび",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "こうかくレンズ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "こうこうのしっぽ",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "こうてつプレート",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "こころのしずく",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending",
+      "effectRequires": "ラティアス・ラティオス"
+    },
+    {
+      "name": "こだわりスカーフ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": "scarf",
+      "status": "existing"
+    },
+    {
+      "name": "こだわりハチマキ",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": "band",
+      "status": "existing"
+    },
+    {
+      "name": "こだわりメガネ",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": "specs",
+      "status": "existing"
+    },
+    {
+      "name": "ゴツゴツメット",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": "helmet",
+      "status": "existing"
+    },
+    {
+      "name": "こぶしのプレート",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "こわもてプレート",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "こんごうだま",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending",
+      "effectRequires": "ディアルガ"
+    },
+    {
+      "name": "サイコシード",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": "psychicSeed",
+      "status": "existing"
+    },
+    {
+      "name": "さらさらいわ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "サンのみ",
+      "kind": "berry",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "じしゃく",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "しずくプレート",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "しめつけバンド",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "しめったいわ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "じゃくてんほけん",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ジャポのみ",
+      "kind": "berry",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "じゅうでんち",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "シュカのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "しらたま",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending",
+      "effectRequires": "パルキア"
+    },
+    {
+      "name": "シルクのスカーフ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "しろいハーブ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "しんかのきせき",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending",
+      "effectRequires": "進化前のポケモン"
+    },
+    {
+      "name": "しんぴのしずく",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ズアのみ",
+      "kind": "berry",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "スターのみ",
+      "kind": "berry",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "するどいキバ",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "するどいくちばし",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "するどいツメ",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "せいれいプレート",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "せんせいのツメ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ソクノのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "だいこんごうだま",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending",
+      "effectRequires": "ディアルガ"
+    },
+    {
+      "name": "だいしらたま",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending",
+      "effectRequires": "パルキア"
+    },
+    {
+      "name": "だいちのプレート",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "だいはっきんだま",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending",
+      "effectRequires": "ギラティナ"
+    },
+    {
+      "name": "だっしゅつパック",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "だっしゅつボタン",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "たつじんのおび",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "たべのこし",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": "leftovers",
+      "status": "existing"
+    },
+    {
+      "name": "たまむしプレート",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "タラプのみ",
+      "kind": "berry",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "タンガのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "チーゴのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "チイラのみ",
+      "kind": "berry",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ちからのハチマキ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "つめたいいわ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "つららのプレート",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "でんきだま",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending",
+      "effectRequires": "ピカチュウ"
+    },
+    {
+      "name": "とくせいガード",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "どくどくだま",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "どくバリ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "とけないこおり",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": "neverMeltIce",
+      "status": "existing"
+    },
+    {
+      "name": "とつげきチョッキ",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": "vest",
+      "status": "existing"
+    },
+    {
+      "name": "ながねぎ",
+      "kind": "heldItem",
+      "games": [
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending",
+      "effectRequires": "カモネギ・ネギガナイト"
+    },
+    {
+      "name": "ナゾのみ",
+      "kind": "berry",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ナナシのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ナモのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ねばりのかぎづめ",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ねらいのまと",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ノーマルジュエル",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "のどスプレー",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "のろいのおふだ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "バコウのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "はっきんだま",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending",
+      "effectRequires": "ギラティナ"
+    },
+    {
+      "name": "ハバンのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "パワーアンクル",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "パワーウエイト",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "パワーバンド",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "パワーベルト",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "パワーリスト",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "パワーレンズ",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "パワフルハーブ",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "バンジのみ",
+      "kind": "berry",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "パンチグローブ",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ばんのうがさ",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ビアーのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ひかりごけ",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ひかりのこな",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ひかりのねんど",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ひのたまプレート",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ビビリだま",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ヒメリのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ピントレンズ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "フィラのみ",
+      "kind": "berry",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ブーストエナジー",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending",
+      "effectRequires": "こだいかっせい・クォークチャージ"
+    },
+    {
+      "name": "ふうせん",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "フォーカスレンズ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ふしぎのプレート",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ぼうごパット",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ぼうじんゴーグル",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ホズのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "まがったスプーン",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "マゴのみ",
+      "kind": "berry",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ミクルのみ",
+      "kind": "berry",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ミストシード",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "みどりのプレート",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "メタルコート",
+      "kind": "heldItem",
+      "games": [
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "メトロノーム",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "メンタルハーブ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "もうどくプレート",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "もくたん",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ものしりメガネ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "もののけプレート",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ものまねハーブ",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "モモンのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ヤタピのみ",
+      "kind": "berry",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ヤチェのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "やわらかいすな",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ゆきだま",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ようせいのハネ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ヨプのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ヨロギのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ラムのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "りゅうのキバ",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "りゅうのプレート",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "リュガのみ",
+      "kind": "berry",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "リリバのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "リンドのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ルームサービス",
+      "kind": "heldItem",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "レッドカード",
+      "kind": "heldItem",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "レンブのみ",
+      "kind": "berry",
+      "games": [
+        "SV"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    },
+    {
+      "name": "ロゼルのみ",
+      "kind": "berry",
+      "games": [
+        "SV",
+        "Champions"
+      ],
+      "engineKey": null,
+      "status": "pending"
+    }
+  ]
+}

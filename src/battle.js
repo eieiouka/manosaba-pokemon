@@ -373,7 +373,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(e===0){emit(`${side===0?'相手の':''}${d.name}には効果がないようだ…`);continue}
     // Reveal offensive held items when their effect contributes to a hit.
     // Do this once per attack (not per hit), even if already revealed.
-    const powerItem=!m.struggle&&(a.item==='dice'&&m.multiHit==='silver'||!m.ohko&&(a.item==='band'&&atkIndex===1||a.item==='specs'&&atkIndex===3||a.item==='neverMeltIce'&&m.type==='ice'))?a.item:null;
+    const powerItem=!m.struggle&&!m.ohko&&(a.item==='band'&&atkIndex===1||a.item==='specs'&&atkIndex===3||a.item==='neverMeltIce'&&m.type==='ice')?a.item:null;
     let hits=0,totalDamage=0,bodyHits=0;
     for(let i=0;i<limit&&d.hp>0&&a.hp>0;i++){
       if((!['silver','double'].includes(m.multiHit)||i===0)&&!pct(accuracyChance(m,a,d,n))){if(!hits)emit('しかし外れてしまった！');break}

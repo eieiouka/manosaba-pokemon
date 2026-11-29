@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {cpuCoreIds as liveIds,cpuCoreBuilds as liveBuilds,cpuCoreParty} from '../src/cpu-core.js';
+import {cpuCoreIds as liveIds,cpuCoreBuilds as liveBuilds,cpuCoreParty,coreMoveOptions} from '../src/cpu-core.js';
 import {startSequence,rankedStat,damage,hitLimit,publicSpeedOrder,damageRange} from '../src/battle.js';
 import {roster} from '../src/data.js';
 import {learnableMoves} from '../src/build-loadout.js';
@@ -7,7 +7,7 @@ import {legalActions,transition,seededRandom,chooseReserve,policyActions,quickAc
 import {corePlan,coreCocoActions} from '../src/core-strategy.js';
 import {fastLearnedCpu} from '../src/league-cpu.js';
 // Regression fixtures for the old core keep its original stats and ordering.
-const cpuCoreIds=['coco','noa','nanoka'],cpuCoreBuilds={...liveBuilds,noa:{...liveBuilds.noa,points:[32,0,32,0,2,0],nature:[100,100,110,100,100,90],ivs:undefined}};
+const cpuCoreIds=['coco','noa','nanoka'],cpuCoreBuilds={...liveBuilds,noa:{...liveBuilds.noa,points:[32,0,32,0,2,0],nature:[100,100,110,100,100,90],ivs:undefined},nanoka:{...liveBuilds.nanoka,moves:[...liveBuilds.nanoka.moves.slice(0,3),coreMoveOptions.nanoka[2]]}};
 const position=id=>startSequence([id,'hiro','ema'].map((x,i)=>i&&x===id?'hanna':x),cpuCoreIds,null,{cpuBuilds:cpuCoreBuilds}).at(-1).state;
 const plan=s=>corePlan(s,[s],legalActions(s,1),true)?.[0];
 const observe=(s,first)=>{s.speedObservation={signature:JSON.stringify([!!s.trickRoom,...s.teams.map((t,i)=>{const c=t[s.active[i]];return [c.id,c.stages[5],c.revealedItem==='scarf'];})]),first}};
@@ -43,8 +43,9 @@ Object.assign(hc,{lastMove:0,clairvoyanceTurn:1,protectStreak:1});hiddenStatus.t
 assert(allowed(hiddenStatus).every(x=>x.kind==='switch'));
 pc.subHp=30;assert(allowed(probe).every(x=>x.kind==='move'));pc.subHp=0;
 for(const back of probe.teams[1].slice(1))back.hp=1;
-assert.equal(plan(probe).detail.reason,'lastResort');assert(allowed(probe).every(x=>x.kind==='move'));
-assert.equal(fastLearnedCpu(probe,{recommendations:true,proofBudget:0})[0].detail.reason,'lastResort');
+assert.equal(plan(probe).detail.reason,'lastResortSub');assert(allowed(probe).every(x=>x.kind==='move'));
+assert.equal(fastLearnedCpu(probe,{recommendations:true,proofBudget:0})[0].detail.reason,'lastResortSub');
+pc.lastMove=1;probe.turn=3;assert.equal(plan(probe).detail.reason,'speedProbe');
 // First substitute is deterministic; subsequent replacement attempts mix in
 // Clairvoyance with increasing probability, including actual sampled play.
 const cycle=position('sherry'),cc=cycle.teams[1][0];cycle.teams[0].forEach(x=>x.seen=true);
@@ -160,15 +161,19 @@ for(const drowsy of [0,1]){noCoco.teams[0][0].drowsy=drowsy;
 }
 noCoco.teams[1][2].hp=0;assert(rec(noCoco).every(x=>x.kind==='move'&&[0,1].includes(x.index)));
 noCoco.teams[1][1].pp[1]=0;assert.equal(rec(noCoco)[0].index,0);
-// Live core: Anan leads, Noa takes special attacks, Coco is the win condition.
+// Live core: Anan leads, AV Nanoka takes special attacks, Coco is the win condition.
 const live=id=>startSequence([id,'hiro','ema'].map((x,i)=>i&&x===id?'hanna':x),liveIds,null,{cpuBuilds:liveBuilds}).at(-1).state;
-const liveHanna=live('hanna');assert.deepEqual(liveIds,['anan','noa','coco']);assert.equal(liveHanna.teams[1][liveHanna.active[1]].id,'anan');
-const [la,ln,lc]=liveHanna.teams[1];assert.deepEqual(la.moves.map(m=>m.name),['どくどく','あくび','なまける','あやつりにんぎょう']);assert.equal(la.item,'helmet');assert.equal(la.stats[2],148);assert.equal(ln.item,'sitrus');assert.equal(ln.stats[4],162);assert.equal(ln.stats[5],42);
-assert.equal(rec(liveHanna)[0].detail.reason,'ananToxic');liveHanna.active[1]=1;assert.equal(rec(liveHanna)[0].detail.reason,'wallBack');assert.equal(rec(liveHanna)[0].index,0);
+const liveHanna=live('hanna');assert.deepEqual(liveIds,['anan','nanoka','coco']);assert.equal(liveHanna.teams[1][liveHanna.active[1]].id,'anan');
+const [la,ln,lc]=liveHanna.teams[1];assert.deepEqual(la.moves.map(m=>m.name),['どくどく','あくび','なまける','あやつりにんぎょう']);assert.equal(la.item,'helmet');assert.equal(la.stats[2],148);assert.equal(ln.item,'vest');assert.equal(rankedStat(ln,4),222);assert.deepEqual(ln.moves.map(m=>m.name),['アイアンヘッド','かげぬい','インファイト','しんそく']);
+assert.equal(rec(liveHanna)[0].detail.reason,'ananToxic');liveHanna.active[1]=1;assert.equal(rec(liveHanna)[0].detail.reason,'nanokaSave');assert.equal(rec(liveHanna)[0].index,0);
 liveHanna.active[1]=2;const ifNoSpeed=transition(liveHanna,{kind:'move',index:0},{kind:'move',index:0},()=>.5);assert.equal(rec(ifNoSpeed)[0].kind,'switch');assert.equal(rec(ifNoSpeed)[0].index,0);
 for(const immune of ['anan','nanoka','reia'])assert.equal(rec(live(immune))[0].detail.reason,'ananYawn');
 const sleepAnan=live('nanoka');Object.assign(sleepAnan.teams[0][0],{status:'sleep',sleepTurns:2});assert.equal(rec(sleepAnan)[0].detail.reason,'ananSleep');assert.equal(rec(sleepAnan)[0].index,2);
 const catchSwitch=live('nanoka');catchSwitch.teams[0].forEach(c=>c.seen=true);catchSwitch.teams[0][0].drowsy=1;assert(rec(catchSwitch).some(x=>x.detail.reason==='ananPoisonSwitch'&&x.detail.probability===1/3));
 const endAnan=live('hanna');endAnan.teams[1][2].hp=0;assert.equal(rec(endAnan)[0].detail.reason,'ananToxic');endAnan.teams[0][0].status='toxic';endAnan.teams[1][0].hp=130;assert.equal(rec(endAnan)[0].detail.reason,'ananHeal');
-const pivotLive=live('sherry');pivotLive.active[1]=1;Object.assign(pivotLive.teams[0][0],{status:'sleep',sleepTurns:2});assert.equal(rec(pivotLive)[0].detail.reason,'sleepPivot');const pivoted=transition(pivotLive,{kind:'move',index:3},{kind:'move',index:1},()=>.5);assert.equal(pivoted.teams[1][pivoted.active[1]].id,'coco');
+const iceLive=live('meruru');assert.equal(rec(iceLive)[0].detail.reason,'meruruBack');assert.equal(rec(iceLive)[0].index,1);const iceEntry=transition(iceLive,{kind:'move',index:0},{kind:'switch',index:1},()=>.5);assert.equal(iceEntry.teams[1][iceEntry.active[1]].id,'nanoka');assert.equal(rec(iceEntry)[0].detail.reason,'nanokaIce');assert.equal(rec(iceEntry)[0].index,0);
+assert(damage(iceEntry.teams[1][1],iceEntry.teams[0][0],iceEntry.teams[1][1].moves[0],85,false,false,iceEntry)>=iceEntry.teams[0][0].hp);
+const priorityLive=live('sherry');priorityLive.active[1]=1;priorityLive.teams[0][0].hp=1;assert.equal(rec(priorityLive)[0].index,3);
+const normalLive=live('margo');normalLive.active[1]=1;normalLive.teams[0][0].hp=1;assert.equal(rec(normalLive)[0].kind,'move');assert.notEqual(rec(normalLive)[0].index,3);
+const pivotLive=live('sherry');pivotLive.active[1]=1;Object.assign(pivotLive.teams[0][0],{status:'sleep',sleepTurns:2});assert.equal(rec(pivotLive)[0].detail.reason,'ananSleep');assert.equal(rec(pivotLive)[0].index,2);
 console.log('Fixed core builds, random preview, speed plan, Yawn loop, safe pivot and Meruru counter passed.');

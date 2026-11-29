@@ -135,6 +135,12 @@ const moveScore=(s,a,d,m)=>{
  return damage(a,d,m,100,criticalChance(m,a)===1,rankedStat(a,5)<rankedStat(d,5),s)*hitLimit(s,m)*(m.ohko?accuracyChance(m,a,d,s)/100:1);
 };
 const movePriority=m=>m?.priority??(m?.name==='かげうち'?1:0);
+// Priority is insurance against a faster foe or its own priority attack.
+// Check the public roster rather than the hidden opponent loadout.
+export function needsPriority(s,a,d){
+ const species=roster.find(c=>c.id===d.id);
+ return !!(!guaranteedFaster(s,a,d)||(species?.moves??d.moves).some(m=>m.category!=='status'&&movePriority(m)>0)||d.revealedMoves?.some(i=>d.moves[i]?.category!=='status'&&movePriority(d.moves[i])>0));
+}
 // Prefer a priority move when both attacks can finish the current opponent reliably.
 export function guaranteedKO(s,a,d,m){
  if(m.category==='status'||m.contact&&d.ability==='げんし'||!hitLimit(s,m)||terrainBlocked(s,m,d)||!matchup(m,d,s,a)||m.soundMove&&a.silenced>0||accuracyChance(m,a,d,s)<100)return false;
@@ -149,6 +155,12 @@ export function guaranteedKO(s,a,d,m){
  }
  return false;
 }
+export function priorityFinisher(s,side){
+ const a=s.teams[side][s.active[side]],d=s.teams[1-side][s.active[1-side]];
+ if(!a.hp||!d.hp||a.status==='sleep'||a.status==='freeze'||a.confusion||!needsPriority(s,a,d))return null;
+ const candidates=a.moves.map((m,i)=>({m,i})).filter(({m,i})=>movePriority(m)>0&&!m.sucker&&canUseMove(a,i)&&(!d.subHp||d.clairvoyant||m.soundMove)&&guaranteedKO(s,a,d,m)).sort((x,y)=>movePriority(y.m)-movePriority(x.m));
+ return candidates.length?{kind:'move',index:candidates[0].i}:null;
+}
 // A finish that is independent of the opponent's reply and damage RNG.
 // This is intentionally conservative: a merely likely knockout is left to search.
 export function guaranteedFinish(s,side){
@@ -158,7 +170,8 @@ export function guaranteedFinish(s,side){
  const replies=d.moves.filter((m,i)=>canUseMove(d,i));
  if(!replies.length)replies.push(struggle);
  const speed=(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1);
- for(let i=0;i<a.moves.length;i++){
+ const order=a.moves.map((_,i)=>i).sort((i,j)=>needsPriority(s,a,d)?movePriority(a.moves[j])-movePriority(a.moves[i]):0);
+ for(const i of order){
   const m=a.moves[i];
   if(!canUseMove(a,i)||m.category==='status'||m.sucker&&replies.some(n=>n.category==='status'))continue;
   if(!replies.every(n=>movePriority(m)>movePriority(n)||movePriority(m)===movePriority(n)&&speed>0))continue;
@@ -181,7 +194,8 @@ export function cocoEntrySafe(s,side,index,{freeEntry=false}={}){
 }
 export function chooseCpu(s){
  const a=s.teams[1][s.active[1]],d=s.teams[0][s.active[0]];
- const best=a.moves.map((m,i)=>({i,score:moveScore(s,a,d,m),ko:guaranteedKO(s,a,d,m),priority:movePriority(m)})).filter(({i})=>canUseMove(a,i)).sort((x,y)=>(y.ko?y.priority:0)-(x.ko?x.priority:0)||y.score-x.score||y.priority-x.priority)[0];
+ const preferPriority=needsPriority(s,a,d);
+ const best=a.moves.map((m,i)=>({i,score:moveScore(s,a,d,m),ko:guaranteedKO(s,a,d,m),priority:movePriority(m)})).filter(({i})=>canUseMove(a,i)).sort((x,y)=>(preferPriority?(y.ko?y.priority:0)-(x.ko?x.priority:0):0)||y.score-x.score||y.priority-x.priority)[0];
  if(!best||(best.score===0&&a.lockedMove!=null)){
   const next=s.teams[1].map((c,i)=>({i,score:Math.max(...c.moves.map(m=>moveScore(s,c,d,m)))})).filter(({i,score})=>i!==s.active[1]&&s.teams[1][i].hp>0&&score>0&&cocoEntrySafe(s,1,i)).sort((a,b)=>b.score-a.score)[0];
   if(next&&!isTrapped(s,1))return {kind:'switch',index:next.i};

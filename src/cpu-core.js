@@ -3,7 +3,7 @@ import {roster} from './data.js';
 const base=id=>roster.find(c=>c.id===id);
 const move=(name,type,category,power,pp,extra={})=>({name,type,category,power,accuracy:100,pp:Math.floor(pp*8/5),contact:category==='physical',...extra});
 const existing=name=>roster.flatMap(c=>c.moves).find(m=>m.name===name);
-export const cpuCoreIds=['anan','noa','coco'];
+export const cpuCoreIds=['anan','nanoka','coco'];
 // Alternate sets for this CPU core, leaving the standard builds available.
 export const coreMoveOptions={
  anan:[move('あくび','normal','status',0,10,{yawn:true,description:'相手をねむけ状態にし、次のターン終了時に眠らせる。'})],
@@ -14,12 +14,15 @@ export const cpuCoreBuilds={
  coco:{points:[32,0,2,0,0,32],nature:[100,100,100,90,100,110],item:'leftovers'},
  anan:{points:[32,0,32,0,2,0],nature:[100,90,110,100,100,100],item:'helmet',moves:[base('anan').moves.find(m=>m.toxic),coreMoveOptions.anan[0],base('anan').moves.find(m=>m.recover),base('anan').moves.find(m=>m.puppet)]},
  noa:{points:[32,0,2,0,32,0],nature:[100,100,100,100,110,90],ivs:[31,31,31,31,31,0],item:'sitrus',moves:[base('noa').moves.find(m=>m.liquidControl),...coreMoveOptions.noa]},
- nanoka:{points:[32,2,0,0,32,0],nature:[100,100,100,90,110,100],item:'vest',moves:[coreMoveOptions.nanoka[0],base('nanoka').moves.find(m=>m.trap),coreMoveOptions.nanoka[1],coreMoveOptions.nanoka[2]]}
+ nanoka:{points:[32,2,0,0,32,0],nature:[100,100,100,90,110,100],item:'vest',moves:[coreMoveOptions.nanoka[0],base('nanoka').moves.find(m=>m.trap),coreMoveOptions.nanoka[1],base('nanoka').moves.find(m=>m.name==='しんそく')]}
 };
 function shuffle(list,rng){for(let i=list.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[list[i],list[j]]=[list[j],list[i]]}return list;}
 export function cpuCoreParty(rng=Math.random){
  const extras=shuffle(roster.filter(c=>!cpuCoreIds.includes(c.id)),rng).slice(0,3);
  return shuffle([...cpuCoreIds.map(id=>({...base(id),...cpuCoreBuilds[id]})),...extras],rng);
 }
-export function isCocoCoreTeam(team){return team.some(c=>c.id==='coco')&&team.some(c=>c.id==='noa'&&c.moves.some(m=>m.yawn)&&c.moves.some(m=>m.pivot))&&team.some(c=>c.id==='anan'&&c.moves.some(m=>m.yawn)&&c.moves.some(m=>m.toxic)||c.id==='nanoka'&&c.moves.some(m=>m.name==='バレットパンチ'));}
+export function isCocoCoreTeam(team){
+ const anan=team.some(c=>c.id==='anan'&&c.moves.some(m=>m.yawn)&&c.moves.some(m=>m.toxic)),noa=team.some(c=>c.id==='noa'&&c.moves.some(m=>m.yawn)&&c.moves.some(m=>m.pivot)),nanoka=team.some(c=>c.id==='nanoka'&&c.moves.some(m=>['しんそく','バレットパンチ'].includes(m.name)));
+ return team.some(c=>c.id==='coco')&&(anan&&nanoka||noa&&(anan||nanoka));
+}
 

@@ -83,6 +83,12 @@ function needsRecovery(s,a,d,sub){
 // Clairvoyance, while avoiding a consecutive protection failure whenever
 // a safe substitute is available. The first attempt is always Substitute.
 const guardShare=attempts=>[0,1/3,1/2,2/3,4/5][Math.min(4,Math.max(0,attempts??0))];
+// A boosted Coco can spend a free Clairvoyance turn without a doll if
+// even a switch cannot bring in a faster opponent. Check every public
+// selection hypothesis, not the actual unrevealed three.
+function coversSwitchSpeed(a,hypotheses){
+ return a.stages[5]>0&&hypotheses.every(h=>legalActions(h,0).filter(x=>x.kind==='switch').every(x=>guaranteedFaster(h,a,h.teams[0][x.index])));
+}
 export function coreCocoActions(s,hypotheses,actions){
  if(active(s,1).id!=='coco'||!active(s,1).hp||!isCocoCoreTeam(s.teams[1]))return actions;
  const a=active(s,1),d=active(s,0),c=cocoConditions(s,actions),allowed=c.stay?actions.filter(x=>x.kind==='move'):c.backs;
@@ -117,6 +123,7 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   if(canAct&&a.subHp&&sub&&a.hp>cost&&!bypass&&canReplaceSub(s,a,d,order))return pick(sub,order==='unknown'?'scoutSub':'replaceSub');
   if(d.id==='sherry'&&a.hp<a.maxHp*.8&&guard&&ready&&a.evasionStage<6)return pick(guard,'sherryGuard');
   if(!capped&&!a.subHp&&!fast&&ready&&guard)return pick(guard,'speedProbe');
+  if(!capped&&!a.subHp&&fast&&ready&&guard&&coversSwitchSpeed(a,hypotheses))return pick(guard,'boostedGuard');
   // Known faster: use the normal mixed replacement policy when exposed.
   if(!a.subHp&&fast&&sub&&!bypass&&!['sleep','freeze'].includes(a.status)&&!a.confusion){
    const priority=moves(d).filter(m=>(m.priority??0)>0&&!m.sucker),danger=worst(s,d,a,priority);

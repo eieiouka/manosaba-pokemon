@@ -1,0 +1,26 @@
+name: Quick mixed strategy
+on:
+  pull_request:
+    branches: [develop]
+    paths: ['rust/examples/quick_mixed_strategy.rs','.github/workflows/quick-mixed-strategy.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quick-mixed-strategy-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Smoke test
+        run: cargo run --release --manifest-path rust/Cargo.toml --example quick_mixed_strategy -- /tmp/mix-smoke 2 smoke
+      - name: Screen and independently confirm
+        run: cargo run --release --manifest-path rust/Cargo.toml --example quick_mixed_strategy -- /tmp/quick-mix 2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quick-mixed-strategy
+          path: /tmp/quick-mix/

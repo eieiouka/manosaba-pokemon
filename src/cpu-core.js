@@ -3,13 +3,13 @@ import {roster} from './data.js';
 const base=id=>roster.find(c=>c.id===id);
 const move=(name,type,category,power,pp,extra={})=>({name,type,category,power,accuracy:100,pp:Math.floor(pp*8/5),contact:category==='physical',...extra});
 const existing=name=>roster.flatMap(c=>c.moves).find(m=>m.name===name);
-export const cpuCoreIds=['anan','noa','coco'];
+export const cpuCoreIds=['coco','anan','noa'];
 const cpuCoreRosterIds=[...cpuCoreIds,'nanoka'];
 // Use only the six publicly displayed species, never the player's actual
 // three selections. Meruru is the priority matchup when both are present.
 export function chooseCoreTeam(opponentParty){
  const ids=new Set(opponentParty.map(c=>typeof c==='string'?c:c.id));
- return ['anan',ids.has('meruru')?'nanoka':'noa','coco'];
+ return ['coco','anan',ids.has('meruru')?'nanoka':'noa'];
 }
 // Alternate sets for this CPU core, leaving the standard builds available.
 export const coreMoveOptions={

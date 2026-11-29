@@ -20,6 +20,24 @@ export function abilityOptions(character){
 export function itemOptions(){
  return [{id:null,name:'持ち物なし',description:'持ち物を持っていません。'},...Object.entries(items).map(([id,item])=>({id,...item}))];
 }
+const itemCategories=[
+ {title:'木の実',ids:['chesto','sitrus']},
+ {title:'半減木の実',ids:[]},
+ {title:'こだわり系',ids:['scarf','specs','band']},
+ {title:'技威力UP系',ids:['neverMeltIce','orb']},
+ {title:'耐久・回復系',ids:['sash','leftovers','blackSludge','vest']},
+ {title:'フィールド系',ids:['terrain','psychicSeed']},
+ {title:'その他',ids:['dice','helmet']}
+];
+export function groupedItemOptions(){
+ const groups=[{title:null,options:[]},...itemCategories.map(({title})=>({title,options:[]}))];
+ for(const item of itemOptions()){
+  if(item.id===null){groups[0].options.push(item);continue}
+  const category=itemCategories.find(c=>c.title===item.category||c.ids.includes(item.id));
+  groups.find(g=>g.title===(category?.title??'その他')).options.push(item);
+ }
+ return groups.filter(g=>g.options.length);
+}
 export function normalizeLoadout(character,custom){
  const pool=learnableMoves(character),names=custom?.moves;
  const ability=abilityOptions(character).find(a=>a.name===custom?.ability)?.name??character.ability;

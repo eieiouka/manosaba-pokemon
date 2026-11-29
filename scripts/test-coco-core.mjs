@@ -18,13 +18,13 @@ for(let i=0;i<20;i++){const p=cpuCoreParty(seededRandom(Math.imul(i,0x9e3779b9)>
 for(const threats of [[],['hiro'],['meruru'],['hiro','meruru']]){
  const own=[...threats,'ema','sherry','hanna','margo','reia','coco'].slice(0,6),other=cpuCoreParty(seededRandom(15)).map(c=>c.id);
  const ids=chooseCoreTeam(own),expected=threats.includes('meruru')?'nanoka':'noa';
- assert.deepEqual(ids,['anan',expected,'coco']);assert(ids.every(id=>other.includes(id)));
+ assert.deepEqual(ids,['coco','anan',expected]);assert(ids.every(id=>other.includes(id)));
  assert.deepEqual(chooseCoreTeam(own.map(id=>roster.find(c=>c.id===id))),ids);
- for(const selection of [own.slice(0,3),own.slice(-3)]){const state=startSequence(selection,ids,[own,other],{cpuBuilds:currentBuilds}).at(-1).state;assert.deepEqual(state.teams[1].map(c=>c.id),ids);assert.equal(state.teams[1][state.active[1]].id,'anan');}
+ for(const selection of [own.slice(0,3),own.slice(-3)]){const state=startSequence(selection,ids,[own,other],{cpuBuilds:currentBuilds}).at(-1).state;assert.deepEqual(state.teams[1].map(c=>c.id),ids);assert.equal(state.teams[1][state.active[1]].id,'coco');}
 }
 let s=position('sherry');const [c,n,k]=s.teams[1];assert.deepEqual([c.id,n.id,k.id],cpuCoreIds);assert.equal(c.stats[5],157);assert.equal(n.item,'sitrus');assert.equal(n.stats[2],147);assert.equal(k.item,'vest');assert.equal(rankedStat(k,4),222);
 assert.deepEqual(n.moves.map(m=>m.name),['えきたいそうさ','クイックターン','あくび','まもる']);assert.deepEqual(k.moves.map(m=>m.name),['アイアンヘッド','かげぬい','インファイト','バレットパンチ']);
-assert.equal(fastLearnedCpu(s,{recommendations:true,proofBudget:0})[0].index,1);c.hp=Math.floor(c.maxHp*.79);assert.equal(plan(s).detail.reason,'sherryGuard');
+const openingSherry=fastLearnedCpu(s,{recommendations:true,proofBudget:0});assert.equal(openingSherry.length,2);assert.equal(openingSherry.find(x=>x.index===0).detail.probability,.5);c.hp=Math.floor(c.maxHp*.79);assert.equal(plan(s).detail.reason,'sherryGuard');
 const fast=position('hanna');const fc=fast.teams[1][0];assert.equal(fastLearnedCpu(fast,{recommendations:true,proofBudget:0})[0].detail.reason,'speedProbe');fc.lastMove=0;fc.clairvoyanceTurn=1;fc.protectStreak=1;fast.turn=2;fc.stages[5]=2;assert.equal(plan(fast).detail.reason,'fastSub');
 // Unknown speed does not justify an exposed Substitute: the scout rule
 // only applies with an existing doll, regardless of the species.
@@ -58,8 +58,18 @@ assert.equal(fastLearnedCpu(probe,{recommendations:true,proofBudget:0})[0].detai
 pc.lastMove=1;probe.turn=3;assert.equal(plan(probe).detail.reason,'speedProbe');
 // First substitute is deterministic; subsequent replacement attempts mix in
 // Clairvoyance with increasing probability, including actual sampled play.
-const cycle=position('sherry'),cc=cycle.teams[1][0];cycle.teams[0].forEach(x=>x.seen=true);
+const cycle=position('margo'),cc=cycle.teams[1][0];cycle.teams[0].forEach(x=>x.seen=true);
 const rec=s=>fastLearnedCpu(s,{recommendations:true,proofBudget:0,budget:5,maxRounds:1});
+// Lead Coco mixes the first Clairvoyance against Sherry 50/50, but makes
+// sure it has applied the mark by the second turn whenever possible.
+const sherryLead=startSequence(['sherry','hiro','ema'],chooseCoreTeam(['sherry','hiro','ema']),null,{cpuBuilds:currentBuilds}).at(-1).state;
+sherryLead.teams[0].forEach(c=>c.seen=true);assert.equal(rec(sherryLead).find(x=>x.index===0).detail.probability,.5);assert.equal(fastLearnedCpu(sherryLead,{rng:()=>0,proofBudget:0}).index,0);assert.equal(fastLearnedCpu(sherryLead,{rng:()=>.99,proofBudget:0}).index,1);
+const afterSherryGuard=transition(sherryLead,{kind:'move',index:0},{kind:'move',index:0},()=>.5);assert.equal(rec(afterSherryGuard)[0].index,1);
+const afterSherrySub=transition(sherryLead,{kind:'move',index:0},{kind:'move',index:1},()=>.5);assert.equal(rec(afterSherrySub)[0].index,0);
+const sherryPP=structuredClone(sherryLead),sa=sherryPP.teams[1][0],sd=sherryPP.teams[0][0];Object.assign(sa,{subHp:42,evasionStage:6,stages:[0,4,4,4,4,4]});sd.clairvoyant=true;sd.pp[3]=0;
+assert(damage(sa,sd,sa.moves[2],85,false,false,sherryPP)<sd.maxHp*.7);assert.equal(rec(sherryPP)[0].detail.reason,'sherryWait');sd.taunted=2;assert.equal(rec(sherryPP)[0].index,3);
+sa.stages=[0,5,5,5,5,5];assert(damage(sa,sd,sa.moves[2],85,false,false,sherryPP)>=sd.maxHp*.7);assert.equal(rec(sherryPP)[0].detail.reason,'sherryAttack');
+sa.stages=[0,0,0,0,0,0];sd.hp=1;assert.equal(rec(sherryPP)[0].index,2);
 // Coco mirror: first apply Clairvoyance, then Taunt unless a one-shot is
 // available. Never expend a Substitute on this matchup.
 const mirror=startSequence(['coco','anan','ema'],cpuCoreIds,null,{cpuBuilds:cpuCoreBuilds}).at(-1).state;
@@ -86,11 +96,11 @@ const slowMirror=structuredClone(mirror);slowMirror.teams[1][0].stages[5]=-2;slo
 // A speed boost covering every possible reserve permits Clairvoyance even
 // before the first substitute. A revealed faster Scarf reserve still calls
 // for the doll, and the existing +6 PP conservation remains intact.
-const boosted=position('sherry'),bc=boosted.teams[1][0];bc.stages[5]=1;
+const boosted=position('margo'),bc=boosted.teams[1][0];bc.stages[5]=1;
 assert.equal(rec(boosted)[0].detail.reason,'boostedGuard');
 Object.assign(bc,{lastMove:0,clairvoyanceTurn:1,protectStreak:1});boosted.turn=2;assert.equal(rec(boosted)[0].detail.reason,'fastSub');
 bc.protectStreak=0;bc.evasionStage=6;assert.equal(rec(boosted)[0].detail.reason,'fastSub');
-const scarfThreat=startSequence(['sherry','hanna','ema'],cpuCoreIds,null,{cpuBuilds:cpuCoreBuilds}).at(-1).state;
+const scarfThreat=startSequence(['margo','hanna','ema'],cpuCoreIds,null,{cpuBuilds:cpuCoreBuilds}).at(-1).state;
 scarfThreat.teams[0].forEach(x=>x.seen=true);scarfThreat.teams[0][1].revealedItem='scarf';scarfThreat.teams[1][0].stages[5]=1;
 assert.equal(rec(scarfThreat)[0].detail.reason,'fastSub');scarfThreat.teams[1][0].stages[5]=2;assert.equal(rec(scarfThreat)[0].detail.reason,'boostedGuard');
 // Existing doll can be replaced after a faster hit breaks it. The real
@@ -134,7 +144,7 @@ const sc=stall.teams[1][0];stall.teams[0].forEach(x=>x.seen=true);stall.teams[0]
 assert(!allowed(stall).some(x=>x.kind==='move'&&[0,2].includes(x.index)));assert.equal(rec(stall)[0].detail.reason,'ananWait');
 sc.stages=[0,4,0,0,0,0];assert(damage(sc,stall.teams[0][1],sc.moves[2],85,false,false,stall)>=stall.teams[0][1].maxHp);assert.equal(rec(stall)[0].detail.reason,'ananWait');
 sc.stages=[0,6,6,6,6,6];assert.equal(rec(stall)[0].detail.reason,'ananBreak');
-sc.stages=[0,0,0,0,0,0];stall.teams[0][1].hp=0;assert.equal(rec(stall)[0].detail.reason,'sweep');
+sc.stages=[0,0,0,0,0,0];stall.teams[0][1].hp=0;assert.equal(rec(stall)[0].detail.reason,'sherryWait');
 // Never use hidden selection information: an unseen Anan in the six-member
 // preview counts even if the actual three selected by the player omit it.
 const unknown=position('sherry');unknown.preview=[['sherry','anan','ema','hiro','hanna','reia'],cpuCoreIds];unknown.teams[0][0].pp[3]=0;Object.assign(unknown.teams[1][0],{evasionStage:6,subHp:30});assert.equal(rec(unknown)[0].detail.reason,'ananWait');

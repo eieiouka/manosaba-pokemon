@@ -37,7 +37,7 @@ const escaped=resolveSequence(escape,{kind:'move',index:0},()=>.5,{opponentActio
 escape.teams[0][0].hp=1;escape.teams[1][0].hp=200;assert.notEqual(rec(escape).index,2);
 const winningReia=live('reia');winningReia.teams[0][0].status='burn';assert(damage(winningReia.teams[1][0],winningReia.teams[0][0],winningReia.teams[1][0].moves[1],85,false,false,winningReia)<winningReia.teams[0][0].hp);assert.equal(rec(winningReia).index,1);
 const asleep=live('ema');asleep.teams[0][0].status='sleep';asleep.teams[0][0].sleepTurns=2;assert.equal(rec(asleep).index,1);
-const ice=live('meruru',true),nano=ice.teams[1][1],meruru=ice.teams[0][0];assert.deepEqual(ice.teams[1].map(c=>c.id),['anan','nanoka','coco']);assert(isCocoCoreTeam(ice.teams[1]));assert.equal(nano.item,'sitrus');assert.equal(rankedStat(nano,5),Math.floor((meruru.base[5]+52)*1.1)+1);assert.equal(nano.points.reduce((a,b)=>a+b),66);
-assert.equal(rec(ice).detail.reason,'meruruBack');ice.active[1]=1;assert.equal(rec(ice).detail.reason,'nanokaIce');assert(damage(nano,meruru,nano.moves[0],85,false,false,ice)>=meruru.hp);
-const back=live('hiro',true);back.active[1]=1;assert.deepEqual([rec(back).kind,rec(back).index],['switch',0]);
+const ice=live('meruru',true),nano=ice.teams[1][2],meruru=ice.teams[0][0];assert.deepEqual(ice.teams[1].map(c=>c.id),['coco','anan','nanoka']);assert(isCocoCoreTeam(ice.teams[1]));assert.equal(nano.item,'sitrus');assert.equal(rankedStat(nano,5),Math.floor((meruru.base[5]+52)*1.1)+1);assert.equal(nano.points.reduce((a,b)=>a+b),66);
+ice.active[1]=1;assert.equal(rec(ice).detail.reason,'meruruBack');ice.active[1]=2;assert.equal(rec(ice).detail.reason,'nanokaIce');assert(damage(nano,meruru,nano.moves[0],85,false,false,ice)>=meruru.hp);
+const back=live('hiro',true);back.active[1]=2;assert.deepEqual([rec(back).kind,rec(back).index],['switch',1]);
 console.log('Noa Scald → Liquid Control, burn branching and immunity checks passed.');

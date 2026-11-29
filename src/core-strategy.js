@@ -124,7 +124,8 @@ function coversSwitchSpeed(a,hypotheses){
 // rival is taunted. The earlier 70% threshold is a fallback if Taunt is gone.
 const defensiveFoe=d=>['noa','anan','coco'].includes(d.id);
 const bodyDamage=(s,a,d,attack)=>attack&&(!d.subHp||d.clairvoyant)?damage(a,d,a.moves[attack.index],85,false,false,s):0;
-const worthwhilePressure=(s,a,d,attack)=>{const hit=bodyDamage(s,a,d,attack);return !defensiveFoe(d)&&hit>0&&(d.id==='reia'||hit>=Math.ceil(d.maxHp*.3)||d.hp<d.maxHp&&hit>=d.hp);};
+const sherryReady=(s,a,d,attack)=>bodyDamage(s,a,d,attack)>=Math.ceil(d.maxHp*.7);
+const worthwhilePressure=(s,a,d,attack)=>{const hit=bodyDamage(s,a,d,attack);return !defensiveFoe(d)&&hit>0&&(d.id==='reia'||hit>=Math.ceil(d.maxHp*(d.id==='sherry'?.7:.3))||d.hp<d.maxHp&&hit>=d.hp);};
 function mirrorKO(s,a,d,attack){return d.hp<d.maxHp&&!!attack&&bodyDamage(s,a,d,attack)>=d.hp;}
 function mirrorPressure(s,a,d,attack,fast,taunt){
  if(d.id!=='coco'||!d.clairvoyant||!attack||!fast||['sleep','freeze'].includes(a.status)||a.confusion)return false;
@@ -173,8 +174,12 @@ export function coreCocoActions(s,hypotheses,actions){
  const mirror=d.id==='coco',needsMark=mirror&&!d.clairvoyant,press=mirrorPressure(s,a,d,attack,c.fast,taunt);
  // Prefer useful direct pressure over Taunt against attackers, but keep
  // Taunt available to deny recovery/setup and during the Anan PP trap.
- const preferAttack=worthwhilePressure(s,a,d,attack);
- let filtered=allowed.filter(x=>!(x===guard&&a.evasionStage>=6&&!needsMark&&!needsRecovery(s,a,d,sub))&&!(x===sub&&(!canReplaceSub(s,a,d,c.order)||a.hp<=subCost(a)||mirror))&&!(x===taunt&&(d.taunted>0||preferAttack||!mirror&&!a.subHp)));
+ const preferAttack=worthwhilePressure(s,a,d,attack),sherryWait=d.id==='sherry'&&!sherryReady(s,a,d,attack)&&a.subHp>0;
+ let filtered=allowed.filter(x=>!(x===guard&&a.evasionStage>=6&&!needsMark&&!needsRecovery(s,a,d,sub))&&!(x===sub&&(!canReplaceSub(s,a,d,c.order)||a.hp<=subCost(a)||mirror))&&!(x===taunt&&(!sherryWait&&(d.taunted>0||preferAttack)||!mirror&&!a.subHp)));
+ // In the Sherry matchup, conserve Power Trip PP until the damage is
+ // sufficient to overcome Gorilla Punch's recovery. Keep harmless Taunt
+ // as a waiting move while an existing doll protects Coco.
+ if(d.id==='sherry'&&!sherryReady(s,a,d,attack)&&filtered.some(x=>x!==attack))filtered=filtered.filter(x=>x!==attack);
  // Never spend Power Trip on an Anan-switch loop when we can instead
  // accumulate boosts. Actual match lethal and exhausted alternatives are
  // exceptions, so the policy cannot deadlock at zero useful PP.
@@ -203,6 +208,19 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   if(d.id==='coco'&&!d.clairvoyant&&guard&&ready)return pick(guard,'mirrorMark');
   if(mirrorPressure(s,a,d,attack,fast,taunt))return pick(attack,'mirrorPress');
   if(d.id==='coco'&&canAct&&taunt&&!d.taunted&&(!d.clairvoyant||!mirrorKO(s,a,d,usable(a,legalActions(s,1),'storedPower'))))return pick(taunt,'mirrorTaunt');
+  if(d.id==='sherry'&&canAct&&fast){
+   const enough=!!attack&&sherryReady(s,a,d,attack)&&risk.breakable;
+   const safeSub=sub&&!bypass&&a.hp>cost+(a.subHp?0:priorityDanger(s,a,d));
+   if(a.subHp&&enough&&!a.clairvoyant)return pick(attack,risk.present?'ananBreak':'sherryAttack');
+   if(!capped&&guard&&ready&&!d.clairvoyant){
+    if(!a.subHp&&safeSub&&!a.substituteAttempts&&a.hp>=a.maxHp*.8&&!coversSwitchSpeed(a,hypotheses))return mix(sub,guard,.5,'mixedSub','sherryGuard');
+    return pick(guard,'sherryGuard');
+   }
+   if(!capped&&!a.subHp&&a.hp<a.maxHp*.8&&guard&&ready)return pick(guard,'sherryGuard');
+   if(safeSub&&canReplaceSub(s,a,d,order))return pick(sub,a.subHp?'replaceSub':'fastSub');
+   if(a.subHp&&!capped&&guard&&ready)return pick(guard,'subGuard');
+   if(a.subHp&&taunt&&!enough)return pick(taunt,risk.present&&!risk.breakable?'ananWait':'sherryWait');
+  }
   // Outside the mirror, secure a Substitute before spending a turn on Taunt.
   if(d.id!=='coco'&&defensiveFoe(d)&&a.subHp&&canAct&&taunt&&!d.taunted&&!sleeping(d)&&(fast||a.hp>worst(s,d,a)||!bypass))return pick(taunt,'cocoTaunt');
   if(canAct&&capped&&a.subHp&&attack&&(risk.breakable||worthwhilePressure(s,a,d,attack)))return pick(attack,risk.present&&risk.breakable?'ananBreak':'sweep');

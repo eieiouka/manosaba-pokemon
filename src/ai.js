@@ -34,6 +34,7 @@ function reserveValue(s,side,i,context={}){
 }
 export function chooseReserve(s,side,list,context={}){
  let safe=list.filter(i=>cocoEntrySafe(s,side,i,context));const a=active(s,side),d=active(s,1-side);
+ if(d.id==='coco'&&d.hp>0&&isCocoCoreTeam(s.teams[side])){const i=list.find(i=>s.teams[side][i].id==='coco'&&s.teams[side][i].hp>0);if(i!==undefined)return i;}
  if(['noa','anan'].includes(a.id)&&d.hp>0&&isCocoCoreTeam(s.teams[side])){
   const i=safe.find(i=>{const c=s.teams[side][i];return c.id==='coco'&&!c.status&&c.hp>Math.floor(c.maxHp/4)&&c.moves.some((m,j)=>m.substitute&&canUseMove(c,j))});
   if(i!==undefined){const c=s.teams[side][i],free=context.freeEntry||!a.hp;
@@ -139,7 +140,8 @@ function predictedFreeEntry(s,side,index){
  return top.score>=bestThreat+.40;
 }
 export function policyActions(s,side,actions=legalActions(s,side),hypotheses=[s]){
- const safe=actions.filter(a=>a.kind!=='switch'||s.teams[side][a.index]?.id!=='coco'||hypotheses.every(h=>predictedFreeEntry(h,side,a.index)));
+ const mirror=active(s,1-side).id==='coco'&&isCocoCoreTeam(s.teams[side]);
+ const safe=actions.filter(a=>a.kind!=='switch'||s.teams[side][a.index]?.id!=='coco'||mirror||hypotheses.every(h=>predictedFreeEntry(h,side,a.index)));
  const allowed=safe.length?safe:actions,own=active(s,side),team=s.teams[side];
  // The dedicated Yawn/Protect loop exists to create free Coco entries.
  // Once Coco has fainted, attack or make a useful switch instead.

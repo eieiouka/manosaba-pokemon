@@ -135,7 +135,7 @@ function BattleTimer({busy,turn}){
  },[busy,limit]);
  return <time className="battle-timer" aria-label="残り時間">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</time>;
 }
-function App(){
+function BattleApp({onTitle}){
  const [gameScale,setGameScale]=useState(1);
  const [info,setInfo]=useState(null);
  const closeInfo=useCallback(()=>setInfo(null),[]);
@@ -281,10 +281,53 @@ function App(){
  <div className="selection-bar" style={{justifyContent:'flex-end'}}><button className="primary" disabled={selected.length!==3||busy} onClick={beginBattle}>対戦開始</button></div>
  </>:<><div className={"arena"+(battle.psychicTerrain>0?" psychic-field":"")} style={{marginTop:10}}>{(battle.psychicTerrain>0||battle.gravity>0||battle.trickRoom>0)&&<div className="field-indicators">{battle.psychicTerrain>0&&<span className="field-psychic">サイコフィールド <strong>{battle.psychicTerrain}</strong>ターン</span>}{battle.trickRoom>0&&<span className="field-gravity">トリックルーム <strong>{battle.trickRoom}</strong>ターン</span>}{battle.gravity>0&&<span className="field-gravity">じゅうりょく <strong>{battle.gravity}</strong>ターン</span>}</div>}{[1,0].map(side=>{const c=active[side];return <div className={'fighter side'+side} key={side}><div className="fighter-info"><h2>{c.name} {c.status==='burn'&&<small style={{color:'#ff9870'}}>やけど</small>}{c.status==='poison'&&<small style={{color:'#c689e9'}}> どく</small>}{c.status==='toxic'&&<small style={{color:'#c689e9'}}> もうどく</small>}{c.drowsy>0&&<small style={{color:'#c9b5fb'}}> ねむけ</small>}{c.status==='freeze'&&<small style={{color:'#9ed9ef'}}> こおり</small>}{c.status==='sleep'&&<small style={{color:'#c9b5fb'}}> ねむり</small>}{c.confusion>0&&<small style={{color:'#f9df69'}}> 混乱</small>}{c.encoreTurns>0&&<small style={{color:'#f9df69'}}> アンコール {c.encoreTurns}T</small>}{c.taunted>0&&<small style={{color:'#f9df69'}}> 挑発 {c.taunted}T</small>}{c.subHp>0&&<small style={{color:'#a8dfc0'}}> 身代わり</small>}</h2><div className="fighter-meta"><div className="type-list">{c.types.map(t=><Type key={t} type={t}/>)}</div><div className="hp-number">HP {side===1?`${Math.ceil(c.hp/c.maxHp*100)}%`:`${c.hp} / ${c.maxHp}`}</div></div><div className="hp" key={c.id}><div style={{width:(c.hp/c.maxHp*100)+'%',background:c.hp/c.maxHp<.25?'#e26a6a':c.hp/c.maxHp<.5?'#e0b45d':'#69cf9c'}}/></div></div><Portrait c={c.subHp>0?{...c,id:'substitute'}:c} fainted={!!c.fainted} onInspect={()=>inspect(c,side===1)}/>{abilityNotice?.side===side&&<div className="ability-notice" role="status"><small>{c.name}の特性</small><strong>{abilityNotice.ability}</strong></div>}{itemNotice?.side===side&&<div className="ability-notice item-notice" role="status"><small>{c.name}の持ち物</small><strong>{itemNotice.item}</strong></div>}{statNotice?.side===side&&<div className={'stat-notice '+(statNotice.delta>0?'stage-up':'stage-down')} role="status"><span>{statNotice.stat}</span><span className="stat-notice-arrows">{(statNotice.delta>0?'▲':'▼').repeat(Math.abs(statNotice.delta))}</span></div>}</div>})}</div>
  <div className="log" aria-live="polite">{battle.logs.at(-1)}</div>
- {battle.winner!==null&&!busy?<section className="result"><h2>{battle.winner===0?'勝利！':'敗北…'}</h2><p>バトル終了</p><button className="primary" onClick={reset}>もう一度対戦する</button></section>:<section className="actions"><div className="tabs"><button className={tab==='move'?'on':''} disabled={busy||!active[0].hp||!!battle.pendingSwitch} onClick={()=>setTab('move')} style={moveHints.length?hintStyle:undefined}>技を選ぶ{moveHints.length>0&&tab==='switch'&&<span style={{color:'#f9df69',textShadow:'0 0 3px #282035'}}> ★</span>}</button><button className={tab==='switch'||!active[0].hp||battle.pendingSwitch?'on':''} disabled={busy||trapped} onClick={()=>setTab('switch')} style={switchHints.length>0?hintStyle:undefined}>交代{switchHints.length>0&&<span style={{color:'#f9df69',textShadow:'0 0 3px #282035',fontWeight:800}}> ★</span>}</button><BattleTimer busy={busy} turn={battle.turn}/></div>
+ {battle.winner!==null&&!busy?<section className="result"><h2>{battle.winner===0?'勝利！':'敗北…'}</h2><p>バトル終了</p><div className="result-actions"><button className="primary" onClick={reset}>再戦</button><button className="ghost" onClick={onTitle}>タイトルに戻る</button></div></section>:<section className="actions"><div className="tabs"><button className={tab==='move'?'on':''} disabled={busy||!active[0].hp||!!battle.pendingSwitch} onClick={()=>setTab('move')} style={moveHints.length?hintStyle:undefined}>技を選ぶ{moveHints.length>0&&tab==='switch'&&<span style={{color:'#f9df69',textShadow:'0 0 3px #282035'}}> ★</span>}</button><button className={tab==='switch'||!active[0].hp||battle.pendingSwitch?'on':''} disabled={busy||trapped} onClick={()=>setTab('switch')} style={switchHints.length>0?hintStyle:undefined}>交代{switchHints.length>0&&<span style={{color:'#f9df69',textShadow:'0 0 3px #282035',fontWeight:800}}> ★</span>}</button><BattleTimer busy={busy} turn={battle.turn}/></div>
  {!active[0].hp||battle.pendingSwitch||tab==='switch'?<><p>{active[0].hp?'交代する魔法少女を選択':'次に戦う魔法少女を選択'}</p><div className="switches">{battle.teams[0].map((c,i)=><button key={c.id} style={switchHints.includes(i)?hintStyle:undefined} aria-disabled={busy||trapped||!c.hp||i===battle.active[0]} onClick={()=>{if(!busy&&!trapped&&c.hp&&i!==battle.active[0])act({kind:'switch',index:i})}}><Portrait c={c} fainted={!!c.fainted} onInspect={inspect}/><strong>{c.short}{switchHints.includes(i)&&<span style={hintBadge}> AI ★</span>}</strong><small className="switch-hp-number">{c.hp}/{c.maxHp} HP</small><div className="hp switch-hp" role="meter" aria-label="HP" aria-valuemin={0} aria-valuemax={c.maxHp} aria-valuenow={c.hp}><div style={{width:(c.hp/c.maxHp*100)+'%',background:c.hp/c.maxHp<.25?'#e26a6a':c.hp/c.maxHp<.5?'#e0b45d':'#69cf9c'}}/></div><span className={"held-item"+(!c.item?" spent":"")}>{items[c.item??c.initialItem]?.name??"持ち物なし"}</span></button>)}</div></>:<div className="moves">{(active[0].moves.some((m,i)=>canUseMove(active[0],i))?active[0].moves:[struggle]).map((m,k)=>{const i=m.struggle?-1:k;return <MoveButton key={active[0].id+':'+m.name} m={m} pp={active[0].pp?.[i]??m.pp} range={damageRange(battle,active[0],active[1],m)} disabled={busy} recommended={moveHints.includes(i)&&canUseMove(active[0],i)} locked={!canUseMove(active[0],i)} onUse={()=>act({kind:'move',index:i})} onInspect={move=>setInfo({move})}/>})}</div>}</section>}
  </>}
  {info&&<InfoModal analysis={info.ai?analysis:null} item={info.item} move={info.move} character={battle&&info.character?(battle.teams[info.opponent?1:0].find(c=>c.id===info.character.id)??info.character):info.character} onClose={closeInfo} inBattle={!!battle} opponent={info.opponent}/>}
  </main>
+}
+const BUILD_STORAGE_KEY='manosaba-pokemon-party-v1';
+function readSavedParty(){
+ try{
+  const ids=JSON.parse(localStorage.getItem(BUILD_STORAGE_KEY)??'[]');
+  return Array.isArray(ids)?[...new Set(ids)].filter(id=>roster.some(c=>c.id===id)).slice(0,6):[];
+ }catch{return []}
+}
+function TitleScreen({onBuild,onBattle}){
+ return <main className="title-screen">
+  <div className="title-layout">
+   <div className="title-copy">
+    <div className="title-kicker">MANOSABA POKEMON</div>
+    <h1>まのさばポケモン</h1>
+    <nav className="title-menu" aria-label="メインメニュー">
+     <button type="button" className="title-button" onClick={onBuild}>構築を組む<span aria-hidden="true">›</span></button>
+     <button type="button" className="title-button title-button-primary" onClick={onBattle}>対戦する<span aria-hidden="true">›</span></button>
+    </nav>
+   </div>
+   <div className="title-art" aria-hidden="true"><img src="/characters/nanoka.png" alt=""/></div>
+  </div>
+  <div className="title-credits"><div>計画性のないナノカちゃん作</div><small>イラスト：緑地モロヘイヤ</small></div>
+ </main>
+}
+function TeamBuilder({onTitle}){
+ const [selected,setSelected]=useState(readSavedParty),[notice,setNotice]=useState('');
+ const toggle=id=>{setNotice('');setSelected(s=>s.includes(id)?s.filter(x=>x!==id):s.length<6?[...s,id]:s)};
+ const save=()=>{if(selected.length!==6)return;try{localStorage.setItem(BUILD_STORAGE_KEY,JSON.stringify(selected));setNotice('構築を保存しました')}catch{setNotice('この端末では保存できませんでした')}};
+ return <main className="builder-screen">
+  <header className="builder-header"><div><div className="eyebrow">TEAM BUILDING</div><h1>構築を組む</h1></div><button className="ghost" onClick={onTitle}>タイトルに戻る</button></header>
+  <div className="builder-intro"><span>13人から6人を選んでください</span><strong>{selected.length} / 6</strong></div>
+  <div className="builder-slots">{Array.from({length:6},(_,i)=>{const c=roster.find(x=>x.id===selected[i]);return c?<button type="button" className="builder-slot filled" key={i} onClick={()=>toggle(c.id)} aria-label={`${c.name}を外す`}><img src={`/characters/${c.id}.png`} alt=""/><span>{c.short}</span></button>:<div className="builder-slot" key={i}>{i+1}</div>})}</div>
+  <div className="builder-grid">{roster.map(c=>{const i=selected.indexOf(c.id);return <button type="button" className={'builder-character'+(i>=0?' chosen':'')} key={c.id} aria-pressed={i>=0} disabled={i<0&&selected.length===6} onClick={()=>toggle(c.id)}><img src={`/characters/${c.id}.png`} alt=""/><strong>{c.name}</strong><div className="type-list">{c.types.map(t=><Type key={t} type={t}/>)}</div>{i>=0&&<span className="builder-number">{i+1}</span>}</button>})}</div>
+  <div className="builder-save"><span role="status">{notice}</span><button className="primary" disabled={selected.length!==6} onClick={save}>構築を保存</button></div>
+  <p className="builder-note">技・持ち物の編集と保存した構築での対戦は今後追加予定です。</p>
+ </main>
+}
+function App(){
+ const [screen,setScreen]=useState('title');
+ const title=()=>setScreen('title');
+ if(screen==='battle')return <BattleApp onTitle={title}/>;
+ if(screen==='builder')return <TeamBuilder onTitle={title}/>;
+ return <TitleScreen onBuild={()=>setScreen('builder')} onBattle={()=>setScreen('battle')}/>;
 }
 createRoot(document.getElementById('root')).render(<App/>);

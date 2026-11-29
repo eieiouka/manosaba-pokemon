@@ -1,8 +1,8 @@
 import {isCocoCoreTeam} from './cpu-core.js';
 import {learnableMoves} from './build-loadout.js';
 import {roster} from './data.js';
-import {rankActions,legalActions} from './ai.js';
-import {canUseMove,damage,rankedStat,hitLimit} from './battle.js';
+import {legalActions} from './ai.js';
+import {canUseMove,damage,rankedStat,hitLimit,guaranteedFaster} from './battle.js';
 
 const active=(s,i)=>s.teams[i][s.active[i]];
 const faster=(s,a,d)=>(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)>0;
@@ -17,14 +17,6 @@ function bestBack(s,actions){
  const foe=active(s,0),choices=['noa','nanoka'].map(id=>receiver(s,actions,id)).filter(Boolean);
  const risk=x=>{const c=s.teams[1][x.index];return worst(s,foe,c)/c.hp-(c.id==='noa'?.08:0);};
  return choices.sort((a,b)=>risk(a)-risk(b))[0];
-}
-// Check speed against the opponent's possible fastest training, not the
-// hidden actual EV spread. A revealed scarf and Trick Room affect the order.
-function guaranteedFaster(s,a,d){
- const extreme=s.trickRoom?Math.floor((d.base[5]+5)*.9):Math.floor((d.base[5]+52)*1.1);
- const stats=[...d.stats];stats[5]=extreme;
- const other={...d,stats,item:d.revealedItem==='scarf'?'scarf':null};
- return faster(s,a,other);
 }
 function viableBack(s,x){
  const d=active(s,0),c=s.teams[1][x.index];if(!c?.hp||!['noa','nanoka'].includes(c.id))return false;
@@ -93,9 +85,6 @@ export function coreCocoActions(s,hypotheses,actions){
  if(risk.present&&!risk.breakable&&!matchLethal(s,hypotheses,allowed)&&filtered.some(x=>x!==attack))filtered=filtered.filter(x=>x!==attack);
  return filtered.length?filtered:allowed;
 }
-function likelySwitch(hypotheses){
- return hypotheses.filter(h=>rankActions(h,0)[0]?.action.kind==='switch').length>hypotheses.length/2;
-}
 // High-level plan only. Uncertain or unsafe cases fall back to the normal
 // mixed search, and proven wins are checked by the caller before this rule.
 export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.random){
@@ -105,7 +94,7 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
  // Match lethal is not the same as taking one opposing Pokemon down.
  if(matchLethal(s,hypotheses,actions))return null;
  const pick=(action,reason)=>action?(recommendations?[{...action,detail:{method:'corePlan',reason,probability:1}}]:action):null;
- const mix=(sub,guard,p)=>recommendations?[{...sub,detail:{method:'corePlan',reason:'mixedSub',probability:1-p}},{...guard,detail:{method:'corePlan',reason:'mixedGuard',probability:p}}].sort((a,b)=>b.detail.probability-a.detail.probability):rng()<p?guard:sub;
+ const mix=(a,b,p,reasonA,reasonB)=>recommendations?[{...a,detail:{method:'corePlan',reason:reasonA,probability:1-p}},{...b,detail:{method:'corePlan',reason:reasonB,probability:p}}].sort((a,b)=>b.detail.probability-a.detail.probability):rng()<p?b:a;
  if(a.id==='coco'){
   const guard=usable(a,actions,'clairvoyance'),sub=usable(a,actions,'substitute'),attack=usable(a,actions,'storedPower'),taunt=usable(a,actions,'taunt');
   const conditions=cocoConditions(s,legalActions(s,1)),{fast,ready,backs,stay,tankSub}=conditions,cost=Math.floor(a.maxHp/4),bypass=a.clairvoyant||moves(d).some(m=>m.soundMove);
@@ -120,7 +109,7 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   // protection cycle. Never pay HP for an existing substitute.
   if(!a.subHp&&fast&&sub&&!bypass&&!['sleep','freeze'].includes(a.status)&&!a.confusion){
    const priority=moves(d).filter(m=>(m.priority??0)>0&&!m.sucker),danger=worst(s,d,a,priority);
-   if(a.hp>cost+danger){const p=!capped&&ready&&guard?guardShare(a.substituteAttempts):0;return p>0?mix(sub,guard,p):pick(sub,'fastSub');}
+   if(a.hp>cost+danger){const p=!capped&&ready&&guard?guardShare(a.substituteAttempts):0;return p>0?mix(sub,guard,p,'mixedSub','mixedGuard'):pick(sub,'fastSub');}
    if(!capped&&ready&&guard)return pick(guard,'speedProbe');
   }
   if(!a.subHp&&tankSub&&sub&&!bypass)return pick(sub,'tankSub');
@@ -136,7 +125,20 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
  if(d.subHp)return pick(liquid,'breakSub');
  if(d.status)return null;
  if(d.drowsy>0){
-  if(yawn&&likelySwitch(hypotheses))return pick(yawn,'yawnSwitch');
+  // Until all three selections are public, keep pressuring every switch
+  // with Yawn. Do not read the actual unshown reserves to choose a pivot.
+  const switches=hypotheses.flatMap(h=>legalActions(h,0).filter(x=>x.kind==='switch').map(x=>h.teams[0][x.index]));
+  const allSeen=s.teams[0].filter((c,i)=>c.seen||i===s.active[0]).length===3;
+  if(switches.length){
+   const slowSwitch=allSeen&&switches.some(c=>c.id!=='meruru'&&guaranteedFaster(s,coco,c));
+   if(yawn&&pivot&&slowSwitch)return mix(yawn,pivot,1/3,'yawnSwitch','lurePivot');
+   if(yawn)return pick(yawn,'yawnSwitch');
+   // If Yawn is out of PP, a slow pivot may still create useful entry.
+   if(pivot&&slowSwitch)return pick(pivot,'lurePivot');
+   return null;
+  }
+  // With no switch available, Protect guarantees the sleep countdown
+  // without wasting a second Yawn on the already-drowsy target.
   if(protect&&guardReady(s,a))return pick(protect,'waitSleep');
   if(pivot&&a.hp>worst(s,d,a))return pick(pivot,'drowsyPivot');
   return null;

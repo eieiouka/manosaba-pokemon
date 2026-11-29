@@ -1,0 +1,26 @@
+name: Mirror hybrid rollout
+on:
+  pull_request:
+    branches: [develop]
+    paths: ['rust/examples/mirror_hybrid_rollout.rs','.github/workflows/mirror-hybrid-rollout.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mirror-hybrid-rollout-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Smoke test
+        run: cargo run --release --manifest-path rust/Cargo.toml --example mirror_hybrid_rollout -- /tmp/hybrid-smoke 2 smoke
+      - name: Compare neural search and terminal rollouts
+        run: cargo run --release --manifest-path rust/Cargo.toml --example mirror_hybrid_rollout -- /tmp/mirror-hybrid 2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mirror-hybrid-rollout
+          path: /tmp/mirror-hybrid/

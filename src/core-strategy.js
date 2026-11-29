@@ -102,9 +102,10 @@ const priorityDanger=(s,a,d)=>worst(s,d,a,moves(d).filter(m=>(m.priority??0)>0&&
 // faster attack may break the existing doll before Coco's action.
 function canReplaceSub(s,a,d,order){
  if(!a.subHp)return true;
- // Once normal move order is known to be favorable, never gamble on the
- // foe choosing a priority attack just to replace an intact Substitute.
- if(order==='faster'||sleeping(d)||a.clairvoyant)return false;
+ // Normally an intact doll is not worth replacing when faster. Sherry is
+ // the exception: Mach Punch may destroy it before our normal-priority move.
+ if(sleeping(d)||a.clairvoyant)return false;
+ if(order==='faster'&&d.id!=='sherry')return false;
  if(order==='unknown')return true; // Scout only while already protected.
  return moves(d).some(m=>!m.sucker&&!m.soundMove&&(order!=='faster'||(m.priority??0)>0)&&damage(d,a,m,100,true,false,s)*hitLimit(s,m)>=a.subHp);
 }
@@ -126,7 +127,7 @@ function coversSwitchSpeed(a,hypotheses){
 // rival is taunted. The earlier 70% threshold is a fallback if Taunt is gone.
 const defensiveFoe=d=>['noa','anan','coco'].includes(d.id);
 const bodyDamage=(s,a,d,attack)=>attack&&(!d.subHp||d.clairvoyant)?damage(a,d,a.moves[attack.index],85,false,false,s):0;
-const sherryReady=(s,a,d,attack)=>!!attack&&(!d.subHp||d.clairvoyant)&&(damage(a,d,a.moves[attack.index],92,false,false,s)+damage(a,d,a.moves[attack.index],93,false,false,s))/2>=d.maxHp*.5;
+const sherryReady=(s,a,d,attack)=>!!attack&&(!d.subHp||d.clairvoyant)&&(damage(a,d,a.moves[attack.index],92,false,false,s)+damage(a,d,a.moves[attack.index],93,false,false,s))/2>=d.maxHp*.7;
 const worthwhilePressure=(s,a,d,attack)=>{const hit=bodyDamage(s,a,d,attack);return !defensiveFoe(d)&&hit>0&&(d.id==='reia'||(d.id==='sherry'?sherryReady(s,a,d,attack):hit>=Math.ceil(d.maxHp*.3))||d.hp<d.maxHp&&hit>=d.hp);};
 function mirrorKO(s,a,d,attack){return d.hp<d.maxHp&&!!attack&&bodyDamage(s,a,d,attack)>=d.hp;}
 function mirrorPressure(s,a,d,attack,fast,taunt){
@@ -233,8 +234,8 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
     return pick(guard,'sherryGuard');
    }
    if(!capped&&!a.subHp&&a.hp<a.maxHp*.8&&guard&&ready)return pick(guard,'sherryGuard');
-   if(safeSub&&canReplaceSub(s,a,d,order))return pick(sub,a.subHp?'replaceSub':'fastSub');
    if(a.subHp&&!capped&&guard&&ready)return pick(guard,'subGuard');
+   if(safeSub&&canReplaceSub(s,a,d,order))return pick(sub,a.subHp?'sherryReplace':'fastSub');
    if(a.subHp&&taunt&&!enough)return pick(taunt,risk.present&&!risk.breakable?'ananWait':'sherryWait');
   }
   // Outside the mirror, secure a Substitute before spending a turn on Taunt.

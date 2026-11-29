@@ -335,7 +335,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       if(d.hp>0&&!d.clairvoyant){d.clairvoyant=true;emit(`${name(d,1-side)}は千里眼状態になった！`,850)}
       continue;
     }
-    if(d.clairvoyanceTurn===n.turn&&(m.category!=='status'||m.toxic||m.yawn||m.sleep||m.confuse||m.taunt||m.swapStages||m.ignite||m.parting||m.encore)){emit(`${name(d,1-side)}は相手の技をかわした！`,850);continue}
+    if(d.clairvoyanceTurn===n.turn&&(m.category!=='status'||m.toxic||m.yawn||m.sleep||m.confuse||m.taunt||m.swapStages||m.ignite||m.parting||m.encore)){a.lastClairvoyanceBlockedTurn=n.turn;emit(`${name(d,1-side)}は相手の技をかわした！`,850);continue}
     if(m.agility){
       const delta=Math.min(2,6-a.stages[5]);if(!delta){emit('しかし上手く決まらなかった！');continue}
       a.stages[5]+=delta;emit(`${name(a,side)}の素早さが${delta===2?'ぐーんと':''}上がった！`,850,'up',null,null,{side,stat:'素早さ',delta});continue;

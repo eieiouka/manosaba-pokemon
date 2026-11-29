@@ -1,6 +1,6 @@
 // Simultaneous-action search for offline analysis and live CPU battles.
 import {roster,struggle} from './data.js';
-import {isCocoCoreTeam} from './cpu-core.js';
+import {isCocoCoreTeam,isAntiCocoNanoka} from './cpu-core.js';
 import {makeTeam,resolveSequence,canUseMove,isTrapped,damage,hitLimit,rankedStat,chooseCpu,startSequence,canSwapStatus,guaranteedKO,cocoEntrySafe,guaranteedFaster,needsPriority} from './battle.js';
 export function seededRandom(seed=1){let x=seed>>>0;return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296}}
 const active=(s,i)=>s.teams[i][s.active[i]];
@@ -34,7 +34,7 @@ function reserveValue(s,side,i,context={}){
 }
 export function chooseReserve(s,side,list,context={}){
  let safe=list.filter(i=>cocoEntrySafe(s,side,i,context));const a=active(s,side),d=active(s,1-side);
- if(d.id==='coco'&&d.hp>0&&isCocoCoreTeam(s.teams[side])){const i=list.find(i=>s.teams[side][i].id==='coco'&&s.teams[side][i].hp>0);if(i!==undefined)return i;}
+ if(d.id==='coco'&&d.hp>0&&isCocoCoreTeam(s.teams[side])){const nano=list.find(i=>isAntiCocoNanoka(s.teams[side][i])&&s.teams[side][i].hp>0);if(nano!==undefined)return nano;const i=list.find(i=>s.teams[side][i].id==='coco'&&s.teams[side][i].hp>0);if(i!==undefined)return i;}
  if(['noa','anan'].includes(a.id)&&d.hp>0&&isCocoCoreTeam(s.teams[side])){
   const i=safe.find(i=>{const c=s.teams[side][i];return c.id==='coco'&&!c.status&&c.hp>Math.floor(c.maxHp/4)&&c.moves.some((m,j)=>m.substitute&&canUseMove(c,j))});
   if(i!==undefined){const c=s.teams[side][i],free=context.freeEntry||!a.hp;
@@ -177,7 +177,7 @@ function equilibrium(payoff,iterations=48){
 export function createSearchContext({seed=1,beam=3,cacheEntries=50000,valueFn=evaluate}={}){
  return {seed:seed>>>0,beam,cacheEntries,valueFn,cache:new Map(),nodes:0,hits:0};
 }
-const dynamicKeys=['id','hp','maxHp','item','ability','stats','stages','pp','lockedMove','lastMove','encoreTurns','encoreMove','critRank','accuracyStage','evasionStage','status','sleepTurns','toxicCounter','drowsy','protectStreak','protectTurn','clairvoyanceTurn','clairvoyant','subHp','substituteAttempts','confusion','taunted','trappedBy','silenced','revivalUsed','fainted'];
+const dynamicKeys=['id','hp','maxHp','item','ability','stats','stages','pp','lockedMove','lastMove','encoreTurns','encoreMove','critRank','accuracyStage','evasionStage','status','sleepTurns','toxicCounter','drowsy','protectStreak','protectTurn','clairvoyanceTurn','lastClairvoyanceBlockedTurn','clairvoyant','subHp','substituteAttempts','confusion','taunted','trappedBy','silenced','revivalUsed','fainted'];
 function positionKey(s){
  return JSON.stringify([s.turn,s.active,s.winner,s.psychicTerrain,s.gravity,s.trickRoom,s.speedObservation??null,s.speedObservations??null,s.pendingSwitch??null,s.teams.map(t=>t.map(c=>dynamicKeys.map(k=>c[k])))]);
 }

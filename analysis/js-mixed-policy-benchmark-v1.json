@@ -1,0 +1,652 @@
+{
+  "schema": "manosaba-mixed-js-benchmark-v1",
+  "publicPolicyBlob": "595cde307dad37256a51d74eee0e72c3260b6274",
+  "conditions": [
+    "ordinary",
+    "defensive-team",
+    "coco-lead"
+  ],
+  "notes": [
+    "Both sides use the same feature-branch battle engine and evaluation weights; public is the original public policy code rather than a separate deployed browser.",
+    "Paired teams with policy sides swapped; defensive-team and coco-lead constrain the second team before policy swaps.",
+    "Fixed sample counts, no real-time budget during matches; independent seeds across stages, paired seeds between side swaps.",
+    "100-turn cap; unresolved games valued as half a win.",
+    "Decision elapsed times measured under six parallel workers and rounded to nearest microsecond; not browser latency."
+  ],
+  "runs": [
+    {
+      "repeats": 32,
+      "rounds": 2,
+      "seedOffset": 0,
+      "chanceSamples": 1,
+      "wallMs": 33931.106206,
+      "workers": 6,
+      "turnLimit": 100,
+      "results": [
+        {
+          "condition": "ordinary",
+          "pair": [
+            "minimax",
+            "public"
+          ],
+          "wins": 24,
+          "losses": 40,
+          "draws": 0,
+          "games": 64,
+          "rate": 0.375,
+          "meanTurns": 20.546875,
+          "elapsedMs": [
+            13359.5523,
+            2524.155113
+          ],
+          "decisions": [
+            1315,
+            1315
+          ]
+        },
+        {
+          "condition": "ordinary",
+          "pair": [
+            "prior50",
+            "public"
+          ],
+          "wins": 36,
+          "losses": 28,
+          "draws": 0,
+          "games": 64,
+          "rate": 0.5625,
+          "meanTurns": 18.46875,
+          "elapsedMs": [
+            12339.410878,
+            2348.571696
+          ],
+          "decisions": [
+            1182,
+            1182
+          ]
+        },
+        {
+          "condition": "ordinary",
+          "pair": [
+            "minimax",
+            "prior50"
+          ],
+          "wins": 30,
+          "losses": 34,
+          "draws": 0,
+          "games": 64,
+          "rate": 0.46875,
+          "meanTurns": 19.75,
+          "elapsedMs": [
+            10996.321254,
+            10972.540202
+          ],
+          "decisions": [
+            1264,
+            1264
+          ]
+        },
+        {
+          "condition": "defensive-team",
+          "pair": [
+            "minimax",
+            "public"
+          ],
+          "wins": 30,
+          "losses": 34,
+          "draws": 0,
+          "games": 64,
+          "rate": 0.46875,
+          "meanTurns": 23.578125,
+          "elapsedMs": [
+            12852.168591,
+            2446.171795
+          ],
+          "decisions": [
+            1509,
+            1509
+          ]
+        },
+        {
+          "condition": "defensive-team",
+          "pair": [
+            "prior50",
+            "public"
+          ],
+          "wins": 37,
+          "losses": 26,
+          "draws": 1,
+          "games": 64,
+          "rate": 0.5859375,
+          "meanTurns": 25.65625,
+          "elapsedMs": [
+            14534.413532,
+            2804.119352
+          ],
+          "decisions": [
+            1642,
+            1642
+          ]
+        },
+        {
+          "condition": "defensive-team",
+          "pair": [
+            "minimax",
+            "prior50"
+          ],
+          "wins": 33,
+          "losses": 31,
+          "draws": 0,
+          "games": 64,
+          "rate": 0.515625,
+          "meanTurns": 21.96875,
+          "elapsedMs": [
+            12186.491755,
+            12099.911148
+          ],
+          "decisions": [
+            1406,
+            1406
+          ]
+        },
+        {
+          "condition": "coco-lead",
+          "pair": [
+            "minimax",
+            "public"
+          ],
+          "wins": 31,
+          "losses": 33,
+          "draws": 0,
+          "games": 64,
+          "rate": 0.484375,
+          "meanTurns": 18.71875,
+          "elapsedMs": [
+            10216.221146,
+            1942.857963
+          ],
+          "decisions": [
+            1198,
+            1198
+          ]
+        },
+        {
+          "condition": "coco-lead",
+          "pair": [
+            "prior50",
+            "public"
+          ],
+          "wins": 27,
+          "losses": 37,
+          "draws": 0,
+          "games": 64,
+          "rate": 0.421875,
+          "meanTurns": 20.546875,
+          "elapsedMs": [
+            9977.859992,
+            1893.511325
+          ],
+          "decisions": [
+            1315,
+            1315
+          ]
+        },
+        {
+          "condition": "coco-lead",
+          "pair": [
+            "minimax",
+            "prior50"
+          ],
+          "wins": 28,
+          "losses": 36,
+          "draws": 0,
+          "games": 64,
+          "rate": 0.4375,
+          "meanTurns": 18.375,
+          "elapsedMs": [
+            9014.276777,
+            8781.797003
+          ],
+          "decisions": [
+            1176,
+            1176
+          ]
+        }
+      ]
+    },
+    {
+      "repeats": 24,
+      "rounds": 6,
+      "seedOffset": 100000,
+      "chanceSamples": 1,
+      "wallMs": 63758.372385,
+      "workers": 6,
+      "turnLimit": 100,
+      "results": [
+        {
+          "condition": "ordinary",
+          "pair": [
+            "minimax",
+            "public"
+          ],
+          "wins": 26,
+          "losses": 22,
+          "draws": 0,
+          "games": 48,
+          "rate": 0.5416666666666666,
+          "meanTurns": 17.104166666666668,
+          "elapsedMs": [
+            20461.291135,
+            3937.336872
+          ],
+          "decisions": [
+            821,
+            821
+          ]
+        },
+        {
+          "condition": "ordinary",
+          "pair": [
+            "prior50",
+            "public"
+          ],
+          "wins": 22,
+          "losses": 26,
+          "draws": 0,
+          "games": 48,
+          "rate": 0.4583333333333333,
+          "meanTurns": 17.833333333333332,
+          "elapsedMs": [
+            19826.766566,
+            3814.687831
+          ],
+          "decisions": [
+            856,
+            856
+          ]
+        },
+        {
+          "condition": "ordinary",
+          "pair": [
+            "minimax",
+            "prior50"
+          ],
+          "wins": 26,
+          "losses": 22,
+          "draws": 0,
+          "games": 48,
+          "rate": 0.5416666666666666,
+          "meanTurns": 17.541666666666668,
+          "elapsedMs": [
+            19267.004858,
+            20074.321639
+          ],
+          "decisions": [
+            842,
+            842
+          ]
+        },
+        {
+          "condition": "defensive-team",
+          "pair": [
+            "minimax",
+            "public"
+          ],
+          "wins": 23,
+          "losses": 25,
+          "draws": 0,
+          "games": 48,
+          "rate": 0.4791666666666667,
+          "meanTurns": 21.5,
+          "elapsedMs": [
+            24570.500664,
+            4681.180755
+          ],
+          "decisions": [
+            1032,
+            1032
+          ]
+        },
+        {
+          "condition": "defensive-team",
+          "pair": [
+            "prior50",
+            "public"
+          ],
+          "wins": 22,
+          "losses": 26,
+          "draws": 0,
+          "games": 48,
+          "rate": 0.4583333333333333,
+          "meanTurns": 23.270833333333332,
+          "elapsedMs": [
+            23645.079034,
+            4517.918433
+          ],
+          "decisions": [
+            1117,
+            1117
+          ]
+        },
+        {
+          "condition": "defensive-team",
+          "pair": [
+            "minimax",
+            "prior50"
+          ],
+          "wins": 25,
+          "losses": 23,
+          "draws": 0,
+          "games": 48,
+          "rate": 0.5208333333333334,
+          "meanTurns": 18.0625,
+          "elapsedMs": [
+            18805.954484,
+            18626.400185
+          ],
+          "decisions": [
+            867,
+            867
+          ]
+        },
+        {
+          "condition": "coco-lead",
+          "pair": [
+            "minimax",
+            "public"
+          ],
+          "wins": 19,
+          "losses": 29,
+          "draws": 0,
+          "games": 48,
+          "rate": 0.3958333333333333,
+          "meanTurns": 15.583333333333334,
+          "elapsedMs": [
+            16467.948644,
+            3008.898751
+          ],
+          "decisions": [
+            748,
+            748
+          ]
+        },
+        {
+          "condition": "coco-lead",
+          "pair": [
+            "prior50",
+            "public"
+          ],
+          "wins": 23,
+          "losses": 25,
+          "draws": 0,
+          "games": 48,
+          "rate": 0.4791666666666667,
+          "meanTurns": 15.291666666666666,
+          "elapsedMs": [
+            15497.185525,
+            2834.505124
+          ],
+          "decisions": [
+            734,
+            734
+          ]
+        },
+        {
+          "condition": "coco-lead",
+          "pair": [
+            "minimax",
+            "prior50"
+          ],
+          "wins": 26,
+          "losses": 22,
+          "draws": 0,
+          "games": 48,
+          "rate": 0.5416666666666666,
+          "meanTurns": 17.895833333333332,
+          "elapsedMs": [
+            17536.187933,
+            17714.646183
+          ],
+          "decisions": [
+            859,
+            859
+          ]
+        }
+      ]
+    },
+    {
+      "repeats": 16,
+      "rounds": 6,
+      "seedOffset": 200000,
+      "chanceSamples": 2,
+      "wallMs": 47351.396293,
+      "workers": 6,
+      "turnLimit": 100,
+      "results": [
+        {
+          "condition": "ordinary",
+          "pair": [
+            "paired-minimax",
+            "public"
+          ],
+          "wins": 16,
+          "losses": 16,
+          "draws": 0,
+          "games": 32,
+          "rate": 0.5,
+          "meanTurns": 20.84375,
+          "elapsedMs": [
+            14763.649174,
+            2846.773701
+          ],
+          "decisions": [
+            667,
+            667
+          ]
+        },
+        {
+          "condition": "ordinary",
+          "pair": [
+            "paired-prior50",
+            "public"
+          ],
+          "wins": 14,
+          "losses": 17,
+          "draws": 1,
+          "games": 32,
+          "rate": 0.453125,
+          "meanTurns": 18.96875,
+          "elapsedMs": [
+            13658.081008,
+            2705.166937
+          ],
+          "decisions": [
+            607,
+            607
+          ]
+        },
+        {
+          "condition": "ordinary",
+          "pair": [
+            "paired-minimax",
+            "paired-prior50"
+          ],
+          "wins": 15,
+          "losses": 17,
+          "draws": 0,
+          "games": 32,
+          "rate": 0.46875,
+          "meanTurns": 22.0625,
+          "elapsedMs": [
+            14729.393805,
+            14733.04228
+          ],
+          "decisions": [
+            706,
+            706
+          ]
+        },
+        {
+          "condition": "defensive-team",
+          "pair": [
+            "paired-minimax",
+            "public"
+          ],
+          "wins": 15,
+          "losses": 17,
+          "draws": 0,
+          "games": 32,
+          "rate": 0.46875,
+          "meanTurns": 24.6875,
+          "elapsedMs": [
+            19653.762293,
+            3697.52557
+          ],
+          "decisions": [
+            790,
+            790
+          ]
+        },
+        {
+          "condition": "defensive-team",
+          "pair": [
+            "paired-prior50",
+            "public"
+          ],
+          "wins": 19,
+          "losses": 13,
+          "draws": 0,
+          "games": 32,
+          "rate": 0.59375,
+          "meanTurns": 26.59375,
+          "elapsedMs": [
+            21805.253784,
+            3733.63149
+          ],
+          "decisions": [
+            851,
+            851
+          ]
+        },
+        {
+          "condition": "defensive-team",
+          "pair": [
+            "paired-minimax",
+            "paired-prior50"
+          ],
+          "wins": 17,
+          "losses": 15,
+          "draws": 0,
+          "games": 32,
+          "rate": 0.53125,
+          "meanTurns": 27.34375,
+          "elapsedMs": [
+            20770.888127,
+            20854.662399
+          ],
+          "decisions": [
+            875,
+            875
+          ]
+        },
+        {
+          "condition": "coco-lead",
+          "pair": [
+            "paired-minimax",
+            "public"
+          ],
+          "wins": 15,
+          "losses": 17,
+          "draws": 0,
+          "games": 32,
+          "rate": 0.46875,
+          "meanTurns": 22.84375,
+          "elapsedMs": [
+            14044.551616,
+            2600.175684
+          ],
+          "decisions": [
+            731,
+            731
+          ]
+        },
+        {
+          "condition": "coco-lead",
+          "pair": [
+            "paired-prior50",
+            "public"
+          ],
+          "wins": 15,
+          "losses": 17,
+          "draws": 0,
+          "games": 32,
+          "rate": 0.46875,
+          "meanTurns": 22.625,
+          "elapsedMs": [
+            13704.593917,
+            2565.480108
+          ],
+          "decisions": [
+            724,
+            724
+          ]
+        },
+        {
+          "condition": "coco-lead",
+          "pair": [
+            "paired-minimax",
+            "paired-prior50"
+          ],
+          "wins": 17,
+          "losses": 15,
+          "draws": 0,
+          "games": 32,
+          "rate": 0.53125,
+          "meanTurns": 19.125,
+          "elapsedMs": [
+            11937.806021,
+            11761.489355
+          ],
+          "decisions": [
+            612,
+            612
+          ]
+        }
+      ]
+    }
+  ],
+  "liveTiming": {
+    "positions": 100,
+    "seed": 59221,
+    "budgetMs": 45,
+    "maxRounds": 6,
+    "policySeedBase": 8192,
+    "serial": true,
+    "results": [
+      {
+        "name": "public",
+        "median": 5.878232,
+        "p95": 9.857285,
+        "max": 27.840475
+      },
+      {
+        "name": "minimax",
+        "median": 29.616711,
+        "p95": 39.555078,
+        "max": 46.930478
+      },
+      {
+        "name": "prior50",
+        "median": 26.384426,
+        "p95": 32.498713,
+        "max": 48.969531
+      },
+      {
+        "name": "paired-prior50",
+        "median": 26.469835,
+        "p95": 32.493415,
+        "max": 38.039914
+      }
+    ]
+  }
+}

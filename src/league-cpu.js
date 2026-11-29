@@ -25,7 +25,7 @@ function endgameReply(s,seed){
    for(const x of [seed,(seed^0x9e3779b9)>>>0])v+=leafScore(transition(s,f,a,seededRandom(x)));
    return v/2;
   }));
- const solution=solveMixed([{matrix,prior:weights}],{iterations:48});
+ const solution=solveMixed([{matrix,prior:weights}]);
  return {value:solution.value,action:ours[solution.probabilities.indexOf(Math.max(...solution.probabilities))]};
 }
 function needsEndgameSearch(s,actions,hypotheses){

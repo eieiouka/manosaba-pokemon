@@ -1,0 +1,26 @@
+name: Post balance value relearn
+on:
+  pull_request:
+    branches: [develop]
+    paths: ['rust/examples/post_balance_value_relearn.rs','.github/workflows/post-balance-value-relearn.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: post-balance-value-relearn-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Smoke test
+        run: cargo run --release --manifest-path rust/Cargo.toml --example post_balance_value_relearn -- /tmp/relearn-smoke 2 smoke
+      - name: Train and confirm
+        run: cargo run --release --manifest-path rust/Cargo.toml --example post_balance_value_relearn -- /tmp/relearn 2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: post-balance-value-relearn
+          path: /tmp/relearn/

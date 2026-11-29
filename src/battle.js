@@ -1,5 +1,5 @@
 import {roster,effectiveness,items,struggle} from './data.js';
-export const makeTeam=ids=>ids.map(id=>{const c=roster.find(x=>x.id===id);const stats=c.base.map((v,i)=>Math.floor((Math.floor((2*v+(c.ivs?.[i]??31))*.5)+(i===0?60:5)+(c.points?.[i]??0))*(c.nature?.[i]??100)/100));return {...c,stats,stages:[0,0,0,0,0,0],hp:stats[0],maxHp:stats[0],lockedMove:null,lastMove:null,encoreTurns:0,encoreMove:null,pp:c.moves.map(m=>m.pp),critRank:0,accuracyStage:0,evasionStage:0,initialItem:c.item??null,revealedItem:null,revealedAbility:false,revealedMoves:[],revivalUsed:false,status:null,sleepTurns:0,toxicCounter:0,drowsy:0,protectStreak:0,protectTurn:0,clairvoyanceTurn:0,subHp:0,confusion:0,taunted:0,trappedBy:null}});
+export const makeTeam=ids=>ids.map(id=>{const c=roster.find(x=>x.id===id);const stats=c.base.map((v,i)=>Math.floor((Math.floor((2*v+(c.ivs?.[i]??31))*.5)+(i===0?60:5)+(c.points?.[i]??0))*(c.nature?.[i]??100)/100));return {...c,stats,stages:[0,0,0,0,0,0],hp:stats[0],maxHp:stats[0],lockedMove:null,lastMove:null,encoreTurns:0,encoreMove:null,pp:c.moves.map(m=>m.pp),critRank:0,accuracyStage:0,evasionStage:0,initialItem:c.item??null,revealedItem:null,revealedAbility:false,revealedMoves:[],revivalUsed:false,status:null,sleepTurns:0,toxicCounter:0,drowsy:0,protectStreak:0,protectTurn:0,clairvoyanceTurn:0,clairvoyant:false,subHp:0,confusion:0,taunted:0,trappedBy:null}});
 // Level 50 damage calculation, with integer rounding at each stage.
 export function rankedStat(c,index,ignore=false){
  const stage=ignore?0:Math.max(-6,Math.min(6,Math.trunc(c.stages?.[index]??0)));
@@ -182,10 +182,11 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   };
   const heal=(c,side,amount,item)=>{if(c.hp<=0||c.hp>=c.maxHp)return;const notice=activateItem(c,side,item);if(item==='sitrus')c.item=null;c.hp=Math.min(c.maxHp,c.hp+Math.max(1,amount));emit(`${name(c,side)}は${items[item].name}でHPを回復した！`,850,'heal',null,notice)};
   const berry=(c,side)=>{if(c.item==='sitrus'&&c.hp>0&&c.hp*2<=c.maxHp)heal(c,side,Math.floor(c.maxHp/4),'sitrus')};
-  const resetStages=c=>{c.stages=[0,0,0,0,0,0];c.lockedMove=null;c.lastMove=null;c.encoreTurns=0;c.encoreMove=null;c.silenced=0;c.critRank=0;c.accuracyStage=0;c.evasionStage=0;c.confusion=0;c.drowsy=0;c.protectStreak=0;c.protectTurn=0;c.clairvoyanceTurn=0;c.subHp=0;c.toxicCounter=0;c.taunted=0;c.trappedBy=null};
+  const resetStages=c=>{c.stages=[0,0,0,0,0,0];c.lockedMove=null;c.lastMove=null;c.encoreTurns=0;c.encoreMove=null;c.silenced=0;c.critRank=0;c.accuracyStage=0;c.evasionStage=0;c.confusion=0;c.drowsy=0;c.protectStreak=0;c.protectTurn=0;c.clairvoyanceTurn=0;c.clairvoyant=false;c.subHp=0;c.toxicCounter=0;c.taunted=0;c.trappedBy=null};
   const reserves=side=>n.teams[side].map((c,i)=>i).filter(i=>i!==n.active[side]&&n.teams[side][i].hp>0);
   const pickReserve=side=>{const list=reserves(side);const chosen=(side===1?options.cpuChooseSwitch??options.chooseSwitch:options.chooseSwitch)?.(n,side,list);return list.includes(chosen)?chosen:list[0]};
-  const switchTo=(side,index,baton=false)=>{const old=current(side);const pass=baton?{stages:[...old.stages],accuracyStage:old.accuracyStage,evasionStage:old.evasionStage,critRank:old.critRank,subHp:old.subHp}:null;if(current(1-side).trappedBy===old.id)current(1-side).trappedBy=null;resetStages(old);n.active[side]=index;if(pass)Object.assign(current(side),pass);emit(`${name(old,side)}を戻した！ ${name(current(side),side)}を繰り出した！`,850,'switch');onEntry(side)};
+  const clearClairvoyance=()=>{for(const side of [0,1])current(side).clairvoyant=false};
+  const switchTo=(side,index,baton=false)=>{const old=current(side);clearClairvoyance();const pass=baton?{stages:[...old.stages],accuracyStage:old.accuracyStage,evasionStage:old.evasionStage,critRank:old.critRank,subHp:old.subHp}:null;if(current(1-side).trappedBy===old.id)current(1-side).trappedBy=null;resetStages(old);n.active[side]=index;if(pass)Object.assign(current(side),pass);emit(`${name(old,side)}を戻した！ ${name(current(side),side)}を繰り出した！`,850,'switch');onEntry(side)};
   const revive=side=>{const c=current(side);if(c.hp!==0||c.ability!=='しにもどり'||c.revivalUsed||!reserves(side).length)return false;c.revivalUsed=true;c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};emit(`${name(c,side)}のしにもどり！`,950,'activate',ability);c.hp=1;c.fainted=false;c.status=null;c.sleepTurns=0;resetStages(c);emit(`${name(c,side)}はHP1で復活した！`,850,'heal',ability);return true};
   const pending=n.pendingSwitch;
   if(pending){
@@ -195,7 +196,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   }
   if(!pending&&current(0).hp===0){
     if(action.kind!=='switch'||!n.teams[0][action.index]?.hp)return [];
-    n.active[0]=action.index;
+    clearClairvoyance();n.active[0]=action.index;
     emit(`いけ！ ${current(0).name}！`,850,'switch');
     onEntry(0);
     return steps;
@@ -233,6 +234,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       if(streak&&rng()>=Math.pow(1/3,streak)){a.protectStreak=0;emit('しかし上手く決まらなかった！');continue}
       a.protectStreak=streak+1;a.clairvoyanceTurn=n.turn;emit(`${name(a,side)}は相手の動きを見切った！`,850,'protect');
       if(a.evasionStage<6){a.evasionStage++;emit(`${name(a,side)}の回避率が上がった！`,850,'up',null,null,{side,stat:'回避率',delta:1})}
+      if(!d.clairvoyant){d.clairvoyant=true;emit(`${name(d,1-side)}は千里眼状態になった！`,850)}
       continue;
     }
     if(d.clairvoyanceTurn===n.turn&&(m.category!=='status'||m.toxic||m.yawn||m.sleep||m.confuse||m.taunt||m.swapStages||m.ignite||m.parting||m.encore)){emit(`${name(d,1-side)}は相手の技をかわした！`,850);continue}
@@ -261,7 +263,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       else{n.pendingSwitch={reason:'baton',actions,order,next:pos+1,flinched:[...flinched]};emit('交代する魔法少女を選択！',0);return steps}
       continue;
     }
-    if(d.subHp&&!m.soundMove&&(m.toxic||m.yawn||m.sleep||m.confuse||m.parting)){emit('身代わりに防がれた！');continue}
+    if(d.subHp&&!m.soundMove&&!d.clairvoyant&&(m.toxic||m.yawn||m.sleep||m.confuse||m.parting)){emit('身代わりに防がれた！');continue}
     if(m.calmMind){
       if(a.stages[3]>=6&&a.stages[4]>=6){emit('しかし上手く決まらなかった！');continue}
       for(const [index,stat] of [[3,'特攻'],[4,'特防']])if(a.stages[index]<6){a.stages[index]++;emit(`${name(a,side)}の${stat}が上がった！`,850,'up',null,null,{side,stat,delta:1})}
@@ -339,8 +341,8 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       const critical=!m.ohko&&rng()<criticalChance(m,a);
       const roll=85+Math.min(15,Math.floor(rng()*16));
       const dealt=damage(a,d,m,roll,critical,side===order[1]&&actions[1-side].kind==='move',n);
-      if(d.subHp&&!m.soundMove){hits++;d.subHp=Math.max(0,d.subHp-dealt);emit(d.subHp?'身代わりが攻撃を受けた！':'身代わりが消えた！',850,attackSound(m));continue}
-      if(d.subHp&&m.soundMove&&bodyHits===0)emit('音技は身代わりをすり抜けた！',850);
+      if(d.subHp&&!m.soundMove&&!d.clairvoyant){hits++;d.subHp=Math.max(0,d.subHp-dealt);emit(d.subHp?'身代わりが攻撃を受けた！':'身代わりが消えた！',850,attackSound(m));continue}
+      if(d.subHp&&bodyHits===0){if(d.clairvoyant)emit('千里眼の効果で身代わりを貫通した！',850);else if(m.soundMove)emit('音技は身代わりをすり抜けた！',850)}
       bodyHits++;
       const sash=d.item==='sash'&&d.hp===d.maxHp&&dealt>=d.hp;
       totalDamage+=sash?d.hp-1:Math.min(d.hp,dealt);
@@ -460,8 +462,8 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   if(!alive(0)||!alive(1)){n.winner=alive(0)?0:1;emit(null,0,n.winner===0?'victory':'defeat')}
   else{
     if(cpuRevived)switchTo(1,pickReserve(1));
-    else if(!current(1).hp){n.active[1]=pickReserve(1);emit(`CPUは ${current(1).name}を繰り出した！`,850,'switch');onEntry(1)}
-    if(playerRevived){if(options.chooseSwitch)switchTo(0,pickReserve(0));else{n.pendingSwitch={reason:'revive'};emit('交代する魔法少女を選択！',0)}}else if(options.chooseSwitch&&!current(0).hp){n.active[0]=pickReserve(0);emit(`いけ！ ${current(0).name}！`,850,'switch');onEntry(0)}else emit(null,0);
+    else if(!current(1).hp){clearClairvoyance();n.active[1]=pickReserve(1);emit(`CPUは ${current(1).name}を繰り出した！`,850,'switch');onEntry(1)}
+    if(playerRevived){if(options.chooseSwitch)switchTo(0,pickReserve(0));else{n.pendingSwitch={reason:'revive'};emit('交代する魔法少女を選択！',0)}}else if(options.chooseSwitch&&!current(0).hp){clearClairvoyance();n.active[0]=pickReserve(0);emit(`いけ！ ${current(0).name}！`,850,'switch');onEntry(0)}else emit(null,0);
   }
   return steps;
 }

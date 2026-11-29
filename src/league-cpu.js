@@ -3,6 +3,7 @@ import {cpuView,legalActions,rankActions,quickAction,transition,seededRandom} fr
 import {struggle,roster,items} from './data.js';
 import {learnedValue,validateModel} from './learned-value.js';
 import {guaranteedFinish} from './battle.js';
+import {proveForcedWin} from './forced-win.js';
 import {solveMixed,drawMixed} from './mixed-policy.js';
 import checkpoint from './league-champion.json' with {type:'json'};
 const model=validateModel(checkpoint);
@@ -36,16 +37,25 @@ function needsEndgameSearch(s,actions,hypotheses){
  return (items[a.item]?.choice&&a.lockedMove!=null&&actions.some(x=>x.kind==='switch'))||
   (aliveCount(s.teams[1])===1&&(hasPriority(a)||hasPriority(hypotheses[0].teams[0][hypotheses[0].active[0]])));
 }
-export function fastLearnedCpu(s,{budget=45,maxRounds=6,rng=Math.random,recommendations=false,onProgress,priorShare=0,chanceSamples=1}={}){
+export function fastLearnedCpu(s,{budget=45,maxRounds=6,rng=Math.random,recommendations=false,onProgress,priorShare=0,chanceSamples=1,proofBudget}={}){
  const actions=legalActions(s,1);
  const single=a=>recommendations?(a?[{...a,detail:{method:actions.length===1?'only':'quick'}}]:[]):a;
  const near=(order,depth=1)=>recommendations?order.filter(x=>x.p>0).map(x=>({...x.a,detail:{method:'learned',value:x.v,probability:x.p,gap:0,depth,samples:batch.length,...Object.fromEntries(Object.entries(outcomes[x.i]).map(([k,v])=>[k,v/batch.length])),prediction:topNames(opponentPredictions),opponentChoices:Object.entries(opponentPredictions).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([label,w])=>({label,weight:w/batch.length})),nextPlan:topNames(plans[x.i]),hypotheses:teamSummary(),branches:branchSummary(x.i).map(b=>({...b,alternative:(()=>{const other=order.find(y=>y.i!==x.i);const v=other&&scenarios[other.i].get(b.label);return v?{label:actionName(s,1,other.a),value:v.value/v.weight,ownHp:v.ownHp/v.weight,foeHp:v.foeHp/v.weight}:null})()})),alternatives:order.filter(y=>y.i!==x.i).map(y=>({label:actionName(s,1,y.a),value:y.v})),alternative:(()=>{const other=order.find(y=>y.i!==x.i);return other?{label:actionName(s,1,other.a),ownHp:outcomes[other.i].ownHp/batch.length,foeHp:outcomes[other.i].foeHp/batch.length,ownLoss:outcomes[other.i].ownLoss/batch.length}:null})()}})):order[drawMixed(order.map(x=>x.p),rng)].a;
  if(actions.length<=1)return single(actions[0]);
- const deadline=performance.now()+budget, hypotheses=cpuView(s);
+ const hypotheses=cpuView(s);
  if(!hypotheses.length)return single(undefined);
  const lastFoe=hypotheses.length===1&&hypotheses[0].teams[0].filter(c=>c.hp>0).length===1;
  const finish=lastFoe?guaranteedFinish(hypotheses[0],1):null;
- if(finish)return recommendations?[{...finish,detail:{method:'finish',probability:1}}]:finish;
+ if(finish)return recommendations?[{...finish,detail:{method:'finish',depth:1,probability:1}}]:finish;
+ // Certainties take precedence over all numerical / mixed evaluations.
+ // No unknown opponent roster is read here; only the sole public hypothesis.
+ if(hypotheses.length===1&&hypotheses[0].teams[0].filter(c=>c.hp>0).length<=2){
+  try{
+   const proof=proveForcedWin(hypotheses[0],{maxDepth:4,budget:proofBudget??(budget<=20?budget*.45:recommendations?180:120)});
+   if(proof.proven)return recommendations?[{...proof.action,detail:{method:'finish',depth:proof.depth,probability:1,replays:proof.replays}}]:{...proof.action,proofDepth:proof.depth,proofPlan:proof.plan};
+  }catch{/* Optional proof failure must not disable the normal AI. */}
+ }
+ const deadline=performance.now()+budget;
  // Discount unresolved endgames, so a high learned value cannot compete
  // with an immediate actual win as if both had already ended the battle.
  const decisionScore=n=>score(n)*(lastFoe&&n.winner===null?.80:1);

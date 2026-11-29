@@ -4,6 +4,13 @@ const base=id=>roster.find(c=>c.id===id);
 const move=(name,type,category,power,pp,extra={})=>({name,type,category,power,accuracy:100,pp:Math.floor(pp*8/5),contact:category==='physical',...extra});
 const existing=name=>roster.flatMap(c=>c.moves).find(m=>m.name===name);
 export const cpuCoreIds=['anan','nanoka','coco'];
+const cpuCoreRosterIds=[...cpuCoreIds,'noa'];
+// Use only the six publicly displayed species, never the player's actual
+// three selections. Meruru is the priority matchup when both are present.
+export function chooseCoreTeam(opponentParty){
+ const ids=new Set(opponentParty.map(c=>typeof c==='string'?c:c.id));
+ return ['anan',!ids.has('meruru')&&ids.has('hiro')?'noa':'nanoka','coco'];
+}
 // Alternate sets for this CPU core, leaving the standard builds available.
 export const coreMoveOptions={
  anan:[move('あくび','normal','status',0,10,{yawn:true,description:'相手をねむけ状態にし、次のターン終了時に眠らせる。'})],
@@ -18,8 +25,8 @@ export const cpuCoreBuilds={
 };
 function shuffle(list,rng){for(let i=list.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[list[i],list[j]]=[list[j],list[i]]}return list;}
 export function cpuCoreParty(rng=Math.random){
- const extras=shuffle(roster.filter(c=>!cpuCoreIds.includes(c.id)),rng).slice(0,3);
- return shuffle([...cpuCoreIds.map(id=>({...base(id),...cpuCoreBuilds[id]})),...extras],rng);
+ const extras=shuffle(roster.filter(c=>!cpuCoreRosterIds.includes(c.id)),rng).slice(0,2);
+ return shuffle([...cpuCoreRosterIds.map(id=>({...base(id),...cpuCoreBuilds[id]})),...extras],rng);
 }
 export function isCocoCoreTeam(team){
  const anan=team.some(c=>c.id==='anan'&&c.moves.some(m=>m.yawn)&&c.moves.some(m=>m.toxic)),noa=team.some(c=>c.id==='noa'&&c.moves.some(m=>m.yawn)&&c.moves.some(m=>m.pivot)),nanoka=team.some(c=>c.id==='nanoka'&&c.moves.some(m=>['しんそく','バレットパンチ'].includes(m.name)));

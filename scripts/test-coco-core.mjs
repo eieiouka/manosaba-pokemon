@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {cpuCoreIds as liveIds,cpuCoreBuilds as liveBuilds,cpuCoreParty,coreMoveOptions} from '../src/cpu-core.js';
+import {cpuCoreIds as liveIds,cpuCoreBuilds as liveBuilds,cpuCoreParty,chooseCoreTeam,coreMoveOptions} from '../src/cpu-core.js';
 import {startSequence,rankedStat,damage,hitLimit,publicSpeedOrder,damageRange} from '../src/battle.js';
 import {roster} from '../src/data.js';
 import {learnableMoves} from '../src/build-loadout.js';
@@ -11,7 +11,16 @@ const cpuCoreIds=['coco','noa','nanoka'],cpuCoreBuilds={...liveBuilds,noa:{...li
 const position=id=>startSequence([id,'hiro','ema'].map((x,i)=>i&&x===id?'hanna':x),cpuCoreIds,null,{cpuBuilds:cpuCoreBuilds}).at(-1).state;
 const plan=s=>corePlan(s,[s],legalActions(s,1),true)?.[0];
 const observe=(s,first)=>{s.speedObservation={signature:JSON.stringify([!!s.trickRoom,...s.teams.map((t,i)=>{const c=t[s.active[i]];return [c.id,c.stages[5],c.revealedItem==='scarf'];})]),first}};
-for(let i=0;i<20;i++){const p=cpuCoreParty(seededRandom(Math.imul(i,0x9e3779b9)>>>0)),ids=p.map(c=>c.id);assert.equal(new Set(ids).size,6);assert(liveIds.every(id=>ids.includes(id)));}
+for(let i=0;i<20;i++){const p=cpuCoreParty(seededRandom(Math.imul(i,0x9e3779b9)>>>0)),ids=p.map(c=>c.id);assert.equal(new Set(ids).size,6);assert([...liveIds,'noa'].every(id=>ids.includes(id)));}
+// The player preview (not their hidden selection) determines the third CPU
+// member. Both candidate receivers must be present in the CPU preview.
+for(const threats of [[],['hiro'],['meruru'],['hiro','meruru']]){
+ const own=[...threats,'ema','sherry','hanna','margo','reia','coco'].slice(0,6),other=cpuCoreParty(seededRandom(15)).map(c=>c.id);
+ const ids=chooseCoreTeam(own),expected=threats.includes('hiro')&&!threats.includes('meruru')?'noa':'nanoka';
+ assert.deepEqual(ids,['anan',expected,'coco']);assert(ids.every(id=>other.includes(id)));
+ assert.deepEqual(chooseCoreTeam(own.map(id=>roster.find(c=>c.id===id))),ids);
+ for(const selection of [own.slice(0,3),own.slice(-3)]){const state=startSequence(selection,ids,[own,other],{cpuBuilds:liveBuilds}).at(-1).state;assert.deepEqual(state.teams[1].map(c=>c.id),ids);assert.equal(state.teams[1][state.active[1]].id,'anan');}
+}
 let s=position('sherry');const [c,n,k]=s.teams[1];assert.deepEqual([c.id,n.id,k.id],cpuCoreIds);assert.equal(c.stats[5],157);assert.equal(n.item,'sitrus');assert.equal(n.stats[2],147);assert.equal(k.item,'vest');assert.equal(rankedStat(k,4),222);
 assert.deepEqual(n.moves.map(m=>m.name),['えきたいそうさ','クイックターン','あくび','まもる']);assert.deepEqual(k.moves.map(m=>m.name),['アイアンヘッド','かげぬい','インファイト','バレットパンチ']);
 assert.equal(fastLearnedCpu(s,{recommendations:true,proofBudget:0})[0].index,1);c.hp=Math.floor(c.maxHp*.79);assert.equal(plan(s).detail.reason,'sherryGuard');

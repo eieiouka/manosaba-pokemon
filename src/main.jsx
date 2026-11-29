@@ -2,7 +2,7 @@ import React,{useState,useLayoutEffect,useEffect,useCallback,useRef} from 'react
 import {createRoot} from 'react-dom/client';
 import {createPortal} from 'react-dom';
 import {roster,types,colors,items,struggle} from './data.js';
-import {cpuCoreParty,cpuCoreIds,cpuCoreBuilds} from './cpu-core.js';
+import {cpuCoreParty,chooseCoreTeam,cpuCoreBuilds} from './cpu-core.js';
 import {start,startSequence,resolveSequence,makeTeam,canUseMove,damageRange,isTrapped} from './battle.js';
 import './style.css';
 import {chooseCpuTeam,chooseReserve,rankActions,legalActions,policyActions,cpuView} from './ai.js';
@@ -200,7 +200,7 @@ function BattleApp({onTitle}){
  useLayoutEffect(()=>{const resize=()=>setGameScale(Math.min(1,window.innerWidth/920,window.innerHeight/640));resize();window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize)},[]);
  const [parties,setParties]=useState(()=>[randomSix(),cpuCoreParty()]);
  const [selected,setSelected]=useState([]),[battle,setBattle]=useState(null),[tab,setTab]=useState('move');
- const expireSelection=useCallback(()=>setBattle(b=>b??startSequence(parties[0].slice(0,3).map(c=>c.id),cpuCoreIds,parties.map(p=>p.map(c=>c.id)),{cpuBuilds:cpuCoreBuilds}).at(-1).state),[parties]);
+ const expireSelection=useCallback(()=>setBattle(b=>b??startSequence(parties[0].slice(0,3).map(c=>c.id),chooseCoreTeam(parties[0]),parties.map(p=>p.map(c=>c.id)),{cpuBuilds:cpuCoreBuilds}).at(-1).state),[parties]);
  const toggle=id=>setSelected(s=>s.includes(id)?s.filter(x=>x!==id):s.length<3?[...s,id]:s);
  const [busy,setBusy]=useState(false);
  const [selectionHint,setSelectionHint]=useState(null),[selectionDetail,setSelectionDetail]=useState(null),[actionHint,setActionHint]=useState(null);
@@ -249,7 +249,7 @@ function BattleApp({onTitle}){
   };
   play(0);
  };
- const beginBattle=async()=>{if(battle||busyRef.current)return;unlockAttackAudio();busyRef.current=true;setBusy(true);const preview=parties.map(p=>p.map(c=>c.id));const steps=startSequence(selected,cpuCoreIds,preview,{cpuBuilds:cpuCoreBuilds});const play=i=>{if(i>=steps.length){setAbilityNotice(null);setItemNotice(null);setStatNotice(null);busyRef.current=false;setBusy(false);return}const step=steps[i];setBattle(step.state);setAbilityNotice(step.ability??null);setItemNotice(step.itemNotice??null);setStatNotice(step.statNotice??null);if(step.sound)playAttackSound(step.sound);playbackTimer.current=setTimeout(()=>play(i+1),step.delay)};play(0)};
+ const beginBattle=async()=>{if(battle||busyRef.current)return;unlockAttackAudio();busyRef.current=true;setBusy(true);const preview=parties.map(p=>p.map(c=>c.id));const steps=startSequence(selected,chooseCoreTeam(preview[0]),preview,{cpuBuilds:cpuCoreBuilds});const play=i=>{if(i>=steps.length){setAbilityNotice(null);setItemNotice(null);setStatNotice(null);busyRef.current=false;setBusy(false);return}const step=steps[i];setBattle(step.state);setAbilityNotice(step.ability??null);setItemNotice(step.itemNotice??null);setStatNotice(step.statNotice??null);if(step.sound)playAttackSound(step.sound);playbackTimer.current=setTimeout(()=>play(i+1),step.delay)};play(0)};
  const surrender=()=>{
   closeInfo();if(!battle||busyRef.current||battle.winner!==null)return;
   proofPlanRef.current=null;cpuThinkRef.current=null;setActionHint(null);

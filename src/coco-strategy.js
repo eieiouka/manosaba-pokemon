@@ -4,6 +4,8 @@ import {legalActions,rankActions,quickAction,transition,seededRandom} from './ai
 import {canUseMove,damage,guaranteedFinish,guaranteedKO,rankedStat,hitLimit} from './battle.js';
 import {struggle} from './data.js';
 import {solveMixed,drawMixed} from './mixed-policy.js';
+import {isCocoCoreTeam} from './cpu-core.js';
+import {corePlan,coreCocoActions} from './core-strategy.js';
 
 const active=(s,side)=>s.teams[side][s.active[side]];
 const move=(s,side,a)=>a.index<0?struggle:active(s,side).moves[a.index];
@@ -38,7 +40,7 @@ function safeReceivers(s,actions){
 // The opening rule is conditional on no immediate KO, a legal/usable
 // substitute and the actual speed order (ranks, scarf, and Trick Room).
 function speedPlan(s,actions){
- const c=active(s,1),d=active(s,0),attack=moveAction(c,'storedPower'),sub=moveAction(c,'substitute'),guard=moveAction(c,'clairvoyance');
+ const c=active(s,1),d=active(s,0),attack=moveAction(c,'storedPower'),sub=actions.find(x=>x.kind==='move'&&c.moves[x.index]?.substitute),guard=actions.find(x=>x.kind==='move'&&c.moves[x.index]?.clairvoyance);
  // Lethal means ending the match, not just KO'ing the current opponent.
  const matchLethal=s.teams[0].filter(x=>x.hp>0).length===1&&possibleKo(s,c,d,attack);
  if(!canBuild(s,c,d)||matchLethal||c.subHp)return null;
@@ -55,10 +57,14 @@ function speedPlan(s,actions){
 }
 // Fixed continuation policy for rollout only. The root still compares every
 // legal action, including retreat and attacks, against every possible reply.
-function continuation(s){
+function continuation(s,rng){
  const c=active(s,1),d=active(s,0);
  if(c.id!=='coco'||!c.hp||!d.hp)return quickAction(s,1);
  const finish=guaranteedFinish(s,1);if(finish)return finish;
+ if(isCocoCoreTeam(s.teams[1])){
+  const allowed=coreCocoActions(s,[s],legalActions(s,1));
+  return corePlan(s,[s],allowed,false,rng)??rankActions(s,1).map(x=>x.action).find(a=>allowed.some(b=>b.kind===a.kind&&b.index===a.index))??allowed[0];
+ }
  const attack=moveAction(c,'storedPower'),guard=moveAction(c,'clairvoyance'),sub=moveAction(c,'substitute'),taunt=moveAction(c,'taunt');
  if(!canBuild(s,c,d))return safeKo(s,c,d,attack)?attack:quickAction(s,1);
  if(s.teams[0].filter(x=>x.hp>0).length===1&&possibleKo(s,c,d,attack))return quickAction(s,1);
@@ -122,7 +128,7 @@ export function cocoSearch(s,hypotheses,actions,{budget,maxRounds,rng,recommenda
   actions.forEach((a,i)=>foes.forEach((f,k)=>{
    let n=transition(h,f,a,seededRandom(seed));const first=positionScore(n,score),cost=exposureCost(h,n,a);
    for(let t=1;t<horizon&&n.winner===null;t++){
-    const b=continuation(n),reply=quickAction(n,0);if(!b||!reply)break;
+    const b=continuation(n,seededRandom((seed^Math.imul(t,0x85ebca6b))>>>0)),reply=quickAction(n,0);if(!b||!reply)break;
     n=transition(n,reply,b,seededRandom((seed^Math.imul(t,0x9e3779b9))>>>0));
    }
    const leaf=positionScore(n,score);

@@ -62,7 +62,7 @@ export function fastLearnedCpu(s,{budget=45,maxRounds=6,rng=Math.random,recommen
  }
  actions=policyActions(s,1,actions,hypotheses);
  actions=coreCocoActions(s,hypotheses,actions);
- const planned=corePlan(s,hypotheses,actions,recommendations);if(planned)return planned;
+ const planned=corePlan(s,hypotheses,actions,recommendations,rng);if(planned)return planned;
  if(actions.length<=1)return single(actions[0]);
  try{const coco=cocoSearch(s,hypotheses,actions,{budget,maxRounds,rng,recommendations,onProgress,score});if(coco)return coco;}catch{/* Retain the normal policy if the specialised search cannot complete. */}
  try{const noa=noaSearch(s,hypotheses,actions,{budget,maxRounds,rng,recommendations,onProgress,score});if(noa)return noa;}catch{/* Retain the normal policy if the specialised search cannot complete. */}

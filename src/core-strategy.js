@@ -58,38 +58,74 @@ function cocoConditions(s,actions){
 function matchLethal(s,hypotheses,actions){
  const a=active(s,1),d=active(s,0);return hypotheses.length===1&&hypotheses[0].teams[0].filter(c=>c.hp>0).length===1&&!d.subHp&&actions.some(x=>x.kind==='move'&&x.index>=0&&a.moves[x.index].category!=='status'&&damage(a,d,a.moves[x.index],85,false,false,s)>=d.hp);
 }
+// An unrevealed Anan in a public selection hypothesis is still a potential
+// switch-in. Use maximum HP/Defense and apply the NEXT brainwashing drop
+// before declaring that Power Trip breaks that switch-in at minimum roll.
+function ananRisk(s,hypotheses,a){
+ const possible=hypotheses.flatMap(h=>h.teams[0].filter(c=>c.id==='anan'&&c.hp>0).map(c=>({c,entering:c!==active(h,0)})));
+ const attack=a.moves.find(m=>m.storedPower);
+ if(!possible.length)return {present:false,breakable:true};
+ return {present:true,breakable:!!attack&&possible.every(({c,entering})=>{
+  const attacker=entering?{...a,stages:a.stages.map((v,i)=>i===1||i===3?Math.max(-6,v-1):v)}:a;
+  const stats=[...c.stats];stats[0]=c.base[0]+107;stats[2]=Math.floor((c.base[2]+52)*1.1);
+  const target={...c,stats,maxHp:stats[0],hp:stats[0],item:c.revealedItem==='vest'?'vest':null,stages:entering?[0,0,0,0,0,0]:c.stages};
+  return damage(attacker,target,attack,85,false,false,s)>=target.maxHp;
+ })};
+}
+const subCost=a=>Math.floor(a.maxHp/4);
+const priorityDanger=(s,a,d)=>worst(s,d,a,moves(d).filter(m=>(m.priority??0)>0&&!m.sucker));
+function needsRecovery(s,a,d,sub){
+ return !!sub&&!a.subHp&&a.item==='leftovers'&&a.hp<a.maxHp&&a.hp<=subCost(a)+priorityDanger(s,a,d);
+}
+// The second, third, fourth ... replacement attempts increasingly use
+// Clairvoyance, while avoiding a consecutive protection failure whenever
+// a safe substitute is available. The first attempt is always Substitute.
+const guardShare=attempts=>[0,1/3,1/2,2/3,4/5][Math.min(4,Math.max(0,attempts??0))];
 export function coreCocoActions(s,hypotheses,actions){
  if(active(s,1).id!=='coco'||!active(s,1).hp||!isCocoCoreTeam(s.teams[1]))return actions;
- const c=cocoConditions(s,actions),allowed=c.stay?actions.filter(x=>x.kind==='move'):c.backs;
- return allowed.length?allowed:actions;
+ const a=active(s,1),d=active(s,0),c=cocoConditions(s,actions),allowed=c.stay?actions.filter(x=>x.kind==='move'):c.backs;
+ if(!allowed.length||!c.stay)return allowed.length?allowed:actions;
+ const guard=usable(a,allowed,'clairvoyance'),sub=usable(a,allowed,'substitute'),attack=usable(a,allowed,'storedPower'),risk=ananRisk(s,hypotheses,a);
+ let filtered=allowed.filter(x=>!(x===guard&&a.evasionStage>=6&&!needsRecovery(s,a,d,sub))&&!(x===sub&&(a.subHp||a.hp<=subCost(a))));
+ // Never spend Power Trip on an Anan-switch loop when we can instead
+ // accumulate boosts. Actual match lethal and exhausted alternatives are
+ // exceptions, so the policy cannot deadlock at zero useful PP.
+ if(risk.present&&!risk.breakable&&!matchLethal(s,hypotheses,allowed)&&filtered.some(x=>x!==attack))filtered=filtered.filter(x=>x!==attack);
+ return filtered.length?filtered:allowed;
 }
 function likelySwitch(hypotheses){
  return hypotheses.filter(h=>rankActions(h,0)[0]?.action.kind==='switch').length>hypotheses.length/2;
 }
 // High-level plan only. Uncertain or unsafe cases fall back to the normal
 // mixed search, and proven wins are checked by the caller before this rule.
-export function corePlan(s,hypotheses,actions,recommendations=false){
+export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.random){
  if(!isCocoCoreTeam(s.teams[1])||!hypotheses.length)return null;
  const a=active(s,1),d=active(s,0);if(!a.hp||!d.hp)return null;
  const coco=s.teams[1].find(c=>c.id==='coco'),canCoco=coco?.hp>Math.floor(coco?.maxHp/4)&&coco.moves.some((m,i)=>m.substitute&&canUseMove(coco,i))&&healthy(coco);
  // Match lethal is not the same as taking one opposing Pokemon down.
  if(matchLethal(s,hypotheses,actions))return null;
- const pick=(action,reason)=>action?(recommendations?[{...action,detail:{method:'corePlan',reason}}]:action):null;
+ const pick=(action,reason)=>action?(recommendations?[{...action,detail:{method:'corePlan',reason,probability:1}}]:action):null;
+ const mix=(sub,guard,p)=>recommendations?[{...sub,detail:{method:'corePlan',reason:'mixedSub',probability:1-p}},{...guard,detail:{method:'corePlan',reason:'mixedGuard',probability:p}}].sort((a,b)=>b.detail.probability-a.detail.probability):rng()<p?guard:sub;
  if(a.id==='coco'){
-  const guard=usable(a,actions,'clairvoyance'),sub=usable(a,actions,'substitute');
+  const guard=usable(a,actions,'clairvoyance'),sub=usable(a,actions,'substitute'),attack=usable(a,actions,'storedPower'),taunt=usable(a,actions,'taunt');
   const conditions=cocoConditions(s,legalActions(s,1)),{fast,ready,backs,stay,tankSub}=conditions,cost=Math.floor(a.maxHp/4),bypass=a.clairvoyant||moves(d).some(m=>m.soundMove);
+  const capped=a.evasionStage>=6,risk=ananRisk(s,hypotheses,a),canAct=!['sleep','freeze'].includes(a.status)&&!a.confusion;
   if(!stay){const allowed=backs.filter(x=>actions.some(y=>y.kind===x.kind&&y.index===x.index));const back=(d.id==='meruru'?allowed.find(x=>s.teams[1][x.index].id==='nanoka'):null)??bestBack(s,allowed)??allowed[0];return pick(back,d.id==='meruru'?'meruruBack':'back');}
+  if(canAct&&capped&&a.subHp&&attack&&risk.breakable)return pick(attack,risk.present?'ananBreak':'sweep');
+  if(canAct&&capped&&guard&&ready&&needsRecovery(s,a,d,usable(a,legalActions(s,1),'substitute')))return pick(guard,'healGuard');
+  if(canAct&&a.subHp&&!capped&&guard&&ready)return pick(guard,'subGuard');
   if(d.id==='sherry'&&a.hp<a.maxHp*.8&&guard&&ready&&a.evasionStage<6)return pick(guard,'sherryGuard');
-  if(!a.subHp&&!fast&&ready&&guard)return pick(guard,'speedProbe');
+  if(!capped&&!a.subHp&&!fast&&ready&&guard)return pick(guard,'speedProbe');
   // When already behind a substitute, the deeper setup search manages its
   // protection cycle. Never pay HP for an existing substitute.
   if(!a.subHp&&fast&&sub&&!bypass&&!['sleep','freeze'].includes(a.status)&&!a.confusion){
    const priority=moves(d).filter(m=>(m.priority??0)>0&&!m.sucker),danger=worst(s,d,a,priority);
-   if(a.hp>cost+danger)return pick(sub,'fastSub');
-   if(ready&&guard)return pick(guard,'speedProbe');
+   if(a.hp>cost+danger){const p=!capped&&ready&&guard?guardShare(a.substituteAttempts):0;return p>0?mix(sub,guard,p):pick(sub,'fastSub');}
+   if(!capped&&ready&&guard)return pick(guard,'speedProbe');
   }
   if(!a.subHp&&tankSub&&sub&&!bypass)return pick(sub,'tankSub');
-  if(!fast&&!a.subHp&&!backs.length&&guard&&!['sleep','freeze'].includes(a.status)&&!a.confusion)return pick(guard,'lastResort');
+  if(canAct&&capped&&a.subHp&&risk.present&&!risk.breakable&&taunt)return pick(taunt,'ananWait');
+  if(!capped&&!fast&&!a.subHp&&!backs.length&&guard&&canAct)return pick(guard,'lastResort');
   return null;
  }
  if(a.id!=='noa'||!canCoco||a.status==='sleep'||a.status==='freeze'||a.confusion>0)return null;

@@ -15,7 +15,7 @@ const tacticalWeights=length=>Array.from({length},(_,i)=>length===1?1:length===2
 // Do not treat a highly rated but unresolved stall position as a proven win.
 // This short tactical search is about finding an actual knockout sequence.
 const leafScore=s=>s.winner!==null?score(s):.1*score(s);
-function endgameReply(s,seed){
+function endgameReply(s,seed,priorShare){
  if(s.winner!==null)return {value:score(s),action:null};
  const foes=rankActions(s,0).map(x=>x.action),ours=legalActions(s,1);
  if(!foes.length||!ours.length)return {value:leafScore(s),action:null};
@@ -25,7 +25,7 @@ function endgameReply(s,seed){
    for(const x of [seed,(seed^0x9e3779b9)>>>0])v+=leafScore(transition(s,f,a,seededRandom(x)));
    return v/2;
   }));
- const solution=solveMixed([{matrix,prior:weights}]);
+ const solution=solveMixed([{matrix,prior:weights}],{priorShare});
  return {value:solution.value,action:ours[solution.probabilities.indexOf(Math.max(...solution.probabilities))]};
 }
 function needsEndgameSearch(s,actions,hypotheses){
@@ -35,7 +35,7 @@ function needsEndgameSearch(s,actions,hypotheses){
  return (items[a.item]?.choice&&a.lockedMove!=null&&actions.some(x=>x.kind==='switch'))||
   (aliveCount(s.teams[1])===1&&(hasPriority(a)||hasPriority(hypotheses[0].teams[0][hypotheses[0].active[0]])));
 }
-export function fastLearnedCpu(s,{budget=45,maxRounds=6,rng=Math.random,recommendations=false,onProgress}={}){
+export function fastLearnedCpu(s,{budget=45,maxRounds=6,rng=Math.random,recommendations=false,onProgress,priorShare=0,chanceSamples=1}={}){
  const actions=legalActions(s,1);
  const single=a=>recommendations?(a?[{...a,detail:{method:actions.length===1?'only':'quick'}}]:[]):a;
  const near=(order,depth=1)=>recommendations?order.filter(x=>x.p>0).map(x=>({...x.a,detail:{method:'learned',value:x.v,probability:x.p,gap:0,depth,samples:batch.length,...Object.fromEntries(Object.entries(outcomes[x.i]).map(([k,v])=>[k,v/batch.length])),prediction:topNames(opponentPredictions),opponentChoices:Object.entries(opponentPredictions).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([label,w])=>({label,weight:w/batch.length})),nextPlan:topNames(plans[x.i]),hypotheses:teamSummary(),branches:branchSummary(x.i).map(b=>({...b,alternative:(()=>{const other=order.find(y=>y.i!==x.i);const v=other&&scenarios[other.i].get(b.label);return v?{label:actionName(s,1,other.a),value:v.value/v.weight,ownHp:v.ownHp/v.weight,foeHp:v.foeHp/v.weight}:null})()})),alternatives:order.filter(y=>y.i!==x.i).map(y=>({label:actionName(s,1,y.a),value:y.v})),alternative:(()=>{const other=order.find(y=>y.i!==x.i);return other?{label:actionName(s,1,other.a),ownHp:outcomes[other.i].ownHp/batch.length,foeHp:outcomes[other.i].foeHp/batch.length,ownLoss:outcomes[other.i].ownLoss/batch.length}:null})()}})):order[drawMixed(order.map(x=>x.p),rng)].a;
@@ -75,7 +75,7 @@ export function fastLearnedCpu(s,{budget=45,maxRounds=6,rng=Math.random,recommen
    g.weight++;sample.matrix.forEach((row,i)=>row.forEach((v,j)=>g.matrix[i][j]+=v));
   }
   const groups=[...grouped.values()];for(const g of groups)g.matrix=g.matrix.map(row=>row.map(v=>v/g.weight));
-  const solution=solveMixed(groups);
+  const solution=solveMixed(groups,{priorShare});
   if(recommendations){for(const key of Object.keys(opponentPredictions))delete opponentPredictions[key];groups.forEach((g,i)=>g.foes.forEach((f,j)=>add(opponentPredictions,actionName(g.h,0,f),g.weight*solution.responses[i][j])));}
   return actions.map((a,i)=>({a,i,p:solution.probabilities[i],v:solution.values[i]})).sort((a,b)=>b.p-a.p||b.v-a.v);
  }
@@ -89,7 +89,7 @@ export function fastLearnedCpu(s,{budget=45,maxRounds=6,rng=Math.random,recommen
    const seed=seedOf(rng);
    const matrix=actions.map(()=>foes.map(()=>0));
    actions.forEach((a,i)=>foes.forEach((f,z)=>{
-    const next=transition(h,f,a,seededRandom(seed)),reply=endgameReply(next,(seed^0x84291)>>>0),weight=weights[z];
+    const next=transition(h,f,a,seededRandom(seed)),reply=endgameReply(next,(seed^0x84291)>>>0,priorShare),weight=weights[z];
     matrix[i][z]=reply.value;
     if(recommendations){
      const delta={ownHp:hp(next.teams[1])-hp(h.teams[1]),foeHp:hp(next.teams[0])-hp(h.teams[0]),ownLoss:alive(h.teams[1])-alive(next.teams[1]),foeLoss:alive(h.teams[0])-alive(next.teams[0])};
@@ -106,7 +106,7 @@ export function fastLearnedCpu(s,{budget=45,maxRounds=6,rng=Math.random,recommen
  }
  for(let j=0;j<maxRounds;j++){
   if(j&&performance.now()>=deadline)break;
-  const h=hypotheses[j%hypotheses.length],foes=rankActions(h,0).map(x=>x.action);
+  const h=hypotheses[Math.floor(j/Math.max(1,chanceSamples))%hypotheses.length],foes=rankActions(h,0).map(x=>x.action);
   if(!foes.length)break;
   const weights=tacticalWeights(foes.length),seed=seedOf(rng),matrix=actions.map(()=>foes.map(()=>0));
 

@@ -20,6 +20,7 @@ export function changeTrainingPoint(training,index,value){
 }
 export function changeTrainingNature(training,index,multiplier){
  if(index===0||index<0||index>=6||![90,110].includes(multiplier))return training;
+ if(training.nature[index]===multiplier)return neutralTrainingNature(training);
  const opposite=200-multiplier;
  const previous=training.nature.indexOf(multiplier);
  let other=training.nature.indexOf(opposite);

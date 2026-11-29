@@ -157,7 +157,14 @@ const reiaDefeated=transition(reiaKO,{kind:'move',index:0},fastLearnedCpu(reiaKO
 // than wasting Taunt; this also covers imperfect accuracy from Moody.
 ra.evasionStage=6;ra.accuracyStage=-1;assert.equal(rec(reiaKO)[0].index,2);
 rd.hp=rd.maxHp;assert(!allowed(reiaKO).some(x=>x.index===3));assert.equal(rec(reiaKO)[0].index,2);assert.notEqual(rec(reiaKO)[0].detail.reason,'cocoKO');
-for(const id of ['noa','anan']){const wall=pressure(id);assert.equal(rec(wall)[0].detail.reason,'cocoTaunt');assert.equal(rec(wall)[0].index,3);wall.teams[0][0].taunted=2;assert(!allowed(wall).some(x=>x.index===3));}
+for(const id of ['noa','anan']){
+ const wall=pressure(id),own=wall.teams[1][0];assert.equal(rec(wall)[0].detail.reason,'cocoTaunt');assert.equal(rec(wall)[0].index,3);
+ own.subHp=0;assert(!allowed(wall).some(x=>x.index===3));assert.equal(rec(wall)[0].index,1);assert.equal(fastLearnedCpu(wall,{proofBudget:0}).index,1);
+ own.subHp=40;wall.teams[0][0].taunted=2;assert(!allowed(wall).some(x=>x.index===3));
+ // Fresh entry, before any boosts or protection: a known slower wall is
+ // a chance to establish the doll, not an unprotected Taunt turn.
+ const opening=position(id);assert.equal(rec(opening)[0].index,1);
+}
 // Actual engine Yawn -> Yawn -> Yawn: pressure each switch until the opposing
 // three are public. Then use a seeded 1/3 Flip Turn lure if a slow reserve exists.
 const loop=position('sherry');loop.active[1]=1;

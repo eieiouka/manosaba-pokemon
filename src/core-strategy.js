@@ -1,5 +1,5 @@
 import {isCocoCoreTeam} from './cpu-core.js';
-import {rankActions} from './ai.js';
+import {rankActions,legalActions} from './ai.js';
 import {canUseMove,damage,rankedStat,hitLimit} from './battle.js';
 
 const active=(s,i)=>s.teams[i][s.active[i]];
@@ -16,6 +16,40 @@ function bestBack(s,actions){
  const risk=x=>{const c=s.teams[1][x.index];return worst(s,foe,c)/c.hp-(c.id==='noa'?.08:0);};
  return choices.sort((a,b)=>risk(a)-risk(b))[0];
 }
+// Check speed against the opponent's possible fastest training, not the
+// hidden actual EV spread. A revealed scarf and Trick Room affect the order.
+function guaranteedFaster(s,a,d){
+ const extreme=s.trickRoom?Math.floor((d.base[5]+5)*.9):Math.floor((d.base[5]+52)*1.1);
+ const stats=[...d.stats];stats[5]=extreme;
+ const other={...d,stats,item:d.revealedItem==='scarf'?'scarf':null};
+ return faster(s,a,other);
+}
+function viableBack(s,x){
+ const d=active(s,0),c=s.teams[1][x.index];if(!c?.hp||!['noa','nanoka'].includes(c.id))return false;
+ if(sleeping(d))return true;
+ const first=worst(s,d,c,moves(d).filter(m=>!m.sucker));let hp=c.hp-first;if(hp<=0)return false;
+ if(c.item==='sitrus'&&hp<=c.maxHp/2)hp+=Math.floor(c.maxHp/4);
+ // A receiver that survives entry but falls before acting next turn is not
+ // an effective answer. Drowsy targets can instead be stalled with Protect.
+ if(d.drowsy===1&&c.moves.some((m,i)=>m.protect&&canUseMove(c,i)))return true;
+ const early=moves(d).filter(m=>(c.id!=='noa'||!m.sucker)&&((m.priority??0)>0||(m.priority??0)===0&&!faster(s,c,d)));
+ return hp>worst(s,d,c,early);
+}
+function cocoConditions(s,actions){
+ const a=active(s,1),d=active(s,0),guard=usable(a,actions,'clairvoyance');
+ const canAct=a.status!=='sleep'&&a.status!=='freeze'&&!a.confusion;
+ const ready=!!guard&&canAct&&guardReady(s,a),fast=guaranteedFaster(s,a,d),sub=!!a.subHp;
+ const backs=actions.filter(x=>x.kind==='switch'&&viableBack(s,x));
+ return {ready,fast,sub,backs,stay:ready||fast||sub||!backs.length};
+}
+function matchLethal(s,hypotheses,actions){
+ const a=active(s,1),d=active(s,0);return hypotheses.length===1&&hypotheses[0].teams[0].filter(c=>c.hp>0).length===1&&!d.subHp&&actions.some(x=>x.kind==='move'&&x.index>=0&&a.moves[x.index].category!=='status'&&damage(a,d,a.moves[x.index],85,false,false,s)>=d.hp);
+}
+export function coreCocoActions(s,hypotheses,actions){
+ if(active(s,1).id!=='coco'||!active(s,1).hp||!isCocoCoreTeam(s.teams[1]))return actions;
+ const c=cocoConditions(s,actions),allowed=c.stay?actions.filter(x=>x.kind==='move'):c.backs;
+ return allowed.length?allowed:actions;
+}
 function likelySwitch(hypotheses){
  return hypotheses.filter(h=>rankActions(h,0)[0]?.action.kind==='switch').length>hypotheses.length/2;
 }
@@ -26,21 +60,22 @@ export function corePlan(s,hypotheses,actions,recommendations=false){
  const a=active(s,1),d=active(s,0);if(!a.hp||!d.hp)return null;
  const coco=s.teams[1].find(c=>c.id==='coco'),canCoco=coco?.hp>Math.floor(coco?.maxHp/4)&&coco.moves.some((m,i)=>m.substitute&&canUseMove(coco,i))&&healthy(coco);
  // Match lethal is not the same as taking one opposing Pokemon down.
- if(hypotheses.length===1&&hypotheses[0].teams[0].filter(c=>c.hp>0).length===1&&!d.subHp&&actions.some(x=>x.kind==='move'&&x.index>=0&&a.moves[x.index].category!=='status'&&damage(a,d,a.moves[x.index],85,false,false,s)>=d.hp))return null;
+ if(matchLethal(s,hypotheses,actions))return null;
  const pick=(action,reason)=>action?(recommendations?[{...action,detail:{method:'corePlan',reason}}]:action):null;
- if(a.id==='coco'&&healthy(a)){
+ if(a.id==='coco'){
   const guard=usable(a,actions,'clairvoyance'),sub=usable(a,actions,'substitute');
-  const fast=faster(s,a,d),cost=Math.floor(a.maxHp/4),bypass=a.clairvoyant||moves(d).some(m=>m.soundMove);
-  if(d.id==='sherry'&&a.hp<a.maxHp*.8&&guard&&guardReady(s,a)&&a.evasionStage<6)return pick(guard,'sherryGuard');
-  if(d.id==='meruru'&&!fast&&a.moves[a.lastMove]?.clairvoyance){const back=receiver(s,actions,'nanoka');if(back)return pick(back,'meruruBack');}
-  if(!fast&&!a.subHp&&a.moves[a.lastMove]?.clairvoyance){const back=bestBack(s,actions);if(back)return pick(back,'back');}
+  const conditions=cocoConditions(s,legalActions(s,1)),{fast,ready,backs,stay}=conditions,cost=Math.floor(a.maxHp/4),bypass=a.clairvoyant||moves(d).some(m=>m.soundMove);
+  if(!stay){const allowed=backs.filter(x=>actions.some(y=>y.kind===x.kind&&y.index===x.index));const back=(d.id==='meruru'?allowed.find(x=>s.teams[1][x.index].id==='nanoka'):null)??bestBack(s,allowed)??allowed[0];return pick(back,d.id==='meruru'?'meruruBack':'back');}
+  if(d.id==='sherry'&&a.hp<a.maxHp*.8&&guard&&ready&&a.evasionStage<6)return pick(guard,'sherryGuard');
+  if(!a.subHp&&!fast&&ready&&guard)return pick(guard,'speedProbe');
   // When already behind a substitute, the deeper setup search manages its
   // protection cycle. Never pay HP for an existing substitute.
-  if(!a.subHp&&fast&&sub&&!bypass){
+  if(!a.subHp&&fast&&sub&&!bypass&&!['sleep','freeze'].includes(a.status)&&!a.confusion){
    const priority=moves(d).filter(m=>(m.priority??0)>0&&!m.sucker),danger=worst(s,d,a,priority);
    if(a.hp>cost+danger)return pick(sub,'fastSub');
-   const back=bestBack(s,actions);if(back)return pick(back,'back');
+   if(ready&&guard)return pick(guard,'speedProbe');
   }
+  if(!fast&&!a.subHp&&!backs.length&&guard&&!['sleep','freeze'].includes(a.status)&&!a.confusion)return pick(guard,'lastResort');
   return null;
  }
  if(a.id!=='noa'||!canCoco||a.status==='sleep'||a.status==='freeze'||a.confusion>0)return null;

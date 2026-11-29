@@ -1,4 +1,4 @@
-import {roster} from './data.js';
+import {roster,items} from './data.js';
 
 // 構築用の候補。現行の固定対戦とは分離して管理する。
 const existing=name=>roster.flatMap(c=>c.moves).find(m=>m.name===name);
@@ -17,11 +17,15 @@ export function learnableMoves(character){
 export function abilityOptions(character){
  return [{name:character.ability,description:character.abilityDescription}];
 }
+export function itemOptions(){
+ return [{id:null,name:'持ち物なし',description:'持ち物を持っていません。'},...Object.entries(items).map(([id,item])=>({id,...item}))];
+}
 export function normalizeLoadout(character,custom){
  const pool=learnableMoves(character),names=custom?.moves;
  const ability=abilityOptions(character).find(a=>a.name===custom?.ability)?.name??character.ability;
  const moves=Array.isArray(names)&&names.length===4&&new Set(names).size===4&&names.every(n=>pool.some(m=>m.name===n))?names:character.moves.map(m=>m.name);
- return {ability,moves:[...moves]};
+ const item=custom?.item===null||Object.hasOwn(items,custom?.item)?custom.item:character.item??null;
+ return {ability,moves:[...moves],item};
 }
 export function configuredMoves(character,loadout){
  const pool=learnableMoves(character);

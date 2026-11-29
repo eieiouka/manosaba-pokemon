@@ -67,8 +67,9 @@ sherryLead.teams[0].forEach(c=>c.seen=true);assert.equal(rec(sherryLead).find(x=
 const afterSherryGuard=transition(sherryLead,{kind:'move',index:0},{kind:'move',index:0},()=>.5);assert.equal(rec(afterSherryGuard)[0].index,1);
 const afterSherrySub=transition(sherryLead,{kind:'move',index:0},{kind:'move',index:1},()=>.5);assert.equal(rec(afterSherrySub)[0].index,0);
 const sherryPP=structuredClone(sherryLead),sa=sherryPP.teams[1][0],sd=sherryPP.teams[0][0];Object.assign(sa,{subHp:42,evasionStage:6,stages:[0,3,3,3,3,3]});sd.clairvoyant=true;
-assert(damage(sa,sd,sa.moves[2],85,false,false,sherryPP)<sd.maxHp*.5);assert.equal(rec(sherryPP)[0].detail.reason,'sherryWait');sd.taunted=2;assert.equal(rec(sherryPP)[0].index,3);
-sa.stages=[0,3,4,3,3,3];assert(damage(sa,sd,sa.moves[2],85,false,false,sherryPP)<sd.maxHp*.5);assert((damage(sa,sd,sa.moves[2],92,false,false,sherryPP)+damage(sa,sd,sa.moves[2],93,false,false,sherryPP))/2>=sd.maxHp*.5);assert.equal(rec(sherryPP)[0].detail.reason,'sherryAttack');
+assert(damage(sa,sd,sa.moves[2],85,false,false,sherryPP)<sd.maxHp*.7);assert.equal(rec(sherryPP)[0].detail.reason,'sherryReplace');
+const noMach=structuredClone(sherryPP);noMach.teams[0][0].pp[3]=0;assert.equal(rec(noMach)[0].detail.reason,'sherryWait');
+sa.stages=[0,4,4,4,4,4];assert(damage(sa,sd,sa.moves[2],85,false,false,sherryPP)<sd.maxHp*.7);assert((damage(sa,sd,sa.moves[2],92,false,false,sherryPP)+damage(sa,sd,sa.moves[2],93,false,false,sherryPP))/2>=sd.maxHp*.7);assert.equal(rec(sherryPP)[0].detail.reason,'sherryAttack');
 sa.stages=[0,0,0,0,0,0];sd.hp=1;assert.equal(rec(sherryPP)[0].index,2);
 // Coco mirror: alternate Clairvoyance and Power Trip, retry immediately
 // if Clairvoyance blocked Power Trip rather than spending a turn on Taunt.
@@ -127,10 +128,11 @@ const observed=transition(quicker,{kind:'move',index:3},{kind:'move',index:1},()
 observed.teams[1][0].stages[5]--;assert.equal(publicSpeedOrder(observed,1),'slower');
 const otherOrder=transition(observed,{kind:'move',index:3},{kind:'move',index:1},()=>.5);assert.equal(publicSpeedOrder(otherOrder,1),'slower');
 otherOrder.teams[1][0].stages[5]++;assert.equal(publicSpeedOrder(otherOrder,1),'faster');assert(!allowed(otherOrder).some(x=>x.kind==='move'&&x.index===1));
-// Sherry's Mach Punch could break a doll, but when Coco is known faster
-// do not waste Substitute betting on the opponent selecting Mach Punch.
+// Sherry is the specific exception to the normal no-redundant-doll rule:
+// even a slower Sherry can break it before Coco via Mach Punch.
 const sherryDoll=position('sherry'),doll=sherryDoll.teams[1][0];Object.assign(doll,{subHp:20,evasionStage:6});
-assert.equal(publicSpeedOrder(sherryDoll,1),'faster');assert(damage(sherryDoll.teams[0][0],doll,sherryDoll.teams[0][0].moves[3],100,false,false,sherryDoll)>=doll.subHp);assert(!allowed(sherryDoll).some(x=>x.kind==='move'&&x.index===1));assert.notEqual(rec(sherryDoll)[0].index,1);
+assert.equal(publicSpeedOrder(sherryDoll,1),'faster');assert(damage(sherryDoll.teams[0][0],doll,sherryDoll.teams[0][0].moves[3],100,false,false,sherryDoll)>=doll.subHp);assert(allowed(sherryDoll).some(x=>x.kind==='move'&&x.index===1));assert.equal(rec(sherryDoll)[0].index,1);
+const renewedSherry=transition(sherryDoll,{kind:'move',index:3},rec(sherryDoll)[0],()=>.1);assert.equal(renewedSherry.teams[1][0].subHp,42);
 // A previously observed lead remains valid when only Coco gains another
 // speed rank, even if its current speed does not exceed the foe's max.
 const priorRank=position('hanna'),prc=priorRank.teams[1][0],prh=priorRank.teams[0][0];prc.stages[5]=3;prh.stages[5]=3;prh.stats[5]=140;prc.subHp=42;observe(priorRank,1);prc.stages[5]=4;

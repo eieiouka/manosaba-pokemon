@@ -7,7 +7,7 @@ import {legalActions,transition,seededRandom,chooseReserve,policyActions,quickAc
 import {corePlan,coreCocoActions} from '../src/core-strategy.js';
 import {fastLearnedCpu} from '../src/league-cpu.js';
 // Regression fixtures for the old core keep its original stats and ordering.
-const liveIds=['anan','nanoka','coco'],liveBuilds={...currentBuilds,noa:{...currentBuilds.noa,types:['water'],item:'sitrus',moves:[roster.find(c=>c.id==='noa').moves.find(m=>m.liquidControl),...coreMoveOptions.noa.slice(0,3)]},nanoka:{...currentBuilds.nanoka,points:[32,2,0,0,32,0],nature:[100,100,100,90,110,100],item:'vest'}};
+const liveIds=['anan','nanoka','coco'],liveBuilds={...currentBuilds,noa:{...currentBuilds.noa,types:['water'],item:'sitrus',moves:[roster.find(c=>c.id==='noa').moves.find(m=>m.liquidControl),...coreMoveOptions.noa.slice(0,3)]},nanoka:{...currentBuilds.nanoka,points:[32,2,0,0,32,0],nature:[100,100,100,90,110,100],item:'vest',moves:[coreMoveOptions.nanoka[0],currentBuilds.nanoka.moves[1],coreMoveOptions.nanoka[1],currentBuilds.nanoka.moves[3]]}};
 const cpuCoreIds=['coco','noa','nanoka'],cpuCoreBuilds={...liveBuilds,noa:{...liveBuilds.noa,points:[32,0,32,0,2,0],nature:[100,100,110,100,100,90],ivs:undefined},nanoka:{...liveBuilds.nanoka,moves:[...liveBuilds.nanoka.moves.slice(0,3),coreMoveOptions.nanoka[2]]}};
 const position=id=>startSequence([id,'hiro','ema'].map((x,i)=>i&&x===id?'hanna':x),cpuCoreIds,null,{cpuBuilds:cpuCoreBuilds}).at(-1).state;
 const plan=s=>corePlan(s,[s],legalActions(s,1),true)?.[0];
@@ -15,9 +15,9 @@ const observe=(s,first)=>{s.speedObservation={signature:JSON.stringify([!!s.tric
 for(let i=0;i<20;i++){const p=cpuCoreParty(seededRandom(Math.imul(i,0x9e3779b9)>>>0)),ids=p.map(c=>c.id);assert.equal(new Set(ids).size,6);assert([...currentIds,'nanoka'].every(id=>ids.includes(id)));}
 // The player preview (not their hidden selection) determines the third CPU
 // member. Both candidate receivers must be present in the CPU preview.
-for(const threats of [[],['hiro'],['meruru'],['hiro','meruru']]){
- const own=[...threats,'ema','sherry','hanna','margo','reia','coco'].slice(0,6),other=cpuCoreParty(seededRandom(15)).map(c=>c.id);
- const ids=chooseCoreTeam(own),expected=threats.includes('meruru')?'nanoka':'noa';
+for(const threats of [[],['hiro'],['meruru'],['hiro','meruru'],['coco'],['hiro','coco'],['coco','meruru']]){
+ const own=[...threats,'ema','sherry','hanna','margo','reia','nanoka'].slice(0,6),other=cpuCoreParty(seededRandom(15)).map(c=>c.id);
+ const ids=chooseCoreTeam(own),expected=threats.includes('meruru')||threats.includes('coco')?'nanoka':'noa';
  assert.deepEqual(ids,['coco','anan',expected]);assert(ids.every(id=>other.includes(id)));
  assert.deepEqual(chooseCoreTeam(own.map(id=>roster.find(c=>c.id===id))),ids);
  for(const selection of [own.slice(0,3),own.slice(-3)]){const state=startSequence(selection,ids,[own,other],{cpuBuilds:currentBuilds}).at(-1).state;assert.deepEqual(state.teams[1].map(c=>c.id),ids);assert.equal(state.teams[1][state.active[1]].id,'coco');}
@@ -70,29 +70,39 @@ const sherryPP=structuredClone(sherryLead),sa=sherryPP.teams[1][0],sd=sherryPP.t
 assert(damage(sa,sd,sa.moves[2],85,false,false,sherryPP)<sd.maxHp*.5);assert.equal(rec(sherryPP)[0].detail.reason,'sherryWait');sd.taunted=2;assert.equal(rec(sherryPP)[0].index,3);
 sa.stages=[0,3,4,3,3,3];assert(damage(sa,sd,sa.moves[2],85,false,false,sherryPP)<sd.maxHp*.5);assert((damage(sa,sd,sa.moves[2],92,false,false,sherryPP)+damage(sa,sd,sa.moves[2],93,false,false,sherryPP))/2>=sd.maxHp*.5);assert.equal(rec(sherryPP)[0].detail.reason,'sherryAttack');
 sa.stages=[0,0,0,0,0,0];sd.hp=1;assert.equal(rec(sherryPP)[0].index,2);
-// Coco mirror: first apply Clairvoyance, then Taunt unless a one-shot is
-// available. Never expend a Substitute on this matchup.
+// Coco mirror: alternate Clairvoyance and Power Trip, retry immediately
+// if Clairvoyance blocked Power Trip rather than spending a turn on Taunt.
 const mirror=startSequence(['coco','anan','ema'],cpuCoreIds,null,{cpuBuilds:cpuCoreBuilds}).at(-1).state;
 mirror.teams[0].forEach(x=>x.seen=true);mirror.teams[1][0].stages[5]=2;
 assert.equal(rec(mirror)[0].detail.reason,'mirrorMark');
 const marked=transition(mirror,{kind:'move',index:0},{kind:'move',index:0},()=>.5);const ma=marked.teams[1][0],md=marked.teams[0][0];
 assert(ma.clairvoyant&&md.clairvoyant);ma.stages=[0,0,0,0,0,2];md.subHp=42;
-assert(damage(ma,md,ma.moves[2],85,false,false,marked)<Math.ceil(md.maxHp*.7));assert(!allowed(marked).some(x=>x.kind==='move'&&[1,2].includes(x.index)));assert.equal(rec(marked)[0].detail.reason,'mirrorTaunt');
+assert(damage(ma,md,ma.moves[2],85,false,false,marked)<Math.ceil(md.maxHp*.7));assert(!allowed(marked).some(x=>x.kind==='move'&&[1,3].includes(x.index)));assert.equal(rec(marked)[0].detail.reason,'mirrorPress');
 ma.stages=[0,1,1,0,0,2];assert(damage(ma,md,ma.moves[2],85,false,false,marked)>=Math.ceil(md.maxHp*.7));
-assert.equal(rec(marked)[0].detail.reason,'mirrorTaunt');
+assert.equal(rec(marked)[0].detail.reason,'mirrorPress');
 const killable=structuredClone(marked);killable.teams[0][0].hp=100;assert.equal(rec(killable)[0].detail.reason,'mirrorPress');
-const taunted=transition(marked,{kind:'move',index:1},{kind:'move',index:3},()=>.5);assert(taunted.teams[0][0].taunted>0);assert.equal(rec(taunted)[0].detail.reason,'mirrorGuard');assert(!allowed(taunted).some(x=>x.kind==='move'&&x.index===3));
-const guardedMirror=transition(taunted,{kind:'move',index:2},{kind:'move',index:0},()=>.5);assert(guardedMirror.teams[0][0].taunted>0);assert.equal(rec(guardedMirror)[0].index,2);
-const pressed=transition(guardedMirror,{kind:'move',index:2},{kind:'move',index:2},()=>.5);assert(pressed.teams[0][0].hp<md.hp*.4);assert.equal(pressed.teams[0][0].subHp,42);
+const blocked=transition(marked,{kind:'move',index:0},{kind:'move',index:2},()=>.1);assert.equal(blocked.teams[1][0].lastClairvoyanceBlockedTurn,marked.turn);assert.equal(rec(blocked)[0].detail.reason,'mirrorRetry');
+const normalHit=structuredClone(marked);normalHit.teams[1][0].stages=[0,0,0,0,0,2];const pressed=transition(normalHit,{kind:'move',index:1},{kind:'move',index:2},()=>.1);assert(pressed.teams[0][0].hp<md.hp);assert.equal(pressed.teams[0][0].subHp,42);assert.equal(rec(pressed)[0].detail.reason,'mirrorGuard');
 if(pressed.teams[0][0].hp>0)assert([0,2].includes(rec(pressed)[0].index));
 const cappedMirror=position('coco');cappedMirror.teams[1][0].evasionStage=6;assert.equal(rec(cappedMirror)[0].detail.reason,'mirrorMark');
-// Noa/Anan/Nanoka must enter the mirror directly, not attempt Flip Turn.
+// Direct Nanoka counter when available; otherwise direct Coco mirror.
 for(const receiver of ['noa','nanoka']){
  const entry=startSequence(['coco','hiro','ema'],['anan',receiver,'coco'],null,{cpuBuilds:currentBuilds}).at(-1).state;
- for(const i of [0,1]){entry.active[1]=i;assert.deepEqual([rec(entry)[0].kind,rec(entry)[0].index,rec(entry)[0].detail.reason],['switch',2,'mirrorSwitch']);assert(policyActions(entry,1).some(x=>x.kind==='switch'&&x.index===2));}
- entry.teams[1][0].hp=0;assert.equal(chooseReserve(entry,1,[1,2],{freeEntry:true}),2);
+ entry.active[1]=0;const target=receiver==='nanoka'?1:2;assert.deepEqual([rec(entry)[0].kind,rec(entry)[0].index,rec(entry)[0].detail.reason],['switch',target,receiver==='nanoka'?'nanokaCocoBack':'mirrorSwitch']);
+ entry.active[1]=1;if(receiver==='noa')assert.equal(rec(entry)[0].index,2);else assert.equal(rec(entry)[0].detail.reason,'nanokaDanceGuard');
+ entry.teams[1][0].hp=0;assert.equal(chooseReserve(entry,1,[1,2],{freeEntry:true}),target);
+ entry.active[1]=2;assert.equal(rec(entry)[0].kind,'move');assert.equal(rec(entry)[0].index,0);
 }
 const slowMirror=structuredClone(mirror);slowMirror.teams[1][0].stages[5]=-2;slowMirror.teams[1][0].taunted=2;assert.equal(rec(slowMirror)[0].index,2);
+// Dice Nanoka: exploit a possible guard turn, and count bullets spent on
+// the Substitute before deciding whether an attack can take out Coco.
+const nanoCoco=startSequence(['coco','hiro','ema'],chooseCoreTeam(['coco','hiro','ema']),null,{cpuBuilds:currentBuilds}).at(-1).state;nanoCoco.active[1]=2;
+const nc=nanoCoco.teams[1][2],oc=nanoCoco.teams[0][0];assert.equal(nc.item,'dice');assert.deepEqual(nc.moves.map(m=>m.name),['シルバーバレット','かげぬい','つるぎのまい','しんそく']);assert.equal(nc.stats[5],177);oc.subHp=42;
+assert.equal(rec(nanoCoco)[0].detail.reason,'nanokaDanceGuard');const danced=transition(nanoCoco,{kind:'move',index:0},{kind:'move',index:2},()=>.1);assert.equal(danced.teams[1][2].stages[1],2);assert.equal(rec(danced)[0].detail.reason,'nanokaSilver');
+const fired=transition(danced,{kind:'move',index:2},{kind:'move',index:0},()=>.1);assert.equal(fired.teams[0][0].hp,0);
+oc.clairvoyanceTurn=1;oc.protectStreak=1;nanoCoco.turn=2;assert.equal(rec(nanoCoco)[0].detail.reason,'nanokaDance');
+nc.stages[1]=2;oc.stages[2]=6;assert.equal(rec(nanoCoco)[0].detail.reason,'nanokaDance');
+nc.stages[1]=6;oc.clairvoyanceTurn=0;assert.equal(rec(nanoCoco)[0].detail.reason,'nanokaSilver');
 // A speed boost covering every possible reserve permits Clairvoyance even
 // before the first substitute. A revealed faster Scarf reserve still calls
 // for the doll, and the existing +6 PP conservation remains intact.

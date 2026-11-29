@@ -1,4 +1,4 @@
-import {isCocoCoreTeam} from './cpu-core.js';
+import {isCocoCoreTeam,isAntiCocoNanoka} from './cpu-core.js';
 import {learnableMoves} from './build-loadout.js';
 import {roster} from './data.js';
 import {legalActions} from './ai.js';
@@ -47,7 +47,7 @@ function wallSwitch(s,actions,id){
 // priority and Substitute; otherwise preserve it through the physical wall.
 function winningAttack(s,a,d,attacks,maxHits=2){
  const threat=worst(s,d,a),wins=[];
- for(const x of attacks){const m=a.moves[x.index],hit=damage(a,d,m,85,false,false,s)*hitLimit(s,m);if(!hit||m.accuracy<100||m.contact&&d.ability==='げんし'||(a.accuracyStage??0)<(d.evasionStage??0)||s.psychicTerrain&&(m.priority??0)>0&&(s.gravity||!d.types.includes('flying')&&d.ability!=='ふゆう'))continue;
+ for(const x of attacks){const m=a.moves[x.index],hit=damage(a,d,m,85,false,false,s)*hitLimit(s,m);if(!hit||m.accuracy<100&&!(m.multiHit==='silver'&&a.item==='dice'&&m.accuracy>=95)||m.contact&&d.ability==='げんし'||(a.accuracyStage??0)<(d.evasionStage??0)||s.psychicTerrain&&(m.priority??0)>0&&(s.gravity||!d.types.includes('flying')&&d.ability!=='ふゆう'))continue;
   let hits=guaranteedKO(s,a,d,m)?1:Math.max(d.item==='sash'&&d.hp===d.maxHp?2:1,Math.ceil((d.hp+(d.item==='sitrus'?Math.floor(d.maxHp/4):0))/hit));
   if(d.subHp&&!d.clairvoyant&&!m.soundMove)hits+=Math.ceil(d.subHp/hit);
   if(hits>maxHits||hits>1&&d.moves.some((v,i)=>(v.recover||v.rest)&&canUseMove(d,i)))continue;
@@ -155,13 +155,27 @@ export function coreMirrorPlan(s,actions,recommendations=false){
  if(!isCocoCoreTeam(s.teams[1]))return null;
  const a=active(s,1),d=active(s,0);if(d.id!=='coco'||!d.hp)return null;
  const pick=(x,reason)=>x?(recommendations?[{...x,detail:{method:'corePlan',reason,probability:1}}]:x):null;
- if(a.id!=='coco')return pick(actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='coco'&&s.teams[1][x.index].hp>0),'mirrorSwitch');
+ if(isAntiCocoNanoka(a)){
+  const silver=actions.find(x=>x.kind==='move'&&a.moves[x.index]?.multiHit==='silver'),dance=usable(a,actions,'swordsDance');
+  if(!silver)return null;
+  if(!dance||a.stages[1]>=6)return pick(silver,'nanokaSilver');
+  const foeGuard=d.moves.some((m,i)=>m.clairvoyance&&canUseMove(d,i))&&guardReady(s,d)&&!['sleep','freeze'].includes(d.status)&&!d.confusion;
+  if(foeGuard)return pick(dance,'nanokaDanceGuard');
+  // Max ordinary roll per shot, no overflow from the broken doll. Count
+  // every remaining bullet, rather than treating six hits as one hit.
+  const hit=damage(a,d,a.moves[silver.index],100,false,false,s),blocked=d.subHp&&!d.clairvoyant?Math.ceil(d.subHp/Math.max(1,hit)):0;
+  let hp=d.hp,berry=d.item==='sitrus';for(let i=blocked;i<6&&hp>0;i++){hp-=hit;if(hp>0&&berry&&hp<=d.maxHp/2){hp+=Math.floor(d.maxHp/4);berry=false;}}
+  return hp<=0?pick(silver,'nanokaSilver'):pick(dance,'nanokaDance');
+ }
+ if(a.id!=='coco'){
+  const nano=actions.find(x=>x.kind==='switch'&&isAntiCocoNanoka(s.teams[1][x.index])&&s.teams[1][x.index].hp>0);if(nano)return pick(nano,'nanokaCocoBack');
+  return pick(actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='coco'&&s.teams[1][x.index].hp>0),'mirrorSwitch');
+ }
  const finish=cocoImmediateKO(s,[],actions);if(finish)return pick(finish,'cocoKO');
- const guard=usable(a,actions,'clairvoyance'),taunt=usable(a,actions,'taunt'),attack=usable(a,actions,'storedPower');
+ const guard=usable(a,actions,'clairvoyance'),attack=usable(a,actions,'storedPower');
  const canAct=!['sleep','freeze'].includes(a.status)&&!a.confusion;
- if(canAct&&guard&&guardReady(s,a)&&!a.moves[a.lastMove]?.clairvoyance&&(a.evasionStage<6||!d.clairvoyant))return pick(guard,d.clairvoyant?'mirrorGuard':'mirrorMark');
- if(attack&&mirrorKO(s,a,d,attack))return pick(attack,'mirrorPress');
- if(canAct&&taunt&&!d.taunted)return pick(taunt,'mirrorTaunt');
+ if(attack&&a.lastClairvoyanceBlockedTurn===s.turn-1&&a.moves[a.lastMove]?.storedPower)return pick(attack,'mirrorRetry');
+ if(canAct&&guard&&guardReady(s,a)&&!a.moves[a.lastMove]?.clairvoyance)return pick(guard,d.clairvoyant?'mirrorGuard':'mirrorMark');
  if(attack)return pick(attack,'mirrorPress');
  if(guard&&guardReady(s,a))return pick(guard,'mirrorGuard');
  return null;
@@ -286,7 +300,7 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   const attacks=actions.filter(x=>x.kind==='move'&&x.index>=0&&a.moves[x.index].category!=='status');
   const priorityKO=needsPriority(s,a,d)&&attacks.find(x=>(a.moves[x.index].priority??0)>0&&(!d.subHp||d.clairvoyant)&&guaranteedKO(s,a,d,a.moves[x.index]));
   if(priorityKO)return pick(priorityKO,'nanokaKO');
-  if(d.id==='meruru'){const iron=attacks.find(x=>a.moves[x.index].name==='アイアンヘッド');if(iron)return pick(iron,'nanokaIce');}
+  if(d.id==='meruru'){const iron=attacks.find(x=>a.moves[x.index].name==='アイアンヘッド'),silver=attacks.find(x=>a.moves[x.index].multiHit==='silver'&&a.item==='dice');if(silver||iron)return pick(silver??iron,'nanokaIce');}
   if(canCoco&&sleeping(d)){const entry=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='coco');if(entry)return pick(entry,'ananSleep');}
   const win=winningAttack(s,a,d,attacks);if(win)return pick(win,'nanokaWin');
   const anan=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='anan'&&viableBack(s,x));

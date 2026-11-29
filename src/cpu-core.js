@@ -9,7 +9,7 @@ const cpuCoreRosterIds=[...cpuCoreIds,'nanoka'];
 // three selections. Meruru is the priority matchup when both are present.
 export function chooseCoreTeam(opponentParty){
  const ids=new Set(opponentParty.map(c=>typeof c==='string'?c:c.id));
- return ['coco','anan',ids.has('meruru')?'nanoka':'noa'];
+ return ['coco','anan',ids.has('meruru')||ids.has('coco')?'nanoka':'noa'];
 }
 // Alternate sets for this CPU core, leaving the standard builds available.
 export const coreMoveOptions={
@@ -21,8 +21,9 @@ export const cpuCoreBuilds={
  coco:{points:[32,0,2,0,0,32],nature:[100,100,100,90,100,110],item:'leftovers'},
  anan:{points:[32,0,32,0,2,0],nature:[100,90,110,100,100,100],item:'helmet',moves:[base('anan').moves.find(m=>m.toxic),coreMoveOptions.anan[0],base('anan').moves.find(m=>m.recover),base('anan').moves.find(m=>m.puppet)]},
  noa:{points:[32,0,2,0,32,0],nature:[100,100,100,100,110,90],ivs:[31,31,31,31,31,0],item:'vest',moves:[base('noa').moves.find(m=>m.burnChance),base('noa').moves.find(m=>m.liquidControl),coreMoveOptions.noa[0],coreMoveOptions.noa[3]]},
- nanoka:{points:[15,0,0,0,32,19],nature:[100,100,100,90,100,110],item:'sitrus',moves:[coreMoveOptions.nanoka[0],base('nanoka').moves.find(m=>m.trap),coreMoveOptions.nanoka[1],base('nanoka').moves.find(m=>m.name==='しんそく')]}
+ nanoka:{points:[15,0,0,0,32,19],nature:[100,100,100,90,100,110],item:'dice',moves:[base('nanoka').moves.find(m=>m.multiHit==='silver'),base('nanoka').moves.find(m=>m.trap),base('nanoka').moves.find(m=>m.swordsDance),base('nanoka').moves.find(m=>m.name==='しんそく')]}
 };
+export const isAntiCocoNanoka=c=>c?.id==='nanoka'&&c.item==='dice'&&c.moves.some(m=>m.multiHit==='silver')&&c.moves.some(m=>m.swordsDance);
 function shuffle(list,rng){for(let i=list.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[list[i],list[j]]=[list[j],list[i]]}return list;}
 export function cpuCoreParty(rng=Math.random){
  const extras=shuffle(roster.filter(c=>!cpuCoreRosterIds.includes(c.id)),rng).slice(0,2);

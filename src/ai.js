@@ -34,7 +34,7 @@ function reserveValue(s,side,i,context={}){
 }
 export function chooseReserve(s,side,list,context={}){
  let safe=list.filter(i=>cocoEntrySafe(s,side,i,context));const a=active(s,side),d=active(s,1-side);
- if(a.id==='noa'&&d.hp>0&&isCocoCoreTeam(s.teams[side])){
+ if(['noa','anan'].includes(a.id)&&d.hp>0&&isCocoCoreTeam(s.teams[side])){
   const i=safe.find(i=>{const c=s.teams[side][i];return c.id==='coco'&&!c.status&&c.hp>Math.floor(c.maxHp/4)&&c.moves.some((m,j)=>m.substitute&&canUseMove(c,j))});
   if(i!==undefined){const c=s.teams[side][i],free=context.freeEntry||!a.hp;
    if(d.id!=='meruru'&&(d.status==='sleep'&&d.sleepTurns>0||free&&((d.drowsy===1&&!d.status)||guaranteedFaster(s,c,d))))return i;

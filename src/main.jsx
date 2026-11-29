@@ -353,7 +353,7 @@ function TitleScreen({onBuild,onBattle}){
    <div className="credit-dialog-content">
     <h2 id="credit-dialog-title">クレジット</h2>
     <p>制作：計画性のないナノカちゃん<br/>イラスト：緑地モロヘイヤ</p>
-    <p>本ゲームで使用している立ち絵は、ご本人からX（旧Twitter）のDMで提供いただいたゲーム用素材です。<br/>これらの立ち絵素材を本ゲーム以外の用途へ転用すること、無断で転載・再配布することを禁止します。</p>
+    <p>本ゲームで使用している立ち絵は、ご本人からX（旧Twitter）のDMで提供いただいたゲーム用素材です。<br/>これらの素材を本ゲーム以外の用途へ転用すること、無断で転載・再配布することを禁止します。</p>
     <button type="button" className="credit-close" onClick={()=>creditDialog.current?.close()}>閉じる</button>
    </div>
   </dialog>,document.body)}

@@ -135,6 +135,9 @@ const moveScore=(s,a,d,m)=>{
  return damage(a,d,m,100,criticalChance(m,a)===1,rankedStat(a,5)<rankedStat(d,5),s)*hitLimit(s,m)*(m.ohko?accuracyChance(m,a,d,s)/100:1);
 };
 const movePriority=m=>m?.priority??(m?.name==='かげうち'?1:0);
+// A move which affects the user or field can still resolve if the opposing
+// active character fainted earlier in this turn (e.g. Rocky Helmet recoil).
+const noTargetNeeded=m=>m.category==='status'&&!!(m.recover||m.rest||m.substitute||m.swordsDance||m.dance||m.calmMind||m.amnesia||m.agility||m.protect||m.clairvoyance||m.gravity||m.trickRoom||m.baton);
 // Priority is insurance against a faster foe or its own priority attack.
 // Check the public roster rather than the hidden opponent loadout.
 export function needsPriority(s,a,d){
@@ -305,7 +308,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   for(let pos=pending?.next??0;pos<order.length;pos++){
     const side=order[pos];
     const a=current(side),d=current(1-side);let act=actions[side];
-    if(a.hp<=0||d.hp<=0)continue;
+    if(a.hp<=0||d.hp<=0&&!alive(1-side))continue;
     if(act.kind==='switch'){
       switchTo(side,act.index);
       continue;
@@ -316,6 +319,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(a.confusion>0){a.confusion--;if(a.confusion===0)emit(`${name(a,side)}の混乱が解けた！`);else{emit(`${name(a,side)}は混乱している！`);if(coin(1/3)){const selfDamage=damage({...a,item:null},a,{type:'normal',category:'physical',power:40,struggle:true},100);a.hp=Math.max(0,a.hp-selfDamage);emit(`${name(a,side)}はわけもわからず自分を攻撃した！`,850,'hit');faint(a,side);continue}}}
     if(a.encoreTurns>0&&act.kind==='move'&&(act.index!==a.encoreMove||!canUseMove(a,act.index))){act={kind:'move',index:canUseMove(a,a.encoreMove)?a.encoreMove:-1};actions[side]=act}
     const m=act.index===-1?struggle:a.moves[act.index];if(m?.category==='status'&&a.taunted>0){emit(`${name(a,side)}はちょうはつされて、${m.name}が出せない！`);continue}if(!m||!canUseMove(a,act.index))continue;
+    if(d.hp<=0&&!noTargetNeeded(m)){emit('相手がいないため技を出せなかった！',850);continue}
     if(act.index!==-1){a.pp[act.index]--;if(items[a.item]?.choice)a.lockedMove=act.index;}
     a.lastMove=act.index;
     if(m.substitute)a.substituteAttempts=(a.substituteAttempts??0)+1;
@@ -328,7 +332,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       if(streak&&!coin(Math.pow(1/3,streak))){a.protectStreak=0;emit('しかし上手く決まらなかった！');continue}
       a.protectStreak=streak+1;a.clairvoyanceTurn=n.turn;emit(`${name(a,side)}は相手の動きを見切った！`,850,'protect');
       if(a.evasionStage<6){a.evasionStage++;emit(`${name(a,side)}の回避率が上がった！`,850,'up',null,null,{side,stat:'回避率',delta:1})}
-      if(!d.clairvoyant){d.clairvoyant=true;emit(`${name(d,1-side)}は千里眼状態になった！`,850)}
+      if(d.hp>0&&!d.clairvoyant){d.clairvoyant=true;emit(`${name(d,1-side)}は千里眼状態になった！`,850)}
       continue;
     }
     if(d.clairvoyanceTurn===n.turn&&(m.category!=='status'||m.toxic||m.yawn||m.sleep||m.confuse||m.taunt||m.swapStages||m.ignite||m.parting||m.encore)){emit(`${name(d,1-side)}は相手の技をかわした！`,850);continue}

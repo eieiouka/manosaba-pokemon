@@ -1,0 +1,20 @@
+{
+  "schema": "manosaba-pp-duel-screen-v1",
+  "baselinePolicyBlob": "1d3afe747050e6c0cee5de664ac8c47a5d2fb082",
+  "engine": "shared fixed-roster JS engine, post Reia nerf",
+  "configuration": {"rootSamples": 1, "outcome": "win=1 loss=-1 unresolved=0", "turnLimit": 128, "sideSwapPairs": true, "proofBudget": 0},
+  "rootRolloutBenchmark": [
+    {"condition":"full","games":12,"wins":2,"losses":10,"draws":0,"meanTurns":60.583333333333336},
+    {"condition":"reduced","games":12,"wins":6,"losses":6,"draws":0,"meanTurns":30.333333333333334},
+    {"condition":"late","games":12,"wins":5,"losses":7,"draws":0,"meanTurns":10.583333333333334}
+  ],
+  "continuationPolicyBenchmark": [
+    {"policy":"pressure","condition":"full","games":48,"wins":16,"losses":32,"draws":0,"meanTurns":60.416666666666664},
+    {"policy":"pressure","condition":"reduced","games":48,"wins":22,"losses":26,"draws":0,"meanTurns":30.458333333333332},
+    {"policy":"economy","condition":"full","games":48,"wins":18,"losses":30,"draws":0,"meanTurns":60.375},
+    {"policy":"economy","condition":"reduced","games":48,"wins":22,"losses":26,"draws":0,"meanTurns":29},
+    {"policy":"balanced","condition":"full","games":48,"wins":18,"losses":30,"draws":0,"meanTurns":60.375},
+    {"policy":"balanced","condition":"reduced","games":48,"wins":23,"losses":25,"draws":0,"meanTurns":29.729166666666668}
+  ],
+  "decision": "Rejected for public play. Terminal rollouts use weak fixed continuation policies. More accurate learned PP-specific evaluation is needed."
+}

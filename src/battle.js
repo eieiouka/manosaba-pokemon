@@ -158,6 +158,9 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   // Optional finite chance oracle for proof search. Live RNG semantics are unchanged.
   const coin=p=>options.chanceOracle?options.chanceOracle.coin(p):rng()<p;
   const pct=p=>options.chanceOracle?options.chanceOracle.coin(p/100):rng()*100<p;
+  // Search can integrate Scald's burn/no-burn branches at their exact
+  // probabilities. Live play never sets this option and still rolls normally.
+  const burnRoll=(side,p)=>{const rolled=pct(p);return options.burnOverride?.side===side?options.burnOverride.result:rolled};
   const integer=n=>options.chanceOracle?options.chanceOracle.integer(n):Math.min(n-1,Math.floor(rng()*n));
   // Fast simulation shares immutable roster data; copy every mutable array/record.
   const n=options.fast?{...s,active:[...s.active],logs:[...s.logs],...(s.pendingSwitch?{pendingSwitch:structuredClone(s.pendingSwitch)}:{}),teams:s.teams.map(t=>t.map(c=>({...c,stages:[...c.stages],pp:[...c.pp],revealedMoves:[...c.revealedMoves]})))}:structuredClone(s),steps=[];
@@ -425,7 +428,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(bodyHits&&d.hp>0&&m.trap&&!d.types.includes('ghost')&&d.trappedBy!==a.id){d.trappedBy=a.id;emit(`${name(d,1-side)}は逃げられなくなった！`)}
     if(bodyHits&&d.hp>0&&d.status==='freeze'&&m.type==='fire'){d.status=null;emit(`${name(d,1-side)}のこおりがとけた！`,850)}
     if(bodyHits&&d.hp>0&&m.freezeChance&&!d.status&&!d.types.includes('ice')&&pct(m.freezeChance)){emit(null,650);d.status='freeze';d.drowsy=0;emit(`${name(d,1-side)}はこおりついた！`,850,'freeze')}
-    if(bodyHits&&d.hp>0&&m.burnChance&&!d.status&&!d.types.includes('fire')&&pct(m.burnChance)){emit(null,650);d.status='burn';emit(`${name(d,1-side)}はやけどを負った！`,850,'burn')}
+    if(bodyHits&&d.hp>0&&m.burnChance&&!d.status&&!d.types.includes('fire')&&burnRoll(side,m.burnChance)){emit(null,650);d.status='burn';emit(`${name(d,1-side)}はやけどを負った！`,850,'burn')}
     if(m.raiseCrit&&a.critRank<3){emit(null,650);const delta=Math.min(m.raiseCrit,3-a.critRank);a.critRank+=delta;emit(`${name(a,side)}の急所ランクが上がった！`,850,'up',null,null,{side,stat:'急所',delta})}
     if(m.selfDefenseDown){emit(null,650);for(const [index,stat] of [[2,'防御'],[4,'特防']])if(a.stages[index]>-6){a.stages[index]--;emit(`${name(a,side)}の${stat}が下がった！`,850,'down',null,null,{side,stat,delta:-1})}}
     if(bodyHits&&d.hp>0&&m.silence){emit(null,650);d.silenced=2;emit(`${name(d,1-side)}は音の技が出せなくなった！`)}

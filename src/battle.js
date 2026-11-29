@@ -18,8 +18,21 @@ const speedSignature=s=>JSON.stringify([!!s.trickRoom,...s.teams.map((t,i)=>{con
 // Learn only from observed equal-priority action order, never the opponent's
 // hidden speed stat. Changes to ranks, field, or participants invalidate it.
 export function publicSpeedOrder(s,side){
- const obs=s.speedObservation;
- if(obs?.signature===speedSignature(s))return obs.first==null?'unknown':obs.first===side?'faster':'slower';
+ const signature=speedSignature(s),obs=s.speedObservation,history=s.speedObservations??{};
+ const known=first=>first==null?'tie':first===side?'faster':'slower';
+ if(Object.hasOwn(history,signature))return known(history[signature]);
+ if(obs?.signature===signature)return known(obs.first);
+ // An earlier order still holds if our relative speed can only improve
+ // (or only worsen). It also survives returning to an old pair of ranks.
+ const current=JSON.parse(signature),direction=current[0]?-1:1,implied=new Set();
+ for(const [key,first] of Object.entries(history)){
+  const previous=JSON.parse(key);
+  if(previous[0]!==current[0]||[1,2].some(i=>previous[i][0]!==current[i][0]||previous[i][2]!==current[i][2]))continue;
+  const own=(current[side+1][1]-previous[side+1][1])*direction,foe=(current[2-side][1]-previous[2-side][1])*direction;
+  if(first===side&&own>=0&&foe<=0)implied.add('faster');
+  if(first===1-side&&own<=0&&foe>=0)implied.add('slower');
+ }
+ if(implied.size===1)return [...implied][0];
  const a=s.teams[side][s.active[side]],d=s.teams[1-side][s.active[1-side]];
  if(guaranteedFaster(s,a,d))return 'faster';
  const stats=[...d.stats];stats[5]=s.trickRoom?Math.floor((d.base[5]+52)*1.1):Math.floor((d.base[5]+5)*.9);
@@ -269,8 +282,10 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   const difference=priority(0)-priority(1)||(rankedStat(current(0),5)-rankedStat(current(1),5))*(n.trickRoom&&actions.every(x=>x.kind==='move')?-1:1);
   const order=pending?.order??(difference>0?[0,1]:difference<0?[1,0]:coin(.5)?[0,1]:[1,0]);
   if(!pending&&actions.every(x=>x.kind==='move')&&priority(0)===priority(1)){
-    const signature=speedSignature(n),old=n.speedObservation;
-    n.speedObservation={signature,first:old?.signature===signature&&old.first!==order[0]?null:order[0]};
+    const signature=speedSignature(n),old=n.speedObservation,history=n.speedObservations??{};
+    const previous=Object.hasOwn(history,signature)?history[signature]:old?.signature===signature?old.first:undefined;
+    const first=previous!==undefined&&previous!==order[0]?null:order[0];
+    n.speedObservation={signature,first};n.speedObservations={...history,[signature]:first};
   }
   const flinched=new Set(pending?.flinched??[]);
   for(let pos=pending?.next??0;pos<order.length;pos++){

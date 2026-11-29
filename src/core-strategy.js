@@ -83,7 +83,7 @@ function needsRecovery(s,a,d,sub){
 // The second, third, fourth ... replacement attempts increasingly use
 // Clairvoyance, while avoiding a consecutive protection failure whenever
 // a safe substitute is available. The first attempt is always Substitute.
-const guardShare=attempts=>[0,1/3,1/2,2/3,4/5][Math.min(4,Math.max(0,attempts??0))];
+const guardShare=attempts=>[0,.4,.6,.75,.85][Math.min(4,Math.max(0,attempts??0))];
 // A boosted Coco can spend a free Clairvoyance turn without a doll if
 // even a switch cannot bring in a faster opponent. Check every public
 // selection hypothesis, not the actual unrevealed three.

@@ -115,7 +115,7 @@ const stall=startSequence(['sherry','anan','ema'],cpuCoreIds,[['sherry','anan','
 const sc=stall.teams[1][0];stall.teams[0].forEach(x=>x.seen=true);stall.teams[0][0].pp[3]=0;Object.assign(sc,{evasionStage:6,subHp:30,stages:[0,0,0,0,0,0]});
 assert(!allowed(stall).some(x=>x.kind==='move'&&[0,2].includes(x.index)));assert.equal(rec(stall)[0].detail.reason,'ananWait');
 sc.stages=[0,4,0,0,0,0];assert(damage(sc,stall.teams[0][1],sc.moves[2],85,false,false,stall)>=stall.teams[0][1].maxHp);assert.equal(rec(stall)[0].detail.reason,'ananWait');
-sc.stages=[0,6,6,6,6,6];assert.equal(rec(stall)[0].detail.reason,'cocoKO');
+sc.stages=[0,6,6,6,6,6];assert.equal(rec(stall)[0].detail.reason,'ananBreak');
 sc.stages=[0,0,0,0,0,0];stall.teams[0][1].hp=0;assert.equal(rec(stall)[0].detail.reason,'sweep');
 // Never use hidden selection information: an unseen Anan in the six-member
 // preview counts even if the actual three selected by the player omit it.
@@ -124,6 +124,19 @@ const unknown=position('sherry');unknown.preview=[['sherry','anan','ema','hiro',
 const nowKO=position('ema');nowKO.teams[0].forEach(c=>c.seen=true);nowKO.teams[0][0].hp=1;nowKO.teams[1][0].stages[5]=2;
 assert.equal(rec(nowKO)[0].detail.reason,'cocoKO');assert.equal(rec(nowKO)[0].index,2);
 nowKO.teams[0][0].subHp=30;assert.notEqual(rec(nowKO)[0].detail.reason,'cocoKO');
+// A full-health foe may conceal a Focus Sash. Do not take the early KO
+// shortcut even when the minimum damage exceeds its entire HP bar.
+const full=position('ema'),fullC=full.teams[1][0],fullD=full.teams[0][0];full.teams[0].forEach(c=>c.seen=true);
+fullC.stages=[0,6,2,2,2,2];assert(damage(fullC,fullD,fullC.moves[2],85,false,false,full)>=fullD.maxHp);
+assert.notEqual(rec(full)[0].detail.reason,'cocoKO');assert(allowed(full).some(x=>x.index===0));
+const fullLast=structuredClone(full);fullLast.teams[0].slice(1).forEach(c=>{c.hp=0;c.fainted=true;});assert.notEqual(rec(fullLast)[0].detail.method,'finish');
+fullD.hp--;assert.equal(rec(full)[0].detail.reason,'cocoKO');
+// With a doll already in place and Clairvoyance unavailable this turn,
+// prefer damage over Taunt against attackers, but stop defensive foes.
+const pressure=id=>{const p=position(id),a=p.teams[1][0];p.teams[0].forEach(c=>c.seen=true);Object.assign(a,{subHp:40,stages:[0,1,1,0,0,2],lastMove:0,clairvoyanceTurn:1,protectStreak:1});p.turn=2;return p;};
+const offense=pressure('hiro'),oa=offense.teams[1][0],od=offense.teams[0][0];oa.stages[1]=4;assert(damage(oa,od,oa.moves[2],85,false,false,offense)>=od.maxHp*.3);
+assert(!allowed(offense).some(x=>x.index===3));assert.equal(rec(offense)[0].index,2);
+for(const id of ['noa','anan']){const wall=pressure(id);assert.equal(rec(wall)[0].detail.reason,'cocoTaunt');assert.equal(rec(wall)[0].index,3);wall.teams[0][0].taunted=2;assert(!allowed(wall).some(x=>x.index===3));}
 // Actual engine Yawn -> Yawn -> Yawn: pressure each switch until the opposing
 // three are public. Then use a seeded 1/3 Flip Turn lure if a slow reserve exists.
 const loop=position('sherry');loop.active[1]=1;

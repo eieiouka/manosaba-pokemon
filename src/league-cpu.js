@@ -50,11 +50,14 @@ export function fastLearnedCpu(s,{budget=45,maxRounds=6,rng=Math.random,recommen
  const hypotheses=cpuView(s);
  if(!hypotheses.length)return single(undefined);
  const lastFoe=hypotheses.length===1&&hypotheses[0].teams[0].filter(c=>c.hp>0).length===1;
- const finish=lastFoe?guaranteedFinish(hypotheses[0],1):null;
+ // Coco must not mistake an unrevealed Focus Sash for a certain single-hit
+ // finish at full HP. Keep the ordinary plan/search available instead.
+ const foe=s.teams[0][s.active[0]],cocoSashRisk=s.teams[1][s.active[1]].id==='coco'&&foe.hp>=foe.maxHp;
+ const finish=lastFoe&&!cocoSashRisk?guaranteedFinish(hypotheses[0],1):null;
  if(finish)return recommendations?[{...finish,detail:{method:'finish',depth:1,probability:1}}]:finish;
  // Certainties take precedence over all numerical / mixed evaluations.
  // No unknown opponent roster is read here; only the sole public hypothesis.
- if(hypotheses.length===1&&hypotheses[0].teams[0].filter(c=>c.hp>0).length<=2){
+ if(!cocoSashRisk&&hypotheses.length===1&&hypotheses[0].teams[0].filter(c=>c.hp>0).length<=2){
   try{
    const proof=proveForcedWin(hypotheses[0],{maxDepth:4,budget:proofBudget??(budget<=20?budget*.45:recommendations?180:120)});
    if(proof.proven)return recommendations?[{...proof.action,detail:{method:'finish',depth:proof.depth,probability:1,replays:proof.replays}}]:{...proof.action,proofDepth:proof.depth,proofPlan:proof.plan};

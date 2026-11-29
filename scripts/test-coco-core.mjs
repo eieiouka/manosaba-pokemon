@@ -80,12 +80,24 @@ assert.equal(damageRange(replace,rc,replace.teams[0][0],rc.moves[1]).label,'å¤‰å
 const renewed=transition(replace,{kind:'move',index:0},{kind:'move',index:1},()=>.5);assert.equal(renewed.teams[1][0].subHp,42);assert.equal(publicSpeedOrder(renewed,1),'slower');assert.equal(rec(renewed)[0].detail.reason,'subGuard');
 const guarded=transition(renewed,{kind:'move',index:0},{kind:'move',index:0},()=>.5);assert.equal(rec(guarded)[0].detail.reason,'replaceSub');
 // An observed faster Coco does not waste another Substitute on a surviving doll.
-const quicker=position('hanna');quicker.teams[0][0].stats[5]=100;quicker.teams[1][0].subHp=42;
+const quicker=position('hanna');quicker.teams[0][0].stats[5]=140;quicker.teams[1][0].subHp=42;
 const observed=transition(quicker,{kind:'move',index:3},{kind:'move',index:1},()=>.5);assert.equal(publicSpeedOrder(observed,1),'faster');assert(!allowed(observed).some(x=>x.kind==='move'&&x.index===1));
 // Speed-rank changes invalidate the observation rather than reading hidden S.
 observed.teams[1][0].stages[5]--;assert.equal(publicSpeedOrder(observed,1),'slower');
+const otherOrder=transition(observed,{kind:'move',index:3},{kind:'move',index:1},()=>.5);assert.equal(publicSpeedOrder(otherOrder,1),'slower');
+otherOrder.teams[1][0].stages[5]++;assert.equal(publicSpeedOrder(otherOrder,1),'faster');assert(!allowed(otherOrder).some(x=>x.kind==='move'&&x.index===1));
+// A confirmed slower order remains true when only the foe's speed rises.
+const monotonic=position('hiro');monotonic.teams[0][0].stats[5]=160;monotonic.teams[0][0].stages[1]=-6;monotonic.teams[1][0].subHp=42;
+const slowSeen=transition(monotonic,{kind:'move',index:0},{kind:'move',index:1},()=>.5);assert.equal(publicSpeedOrder(slowSeen,1),'slower');
+slowSeen.teams[0][0].stages[5]++;assert.equal(publicSpeedOrder(slowSeen,1),'slower');
+// Reversed order under exactly the same ranks identifies a speed tie, not
+// an unobserved matchup that needs another scouting Substitute.
+const tied=position('hanna');tied.teams[0][0].stats[5]=tied.teams[1][0].stats[5];tied.teams[1][0].subHp=42;
+const forceOrder=r=>{let first=true;return ()=>{if(first){first=false;return r;}return .5;}};
+const tieA=transition(tied,{kind:'move',index:3},{kind:'move',index:1},forceOrder(.1));
+const tieB=transition(tieA,{kind:'move',index:3},{kind:'move',index:1},forceOrder(.9));assert.equal(publicSpeedOrder(tieB,1),'tie');
 assert.equal(rec(cycle)[0].index,1);
-for(const [attempts,p] of [[1,1/3],[2,1/2],[3,2/3],[4,4/5]]){
+for(const [attempts,p] of [[1,.4],[2,.6],[3,.75],[4,.85]]){
  cc.substituteAttempts=attempts;const rows=rec(cycle);assert.equal(rows.length,2);assert.equal(rows.find(x=>x.index===0).detail.probability,p);
  assert.equal(fastLearnedCpu(cycle,{rng:()=>0,proofBudget:0}).index,0);assert.equal(fastLearnedCpu(cycle,{rng:()=>.999,proofBudget:0}).index,1);
 }

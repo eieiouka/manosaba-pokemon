@@ -27,7 +27,8 @@ function bestHit(s,a,d){
 function reserveValue(s,side,i){
  const a=s.teams[side][i],d=active(s,1-side);if(d.hp<=0)return a.hp/a.maxHp+(a.id==='ema'&&s.teams[side].filter(c=>c.hp>0).length>1?-.6:0);
  const sent={...a,lockedMove:null};const weakened=a.ability==='せんのう'?{...d,stages:d.stages.map((v,i)=>i===1||i===3?Math.max(-6,v-1):v)}:d;const attack=bestHit(s,sent,weakened)/d.maxHp,defense=bestHit(s,weakened,sent)/a.maxHp;
- return Math.min(1,attack)-Math.min(1,defense)+.35*a.hp/a.maxHp+(rankedStat(a,5)>rankedStat(d,5)?.12:0)+(a.id==='margo'&&!s.psychicTerrain?.22:0)-(a.id==='ema'&&s.teams[side].filter(c=>c.hp>0).length>1?.2:0);
+ const cocoEntry=a.id==='coco'&&a.ability==='きまぐれ'&&i!==s.active[side]&&!a.status&&a.hp>a.maxHp/4&&a.moves.some((m,j)=>m.substitute&&canUseMove(a,j))&&(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)>0&&!d.moves.some((m,j)=>m.category!=='status'&&m.soundMove&&canUseMove(d,j))&&defense<a.hp/a.maxHp-.25;
+ return Math.min(1,attack)-Math.min(1,defense)+.35*a.hp/a.maxHp+(rankedStat(a,5)>rankedStat(d,5)?.12:0)+(cocoEntry?.20:0)+(a.id==='margo'&&!s.psychicTerrain?.22:0)-(a.id==='ema'&&s.teams[side].filter(c=>c.hp>0).length>1?.2:0);
 }
 export function chooseReserve(s,side,list){return list.reduce((best,i)=>best==null||reserveValue(s,side,i)>reserveValue(s,side,best)?i:best,null)}
 export function initialState(a,b){

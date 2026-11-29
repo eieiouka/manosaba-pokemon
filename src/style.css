@@ -288,3 +288,76 @@ main:has(.arena) .moves .move-button{row-gap:4px}
 .field-indicators .field-gravity{background:#35354df5;border-color:#a9a4da}
 .field-indicators strong{color:#f9df69;font-size:16px;font-variant-numeric:tabular-nums}
 @media(max-width:680px){.field-indicators{gap:4px;font-size:11px}.field-indicators span{padding:3px 5px}.field-indicators strong{font-size:15px}}
+
+/* Title and team builder are responsive pages; the battle keeps its own canvas. */
+html:has(.title-screen),body:has(.title-screen),#root:has(.title-screen),
+html:has(.builder-screen),body:has(.builder-screen),#root:has(.builder-screen){height:auto;min-height:100%;overflow:visible}
+main.title-screen,main.builder-screen{position:relative;top:auto;left:auto;width:100%;height:auto;max-width:920px;margin:0 auto;transform:none;padding:24px 24px 20px}
+.title-screen{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;isolation:isolate}
+.title-screen::before{content:'';position:absolute;z-index:-1;inset:0;background:radial-gradient(ellipse at 67% 44%,#6e528b35,transparent 58%);pointer-events:none}
+.title-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);align-items:center;gap:24px;flex:1;padding:36px 0}
+.title-copy{min-width:0;padding:20px 6px}
+.title-kicker{font-size:14px;letter-spacing:.23em;color:#b9a6ec;font-weight:750;margin-bottom:12px}
+.title-screen h1{font-size:clamp(34px,5.8vw,59px);line-height:1.22;letter-spacing:.035em;white-space:nowrap;text-shadow:0 5px 22px #0009}
+.title-menu{display:grid;gap:13px;margin-top:37px;max-width:340px}
+.title-button{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:64px;padding:16px 24px;border:1px solid #6b6089;border-radius:12px;background:#262438;color:#f3f0fa;font-size:20px;font-weight:800;text-align:left;transition:background .15s,border-color .15s}
+.title-button span{font-size:30px;line-height:1;color:#c3b1f1;font-weight:500}
+.title-button-primary{background:#b6a0ef;color:#1a1428;border-color:#c4b2f2}
+.title-button-primary span{color:#47366d}
+.title-button:hover,.title-button:focus-visible{border-color:#decfff;background:#39314f;outline-offset:4px}
+.title-button-primary:hover,.title-button-primary:focus-visible{background:#cdbcf9}
+.title-art{position:relative;display:grid;place-items:center;min-width:0;aspect-ratio:1;isolation:isolate}
+.title-art::before{content:'';position:absolute;inset:7%;border-radius:50%;background:radial-gradient(circle,#6e577b55 0%,#4c3c7040 60%,transparent 72%);border:1px solid #b6a0ef38;z-index:-1}
+.title-art img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 14px 18px #0007)}
+.title-credits{text-align:center;color:#dfd7f1;font-size:14px;line-height:1.8;letter-spacing:.025em;padding:16px 0 3px}
+.title-credits small{display:block;font-size:11px;color:#bcb7cc}
+.result-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.result-actions button{min-width:140px;padding:12px 18px;font-weight:800}
+.builder-header{padding-bottom:13px;gap:10px}
+.builder-header .ghost{white-space:nowrap}
+.builder-intro{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px 0 12px;color:#e4dcf1}
+.builder-intro strong{color:#c6b4ff;font-variant-numeric:tabular-nums;white-space:nowrap}
+.builder-slots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.builder-slot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:74px;padding:5px;border:1px dashed #5b5374;border-radius:10px;background:#1c1b2a;color:#a79cbf;font-weight:750}
+.builder-slot.filled{border-style:solid;border-color:#8872bd;background:#312842;color:#e9dfff}
+.builder-slot img{width:46px;height:46px;object-fit:contain}
+.builder-slot span{font-size:11px;white-space:nowrap}
+.builder-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
+.builder-character{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;position:relative;min-width:0;min-height:115px;padding:8px 4px;background:#202031;border:1px solid #414059;border-radius:12px;text-align:center}
+.builder-character img{width:66px;height:66px;object-fit:contain}
+.builder-character strong{font-size:13px;line-height:1.2;white-space:nowrap}
+.builder-character .type-list{justify-content:center;gap:3px}
+.builder-character .type{font-size:10px;padding:2px 5px}
+.builder-character.chosen{background:#312a49;border-color:#b6a0ef;box-shadow:inset 0 0 0 1px #b6a0ef}
+.builder-character:hover:not(:disabled),.builder-slot.filled:hover{border-color:#d9c7ff}
+.builder-number{position:absolute;top:6px;right:9px;color:#e4d8ff;font-size:21px;font-weight:800;line-height:1}
+.builder-save{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:14px}
+.builder-save [role=status]{color:#a9e5bf;font-size:13px}
+.builder-note{text-align:right;font-size:12px;color:#bcb7cc;margin-top:8px}
+@media(max-width:680px){
+ main.title-screen,main.builder-screen{padding:20px 14px 16px}
+ .title-screen{justify-content:flex-start}
+ .title-layout{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:22px 0 12px}
+ .title-copy{display:contents;text-align:center}
+ .title-kicker{order:0;font-size:11px;margin:0}
+ .title-screen h1{order:1;white-space:normal;text-align:center;font-size:clamp(28px,8.3vw,44px)}
+ .title-art{order:2;width:min(58vw,240px);margin:7px 0 2px}
+ .title-menu{order:3;width:min(100%,340px);margin-top:7px;gap:10px}
+ .title-button{min-height:57px;font-size:18px;padding:14px 20px}
+ .title-credits{font-size:13px;padding-top:12px}
+ .builder-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+ .builder-slots{gap:4px;margin-bottom:10px}
+ .builder-slot{min-height:56px;padding:3px}
+ .builder-slot img{width:34px;height:34px}
+ .builder-slot span{font-size:9px}
+ .builder-character{min-height:99px;gap:4px;padding:6px 2px}
+ .builder-character img{width:52px;height:52px}
+ .builder-character strong{font-size:11px}
+ .builder-character .type{font-size:9px;padding:2px 4px}
+ .builder-number{font-size:17px;right:6px}
+ .builder-save{flex-wrap:wrap;justify-content:space-between}
+ .builder-save .primary{margin-left:auto}
+ .builder-note{text-align:left}
+ .result-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .result-actions button{min-width:0;padding:11px 6px}
+}

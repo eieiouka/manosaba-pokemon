@@ -324,6 +324,15 @@ function BattleApp({onTitle}){
   if(d.nextPlan?.length)lines.push('次のターンは「'+d.nextPlan.join('」か「')+'」で繋ぐ展開もあり、実際の行動を見て再評価します。');
   if(d.alternatives?.length)lines.push('比較した候補：'+d.alternatives.slice(0,4).map(x=>x.label).join('、')+'。');
   if(d.gap>.001)lines.push('この手と最善候補は評価が近いので、どちらも有力です。');
+ }else if(d.method==='ananToxic'){
+  lines.push('推奨行動割合：'+(d.probability*100).toFixed(1)+'％（勝率ではありません）。アンアンは'+d.depth+'ターン先まで、猛毒の累積ダメージ・回復・PP・相手の交代を比較しています。');
+  const m=a.kind==='move'?active[0].moves[a.index]:null;
+  if(m?.toxic)lines.push('先に猛毒を入れ、その後は守るとなまけるでターンを稼ぐプランです。');
+  else if(m?.protect)lines.push('守るで攻撃を防ぎながら、猛毒のダメージと自身の回復で有利を広げる展開を評価しました。');
+  else if(m?.recover)lines.push('なまけるでHPを確保して、猛毒のダメージが増えるまで粘るプランです。');
+  else if(m?.puppet)lines.push('猛毒で粘る場合と比較して、操り人形で攻撃する展開を有力と評価しました。');
+  else if(a.kind==='switch')lines.push('アンアンを温存し、控えで対応する展開を評価しました。');
+  if(d.provisional)lines.push('暫定結果です。乱数サンプルを追加して再評価します。');
  }else if(d.method==='noaBurn'){
   lines.push('推奨行動割合：'+(d.probability*100).toFixed(1)+'％（勝率ではありません）。ノアは'+d.depth+'ターン先まで、熱湯のやけど成功・失敗とその後の攻防を比較しています。');
   const m=a.kind==='move'?active[0].moves[a.index]:null;

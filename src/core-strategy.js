@@ -44,10 +44,10 @@ function cocoConditions(s,actions){
  const canAct=a.status!=='sleep'&&a.status!=='freeze'&&!a.confusion;
  const order=publicSpeedOrder(s,1),ready=!!guard&&canAct&&guardReady(s,a),fast=order==='faster',sub=!!a.subHp;
  const canSub=canAct&&!!usable(a,actions,'substitute')&&a.hp>Math.floor(a.maxHp/4)&&!a.clairvoyant;
- const scout=canSub&&order==='unknown'&&!moves(d).some(m=>m.soundMove),sleepSetup=canSub&&sleeping(d);
+ const sleepSetup=canSub&&sleeping(d);
  const tankSub=canSub&&survivesForSubstitute(s,a,d),evasion=(a.evasionStage??0)>=3;
  const backs=actions.filter(x=>x.kind==='switch'&&viableBack(s,x));
- return {ready,fast,order,sub,tankSub,scout,sleepSetup,evasion,backs,stay:ready||fast||sub||!backs.length||tankSub||evasion||scout||sleepSetup};
+ return {ready,fast,order,sub,tankSub,sleepSetup,evasion,backs,stay:ready||fast||sub||!backs.length||tankSub||evasion||sleepSetup};
 }
 function matchLethal(s,hypotheses,actions){
  const a=active(s,1),d=active(s,0);return hypotheses.length===1&&hypotheses[0].teams[0].filter(c=>c.hp>0).length===1&&!d.subHp&&actions.some(x=>x.kind==='move'&&x.index>=0&&a.moves[x.index].category!=='status'&&damage(a,d,a.moves[x.index],85,false,false,s)>=d.hp);
@@ -73,6 +73,7 @@ const priorityDanger=(s,a,d)=>worst(s,d,a,moves(d).filter(m=>(m.priority??0)>0&&
 function canReplaceSub(s,a,d,order){
  if(!a.subHp)return true;
  if(sleeping(d)||a.clairvoyant)return false;
+ if(order==='unknown')return true; // Scout only while already protected.
  return moves(d).some(m=>!m.sucker&&!m.soundMove&&(order!=='faster'||(m.priority??0)>0)&&damage(d,a,m,100,true,false,s)*hitLimit(s,m)>=a.subHp);
 }
 function needsRecovery(s,a,d,sub){
@@ -106,7 +107,7 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
  const mix=(a,b,p,reasonA,reasonB)=>recommendations?[{...a,detail:{method:'corePlan',reason:reasonA,probability:1-p}},{...b,detail:{method:'corePlan',reason:reasonB,probability:p}}].sort((a,b)=>b.detail.probability-a.detail.probability):rng()<p?b:a;
  if(a.id==='coco'){
   const guard=usable(a,actions,'clairvoyance'),sub=usable(a,actions,'substitute'),attack=usable(a,actions,'storedPower'),taunt=usable(a,actions,'taunt');
-  const conditions=cocoConditions(s,legalActions(s,1)),{fast,order,ready,backs,stay,tankSub,scout,sleepSetup}=conditions,cost=Math.floor(a.maxHp/4),bypass=a.clairvoyant||moves(d).some(m=>m.soundMove);
+  const conditions=cocoConditions(s,legalActions(s,1)),{fast,order,ready,backs,stay,tankSub,sleepSetup}=conditions,cost=Math.floor(a.maxHp/4),bypass=a.clairvoyant||moves(d).some(m=>m.soundMove);
   const capped=a.evasionStage>=6,risk=ananRisk(s,hypotheses,a),canAct=!['sleep','freeze'].includes(a.status)&&!a.confusion;
   if(!stay){const allowed=backs.filter(x=>actions.some(y=>y.kind===x.kind&&y.index===x.index));const back=(d.id==='meruru'?allowed.find(x=>s.teams[1][x.index].id==='nanoka'):null)??bestBack(s,allowed)??allowed[0];return pick(back,d.id==='meruru'?'meruruBack':'back');}
   if(canAct&&capped&&a.subHp&&attack&&risk.breakable)return pick(attack,risk.present?'ananBreak':'sweep');
@@ -114,7 +115,6 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   if(canAct&&a.subHp&&!capped&&guard&&ready)return pick(guard,'subGuard');
   if(!a.subHp&&sleepSetup&&sub)return pick(sub,'sleepSub');
   if(canAct&&a.subHp&&sub&&a.hp>cost&&!bypass&&canReplaceSub(s,a,d,order))return pick(sub,order==='unknown'?'scoutSub':'replaceSub');
-  if(!a.subHp&&scout&&sub)return pick(sub,'scoutSub');
   if(d.id==='sherry'&&a.hp<a.maxHp*.8&&guard&&ready&&a.evasionStage<6)return pick(guard,'sherryGuard');
   if(!capped&&!a.subHp&&!fast&&ready&&guard)return pick(guard,'speedProbe');
   // Known faster: use the normal mixed replacement policy when exposed.

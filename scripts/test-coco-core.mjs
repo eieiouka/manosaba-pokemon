@@ -13,10 +13,13 @@ for(let i=0;i<20;i++){const p=cpuCoreParty(seededRandom(Math.imul(i,0x9e3779b9)>
 let s=position('sherry');const [c,n,k]=s.teams[1];assert.deepEqual([c.id,n.id,k.id],cpuCoreIds);assert.equal(c.stats[5],157);assert.equal(n.item,'sitrus');assert.equal(n.stats[2],147);assert.equal(k.item,'vest');assert.equal(rankedStat(k,4),222);
 assert.deepEqual(n.moves.map(m=>m.name),['えきたいそうさ','クイックターン','あくび','まもる']);assert.deepEqual(k.moves.map(m=>m.name),['アイアンヘッド','かげぬい','インファイト','バレットパンチ']);
 assert.equal(fastLearnedCpu(s,{recommendations:true,proofBudget:0})[0].index,1);c.hp=Math.floor(c.maxHp*.79);assert.equal(plan(s).detail.reason,'sherryGuard');
-const fast=position('hanna');const fc=fast.teams[1][0];assert.equal(fastLearnedCpu(fast,{recommendations:true,proofBudget:0})[0].detail.reason,'scoutSub');fc.lastMove=0;fc.clairvoyanceTurn=1;fc.protectStreak=1;fast.turn=2;fc.stages[5]=2;assert.equal(plan(fast).detail.reason,'fastSub');
-// Unknown training is not read from actual stats: scout before the order is
-// observed, then protect or retreat when the opponent is known to be faster.
-const probe=position('meruru');const pc=probe.teams[1][0];probe.teams[0][0].stats[5]=1;assert.equal(plan(probe).detail.reason,'scoutSub');
+const fast=position('hanna');const fc=fast.teams[1][0];assert.equal(fastLearnedCpu(fast,{recommendations:true,proofBudget:0})[0].detail.reason,'speedProbe');fc.lastMove=0;fc.clairvoyanceTurn=1;fc.protectStreak=1;fast.turn=2;fc.stages[5]=2;assert.equal(plan(fast).detail.reason,'fastSub');
+// Unknown speed does not justify an exposed Substitute: the scout rule
+// only applies with an existing doll, regardless of the species.
+const probe=position('meruru');const pc=probe.teams[1][0];assert.equal(fastLearnedCpu(probe,{recommendations:true,proofBudget:0})[0].detail.reason,'speedProbe');probe.teams[0][0].stats[5]=1;assert.equal(plan(probe).detail.reason,'speedProbe');
+const meruruOpening=position('meruru');const afterProbe=transition(meruruOpening,{kind:'move',index:0},{kind:'move',index:0},()=>.5);assert.equal(afterProbe.teams[1][0].stages[5],0);assert.equal(fastLearnedCpu(afterProbe,{recommendations:true,proofBudget:0})[0].kind,'switch');
+const uncertain=position('hiro');assert.equal(publicSpeedOrder(uncertain,1),'unknown');assert.equal(plan(uncertain).detail.reason,'speedProbe');
+uncertain.teams[1][0].subHp=42;assert.equal(plan(uncertain).detail.reason,'subGuard');Object.assign(uncertain.teams[1][0],{lastMove:0,clairvoyanceTurn:1,protectStreak:1});uncertain.turn=2;assert.equal(plan(uncertain).detail.reason,'scoutSub');
 pc.lastMove=0;pc.clairvoyanceTurn=1;pc.protectStreak=1;probe.turn=2;probe.teams[0][0].stats[5]=180;observe(probe,0);
 const allowed=s=>coreCocoActions(s,[s],legalActions(s,1));
 assert.equal(plan(probe).kind,'switch');assert.equal(plan(probe).index,2);assert(allowed(probe).every(x=>x.kind==='switch'));

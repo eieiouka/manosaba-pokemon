@@ -197,7 +197,8 @@ button[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
 
 /* Ability activation banner beside the active character. */
 .fighter{position:relative}
-.stealth-rocks{position:absolute;right:3%;bottom:3px;display:flex;align-items:flex-end;gap:5px;pointer-events:none;z-index:2;filter:drop-shadow(0 2px 2px #16101c);animation:rocks-appear .4s ease-out}
+.battle-portrait-wrap{position:relative;flex:none;display:flex;align-items:center;justify-content:center}
+.stealth-rocks{position:absolute;left:-10px;right:-10px;bottom:-3px;display:flex;align-items:flex-end;justify-content:center;gap:5px;pointer-events:none;z-index:2;filter:drop-shadow(0 2px 2px #16101c);animation:rocks-appear .4s ease-out}
 .stealth-rocks i{display:block;width:17px;height:19px;background:linear-gradient(135deg,#c3b4a1 0 35%,#817365 36% 68%,#514942 69%);clip-path:polygon(40% 0,85% 23%,100% 72%,61% 100%,8% 82%,0 39%);transform:rotate(-12deg)}
 .stealth-rocks i:nth-child(2){width:12px;height:14px;transform:rotate(20deg) translateY(-6px)}.stealth-rocks i:nth-child(3){width:22px;height:24px;transform:rotate(13deg)}.stealth-rocks i:nth-child(4){width:11px;height:13px;transform:rotate(-24deg) translateY(-9px)}
 @keyframes rocks-appear{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}

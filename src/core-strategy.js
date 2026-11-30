@@ -453,7 +453,7 @@ function wallCorePlan(s,hypotheses,actions,recommendations,rng){
  const scarfDanger=a.id==='nanoka'?scarfPivotDanger(s,a,d):0;
  const pivotEarly=Math.max(early,worst(s,d,a,moves(d).filter(m=>m.sucker)));
  const pivotSafe=a.hp>Math.max(pivotEarly,scarfDanger)&&(!d.subHp||d.clairvoyant)&&(d.evasionStage??0)<=(a.accuracyStage??0)&&d.ability!=='げんし';
- if(a.id==='nanoka'&&d.id==='hanna'&&s.turn===1){const pivot=usable(a,actions,'pivot');if(pivot)return pick(pivot,'wallPivot');}
+ if(a.id==='nanoka'&&d.id==='hanna'){const bullet=attacks.find(x=>a.moves[x.index].name==='バレットパンチ');if(bullet&&(d.hp===d.maxHp&&d.item==='sash'||guaranteedKO(s,a,d,a.moves[bullet.index])))return pick(bullet,'wallAttack');const pivot=usable(a,actions,'pivot');if(pivot&&a.hp>early)return pick(pivot,'wallPivot');}
  const openingRocks=a.id==='nanoka'&&s.turn===1&&!s.stealthRock?.[0]&&a.hp===a.maxHp&&threat<a.maxHp*.6&&hypotheticalReserve(s)&&usable(a,actions,'stealthRock');
  if(openingRocks)return pick(openingRocks,'nanokaRocks');
  if(a.id==='nanoka'&&d.id==='meruru'&&a.hp>early){const rocks=usable(a,actions,'stealthRock'),knock=usable(a,actions,'knockOff');if(rocks&&!s.stealthRock?.[0]&&hypotheticalReserve(s))return pick(rocks,'nanokaRocks');if(knock&&(d.item||!d.revealedItem)&&!d.subHp)return pick(knock,'nanokaKnock');}

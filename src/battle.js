@@ -403,7 +403,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(m.parting){
       if(!reserves(side).length||d.stages[1]<=-6&&d.stages[3]<=-6){emit('しかし上手く決まらなかった！');continue}
       if(!pct(accuracyChance(m,a,d,n))){emit('しかし外れてしまった！');continue}
-      for(const [index,stat] of [[1,'攻撃']])if(d.stages[index]>-6){d.stages[index]--;emit(`${name(d,1-side)}の${stat}が下がった！`,850,'down',null,null,{side:1-side,stat,delta:-1})}
+      for(const [index,stat] of [[1,'攻撃'],[3,'特攻']])if(d.stages[index]>-6){d.stages[index]--;emit(`${name(d,1-side)}の${stat}が下がった！`,850,'down',null,null,{side:1-side,stat,delta:-1})}
       if(side===1||options.chooseSwitch)switchTo(side,pickReserve(side,pos>0||!d.hp));
       else{n.pendingSwitch={reason:'pivot',actions,order,next:pos+1,flinched:[...flinched]};emit('交代する魔法少女を選択！',0);return steps}
       continue;

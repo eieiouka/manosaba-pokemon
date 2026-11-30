@@ -191,6 +191,7 @@ export function rolePlan(s,side,actions=legalActions(s,side),hypotheses=[s]){
  if(m.drain&&damage(u,v,m,85,false,guaranteedFaster(h,v,u),h)>=v.hp&&!v.subHp&&incoming<u.hp)value+=.9+Math.min(u.maxHp-u.hp,hit*m.drain)/u.maxHp*.6;
  if(m.pivot&&h.teams[side].some((q,i)=>i!==h.active[side]&&q.hp>0))value+=.12;
  if(['band','specs'].includes(u.item)&&!m.pivot)value-=.18*(1-pressure);
+ if(m.liquidControl)value+=.18+.18*mean;
  return value;};
  const ranked=actions.map(x=>({x,value:hs.reduce((n,h)=>n+score(h,x),0)/hs.length})).sort((a,b)=>b.value-a.value);
  return ranked[0]?.x??moves[0];

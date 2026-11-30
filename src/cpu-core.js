@@ -16,7 +16,7 @@ export const coreMoveOptions={
 };
 export const cpuCoreBuilds={
  coco:{points:[32,0,2,0,0,32],nature:[100,100,100,90,100,110],item:'leftovers'},
- anan:{points:[32,0,32,0,2,0],nature:[100,90,110,100,100,100],item:'helmet',moves:[base('anan').moves.find(m=>m.toxic),base('anan').moves.find(m=>m.yawn),base('anan').moves.find(m=>m.recover),base('anan').moves.find(m=>m.name==='ヘドロばくだん')]},
+ anan:{points:[32,0,32,0,2,0],nature:[100,90,110,100,100,100],item:'helmet',moves:[base('anan').moves.find(m=>m.toxic),base('anan').moves.find(m=>m.yawn),base('anan').moves.find(m=>m.recover),base('anan').moves.find(m=>m.puppet)]},
  sherry:{points:[32,32,0,0,2,0],nature:[100,110,100,100,100,90],ivs:[31,31,31,31,31,0],item:'vest',moves:base('sherry').moves},
  hiro:{points:[32,32,0,0,2,0],nature:[100,110,100,90,100,100],item:'band',moves:base('hiro').moves},
  noa:{points:[32,0,0,32,2,0],nature:[100,90,100,110,100,100],item:'specs',moves:[base('noa').moves.find(m=>m.liquidControl),base('noa').moves.find(m=>m.burnChance),move('ムーンフォース','fairy','special',95,15,{lowerSpAChance:30,description:'30%の確率で相手の特攻を下げる。'}),coreMoveOptions.noa[0]]},

@@ -83,7 +83,8 @@ export function startSequence(ids,enemy=roster.map(c=>c.id).sort(()=>Math.random
    c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};
    s.logs.push(`${side===1?'相手の':''}${c.name}のしせんゆうどう！`);steps.push({state:structuredClone(s),delay:950,sound:'activate',ability});
    s.logs.push('相手は交代できなくなった！');steps.push({state:structuredClone(s),delay:850,ability});continue;
-  }if(c.ability==='せんのう'){
+  }if(c.ability==='せんのう'&&!c.brainwashUsed){
+   c.brainwashUsed=true;
    c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability},target=s.teams[1-side][0],prefix=side===0?'相手の':'';
    s.logs.push(`${side===1?'相手の':''}${c.name}のせんのう！`);
    steps.push({state:structuredClone(s),delay:950,sound:'activate',ability});
@@ -235,8 +236,8 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   const entryAbility=side=>{
     const c=current(side);c.seen=true;
     if(c.ability==='しせんゆうどう'){c.gazeUntil=n.turn+1;c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};emit(null,650);emit(`${name(c,side)}のしせんゆうどう！`,950,'activate',ability);emit(`${name(current(1-side),1-side)}は交代できなくなった！`,850,null,ability);return}
-    if(c.ability==='せんのう'){
-      const d=current(1-side);if(d.hp<=0)return;
+    if(c.ability==='せんのう'&&!c.brainwashUsed){
+      const d=current(1-side);if(d.hp<=0)return;c.brainwashUsed=true;
       c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};
       emit(null,650);emit(`${name(c,side)}のせんのう！`,950,'activate',ability);
       for(const [index,stat] of [[1,'攻撃'],[3,'特攻']]){
@@ -335,7 +336,6 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       const streak=Math.max(a.clairvoyanceTurn??0,a.protectTurn??0)===n.turn-1?a.protectStreak??0:0;
       if(streak&&!coin(Math.pow(1/3,streak))){a.protectStreak=0;emit('しかし上手く決まらなかった！');continue}
       a.protectStreak=streak+1;a.clairvoyanceTurn=n.turn;emit(`${name(a,side)}は相手の動きを見切った！`,850,'protect');
-      if(a.evasionStage<6){a.evasionStage++;emit(`${name(a,side)}の回避率が上がった！`,850,'up',null,null,{side,stat:'回避率',delta:1})}
       if(d.hp>0&&!d.clairvoyant){d.clairvoyant=true;emit(`${name(d,1-side)}は千里眼状態になった！`,850)}
       continue;
     }
@@ -418,7 +418,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(m.swordsDance){if(a.stages[1]>=6){emit('しかし上手く決まらなかった！');continue}const delta=Math.min(2,6-a.stages[1]);a.stages[1]+=delta;emit(`${name(a,side)}の攻撃が${delta===2?'ぐーんと':''}上がった！`,850,'up',null,null,{side,stat:'攻撃',delta});continue}
     if(m.dance){
       if(a.stages[1]>=6&&a.critRank>=3){emit('しかし上手く決まらなかった！');continue}
-      if(a.stages[1]<6){const boost=Math.min(2,6-a.stages[1]);a.stages[1]+=boost;emit(`${name(a,side)}の攻撃が${boost===2?'ぐーんと':''}上がった！`,850,'up',null,null,{side,stat:'攻撃',delta:boost})}
+      if(a.stages[1]<6){const boost=Math.min(1,6-a.stages[1]);a.stages[1]+=boost;emit(`${name(a,side)}の攻撃が${boost===2?'ぐーんと':''}上がった！`,850,'up',null,null,{side,stat:'攻撃',delta:boost})}
       const delta=Math.min(1,3-a.critRank);if(delta>0){a.critRank+=delta;emit(`${name(a,side)}の急所ランクが上がった！`,850,'up',null,null,{side,stat:'急所',delta})}continue;
     }
     if(m.sucker&&(side!==order[0]||actions[1-side].kind!=='move'||current(1-side).moves[actions[1-side].index]?.category==='status')){emit('しかし上手く決まらなかった！');continue}

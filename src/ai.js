@@ -25,6 +25,7 @@ function attackValue(s,a,d,m){
 function bestHit(s,a,d){
  return Math.max(0,...a.moves.map((m,i)=>canUseMove(a,i)?attackValue(s,a,d,m):0));
 }
+function ananSafe(s,d,c){if(!c||c.hp<=0)return false;const foe={...d,stages:d.stages.map((v,i)=>i===1||i===3?Math.max(-6,v-1):v)};const hit=Math.max(0,...foe.moves.map((m,i)=>canUseMove(foe,i)&&m.category!=='status'?damage(foe,c,m,100,crit(foe,m),false,s)*hitLimit(s,m):0));return hit*2<c.hp&&hit<c.maxHp*.5;}
 function reserveValue(s,side,i,context={}){
  const a=s.teams[side][i],d=active(s,1-side);if(d.hp<=0)return a.hp/a.maxHp+(a.id==='ema'&&s.teams[side].filter(c=>c.hp>0).length>1?-.6:0);
  const sent={...a,lockedMove:null};const weakened=a.ability==='せんのう'?{...d,stages:d.stages.map((v,i)=>i===1||i===3?Math.max(-6,v-1):v)}:d;const attack=bestHit(s,sent,weakened)/d.maxHp,defense=bestHit(s,weakened,sent)/a.maxHp;
@@ -34,7 +35,7 @@ function reserveValue(s,side,i,context={}){
 }
 export function chooseReserve(s,side,list,context={}){
  let safe=list.filter(i=>cocoEntrySafe(s,side,i,context));const a=active(s,side),d=active(s,1-side);
- if(d.hp>0&&isWallCoreTeam(s.teams[side])){const id=d.id==='meruru'?'nanoka':['hiro','coco'].includes(d.id)?'noa':null;const i=safe.find(i=>s.teams[side][i].id===id&&s.teams[side][i].hp>bestHit(s,d,s.teams[side][i]));if(i!==undefined)return i;}
+ if(d.hp>0&&isWallCoreTeam(s.teams[side])){const id=d.id==='meruru'?'nanoka':d.id==='hiro'?'anan':d.id==='coco'?'noa':null;const i=safe.find(i=>s.teams[side][i].id===id&&(id==='anan'?ananSafe(s,d,s.teams[side][i]):s.teams[side][i].hp>bestHit(s,d,s.teams[side][i])));if(i!==undefined)return i;}
  if(d.id==='coco'&&d.hp>0&&isCocoCoreTeam(s.teams[side])){const nano=list.find(i=>isAntiCocoNanoka(s.teams[side][i])&&s.teams[side][i].hp>0);if(nano!==undefined)return nano;const i=list.find(i=>s.teams[side][i].id==='coco'&&s.teams[side][i].hp>0);if(i!==undefined)return i;}
  if(['noa','anan'].includes(a.id)&&d.hp>0&&isCocoCoreTeam(s.teams[side])){
   const i=safe.find(i=>{const c=s.teams[side][i];return c.id==='coco'&&!c.status&&c.hp>Math.floor(c.maxHp/4)&&c.moves.some((m,j)=>m.substitute&&canUseMove(c,j))});
@@ -95,7 +96,7 @@ export function rankActions(s,side){
  const ranked=[];
  for(const x of actions){
   let v;
-  if(x.kind==='switch'){v=reserveValue(s,side,x.index)-reserveValue(s,side,s.active[side])-.35;if(a.drowsy===1)v+=.65;const target=s.teams[side][x.index];if(isWallCoreTeam(s.teams[side])){if(a.id==='anan'&&d.id==='reia'&&target.id==='noa')v+=1.2;else if(a.id==='anan'&&d.id==='hiro'&&target.id==='noa'&&d.lastMove==null)v+=.8;else if(target.id==='anan'&&d.id!=='reia'&&target.hp>bestHit(s,d,target)*2)v+=.45;}if(best>=d.hp)v-=.8}
+  if(x.kind==='switch'){v=reserveValue(s,side,x.index)-reserveValue(s,side,s.active[side])-.35;if(a.drowsy===1)v+=.65;const target=s.teams[side][x.index];if(isWallCoreTeam(s.teams[side])){if(a.id==='anan'&&d.id==='reia'&&target.id==='noa')v+=1.2;else if(target.id==='nanoka'&&d.id==='meruru')v+=1.2;else if(target.id==='noa'&&d.id==='coco')v+=1.2;else if(target.id==='anan'&&!['reia','meruru','coco'].includes(d.id)&&ananSafe(s,d,target))v+=1.2;}if(best>=d.hp)v-=.8}
   else{
    const m=x.index<0?struggle:a.moves[x.index];
    if(m.category==='status'){
@@ -119,7 +120,8 @@ export function rankActions(s,side){
      }else if(a.hp<a.maxHp*.55)v=.55+(a.item==='chesto'?.5:0)+(a.status?.15:0);
     }
     if(m.recover&&a.hp<a.maxHp*.65)v=.4+Math.min(.5,1-a.hp/a.maxHp)-Math.min(.4,incoming/a.hp*.2);
-    if(m.toxic&&!d.status&&!d.types.includes('poison')&&!d.types.includes('steel'))v=.55;
+    if(m.toxic&&!d.status&&!d.types.includes('poison')&&!d.types.includes('steel'))v=a.id==='anan'&&d.id==='hiro'?1.1:.55;
+    if(m.recover&&a.id==='anan'&&d.id==='hiro'&&a.hp<a.maxHp*.65&&incoming<a.hp)v=1.2;
     if(m.stealthRock&&!s.stealthRock?.[1-side]&&s.teams[1-side].filter(c=>c.hp>0).length>1)v=.65;
     if(m.yawn&&!d.status&&!d.drowsy)v=.45;
     if(m.encore&&d.lastMove!=null&&d.lastMove>=0&&!d.encoreTurns&&d.moves[d.lastMove]?.category==='status'&&d.pp[d.lastMove]>0)v=.9;
@@ -129,7 +131,7 @@ export function rankActions(s,side){
     if(m.gravity&&!s.gravity&&s.psychicTerrain>2&&s.teams[side].some(c=>c.id==='hanna'&&c.hp>0))v=.55;
     if(m.confuse&&!d.confusion&&!(m.soundMove&&a.silenced>0)&&s.teams[side].some((c,i)=>i!==s.active[side]&&c.hp>0))v=.55*Math.min(1,m.accuracy/100*(s.gravity?5/3:1));
     if(m.taunt&&!d.taunted&&d.moves.some(t=>t.dance||t.swordsDance||t.calmMind||t.gravity))v=.35;
-   }else{const dmg=attackValue(s,a,d,m);v=dmg/Math.max(1,d.hp);if(a.id==='noa'&&d.id==='reia'&&m.name==='ねっとう')v+=.65;if(a.id==='noa'&&m.pivot&&s.teams[side].some(c=>c.id==='anan'&&c.hp>0&&c!==a))v+=.35;if(a.id==='nanoka'&&m.knockOff&&d.item&&s.turn<=5)v+=.25;if(priorityFinishers.size)v=Math.min(1,v);if(priorityFinishers.has(x.index)||preferPriority&&dmg>=d.hp&&priority(m)>0)v+=.7;
+   }else{const dmg=attackValue(s,a,d,m);v=dmg/Math.max(1,d.hp);if(a.id==='noa'&&['reia','coco'].includes(d.id)&&m.name==='ねっとう')v+=.65;if(a.id==='noa'&&d.id!=='coco'&&m.pivot&&s.teams[side].some(c=>c.id==='anan'&&ananSafe(s,d,c)))v+=.65;if(a.id==='nanoka'&&m.knockOff&&d.item&&s.turn<=5)v+=.25;if(priorityFinishers.size)v=Math.min(1,v);if(priorityFinishers.has(x.index)||preferPriority&&dmg>=d.hp&&priority(m)>0)v+=.7;
     if(m.ignite&&dmg>0)v+=(!d.status&&!d.types.includes('fire')&&!d.subHp?.65:0)+(a.stages[1]<6?.3:0);
     if(m.swapStages){const weights=[0,.15,.1,.15,.1,.1];const gain=d.stages.reduce((sum,x,i)=>sum+Math.max(0,x-a.stages[i])*weights[i],0)+.08*['accuracyStage','evasionStage','critRank'].reduce((sum,key)=>sum+Math.max(0,(d[key]??0)-(a[key]??0)),0);const status=(canSwapStatus(a,d)?.35:0)+['confusion','drowsy','taunted','silenced'].reduce((sum,key)=>sum+.12*Math.max(0,(a[key]??0)-(d[key]??0)),0);if(gain+status>0)v+=.15+gain+status;}
    }

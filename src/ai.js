@@ -1,6 +1,6 @@
 // Simultaneous-action search for offline analysis and live CPU battles.
-import {roster,struggle} from './data.js';
-import {isCocoCoreTeam,isAntiCocoNanoka} from './cpu-core.js';
+import {roster,struggle,effectiveness} from './data.js';
+import {isCocoCoreTeam,isAntiCocoNanoka,isWallCoreTeam} from './cpu-core.js';
 import {makeTeam,resolveSequence,canUseMove,isTrapped,damage,hitLimit,rankedStat,chooseCpu,startSequence,canSwapStatus,guaranteedKO,cocoEntrySafe,guaranteedFaster,needsPriority} from './battle.js';
 export function seededRandom(seed=1){let x=seed>>>0;return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296}}
 const active=(s,i)=>s.teams[i][s.active[i]];
@@ -34,6 +34,7 @@ function reserveValue(s,side,i,context={}){
 }
 export function chooseReserve(s,side,list,context={}){
  let safe=list.filter(i=>cocoEntrySafe(s,side,i,context));const a=active(s,side),d=active(s,1-side);
+ if(d.hp>0&&isWallCoreTeam(s.teams[side])){const id=d.id==='meruru'?'nanoka':['hiro','coco'].includes(d.id)?'noa':null;const i=safe.find(i=>s.teams[side][i].id===id&&s.teams[side][i].hp>bestHit(s,d,s.teams[side][i]));if(i!==undefined)return i;}
  if(d.id==='coco'&&d.hp>0&&isCocoCoreTeam(s.teams[side])){const nano=list.find(i=>isAntiCocoNanoka(s.teams[side][i])&&s.teams[side][i].hp>0);if(nano!==undefined)return nano;const i=list.find(i=>s.teams[side][i].id==='coco'&&s.teams[side][i].hp>0);if(i!==undefined)return i;}
  if(['noa','anan'].includes(a.id)&&d.hp>0&&isCocoCoreTeam(s.teams[side])){
   const i=safe.find(i=>{const c=s.teams[side][i];return c.id==='coco'&&!c.status&&c.hp>Math.floor(c.maxHp/4)&&c.moves.some((m,j)=>m.substitute&&canUseMove(c,j))});
@@ -63,6 +64,7 @@ export function evaluate(s){
  if(s.winner!==null)return s.winner===0?1:-1;
  const a=active(s,0),b=active(s,1);
  let v=material(s,0)-material(s,1);
+ for(const side of [0,1])if(s.stealthRock?.[side])v+=(side===0?-1:1)*s.teams[side].reduce((sum,c,i)=>sum+(i!==s.active[side]&&c.hp>0?Math.min(1,effectiveness('rock',c.types)/8):0),0)*.6;
  if(a.hp>0&&b.hp>0){
   v+=.17*(Math.min(1,bestHit(s,a,b)/b.hp)-Math.min(1,bestHit(s,b,a)/a.hp));
   v+=.18*initiative(s,0);
@@ -110,6 +112,7 @@ export function rankActions(s,side){
     if(m.rest&&a.hp<a.maxHp*.55)v=.55+(a.item==='chesto'?.5:0)+(a.status?.15:0);
     if(m.recover&&a.hp<a.maxHp*.65)v=.4+Math.min(.5,1-a.hp/a.maxHp)-Math.min(.4,incoming/a.hp*.2);
     if(m.toxic&&!d.status&&!d.types.includes('poison')&&!d.types.includes('steel'))v=.55;
+    if(m.stealthRock&&!s.stealthRock?.[1-side]&&s.teams[1-side].filter(c=>c.hp>0).length>1)v=.65;
     if(m.yawn&&!d.status&&!d.drowsy)v=.45;
     if(m.encore&&d.lastMove!=null&&d.lastMove>=0&&!d.encoreTurns&&d.moves[d.lastMove]?.category==='status'&&d.pp[d.lastMove]>0)v=.9;
     if(m.sleep&&!d.status&&!(m.soundMove&&a.silenced>0))v=.75;
@@ -141,6 +144,7 @@ export function policyActions(s,side,actions=legalActions(s,side),hypotheses=[s]
  const mirror=active(s,1-side).id==='coco'&&isCocoCoreTeam(s.teams[side]);
  const safe=actions.filter(a=>a.kind!=='switch'||s.teams[side][a.index]?.id!=='coco'||mirror||hypotheses.every(h=>predictedFreeEntry(h,side,a.index)));
  const allowed=safe.length?safe:actions,own=active(s,side),team=s.teams[side];
+ if(own.id==='anan'&&isWallCoreTeam(team)){const useful=allowed.filter(a=>a.kind!=='move'||!own.moves[a.index]?.yawn);if(useful.length)return useful;}
  // The dedicated Yawn/Protect loop exists to create free Coco entries.
  // Once Coco has fainted, attack or make a useful switch instead.
  if(own.id==='noa'&&isCocoCoreTeam(team)&&team.some(c=>c.id==='coco'&&c.hp<=0)){
@@ -272,7 +276,7 @@ export function cpuView(s){
 // Forecast likely opposing attacks, while retaining a chance of every legal
 // switch, setup move and counter-read. The old damage policy is a useful prior.
 function opposingDamageAction(s){
- return chooseCpu({...s,teams:[s.teams[1],s.teams[0]],active:[s.active[1],s.active[0]]});
+ return chooseCpu({...s,teams:[s.teams[1],s.teams[0]],active:[s.active[1],s.active[0]],stealthRock:[...(s.stealthRock??[false,false])].reverse()});
 }
 
 // Estimate the next-turn initiative, including the chance of acting before a KO.

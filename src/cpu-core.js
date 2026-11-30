@@ -18,7 +18,7 @@ export const cpuCoreBuilds={
  coco:{points:[32,0,2,0,0,32],nature:[100,100,100,90,100,110],item:'leftovers'},
  anan:{points:[32,0,32,0,2,0],nature:[100,90,110,100,100,100],item:'helmet',moves:[base('anan').moves.find(m=>m.toxic),coreMoveOptions.anan[0],base('anan').moves.find(m=>m.recover),base('anan').moves.find(m=>m.puppet)]},
  noa:{points:[32,0,32,0,2,0],nature:[100,100,110,100,100,90],ivs:[31,31,31,31,31,0],item:'vest',moves:[base('noa').moves.find(m=>m.liquidControl),base('noa').moves.find(m=>m.burnChance),coreMoveOptions.noa[3],coreMoveOptions.noa[0]]},
- nanoka:{points:[32,2,0,0,32,0],nature:[100,100,100,90,110,100],item:'sitrus',moves:[coreMoveOptions.nanoka[3],coreMoveOptions.nanoka[0],coreMoveOptions.nanoka[4],coreMoveOptions.nanoka[5]]}
+ nanoka:{points:[32,0,0,0,2,32],nature:[100,100,100,90,100,110],item:'sitrus',moves:[coreMoveOptions.nanoka[3],coreMoveOptions.nanoka[0],coreMoveOptions.nanoka[4],coreMoveOptions.nanoka[5]]}
 };
 export const isWallCoreTeam=team=>['anan','nanoka','noa'].every(id=>team.some(c=>c.id===id))&&team.some(c=>c.id==='nanoka'&&c.moves.some(m=>m.stealthRock));
 export const isAntiCocoNanoka=c=>c?.id==='nanoka'&&c.item==='dice'&&c.moves.some(m=>m.multiHit==='silver')&&c.moves.some(m=>m.swordsDance);

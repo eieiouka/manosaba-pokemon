@@ -172,6 +172,7 @@ export function policyActions(s,side,actions=legalActions(s,side),hypotheses=[s]
  const candidates=safe.length?safe:actions;
  const guarded=candidates.filter(a=>a.kind!=='switch'||team[a.index]?.id!=='noa'||foe.id!=='anan'||hypotheses.every(h=>active(h,1-side).status==='sleep'&&active(h,1-side).sleepTurns>0));
  const allowed=guarded.length?guarded:candidates;
+ if(team.some(c=>c.id==='hiro')&&team.some(c=>c.id==='anan')&&team.some(c=>c.id==='nanoka')){const viable=allowed.filter(a=>a.kind!=='switch'||hypotheses.every(h=>{const d=active(h,1-side),q=structuredClone(h.teams[side][a.index]),f=structuredClone(d);if(q.id==='anan')f.stages[1]=Math.max(-6,f.stages[1]-1);const hit=bestHit(h,f,q);return hit<q.maxHp/2&&q.hp>2*hit;}));return viable.length?viable:allowed.filter(a=>a.kind==='move');}
  if(own.id==='nanoka'&&foe.id==='hanna'){const pivot=allowed.find(a=>a.kind==='move'&&own.moves[a.index]?.pivot);const shot=allowed.find(a=>a.kind==='move'&&own.moves[a.index]?.multiHit==='silver');if(pivot)return [pivot];if(shot)return [shot];}
  if(foe.id==='reia'&&own.id!=='noa'&&!isTrapped(s,side)){const entry=allowed.find(x=>x.kind==='switch'&&team[x.index]?.id==='noa');if(entry)return [entry];}
  if(foe.id==='miria'){if(own.id==='nanoka'){const shot=allowed.find(x=>x.kind==='move'&&own.moves[x.index]?.multiHit==='silver');if(shot)return [shot];}else{const entry=allowed.find(x=>x.kind==='switch'&&team[x.index]?.id==='nanoka');if(entry)return [entry];}}

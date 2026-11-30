@@ -147,7 +147,7 @@ export function policyActions(s,side,actions=legalActions(s,side),hypotheses=[s]
   const offense=allowed.filter(a=>a.kind==='switch'||a.index<0||own.moves[a.index]?.category!=='status');
   if(offense.length)return offense;
  }
- if(own.id==='anan'&&active(s,1-side).id!=='anan'&&isCocoCoreTeam(team)&&team.some(c=>c.id==='coco'&&c.hp<=0)){
+ if(own.id==='anan'&&isCocoCoreTeam(team)&&team.some(c=>c.id==='coco'&&c.hp<=0)){
   const progress=allowed.filter(a=>a.kind!=='move'||!own.moves[a.index]?.yawn);
   if(progress.length)return progress;
  }

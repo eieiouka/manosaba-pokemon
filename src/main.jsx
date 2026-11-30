@@ -6,7 +6,7 @@ import {cpuCoreParty,chooseCoreTeam,cpuCoreBuilds} from './cpu-core.js';
 import {start,startSequence,resolveSequence,makeTeam,canUseMove,damageRange,isTrapped} from './battle.js';
 import './style.css';
 import {chooseCpuTeam,chooseReserve,rankActions,legalActions,policyActions,cpuView} from './ai.js';
-import {thinkCpu} from './cpu-request.js';
+import {thinkCpu,canPrepareCpu} from './cpu-request.js';
 import {followForcedWin} from './forced-win.js';
 import {opponentPartyEntries} from './opponent-party.js';
 import {MAX_STAT_POINTS,TOTAL_TRAINING_POINTS,trainingTotal,normalizeTraining,calculateTrainingStats,changeTrainingPoint,changeTrainingNature} from './training.js';
@@ -226,10 +226,13 @@ function BattleApp({onTitle}){
  const [statNotice,setStatNotice]=useState(null);
  const busyRef=useRef(false),playbackTimer=useRef(null),cpuThinkRef=useRef(null),proofPlanRef=useRef(null);
  const chooseForBattle=state=>Promise.resolve(followForcedWin(state,proofPlanRef.current)??thinkCpu(state));
+ const prepareCpu=state=>{
+  if(!canPrepareCpu(state)){cpuThinkRef.current=null;return;}
+  if(cpuThinkRef.current?.state!==state)cpuThinkRef.current={state,promise:chooseForBattle(state)};
+ };
  useEffect(()=>()=>clearTimeout(playbackTimer.current),[]);
  useEffect(()=>{
-  if(!battle||busy||battle.winner!==null||battle.pendingSwitch||!battle.teams[0][battle.active[0]].hp){cpuThinkRef.current=null;return}
-  cpuThinkRef.current={state:battle,promise:chooseForBattle(battle)};
+  if(!busy)prepareCpu(battle);
  },[battle,busy]);
  const act=async(action)=>{
   if(busyRef.current||!battle)return;
@@ -239,16 +242,19 @@ function BattleApp({onTitle}){
   if(cpuAction)proofPlanRef.current=cpuAction.proofPlan??null;
   const steps=resolveSequence(battle,action,Math.random,{opponentAction:cpuAction?{kind:cpuAction.kind,index:cpuAction.index}:undefined,cpuChooseSwitch:chooseReserve});
   if(!steps.length){busyRef.current=false;setBusy(false);return;}
-  busyRef.current=true;setBusy(true);setTab('move');
+  prepareCpu(steps.at(-1).state);
+  busyRef.current=true;setBusy(true);if(canPrepareCpu(battle))setTab('move');
   const play=i=>{
-   if(i>=steps.length){busyRef.current=false;setBusy(false);setAbilityNotice(null);setItemNotice(null);setStatNotice(null);return}
+   if(i>=steps.length){if(canPrepareCpu(steps.at(-1).state))setTab('move');busyRef.current=false;setBusy(false);setAbilityNotice(null);setItemNotice(null);setStatNotice(null);return}
+   // Retain the switch panel during Hiro's revival before pendingSwitch is set.
+   if(!steps[i].state.teams[0][steps[i].state.active[0]].hp||steps[i].state.pendingSwitch)setTab('switch');
    setBattle(steps[i].state);setAbilityNotice(steps[i].ability??null);setItemNotice(steps[i].itemNotice??null);setStatNotice(steps[i].statNotice??null);
    if(steps[i].sound)playAttackSound(steps[i].sound);
    playbackTimer.current=setTimeout(()=>play(i+1),steps[i].delay);
   };
   play(0);
  };
- const beginBattle=async()=>{if(battle||busyRef.current)return;unlockAttackAudio();busyRef.current=true;setBusy(true);const preview=parties.map(p=>p.map(c=>c.id));const steps=startSequence(selected,chooseCoreTeam(preview[0]),preview,{cpuBuilds:cpuCoreBuilds});const play=i=>{if(i>=steps.length){setAbilityNotice(null);setItemNotice(null);setStatNotice(null);busyRef.current=false;setBusy(false);return}const step=steps[i];setBattle(step.state);setAbilityNotice(step.ability??null);setItemNotice(step.itemNotice??null);setStatNotice(step.statNotice??null);if(step.sound)playAttackSound(step.sound);playbackTimer.current=setTimeout(()=>play(i+1),step.delay)};play(0)};
+ const beginBattle=async()=>{if(battle||busyRef.current)return;unlockAttackAudio();busyRef.current=true;setBusy(true);const preview=parties.map(p=>p.map(c=>c.id));const steps=startSequence(selected,chooseCoreTeam(preview[0]),preview,{cpuBuilds:cpuCoreBuilds});prepareCpu(steps.at(-1).state);const play=i=>{if(i>=steps.length){setAbilityNotice(null);setItemNotice(null);setStatNotice(null);busyRef.current=false;setBusy(false);return}const step=steps[i];setBattle(step.state);setAbilityNotice(step.ability??null);setItemNotice(step.itemNotice??null);setStatNotice(step.statNotice??null);if(step.sound)playAttackSound(step.sound);playbackTimer.current=setTimeout(()=>play(i+1),step.delay)};play(0)};
  const surrender=()=>{
   closeInfo();if(!battle||busyRef.current||battle.winner!==null)return;
   proofPlanRef.current=null;cpuThinkRef.current=null;setActionHint(null);

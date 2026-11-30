@@ -102,6 +102,7 @@ export function rankActions(s,side){
     }
     if(m.recover&&a.hp<a.maxHp*.65)v=.4+Math.min(.5,1-a.hp/a.maxHp)-Math.min(.4,incoming/a.hp*.2);
     if(m.toxic&&!d.status&&!d.types.includes('poison')&&!d.types.includes('steel'))v=a.id==='anan'&&d.id==='hiro'?1.1:.55;
+    if(m.recover&&a.id==='anan'&&d.id==='reia'&&isTrapped(s,side)&&a.hp<a.maxHp)v=2;
     if(m.recover&&a.id==='anan'&&d.id==='hiro'&&a.hp<a.maxHp*.65&&incoming<a.hp)v=1.2;
     if(m.yawn&&!d.status&&!d.drowsy)v=.45;
     if(m.encore&&d.lastMove!=null&&d.lastMove>=0&&!d.encoreTurns&&d.moves[d.lastMove]?.category==='status'&&d.pp[d.lastMove]>0)v=.9;
@@ -110,7 +111,7 @@ export function rankActions(s,side){
     if(m.parting&&s.teams[side].some((c,i)=>i!==s.active[side]&&c.hp>0)&&!(m.soundMove&&a.silenced>0)&&(d.stages[1]>-6||d.stages[3]>-6))v=.5;
     if(m.gravity&&!s.gravity&&s.psychicTerrain>2&&s.teams[side].some(c=>c.id==='hanna'&&c.hp>0))v=.55;
     if(m.confuse&&!d.confusion&&!(m.soundMove&&a.silenced>0)&&s.teams[side].some((c,i)=>i!==s.active[side]&&c.hp>0))v=.55*(accuracyChance(m,a,d,s)/100);
-    if(m.taunt&&!d.taunted&&a.id==='anan'&&['anan','reia'].includes(d.id))v=1.1;
+    if(m.taunt&&!d.taunted&&a.id==='anan'&&d.id==='anan')v=1.1;
     else if(m.taunt&&!d.taunted&&d.moves.some(t=>t.dance||t.swordsDance||t.calmMind||t.gravity))v=.35;
    }else{const dmg=attackValue(s,a,d,m);v=dmg/Math.max(1,d.hp);if(a.id==='noa'&&['reia','coco'].includes(d.id)&&m.name==='ねっとう')v+=.65;if(a.id==='noa'&&d.id!=='coco'&&m.pivot&&s.teams[side].some(c=>c.id==='anan'&&ananSafe(s,d,c,(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)<0)))v+=.65;if(a.id==='nanoka'&&m.knockOff&&d.item&&s.turn<=5)v+=.25;if(dmg>=d.hp&&priority(m)>0)v+=.7;
     if(m.ignite&&dmg>0)v+=(!d.status&&!d.types.includes('fire')&&!d.subHp?.65:0)+(a.stages[1]<6?.3:0);

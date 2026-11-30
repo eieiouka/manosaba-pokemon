@@ -25,7 +25,7 @@ function attackValue(s,a,d,m){
 function bestHit(s,a,d){
  return Math.max(0,...a.moves.map((m,i)=>canUseMove(a,i)?attackValue(s,a,d,m):0));
 }
-function ananSafe(s,d,c){if(!c||c.hp<=0)return false;const foe={...d,stages:d.stages.map((v,i)=>i===1||i===3?Math.max(-6,v-1):v)};const hit=Math.max(0,...foe.moves.map((m,i)=>canUseMove(foe,i)&&m.category!=='status'?damage(foe,c,m,100,crit(foe,m),false,s)*hitLimit(s,m):0));return hit*2<c.hp&&hit<c.maxHp*.5;}
+function ananSafe(s,d,c,freeEntry=false){if(!c||c.hp<=0)return false;const foe={...d,stages:d.stages.map((v,i)=>i===1||i===3?Math.max(-6,v-1):v)};const hit=Math.max(0,...foe.moves.map((m,i)=>canUseMove(foe,i)&&m.category!=='status'?damage(foe,c,m,100,crit(foe,m),false,s)*hitLimit(s,m):0));return hit*(freeEntry?1:2)<c.hp&&hit<c.maxHp*.5;}
 function reserveValue(s,side,i,context={}){
  const a=s.teams[side][i],d=active(s,1-side);if(d.hp<=0)return a.hp/a.maxHp+(a.id==='ema'&&s.teams[side].filter(c=>c.hp>0).length>1?-.6:0);
  const sent={...a,lockedMove:null};const weakened=a.ability==='せんのう'?{...d,stages:d.stages.map((v,i)=>i===1||i===3?Math.max(-6,v-1):v)}:d;const attack=bestHit(s,sent,weakened)/d.maxHp,defense=bestHit(s,weakened,sent)/a.maxHp;
@@ -35,6 +35,7 @@ function reserveValue(s,side,i,context={}){
 }
 export function chooseReserve(s,side,list,context={}){
  let safe=list.filter(i=>cocoEntrySafe(s,side,i,context));const a=active(s,side),d=active(s,1-side);
+ if(a.id==='noa'&&context.freeEntry&&isWallCoreTeam(s.teams[side])&&!['coco','meruru','reia'].includes(d.id)){const i=safe.find(i=>s.teams[side][i].id==='anan'&&ananSafe(s,d,s.teams[side][i],true));if(i!==undefined)return i;}
  if(d.hp>0&&isWallCoreTeam(s.teams[side])){const id=d.id==='meruru'?'nanoka':d.id==='hiro'?'anan':d.id==='coco'?'noa':null;const i=safe.find(i=>s.teams[side][i].id===id&&(id==='anan'?ananSafe(s,d,s.teams[side][i]):s.teams[side][i].hp>bestHit(s,d,s.teams[side][i])));if(i!==undefined)return i;}
  if(d.id==='coco'&&d.hp>0&&isCocoCoreTeam(s.teams[side])){const nano=list.find(i=>isAntiCocoNanoka(s.teams[side][i])&&s.teams[side][i].hp>0);if(nano!==undefined)return nano;const i=list.find(i=>s.teams[side][i].id==='coco'&&s.teams[side][i].hp>0);if(i!==undefined)return i;}
  if(['noa','anan'].includes(a.id)&&d.hp>0&&isCocoCoreTeam(s.teams[side])){
@@ -131,7 +132,7 @@ export function rankActions(s,side){
     if(m.gravity&&!s.gravity&&s.psychicTerrain>2&&s.teams[side].some(c=>c.id==='hanna'&&c.hp>0))v=.55;
     if(m.confuse&&!d.confusion&&!(m.soundMove&&a.silenced>0)&&s.teams[side].some((c,i)=>i!==s.active[side]&&c.hp>0))v=.55*Math.min(1,m.accuracy/100*(s.gravity?5/3:1));
     if(m.taunt&&!d.taunted&&d.moves.some(t=>t.dance||t.swordsDance||t.calmMind||t.gravity))v=.35;
-   }else{const dmg=attackValue(s,a,d,m);v=dmg/Math.max(1,d.hp);if(a.id==='noa'&&['reia','coco'].includes(d.id)&&m.name==='ねっとう')v+=.65;if(a.id==='noa'&&d.id!=='coco'&&m.pivot&&s.teams[side].some(c=>c.id==='anan'&&ananSafe(s,d,c)))v+=.65;if(a.id==='nanoka'&&m.knockOff&&d.item&&s.turn<=5)v+=.25;if(priorityFinishers.size)v=Math.min(1,v);if(priorityFinishers.has(x.index)||preferPriority&&dmg>=d.hp&&priority(m)>0)v+=.7;
+   }else{const dmg=attackValue(s,a,d,m);v=dmg/Math.max(1,d.hp);if(a.id==='noa'&&['reia','coco'].includes(d.id)&&m.name==='ねっとう')v+=.65;if(a.id==='noa'&&d.id!=='coco'&&m.pivot&&s.teams[side].some(c=>c.id==='anan'&&ananSafe(s,d,c,(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)<0)))v+=.65;if(a.id==='nanoka'&&m.knockOff&&d.item&&s.turn<=5)v+=.25;if(priorityFinishers.size)v=Math.min(1,v);if(priorityFinishers.has(x.index)||preferPriority&&dmg>=d.hp&&priority(m)>0)v+=.7;
     if(m.ignite&&dmg>0)v+=(!d.status&&!d.types.includes('fire')&&!d.subHp?.65:0)+(a.stages[1]<6?.3:0);
     if(m.swapStages){const weights=[0,.15,.1,.15,.1,.1];const gain=d.stages.reduce((sum,x,i)=>sum+Math.max(0,x-a.stages[i])*weights[i],0)+.08*['accuracyStage','evasionStage','critRank'].reduce((sum,key)=>sum+Math.max(0,(d[key]??0)-(a[key]??0)),0);const status=(canSwapStatus(a,d)?.35:0)+['confusion','drowsy','taunted','silenced'].reduce((sum,key)=>sum+.12*Math.max(0,(a[key]??0)-(d[key]??0)),0);if(gain+status>0)v+=.15+gain+status;}
    }

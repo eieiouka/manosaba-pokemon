@@ -1,0 +1,26 @@
+name: Post balance mixed search
+on:
+  pull_request:
+    branches: [develop]
+    paths: ['rust/examples/post_balance_mixed.rs','.github/workflows/post-balance-mixed.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: post-balance-mixed-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Smoke test
+        run: cargo run --release --manifest-path rust/Cargo.toml --example post_balance_mixed -- /tmp/post-smoke 2 smoke
+      - name: Screen and confirm
+        run: cargo run --release --manifest-path rust/Cargo.toml --example post_balance_mixed -- /tmp/post-mixed 2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: post-balance-mixed
+          path: /tmp/post-mixed/

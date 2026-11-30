@@ -165,6 +165,7 @@ export function policyActions(s,side,actions=legalActions(s,side),hypotheses=[s]
  const mirror=active(s,1-side).id==='coco'&&isCocoCoreTeam(s.teams[side]);
  const safe=actions.filter(a=>a.kind!=='switch'||s.teams[side][a.index]?.id!=='coco'||mirror||hypotheses.every(h=>predictedFreeEntry(h,side,a.index)));
  const allowed=safe.length?safe:actions,own=active(s,side),team=s.teams[side];
+ if(s.turn===1&&own.id==='nanoka'&&active(s,1-side).id==='hiro'){const entry=allowed.find(a=>a.kind==='switch'&&team[a.index].id==='anan'&&ananSafe(s,active(s,1-side),team[a.index]));if(entry)return [entry];}
  if(own.id==='noa'&&isWallCoreTeam(team)&&own.item!=='chesto'){const useful=allowed.filter(a=>a.kind!=='move'||!own.moves[a.index]?.rest);if(useful.length)return useful;}
  if(own.id==='anan'&&isWallCoreTeam(team)){const useful=allowed.filter(a=>a.kind!=='move'||!own.moves[a.index]?.yawn);if(useful.length)return useful;}
  // The dedicated Yawn/Protect loop exists to create free Coco entries.

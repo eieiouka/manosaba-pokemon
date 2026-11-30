@@ -24,7 +24,7 @@ const additions={
 const moveTypeOrder=Object.keys(types);
 const moveTypeRank=type=>{const i=moveTypeOrder.indexOf(type);return i<0?moveTypeOrder.length:i};
 export function learnableMoves(character){
- return [...new Map([...character.moves,...common,...(additions[character.id]??[]),...(coreMoveOptions[character.id]??[])].filter(Boolean).map(m=>[m.name,m])).values()].sort((a,b)=>moveTypeRank(a.type)-moveTypeRank(b.type));
+ return [...new Map([...character.moves,...common,...(additions[character.id]??[]),...(coreMoveOptions[character.id]??[])].filter(m=>m&&m.name!=='くろいきり'&&m.name!=='黒い霧'&&!m.haze).map(m=>[m.name,m])).values()].sort((a,b)=>moveTypeRank(a.type)-moveTypeRank(b.type));
 }
 export function abilityOptions(character){
  return [{name:character.ability,description:character.abilityDescription}];
@@ -52,6 +52,7 @@ export function groupedItemOptions(){
 }
 export function normalizeLoadout(character,custom){
  const pool=learnableMoves(character);let names=custom?.moves;
+ if(Array.isArray(names))names=names.map(n=>n==='くろいきり'||n==='黒い霧'?null:n);
  if(character.id==='meruru'&&Array.isArray(names)&&names.includes('ぜったいれいど')){const replacement=['ふぶき','まもる','みがわり','ねむる','たいあたり'].find(n=>!names.includes(n)&&pool.some(m=>m.name===n));names=names.map(n=>n==='ぜったいれいど'?replacement??null:n);}
  if(character.id==='reia'&&Array.isArray(names))names=names.map(n=>n==='アンコール'?null:n);
  if(Array.isArray(names))names=names.map(n=>character.id==='anan'&&n==='つきのひかり'&&pool.some(m=>m.name==='なまける')?'なまける':character.id==='nanoka'&&n==='シャドークロー'&&pool.some(m=>m.name==='かげぬい')?'かげぬい':n);

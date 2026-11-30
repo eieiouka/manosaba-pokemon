@@ -247,7 +247,7 @@ export function coreCocoActions(s,hypotheses,actions){
 // High-level plan only. Uncertain or unsafe cases fall back to the normal
 // mixed search, and proven wins are checked by the caller before this rule.
 export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.random){
- if(isWallCoreTeam(s.teams[1]))return wallCorePlan(s,actions,recommendations);
+ if(isWallCoreTeam(s.teams[1]))return wallCorePlan(s,hypotheses,actions,recommendations,rng);
  if(!isCocoCoreTeam(s.teams[1])||!hypotheses.length)return null;
  const a=active(s,1),d=active(s,0);if(!a.hp||!d.hp)return null;
  const mirrorChoice=coreMirrorPlan(s,actions,recommendations);if(mirrorChoice)return mirrorChoice;
@@ -434,15 +434,19 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
  if(a.hp<=worst(s,d,a,early)){const back=receiver(s,actions,anan?'anan':'nanoka');return pick(back,'back');}
  return pick(yawn,'yawn');
 }
-function wallCorePlan(s,actions,recommendations){
+function wallCorePlan(s,hypotheses,actions,recommendations,rng){
  const a=active(s,1),d=active(s,0);if(!a.hp||!d.hp||['sleep','freeze'].includes(a.status)||a.confusion)return null;
  const pick=(x,reason)=>x?(recommendations?[{...x,detail:{method:'corePlan',reason,probability:1}}]:x):null;
+ const mix=(x,y,p,rx,ry)=>recommendations?[{...x,detail:{method:'corePlan',reason:rx,probability:1-p}},{...y,detail:{method:'corePlan',reason:ry,probability:p}}].sort((a,b)=>b.detail.probability-a.detail.probability):rng()<p?y:x;
  const attacks=actions.filter(x=>x.kind==='move'&&x.index>=0&&a.moves[x.index].category!=='status');
  const hit=x=>damage(a,d,a.moves[x.index],93,false,false,s);
  const best=attacks.filter(x=>!a.moves[x.index].pivot).sort((x,y)=>hit(y)-hit(x))[0];
- const ko=attacks.find(x=>guaranteedKO(s,a,d,a.moves[x.index])&&(!d.subHp||d.clairvoyant||a.moves[x.index].soundMove)&&a.hp>earlyHit(s,d,a));
+ const threat=Math.max(worst(s,d,a),...moves(d).map(m=>damage(d,a,m,100,(d.critRank??0)+(m.critStage??0)>=3,!!m.latePower&&!faster(s,d,a),s)*hitLimit(s,m))),early=earlyHit(s,d,a);
+ const openingRocks=a.id==='nanoka'&&s.turn===1&&!s.stealthRock?.[0]&&a.hp===a.maxHp&&threat<a.maxHp*.6&&hypotheticalReserve(s)&&usable(a,actions,'stealthRock');
+ if(openingRocks)return pick(openingRocks,'nanokaRocks');
+ const ko=attacks.find(x=>guaranteedKO(s,a,d,a.moves[x.index])&&(!d.subHp||d.clairvoyant||a.moves[x.index].soundMove)&&a.hp>early);
  if(ko)return pick(ko,'wallKO');
- const threat=worst(s,d,a),early=earlyHit(s,d,a),backs=actions.filter(x=>x.kind==='switch'&&viableBack(s,x));
+ const backs=actions.filter(x=>x.kind==='switch'&&viableBack(s,x));
  const back=id=>backs.find(x=>s.teams[1][x.index].id===id);
  const preferred=d.id==='meruru'?'nanoka':['hiro','coco'].includes(d.id)?'noa':null;
  if(preferred&&a.id!==preferred&&back(preferred))return pick(back(preferred),'wallBack');
@@ -453,12 +457,22 @@ function wallCorePlan(s,actions,recommendations){
   return pick(safe.x,'wallBack');
  }
  if(a.id==='anan'){
-  const heal=usable(a,actions,'recover'),toxic=usable(a,actions,'toxic');
+  const heal=usable(a,actions,'recover'),toxic=usable(a,actions,'toxic'),guard=usable(a,actions,'protect'),ready=guard&&guardReady(s,a);
   const healWorth=heal&&a.hp>early&&(a.hp<a.maxHp||early>0)&&(a.maxHp-a.hp+early>=Math.floor(a.maxHp/2)||a.hp<=2*threat);
-  if(healWorth&&d.status==='toxic')return pick(heal,'ananHeal');
+  const poisonSwitch=toxic&&hypotheses.some(h=>legalActions(h,0).some(x=>x.kind==='switch'&&poisonable(h.teams[0][x.index])));
+  if(d.status==='toxic'&&d.ability!=='ちゆのまほう'){
+   const tick=Math.max(1,Math.floor(d.maxHp*Math.min(15,(d.toxicCounter??0)+1)/16)),passive=['leftovers','blackSludge'].includes(d.item)?Math.floor(d.maxHp/16):0;
+   if(ready&&d.hp+passive<=tick&&!d.moves.some((m,i)=>(m.recover||m.rest)&&canUseMove(d,i)))return pick(guard,'ananGuard');
+   if(healWorth&&a.hp<=2*threat)return pick(heal,'ananHeal');
+   if(ready&&threat>0)return poisonSwitch&&a.hp>2*threat?mix(guard,toxic,.25,'ananGuard','ananPoisonSwitch'):pick(guard,'ananGuard');
+   if(healWorth)return pick(heal,'ananHeal');
+   if(poisonSwitch&&a.hp>2*threat&&best)return mix(best,toxic,.25,'ananPuppet','ananPoisonSwitch');
+   return pick(best,'ananPuppet');
+  }
   if(healWorth&&a.hp<=2*threat)return pick(heal,'ananHeal');
   if(toxic&&poisonable(d)&&a.hp>early)return pick(toxic,'ananToxic');
   if(healWorth)return pick(heal,'ananHeal');
+  if(poisonSwitch&&a.hp>2*threat&&best)return mix(best,toxic,.25,'ananPuppet','ananPoisonSwitch');
   return pick(best,'ananPuppet');
  }
  if(a.id==='nanoka'){

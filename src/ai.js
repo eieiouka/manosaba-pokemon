@@ -25,13 +25,13 @@ function attackValue(s,a,d,m){
 function bestHit(s,a,d){
  return Math.max(0,...a.moves.map((m,i)=>canUseMove(a,i)?attackValue(s,a,d,m):0));
 }
-function ananSafe(s,d,c,freeEntry=false){if(!c||c.hp<=0)return false;const foe={...d,stages:d.stages.map((v,i)=>i===1||i===3?Math.max(-6,v-1):v)};const hit=Math.max(0,...foe.moves.map((m,i)=>canUseMove(foe,i)&&m.category!=='status'?damage(foe,c,m,100,crit(foe,m),false,s)*hitLimit(s,m):0));return hit*(freeEntry?1:2)<c.hp&&hit<c.maxHp*.5;}
+function ananSafe(s,d,c,freeEntry=false){if(!c||c.hp<=0)return false;const foe={...d,stages:d.stages.map((v,i)=>i===1?Math.max(-6,v-1):v)};const hit=Math.max(0,...foe.moves.map((m,i)=>canUseMove(foe,i)&&m.category!=='status'?damage(foe,c,m,100,crit(foe,m),false,s)*hitLimit(s,m):0));return hit*(freeEntry?1:2)<c.hp&&hit<c.maxHp*.5;}
 function nanokaSetup(s,side,actions){const a=active(s,side),d=active(s,1-side);if(a.id!=='nanoka'||d.hp<=0)return null;const hit=Math.max(0,...d.moves.map((m,i)=>canUseMove(d,i)&&m.category!=='status'?damage(d,a,m,100,crit(d,m),false,s)*hitLimit(s,m):0));const berry=a.item==='sitrus'&&hit<a.hp&&a.hp-hit<=a.maxHp/2?Math.floor(a.maxHp/4):0;if(hit>=a.hp||hit*2>=a.hp+berry)return null;const rock=actions.find(x=>x.kind==='move'&&a.moves[x.index]?.stealthRock&&!s.stealthRock?.[1-side]&&s.teams[1-side].filter(c=>c.hp>0).length>1);return rock??(s.turn<=5&&d.item?actions.find(x=>x.kind==='move'&&a.moves[x.index]?.knockOff):null)??(d.id==='noa'?actions.find(x=>x.kind==='move'&&a.moves[x.index]?.pivot):null);}
 function ananPressure(s,side,actions){const a=active(s,side),d=active(s,1-side);if(a.id!=='anan'||d.hp<=0||d.status||d.drowsy||a.taunted)return null;const hit=Math.max(0,...d.moves.map((m,i)=>canUseMove(d,i)&&m.category!=='status'?damage(d,a,m,100,crit(d,m),false,s)*hitLimit(s,m):0));if(hit*2>=a.hp||hit>a.maxHp*.5)return null;const immune=d.types.includes('poison')||d.types.includes('steel');return actions.find(x=>x.kind==='move'&&(immune?a.moves[x.index]?.yawn:a.moves[x.index]?.toxic));}
 function preferredAnanEntry(s,side,actions,hypotheses=[s]){const own=active(s,side),d=active(s,1-side);if(own.id==='anan'||['reia','meruru','coco','miria'].includes(d.id))return null;return actions.find(a=>a.kind==='switch'&&s.teams[side][a.index].id==='anan'&&hypotheses.every(h=>ananSafe(h,active(h,1-side),h.teams[side][a.index])));}
 function reserveValue(s,side,i,context={}){
  const a=s.teams[side][i],d=active(s,1-side);if(d.hp<=0)return a.hp/a.maxHp+(a.id==='ema'&&s.teams[side].filter(c=>c.hp>0).length>1?-.6:0);
- const sent={...a,lockedMove:null};const weakened=a.ability==='せんのう'?{...d,stages:d.stages.map((v,i)=>i===1||i===3?Math.max(-6,v-1):v)}:d;const attack=bestHit(s,sent,weakened)/d.maxHp,defense=bestHit(s,weakened,sent)/a.maxHp;
+ const sent={...a,lockedMove:null};const weakened=a.ability==='せんのう'?{...d,stages:d.stages.map((v,i)=>i===1?Math.max(-6,v-1):v)}:d;const attack=bestHit(s,sent,weakened)/d.maxHp,defense=bestHit(s,weakened,sent)/a.maxHp;
  const incomingCoco=a.id==='coco'&&i!==s.active[side],safeEntry=cocoEntrySafe(s,side,i,context);
  const cocoEntry=incomingCoco&&safeEntry&&a.ability==='きまぐれ'&&!a.status&&a.hp>a.maxHp/4&&a.moves.some((m,j)=>m.substitute&&canUseMove(a,j))&&(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)>0&&!d.moves.some((m,j)=>m.category!=='status'&&m.soundMove&&canUseMove(d,j));
  return Math.min(1,attack)-Math.min(1,defense)+.35*a.hp/a.maxHp+(rankedStat(a,5)>rankedStat(d,5)?.12:0)+(cocoEntry?.50:0)-(incomingCoco&&!safeEntry?1.2:0)+(a.id==='margo'&&!s.psychicTerrain?.22:0)-(a.id==='ema'&&s.teams[side].filter(c=>c.hp>0).length>1?.2:0);
@@ -165,7 +165,29 @@ function predictedFreeEntry(s,side,index){
  const bestThreat=Math.max(-Infinity,...ranked.filter(x=>!harmless(x)).map(x=>x.score));
  return top.score>=bestThreat+.40;
 }
+export const isRoleTeam=team=>['sherry','hiro','noa'].every(id=>team.some(c=>c.id===id));
+function roleWorst(s,a,d){return Math.max(0,...a.moves.map((m,i)=>canUseMove(a,i)&&m.category!=='status'?damage(a,d,m,100,false,true,s)*hitLimit(s,m):0));}
+export function rolePlan(s,side,actions=legalActions(s,side),hypotheses=[s]){
+ const a=active(s,side),d=active(s,1-side),hs=hypotheses.length?hypotheses:[s];
+ const moves=actions.filter(x=>x.kind==='move');
+ const score=(h,x)=>{const u=active(h,side),v=active(h,1-side);
+ if(x.kind==='switch'){const q={...h.teams[side][x.index],lockedMove:null};const hit=roleWorst(h,v,q),next=bestHit(h,q,v);if(hit>=q.hp||hit*2>=q.hp)return -10;return Math.min(1.3,next/v.hp)-hit/q.hp-.25+(roleWorst(h,v,u)>=u.hp?.55:0);}
+ const m=x.index<0?struggle:u.moves[x.index];if(!m||m.category==='status')return -5;
+ const hit=attackValue(h,u,v,m),incoming=roleWorst(h,v,u),first=priority(m)>0||guaranteedFaster(h,u,v);
+ const reserves=h.teams[1-side].filter((q,i)=>i!==h.active[1-side]&&q.hp>0);
+ const pressure=reserves.length?Math.min(...reserves.map(q=>Math.min(1,attackValue(h,u,q,m)/q.hp))):Math.min(1,hit/v.hp);
+ let value=.75*Math.min(1.25,hit/v.hp)+.35*pressure;
+ if(first&&guaranteedKO(h,u,v,m))value+=1.1;
+ if(!first&&incoming>=u.hp)value-=.85;
+ if(m.drain)value+=Math.min(u.maxHp-u.hp,hit*m.drain)/u.maxHp*.6;
+ if(m.pivot&&h.teams[side].some((q,i)=>i!==h.active[side]&&q.hp>0))value+=.12;
+ if(['band','specs'].includes(u.item)&&!m.pivot)value-=.18*(1-pressure);
+ return value;};
+ const ranked=actions.map(x=>({x,value:hs.reduce((n,h)=>n+score(h,x),0)/hs.length})).sort((a,b)=>b.value-a.value);
+ return ranked[0]?.x??moves[0];
+}
 export function policyActions(s,side,actions=legalActions(s,side),hypotheses=[s]){
+ if(isRoleTeam(s.teams[side])){const x=rolePlan(s,side,actions,hypotheses);return x?[x]:actions;}
  const mirror=active(s,1-side).id==='coco'&&isCocoCoreTeam(s.teams[side]);
  const safe=actions.filter(a=>a.kind!=='switch'||s.teams[side][a.index]?.id!=='coco'||mirror||hypotheses.every(h=>predictedFreeEntry(h,side,a.index)));
  const own=active(s,side),team=s.teams[side],foe=active(s,1-side);

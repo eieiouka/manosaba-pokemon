@@ -1,6 +1,6 @@
 // Simultaneous-action search for offline analysis and live CPU battles.
 import {roster,struggle,effectiveness} from './data.js';
-import {isCocoCoreTeam,isAntiCocoNanoka,isWallCoreTeam} from './cpu-core.js';
+import {cpuCoreBuilds,isCocoCoreTeam,isAntiCocoNanoka,isWallCoreTeam} from './cpu-core.js';
 import {makeTeam,resolveSequence,canUseMove,isTrapped,damage,hitLimit,rankedStat,chooseCpu,startSequence,canSwapStatus,guaranteedKO,cocoEntrySafe,guaranteedFaster,needsPriority} from './battle.js';
 export function seededRandom(seed=1){let x=seed>>>0;return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296}}
 const active=(s,i)=>s.teams[i][s.active[i]];
@@ -165,7 +165,7 @@ function predictedFreeEntry(s,side,index){
  const bestThreat=Math.max(-Infinity,...ranked.filter(x=>!harmless(x)).map(x=>x.score));
  return top.score>=bestThreat+.40;
 }
-export const isRoleTeam=team=>['sherry','hiro','noa'].every(id=>team.some(c=>c.id===id));
+export const isRoleTeam=team=>team.length===3&&team.every(c=>['sherry','hiro','noa','nanoka','meruru','reia'].includes(c.id));
 function roleWorst(s,a,d){return Math.max(0,...a.moves.map((m,i)=>canUseMove(a,i)&&m.category!=='status'?damage(a,d,m,100,false,true,s)*hitLimit(s,m):0));}
 export function rolePlan(s,side,actions=legalActions(s,side),hypotheses=[s]){
  const a=active(s,side),d=active(s,1-side),hs=hypotheses.length?hypotheses:[s];
@@ -416,4 +416,17 @@ export function liveCpuAction(s,{budget=850,rng=Math.random,maxRounds=60}={}){
  }
  if(!rounds)return chooseCpu(states[0]??s);
  return actions[scores.indexOf(Math.max(...scores))];
+}
+
+export function chooseRoleSelection(opponents,available){
+ const ids=available.map(c=>typeof c==='string'?c:c.id), foes=opponents.map(c=>typeof c==='string'?c:c.id);
+ const triples=a=>a.flatMap((x,i)=>a.slice(i+1).flatMap((y,j)=>a.slice(i+j+2).map(z=>[x,y,z])));
+ const us=makeTeam(ids,cpuCoreBuilds),them=makeTeam(foes),s={teams:[them,us],active:[0,0],turn:1,trickRoom:0};
+ const pair=(u,v)=>{const out=bestHit(s,u,v),inc=roleWorst(s,v,u),first=rankedStat(u,5)>rankedStat(v,5),hits=Math.ceil(v.hp/Math.max(1,out)),recover=v.moves.some(m=>m.recover)&&out<=v.maxHp/2&&out<v.hp;
+ const left=1-inc/u.hp*Math.max(0,hits-(first?1:0));return {duel:recover?-1:Math.max(-1,Math.min(1,left)),entry:recover?-1:Math.max(-1,Math.min(1,left-inc/u.hp)),pressure:out/v.hp};};
+ const matrix=us.map(u=>them.map(v=>pair(u,v))), enemy=triples(foes.map((_,i)=>i));let best=null;
+ for(const t of triples(ids.map((_,i)=>i)))for(const lead of t){
+ const scores=enemy.map(e=>{let score=0;for(const j of e){const q=t.map(i=>matrix[i][j]);score+=Math.max(...q.map(z=>z.duel))+.65*Math.max(...q.map(z=>z.entry))+.15*Math.max(...q.map(z=>z.pressure));if(t.every(i=>matrix[i][j].duel<=0))score-=.8;}if(e.some(j=>them[j].moves.some(m=>m.toxic))&&!t.some(i=>us[i].types?.includes('steel')||us[i].types?.includes('poison')))score-=.8;return score/3+.25*e.reduce((n,j)=>n+matrix[lead][j].duel,0)/3;});
+ const value=.65*scores.reduce((a,b)=>a+b,0)/scores.length+.35*Math.min(...scores);if(!best||value>best.value)best={value,ids:[lead,...t.filter(i=>i!==lead)].map(i=>ids[i])};
+ }return best?.ids??ids.slice(0,3);
 }

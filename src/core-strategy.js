@@ -58,6 +58,21 @@ function winningAttack(s,a,d,attacks,maxHits=2){
  }
  return wins.sort((a,b)=>a.hits-b.hits||b.hit-a.hit)[0]?.x;
 }
+// A sleeping Anan can be broken by a reserve, but account for the turn
+// spent switching in, the remaining sleep turns, and damage after waking.
+function sleepingAnanBack(s,actions,d){
+ if(!sleeping(d))return null;
+ return actions.find(x=>{
+  if(x.kind!=='switch')return false;const c=s.teams[1][x.index];if(!c?.hp||c.id==='coco'||!healthy(c))return false;
+  return c.moves.some((m,i)=>{
+   if(!canUseMove(c,i)||m.category==='status'||m.pivot||m.accuracy<95)return false;
+   const hit=damage(c,d,m,85,false,false,s),shots=m.multiHit==='silver'&&c.item==='dice'?6:1;
+   if(!hit)return false;const body=shots-Math.ceil((d.subHp&&!d.clairvoyant?d.subHp:0)/hit);if(body<=0)return false;
+   const hp=d.hp+(d.item==='sitrus'?Math.floor(d.maxHp/4):0),turns=Math.ceil(hp/(hit*body));
+   return turns<=Math.max(0,d.sleepTurns-1)+(faster(s,c,d)&&!m.liquidControl?1:0)&&!(d.item==='sash'&&d.hp===d.maxHp&&shots===1&&turns===1);
+  });
+ });
+}
 // Judge the species' public learnset rather than assuming that an unrevealed
 // status move is absent. Secondary burns/freezes and status transfer count.
 function survivesForSubstitute(s,a,d){
@@ -156,6 +171,10 @@ export function coreMirrorPlan(s,actions,recommendations=false){
  if(!isCocoCoreTeam(s.teams[1]))return null;
  const a=active(s,1),d=active(s,0);if(d.id!=='coco'||!d.hp)return null;
  const pick=(x,reason)=>x?(recommendations?[{...x,detail:{method:'corePlan',reason,probability:1}}]:x):null;
+ if(a.id==='anan'&&sleeping(d)){
+  const entry=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='coco'&&s.teams[1][x.index].hp>subCost(s.teams[1][x.index])&&healthy(s.teams[1][x.index])&&s.teams[1][x.index].moves.some((m,i)=>m.substitute&&canUseMove(s.teams[1][x.index],i)));
+  if(entry)return pick(entry,'ananSleep');
+ }
  if(isAntiCocoNanoka(a)){
   const silver=actions.find(x=>x.kind==='move'&&a.moves[x.index]?.multiHit==='silver'),dance=usable(a,actions,'swordsDance');
   if(!silver)return null;
@@ -301,8 +320,9 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   const iceBack=hasNanoka&&d.id==='meruru'&&receiver(s,actions,'nanoka');
   const back=wallSwitch(s,actions,hasNanoka?'nanoka':'noa');
   if(iceBack)return pick(iceBack,'meruruBack');
+  if(canCoco&&sleeping(d)){const entry=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='coco');if(entry)return pick(entry,'ananSleep');}
   if(canAct&&puppet&&a.hp>early&&(!d.subHp||d.clairvoyant)&&guaranteedKO(s,a,d,a.moves[puppet.index]))return pick(puppet,'ananKO');
-  if(canCoco&&sleeping(d)){const entry=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='coco');if(entry&&d.id!=='sherry')return pick(entry,'ananSleep');}
+  if(d.id==='anan'&&sleeping(d)){const entry=sleepingAnanBack(s,actions,d);if(entry)return pick(entry,'wallBack');}
   if(back&&(!canHeal||threat>a.maxHp*.5||a.hp<=early))return pick(back,'wallBack');
   if(!canAct)return null;
   if(d.status==='toxic'&&d.ability!=='ちゆのまほう'){
@@ -315,7 +335,20 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   if(canHeal&&a.hp<a.maxHp&&a.hp<=Math.max(early+1,threat*1.45))return pick(heal,'ananHeal');
   if(toxic&&poisonable(d)&&a.hp>early)return pick(toxic,'ananToxic');
   if(d.subHp&&!d.clairvoyant)return pick(puppet,'ananPuppet');
-  if(yawn&&yawnable(d)&&a.hp>early){
+  if(d.id==='anan'&&a.hp>early){
+   const switches=hypotheses.flatMap(h=>legalActions(h,0).filter(x=>x.kind==='switch').map(x=>h.teams[0][x.index]));
+   const poisonSwitch=toxic&&switches.some(poisonable);
+   const sleepTarget={...d,status:'sleep',sleepTurns:3};
+   if(yawn&&yawnable(d)&&!d.drowsy&&(canCoco||sleepingAnanBack(s,actions,sleepTarget)))return pick(yawn,'ananYawn');
+   if(poisonSwitch)return pick(toxic,'ananPoisonSwitch');
+  }
+  if(coco?.hp<=0){
+   // With the setup ace gone, win through poison, recovery and direct damage.
+   if(canHeal&&a.hp<a.maxHp*.75)return pick(heal,'ananHeal');
+   if(puppet&&a.hp>early)return pick(puppet,'ananPuppet');
+   if(back)return pick(back,'wallBack');
+  }
+  if(coco?.hp>0&&yawn&&yawnable(d)&&a.hp>early){
    if(!d.drowsy)return pick(yawn,'ananYawn');
    const switches=hypotheses.flatMap(h=>legalActions(h,0).filter(x=>x.kind==='switch').map(x=>h.teams[0][x.index]));
    if(switches.length){if(toxic&&switches.some(c=>poisonable(c)))return mix(yawn,toxic,1/3,'ananYawn','ananPoisonSwitch');return pick(yawn,'ananYawn');}
@@ -331,7 +364,7 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   const priorityKO=needsPriority(s,a,d)&&attacks.find(x=>(a.moves[x.index].priority??0)>0&&(!d.subHp||d.clairvoyant)&&guaranteedKO(s,a,d,a.moves[x.index]));
   if(priorityKO)return pick(priorityKO,'nanokaKO');
   if(d.id==='meruru'){const iron=attacks.find(x=>a.moves[x.index].name==='アイアンヘッド'),silver=attacks.find(x=>a.moves[x.index].multiHit==='silver'&&a.item==='dice');if(silver||iron)return pick(silver??iron,'nanokaIce');}
-  if(canCoco&&sleeping(d)){const entry=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='coco');if(entry&&d.id!=='sherry')return pick(entry,'ananSleep');}
+  if(canCoco&&sleeping(d)){const entry=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='coco');if(entry)return pick(entry,'ananSleep');}
   const win=winningAttack(s,a,d,attacks);if(win)return pick(win,'nanokaWin');
   const anan=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='anan'&&viableBack(s,x));
   if(anan){const c=s.teams[1][anan.index];if(worst(s,entryFoe(d,c),c)<=c.maxHp*.5)return pick(anan,'nanokaSave');}

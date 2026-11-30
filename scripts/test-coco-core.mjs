@@ -259,6 +259,12 @@ for(const immune of ['anan','nanoka','reia'])assert.equal(rec(live(immune))[0].d
 const sleepAnan=live('nanoka');Object.assign(sleepAnan.teams[0][0],{status:'sleep',sleepTurns:2});assert.equal(rec(sleepAnan)[0].detail.reason,'ananSleep');assert.equal(rec(sleepAnan)[0].index,2);
 const catchSwitch=live('nanoka');catchSwitch.teams[0].forEach(c=>c.seen=true);catchSwitch.teams[0][0].drowsy=1;assert(rec(catchSwitch).some(x=>x.detail.reason==='ananPoisonSwitch'&&x.detail.probability===1/3));
 const endAnan=live('hanna');endAnan.teams[1][2].hp=0;assert.equal(rec(endAnan)[0].detail.reason,'ananToxic');endAnan.teams[0][0].status='toxic';endAnan.teams[1][0].hp=130;assert.equal(rec(endAnan)[0].detail.reason,'ananHeal');
+// Save recovery PP when poison is ticking and a fast foe only deals ~30%.
+const conserve=live('hanna'),ca=conserve.teams[1][0],cd=conserve.teams[0][0];conserve.teams[1][1].hp=0;cd.moves=[{...cd.moves.find(m=>m.category==='physical'),power:60}];cd.pp=[16];cd.status='toxic';
+while(damage(cd,ca,cd.moves[0],100,false,false,conserve)<ca.maxHp*.28)cd.stats[1]++;
+assert(damage(cd,ca,cd.moves[0],100,false,false,conserve)<ca.maxHp*.35);assert.notEqual(rec(conserve)[0].detail.reason,'ananHeal');ca.hp=Math.floor(ca.maxHp*.65);assert.equal(rec(conserve)[0].detail.reason,'ananHeal');
+ca.hp=ca.maxHp;cd.status=null;while(damage(cd,ca,cd.moves[0],100,false,false,conserve)<ca.maxHp*.55)cd.stats[1]++;
+assert.equal(rec(conserve)[0].detail.reason,'ananYawn');conserve.teams[1][2].hp=0;assert(!policyActions(conserve,1).some(x=>x.kind==='move'&&x.index===1));assert.notEqual(rec(conserve)[0].detail.reason,'ananYawn');
 for(const immune of ['nanoka','reia']){const end=live(immune);end.teams[1][2].hp=0;assert(!policyActions(end,1).some(x=>x.kind==='move'&&x.index===1));assert(!(rec(end)[0].kind==='move'&&rec(end)[0].index===1));}
 const ananMirror=live('anan');ananMirror.teams[0].forEach(c=>c.seen=true);assert.equal(rec(ananMirror)[0].detail.reason,'ananYawn');ananMirror.teams[0][0].drowsy=1;assert.equal(rec(ananMirror)[0].detail.reason,'ananPoisonSwitch');assert.equal(rec(ananMirror)[0].index,0);
 Object.assign(ananMirror.teams[0][0],{status:'sleep',sleepTurns:2,drowsy:0});assert.deepEqual([rec(ananMirror)[0].kind,rec(ananMirror)[0].index],['switch',2]);

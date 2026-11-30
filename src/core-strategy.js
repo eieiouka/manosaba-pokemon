@@ -308,7 +308,8 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
  }
  if(a.id==='anan'&&a.moves.some(m=>m.yawn)){
   const toxic=usable(a,actions,'toxic'),yawn=usable(a,actions,'yawn'),heal=usable(a,actions,'recover'),puppet=usable(a,actions,'puppet');
-  const threat=worst(s,d,a),early=earlyHit(s,d,a),canAct=!['sleep','freeze'].includes(a.status)&&!a.confusion,canHeal=canAct&&heal&&a.hp>early;
+  const threat=Math.max(worst(s,d,a),...moves(d).filter(m=>m.latePower&&!faster(s,d,a)).map(m=>damage(d,a,m,100,false,true,s)*hitLimit(s,m))),early=earlyHit(s,d,a),canAct=!['sleep','freeze'].includes(a.status)&&!a.confusion,canHeal=canAct&&heal&&a.hp>early;
+  const healWorth=canHeal&&(a.hp<a.maxHp||early>0)&&(a.maxHp-a.hp+early>=Math.floor(a.maxHp/2)||a.hp<=2*threat);
   const hasNanoka=s.teams[1].some(c=>c.id==='nanoka');
   const iceBack=hasNanoka&&d.id==='meruru'&&receiver(s,actions,'nanoka');
   const back=wallSwitch(s,actions,hasNanoka?'nanoka':'noa');
@@ -320,24 +321,25 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   if(!canAct)return null;
   if(d.status==='toxic'&&d.ability!=='ちゆのまほう'){
    const tick=Math.floor(d.maxHp*Math.min(15,(d.toxicCounter??0)+1)/16);
+   if(healWorth&&threat<a.maxHp/2)return pick(heal,'ananHeal');
    if(canCoco&&puppet&&a.hp>a.maxHp*.8&&threat<a.maxHp*.25&&a.hp>early&&d.hp>tick)return pick(puppet,'ananPuppet');
-   if(canHeal&&(a.hp<=a.maxHp*.75||threat>0&&!faster(s,a,d)||d.hp<=tick))return pick(heal,'ananHeal');
+   if(healWorth)return pick(heal,'ananHeal');
    if(puppet&&a.hp>early)return pick(puppet,'ananPuppet');
    return null;
   }
-  if(canHeal&&a.hp<a.maxHp&&a.hp<=Math.max(early+1,threat*1.45))return pick(heal,'ananHeal');
+  if(coco?.hp>0&&yawn&&yawnable(d)&&!d.drowsy&&a.hp>early&&threat>=a.maxHp/2)return pick(yawn,'ananYawn');
+  if(healWorth&&a.hp<a.maxHp&&a.hp<=Math.max(early+1,threat*1.45))return pick(heal,'ananHeal');
   if(toxic&&poisonable(d)&&a.hp>early)return pick(toxic,'ananToxic');
   if(d.subHp&&!d.clairvoyant)return pick(puppet,'ananPuppet');
   if(d.id==='anan'&&a.hp>early){
    const switches=hypotheses.flatMap(h=>legalActions(h,0).filter(x=>x.kind==='switch').map(x=>h.teams[0][x.index]));
    const poisonSwitch=toxic&&switches.some(poisonable);
-   const sleepTarget={...d,status:'sleep',sleepTurns:3};
-   if(yawn&&yawnable(d)&&!d.drowsy&&(canCoco||sleepingAnanBack(s,actions,sleepTarget)))return pick(yawn,'ananYawn');
+   if(coco?.hp>0&&yawn&&yawnable(d)&&!d.drowsy&&canCoco)return pick(yawn,'ananYawn');
    if(poisonSwitch)return pick(toxic,'ananPoisonSwitch');
   }
   if(coco?.hp<=0){
    // With the setup ace gone, win through poison, recovery and direct damage.
-   if(canHeal&&a.hp<a.maxHp*.75)return pick(heal,'ananHeal');
+   if(healWorth)return pick(heal,'ananHeal');
    if(puppet&&a.hp>early)return pick(puppet,'ananPuppet');
    if(back)return pick(back,'wallBack');
   }
@@ -345,9 +347,9 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
    if(!d.drowsy)return pick(yawn,'ananYawn');
    const switches=hypotheses.flatMap(h=>legalActions(h,0).filter(x=>x.kind==='switch').map(x=>h.teams[0][x.index]));
    if(switches.length){if(toxic&&switches.some(c=>poisonable(c)))return mix(yawn,toxic,1/3,'ananYawn','ananPoisonSwitch');return pick(yawn,'ananYawn');}
-   if(canHeal&&a.hp<a.maxHp)return pick(heal,'ananHeal');
+   if(healWorth)return pick(heal,'ananHeal');
   }
-  if(canHeal&&a.hp<a.maxHp*.75)return pick(heal,'ananHeal');
+  if(healWorth)return pick(heal,'ananHeal');
   if(puppet&&a.hp>early)return pick(puppet,'ananPuppet');
   return back?pick(back,'wallBack'):null;
  }

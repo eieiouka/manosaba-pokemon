@@ -10,7 +10,7 @@ const s=start('hiro');assert.equal(rec(s).kind,'switch');assert.equal(rec(s).ind
 const c=start('coco');assert([2,3].includes(rec(c).index));c.active[1]=2;assert.equal(rec(c).detail.reason,'noaScald');
 const ice=start('meruru');assert.equal(rec(ice).index,1);
 const wall=start('margo');wall.teams[0][0].moves=[{name:'トリックルーム',category:'status',type:'psychic',accuracy:100,pp:8,trickRoom:true}];wall.teams[0][0].pp=[8];assert.equal(rec(wall).detail.reason,'nanokaRocks');
-const a=wall.teams[1][0];assert.equal(a.item,'sitrus');assert.deepEqual(a.moves.map(m=>m.name),['ステルスロック','アイアンヘッド','はたきおとす','とんぼがえり']);
+const a=wall.teams[1][0];assert.equal(a.item,'sitrus');assert.equal(a.stats[5],191);assert.deepEqual(a.moves.map(m=>m.name),['ステルスロック','アイアンヘッド','はたきおとす','とんぼがえり']);
 const placed=transition(wall,{kind:'move',index:0},{kind:'move',index:0},()=>.99);assert.equal(placed.stealthRock[0],true);assert.equal(wall.stealthRock[0],false);assert.notEqual(rec(placed)?.detail.reason,'nanokaRocks');
 const entered=transition(placed,{kind:'switch',index:1},{kind:'move',index:0},()=>.99);const e=entered.teams[0][1];assert.equal(e.hp,e.maxHp-Math.floor(e.maxHp/8));
 const knocked=start('margo');const foe=knocked.teams[0][0];foe.item='leftovers';foe.revealedItem='leftovers';const m=knocked.teams[1][0].moves[2];assert(damage(knocked.teams[1][0],foe,m,100)>damage(knocked.teams[1][0],{...foe,item:null},m,100));

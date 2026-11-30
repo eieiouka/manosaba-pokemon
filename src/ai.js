@@ -170,8 +170,13 @@ function roleWorst(s,a,d){return Math.max(0,...a.moves.map((m,i)=>canUseMove(a,i
 export function rolePlan(s,side,actions=legalActions(s,side),hypotheses=[s]){
  const a=active(s,side),d=active(s,1-side),hs=hypotheses.length?hypotheses:[s];
  const moves=actions.filter(x=>x.kind==='move');
- if(a.id==='sherry'&&d.id==='anan'){const jet=moves.find(x=>a.moves[x.index]?.name==='マッハパンチ'&&hs.every(h=>guaranteedKO(h,active(h,side),active(h,1-side),active(h,side).moves[x.index])));if(jet)return jet;const entry=actions.find(x=>x.kind==='switch'&&s.teams[side][x.index].id==='noa'&&hs.every(h=>{const q={...h.teams[side][x.index],lockedMove:null},v=active(h,1-side);return roleWorst(h,v,q)*2<q.hp&&bestHit(h,q,v)>v.maxHp*.5;}));if(entry)return entry;}
  const sucker=moves.find(x=>a.moves[x.index]?.sucker&&hs.every(h=>{const u=active(h,side),v=active(h,1-side),m=u.moves[x.index];return !v.subHp&&guaranteedKO(h,u,v,m)&&v.moves.some((z,i)=>canUseMove(v,i)&&z.category!=='status')&&!guaranteedFaster(h,u,v);}));if(sucker)return sucker;
+ const priorityKO=moves.find(x=>a.moves[x.index]&&!a.moves[x.index].sucker&&priority(a.moves[x.index])>0&&hs.every(h=>guaranteedKO(h,active(h,side),active(h,1-side),active(h,side).moves[x.index])));if(priorityKO)return priorityKO;
+ const matchup=(h,u,v,entry=false)=>{const incoming=roleWorst(h,v,u),out=bestHit(h,u,v);const first=(rankedStat(u,5)-rankedStat(v,5))*(h.trickRoom?-1:1)>0;const turns=out>0?Math.ceil(v.hp/out):Infinity;const hits=turns-(first?1:0)+(entry?1:0);const remaining=u.hp-incoming*Math.max(0,hits);return {wins:out>0&&remaining>0,remaining,out,incoming};};
+ const bad=hs.every(h=>!matchup(h,active(h,side),active(h,1-side)).wins);
+ const switches=actions.filter(x=>x.kind==='switch'&&hs.every(h=>{const v=active(h,1-side),q={...h.teams[side][x.index],lockedMove:null};const z=matchup(h,q,v,true);return z.wins&&z.incoming<q.hp&&z.out>0;}));
+ if(bad&&switches.length)return switches.sort((x,y)=>{const val=z=>hs.reduce((n,h)=>{const q={...h.teams[side][z.index],lockedMove:null},v=active(h,1-side);return n+matchup(h,q,v,true).remaining/q.maxHp;},0);return val(y)-val(x);})[0];
+ if(moves.length)actions=moves;
  const score=(h,x)=>{const u=active(h,side),v=active(h,1-side);
  if(x.kind==='switch'){const q={...h.teams[side][x.index],lockedMove:null};const hit=roleWorst(h,v,q),next=bestHit(h,q,v);if(hit>=q.hp||hit*2>=q.hp)return -10;if(next<=0)return -10;const current=bestHit(h,u,v);const bad=current<v.maxHp*.5&&roleWorst(h,v,u)>current;return Math.min(1.3,next/v.hp)-hit/q.hp-.25+(bad?.65:0)+(roleWorst(h,v,u)>=u.hp?.55:0);}
  const m=x.index<0?struggle:u.moves[x.index];if(!m||m.category==='status')return -5;

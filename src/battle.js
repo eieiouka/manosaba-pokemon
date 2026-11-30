@@ -83,12 +83,11 @@ export function startSequence(ids,enemy=roster.map(c=>c.id).sort(()=>Math.random
    c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};
    s.logs.push(`${side===1?'相手の':''}${c.name}のしせんゆうどう！`);steps.push({state:structuredClone(s),delay:950,sound:'activate',ability});
    s.logs.push('相手は交代できなくなった！');steps.push({state:structuredClone(s),delay:850,ability});continue;
-  }if(c.ability==='せんのう'&&!c.brainwashUsed){
-   c.brainwashUsed=true;
+  }if(c.ability==='せんのう'){
    c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability},target=s.teams[1-side][0],prefix=side===0?'相手の':'';
    s.logs.push(`${side===1?'相手の':''}${c.name}のせんのう！`);
    steps.push({state:structuredClone(s),delay:950,sound:'activate',ability});
-   for(const [index,stat] of [[1,'攻撃'],[3,'特攻']]){
+   for(const [index,stat] of [[1,'攻撃']]){
     if(target.stages[index]<=-6)continue;
     target.stages[index]--;s.logs.push(`${prefix}${target.name}の${stat}が下がった！`);
     steps.push({state:structuredClone(s),delay:850,sound:'down',ability,statNotice:{side:1-side,stat,delta:-1}});
@@ -236,11 +235,11 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   const entryAbility=side=>{
     const c=current(side);c.seen=true;
     if(c.ability==='しせんゆうどう'){c.gazeUntil=n.turn+1;c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};emit(null,650);emit(`${name(c,side)}のしせんゆうどう！`,950,'activate',ability);emit(`${name(current(1-side),1-side)}は交代できなくなった！`,850,null,ability);return}
-    if(c.ability==='せんのう'&&!c.brainwashUsed){
-      const d=current(1-side);if(d.hp<=0)return;c.brainwashUsed=true;
+    if(c.ability==='せんのう'){
+      const d=current(1-side);if(d.hp<=0)return;
       c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};
       emit(null,650);emit(`${name(c,side)}のせんのう！`,950,'activate',ability);
-      for(const [index,stat] of [[1,'攻撃'],[3,'特攻']]){
+      for(const [index,stat] of [[1,'攻撃']]){
        if(d.stages[index]<=-6){emit(`${name(d,1-side)}の${stat}はこれ以上下がらない！`,850,null,ability);continue}
        d.stages[index]--;emit(`${name(d,1-side)}の${stat}が下がった！`,850,'down',ability,null,{side:1-side,stat,delta:-1});
       }
@@ -404,7 +403,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(m.parting){
       if(!reserves(side).length||d.stages[1]<=-6&&d.stages[3]<=-6){emit('しかし上手く決まらなかった！');continue}
       if(!pct(accuracyChance(m,a,d,n))){emit('しかし外れてしまった！');continue}
-      for(const [index,stat] of [[1,'攻撃'],[3,'特攻']])if(d.stages[index]>-6){d.stages[index]--;emit(`${name(d,1-side)}の${stat}が下がった！`,850,'down',null,null,{side:1-side,stat,delta:-1})}
+      for(const [index,stat] of [[1,'攻撃']])if(d.stages[index]>-6){d.stages[index]--;emit(`${name(d,1-side)}の${stat}が下がった！`,850,'down',null,null,{side:1-side,stat,delta:-1})}
       if(side===1||options.chooseSwitch)switchTo(side,pickReserve(side,pos>0||!d.hp));
       else{n.pendingSwitch={reason:'pivot',actions,order,next:pos+1,flinched:[...flinched]};emit('交代する魔法少女を選択！',0);return steps}
       continue;

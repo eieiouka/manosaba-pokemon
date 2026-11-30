@@ -4,7 +4,7 @@ const base=id=>roster.find(c=>c.id===id);
 const move=(name,type,category,power,pp,extra={})=>({name,type,category,power,accuracy:100,pp:Math.floor(pp*8/5),contact:category==='physical',...extra});
 const existing=name=>roster.flatMap(c=>c.moves).find(m=>m.name===name);
 export const cpuCoreIds=['sherry','hiro','noa'];
-const cpuCoreRosterIds=cpuCoreIds;
+const cpuCoreRosterIds=['sherry','hiro','noa','nanoka','meruru','reia'];
 // Use only the six publicly displayed species, never the player's actual
 // three selections. Meruru is the priority matchup when both are present.
 export function chooseCoreTeam(){return [...cpuCoreIds];}
@@ -26,7 +26,7 @@ export const isWallCoreTeam=team=>['anan','nanoka','noa'].every(id=>team.some(c=
 export const isAntiCocoNanoka=c=>c?.id==='nanoka'&&c.item==='dice'&&c.moves.some(m=>m.multiHit==='silver')&&c.moves.some(m=>m.swordsDance);
 function shuffle(list,rng){for(let i=list.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[list[i],list[j]]=[list[j],list[i]]}return list;}
 export function cpuCoreParty(rng=Math.random){
- const extras=shuffle(roster.filter(c=>!cpuCoreRosterIds.includes(c.id)),rng).slice(0,3);
+ const extras=[];
  return shuffle([...cpuCoreRosterIds.map(id=>({...base(id),...cpuCoreBuilds[id]})),...extras],rng);
 }
 export function isCocoCoreTeam(team){

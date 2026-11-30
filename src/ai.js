@@ -26,6 +26,7 @@ function bestHit(s,a,d){
  return Math.max(0,...a.moves.map((m,i)=>canUseMove(a,i)?attackValue(s,a,d,m):0));
 }
 function ananSafe(s,d,c,freeEntry=false){if(!c||c.hp<=0)return false;const foe={...d,stages:d.stages.map((v,i)=>i===1||i===3?Math.max(-6,v-1):v)};const hit=Math.max(0,...foe.moves.map((m,i)=>canUseMove(foe,i)&&m.category!=='status'?damage(foe,c,m,100,crit(foe,m),false,s)*hitLimit(s,m):0));return hit*(freeEntry?1:2)<c.hp&&hit<c.maxHp*.5;}
+function preferredAnanEntry(s,side,actions,hypotheses=[s]){const own=active(s,side),d=active(s,1-side);if(own.id==='anan'||['reia','meruru','coco'].includes(d.id))return null;return actions.find(a=>a.kind==='switch'&&s.teams[side][a.index].id==='anan'&&hypotheses.every(h=>ananSafe(h,active(h,1-side),h.teams[side][a.index])));}
 function reserveValue(s,side,i,context={}){
  const a=s.teams[side][i],d=active(s,1-side);if(d.hp<=0)return a.hp/a.maxHp+(a.id==='ema'&&s.teams[side].filter(c=>c.hp>0).length>1?-.6:0);
  const sent={...a,lockedMove:null};const weakened=a.ability==='せんのう'?{...d,stages:d.stages.map((v,i)=>i===1||i===3?Math.max(-6,v-1):v)}:d;const attack=bestHit(s,sent,weakened)/d.maxHp,defense=bestHit(s,weakened,sent)/a.maxHp;
@@ -165,7 +166,7 @@ export function policyActions(s,side,actions=legalActions(s,side),hypotheses=[s]
  const mirror=active(s,1-side).id==='coco'&&isCocoCoreTeam(s.teams[side]);
  const safe=actions.filter(a=>a.kind!=='switch'||s.teams[side][a.index]?.id!=='coco'||mirror||hypotheses.every(h=>predictedFreeEntry(h,side,a.index)));
  const allowed=safe.length?safe:actions,own=active(s,side),team=s.teams[side];
- if(s.turn===1&&own.id==='nanoka'&&active(s,1-side).id==='hiro'){const entry=allowed.find(a=>a.kind==='switch'&&team[a.index].id==='anan'&&ananSafe(s,active(s,1-side),team[a.index]));if(entry)return [entry];}
+ const entry=preferredAnanEntry(s,side,allowed,hypotheses);if(entry)return [entry];
  if(own.id==='noa'&&isWallCoreTeam(team)&&own.item!=='chesto'){const useful=allowed.filter(a=>a.kind!=='move'||!own.moves[a.index]?.rest);if(useful.length)return useful;}
  if(own.id==='anan'&&isWallCoreTeam(team)){const useful=allowed.filter(a=>a.kind!=='move'||!own.moves[a.index]?.yawn);if(useful.length)return useful;}
  // The dedicated Yawn/Protect loop exists to create free Coco entries.

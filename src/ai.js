@@ -172,6 +172,7 @@ export function policyActions(s,side,actions=legalActions(s,side),hypotheses=[s]
  const candidates=safe.length?safe:actions;
  const guarded=candidates.filter(a=>a.kind!=='switch'||team[a.index]?.id!=='noa'||foe.id!=='anan'||hypotheses.every(h=>active(h,1-side).status==='sleep'&&active(h,1-side).sleepTurns>0));
  const allowed=guarded.length?guarded:candidates;
+ if(own.id==='nanoka'&&foe.id==='hanna'&&s.turn===1){const pivot=allowed.find(a=>a.kind==='move'&&own.moves[a.index]?.pivot);if(pivot)return [pivot];}
  const pressure=ananPressure(s,side,allowed);if(pressure&&hypotheses.every(h=>ananPressure(h,side,allowed)?.index===pressure.index))return [pressure];
  const setup=nanokaSetup(s,side,allowed);if(setup&&hypotheses.every(h=>nanokaSetup(h,side,allowed)?.index===setup.index))return [setup];
  const entry=preferredAnanEntry(s,side,allowed,hypotheses);if(entry)return [entry];

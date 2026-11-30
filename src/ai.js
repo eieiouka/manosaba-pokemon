@@ -172,12 +172,12 @@ export function rolePlan(s,side,actions=legalActions(s,side),hypotheses=[s]){
  const moves=actions.filter(x=>x.kind==='move');
  const sucker=moves.find(x=>a.moves[x.index]?.sucker&&hs.every(h=>{const u=active(h,side),v=active(h,1-side),m=u.moves[x.index];return !v.subHp&&guaranteedKO(h,u,v,m)&&v.moves.some((z,i)=>canUseMove(v,i)&&z.category!=='status')&&!guaranteedFaster(h,u,v);}));if(sucker)return sucker;
  const score=(h,x)=>{const u=active(h,side),v=active(h,1-side);
- if(x.kind==='switch'){const q={...h.teams[side][x.index],lockedMove:null};const hit=roleWorst(h,v,q),next=bestHit(h,q,v);if(hit>=q.hp||hit*2>=q.hp)return -10;return Math.min(1.3,next/v.hp)-hit/q.hp-.25+(roleWorst(h,v,u)>=u.hp?.55:0);}
+ if(x.kind==='switch'){const q={...h.teams[side][x.index],lockedMove:null};const hit=roleWorst(h,v,q),next=bestHit(h,q,v);if(hit>=q.hp||hit*2>=q.hp)return -10;if(next<=0)return -10;const current=bestHit(h,u,v);const bad=current<v.maxHp*.5&&roleWorst(h,v,u)>current;return Math.min(1.3,next/v.hp)-hit/q.hp-.25+(bad?.65:0)+(roleWorst(h,v,u)>=u.hp?.55:0);}
  const m=x.index<0?struggle:u.moves[x.index];if(!m||m.category==='status')return -5;
  const late=!['anan','noa','margo'].includes(v.id)&&!h.trickRoom&&!u.stages[5]&&!v.stages[5]||guaranteedFaster(h,v,u);const hit=m.latePower?damage(u,v,m,93,false,late,h)*hitLimit(h,m)*m.accuracy/100:attackValue(h,u,v,m),incoming=roleWorst(h,v,u),first=priority(m)>0||guaranteedFaster(h,u,v);
  const reserves=h.teams[1-side].filter((q,i)=>i!==h.active[1-side]&&q.hp>0);
  const pressure=reserves.length?Math.min(...reserves.map(q=>Math.min(1,attackValue(h,u,q,m)/q.hp))):Math.min(1,hit/v.hp);
- let value=.75*Math.min(1.25,hit/v.hp)+.35*pressure;
+ const mean=reserves.length?reserves.reduce((n,q)=>n+Math.min(1.25,attackValue(h,u,q,m)/q.hp),0)/reserves.length:Math.min(1.25,hit/v.hp);const favorable=bestHit(h,u,v)>=v.hp*.55&&incoming<u.hp;let value=(favorable?.55:.9)*Math.min(1.25,hit/v.hp)+(favorable?.65:.25)*mean+.2*pressure;
  if(first&&guaranteedKO(h,u,v,m))value+=1.1;
  if(priority(m)>0&&!guaranteedKO(h,u,v,m)&&incoming<u.hp)value-=.65;
  if(!first&&incoming>=u.hp)value-=.85;

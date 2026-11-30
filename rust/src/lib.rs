@@ -47,10 +47,11 @@ impl State{
                     if m.agility&&a.stages[5]<5&&incoming<hp*0.55{v=0.35+if a.stages[5]<2{0.2}else{0.0}}
                     if m.substitute&&a.sub==0&&hp>max/4.0&&incoming<hp*0.6{v=0.6}
                     if m.baton&&reserves{v=0.12+0.16*(a.stages[1].max(0)+a.stages[3].max(0))as f64+0.14*a.stages[5].max(0)as f64+if a.sub>0{0.2}else{0.0}}
+                    if m.protect&&a.id==ANAN&&d.id==REIA&&d.gaze_until>=self.turn&&a.protect!=self.turn-1{v=2.0}
                     if m.protect&&a.id==ARISA&&a.stages[5]<6&&a.protect!=self.turn-1{v=0.55}
                     if m.protect&&d.status==TOXIC&&a.protect!=self.turn-1&&incoming>0.0{v=0.45+(d.toxic as f64*0.09).min(0.5)}
                     if m.amnesia&&a.stages[4]<5&&d.c().moves.iter().any(|m|m.category=="special")&&incoming<hp*0.65{v=0.5}
-                    if m.rest&&hp<max*0.55{v=0.55+if a.item()=="chesto"{0.5}else{0.0}+if a.status!=NONE{0.15}else{0.0}}
+                    if m.rest&&a.id==NOA&&d.id==COCO{if hp>incoming&&(hp<max*0.30||incoming>0.0&&hp<=2.0*incoming){v=(best/dh).max(0.0)+0.01}}else if m.rest&&hp<max*0.55{v=0.55+if a.item()=="chesto"{0.5}else{0.0}+if a.status!=NONE{0.15}else{0.0}}
                     if m.recover&&hp<max*0.65{v=0.4+(1.0-hp/max).min(0.5)-(incoming/hp*0.2).min(0.4)}
                     if m.toxic&&d.status==NONE&&!d.has(POISON)&&!d.has(STEEL){v=0.55}
                     if m.yawn&&d.status==NONE&&d.drowsy==0{v=0.45}
@@ -61,10 +62,11 @@ impl State{
                     if m.gravity&&self.gravity==0&&self.terrain>2&&self.teams[side].iter().any(|c|c.id==HANNA&&c.hp>0){v=0.55}
                     if m.confuse&&d.confusion==0&&reserves&&!(m.sound_move&&a.silence>0){v=0.55*accuracy(self,a,d,m)}
                     if m.taunt&&d.taunt==0&&d.c().moves.iter().any(|m|m.dance||m.swords_dance||m.calm_mind||m.gravity){v=0.35}v
-                }else{let dmg=self.attack_value(a,d,m);let mut v=dmg/dh;if dmg>=dh&&m.priority>0{v+=0.7}
+                }else{let dmg=self.attack_value(a,d,m);let mut v=dmg/dh;if a.id==NOA&&d.id==REIA&&m.name=="ねっとう"{v+=0.65}if a.id==NOA&&m.pivot&&reserves{v+=0.35}if a.id==NANOKA&&m.name=="はたきおとす"&&d.item&&self.turn<=5{v+=0.25}if dmg>=dh&&m.priority>0{v+=0.7}
                     if m.ignite&&dmg>0.0{v+=if d.status==NONE&&!d.has(FIRE)&&d.sub==0{0.65}else{0.0}+if a.stages[1]<6{0.3}else{0.0}}
                     if m.swap_stages{let weights=[0.0,0.15,0.1,0.15,0.1,0.1];let gain=(1..6).map(|i|(d.stages[i]-a.stages[i]).max(0)as f64*weights[i]).sum::<f64>()+0.08*((d.accuracy-a.accuracy).max(0)+(d.evasion-a.evasion).max(0)+(d.crit-a.crit).max(0))as f64;let status=if swap_status(a,d){0.35}else{0.0}+0.12*((a.confusion-d.confusion).max(0)+(a.drowsy-d.drowsy).max(0)+(a.taunt-d.taunt).max(0)+(a.silence-d.silence).max(0))as f64;if gain+status>0.0{v+=0.15+gain+status}}v}
             }};
+            if let Action::Switch(i)=act{let target=self.teams[side][i];if a.id==ANAN&&d.id==REIA&&target.id==NOA{v+=1.2}else if a.id==ANAN&&d.id==HIRO&&target.id==NOA&&d.last<0{v+=0.8}else if target.id==ANAN&&d.id!=REIA&&target.hp as f64>2.0*self.best_hit(d,target){v+=0.45}}
             if !v.is_finite(){v=-1.0}(act,v)
         }).collect();result.sort_by(|a,b|b.1.total_cmp(&a.1));result.into_iter().map(|x|x.0).collect()
     }
@@ -119,10 +121,10 @@ pub struct Fighter {
     pub locked:i32,pub last:i32,pub encore:i32,pub encore_move:i32,pub crit:i32,
     pub accuracy:i32,pub evasion:i32,pub status:i32,pub sleep:i32,pub toxic:i32,
     pub drowsy:i32,pub streak:i32,pub protect:i32,pub clair:i32,pub clairvoyant:bool,pub sub:i32,
-    pub confusion:i32,pub taunt:i32,pub silence:i32,pub trapped:i32,pub revived:bool,
+    pub confusion:i32,pub taunt:i32,pub silence:i32,pub trapped:i32,pub gaze_until:i32,pub revived:bool,
 }
 impl Fighter {
-    pub fn new(id:usize)->Self {let c=&data().chars[id];Self{id,hp:c.stats[0],stages:[0;6],pp:c.moves.each_ref().map(|m|m.pp),item:!c.item.is_empty(),locked:-1,last:-1,encore:0,encore_move:-1,crit:0,accuracy:0,evasion:0,status:0,sleep:0,toxic:0,drowsy:0,streak:0,protect:0,clair:0,clairvoyant:false,sub:0,confusion:0,taunt:0,silence:0,trapped:-1,revived:false}}
+    pub fn new(id:usize)->Self {let c=&data().chars[id];Self{id,hp:c.stats[0],stages:[0;6],pp:c.moves.each_ref().map(|m|m.pp),item:!c.item.is_empty(),locked:-1,last:-1,encore:0,encore_move:-1,crit:0,accuracy:0,evasion:0,status:0,sleep:0,toxic:0,drowsy:0,streak:0,protect:0,clair:0,clairvoyant:false,sub:0,confusion:0,taunt:0,silence:0,trapped:-1,gaze_until:0,revived:false}}
     pub fn c(&self)->&'static Character{&data().chars[self.id]}
     pub fn max(&self)->i32{self.c().stats[0]}
     pub fn has(&self,t:usize)->bool{self.c().types.contains(&t)}
@@ -169,11 +171,11 @@ impl State{
     fn living(&self,side:usize)->usize{self.teams[side].iter().filter(|c|c.hp>0).count()}
     fn reserves(&self,side:usize)->Vec<usize>{(0..3).filter(|&i|i!=self.active[side]&&self.teams[side][i].hp>0).collect()}
     fn seeds(&mut self){if self.terrain>0{for side in 0..2{let mut c=self.a(side);if c.hp>0&&c.item()=="psychicSeed"&&c.stages[4]<6{c.item=false;c.change(4,1);self.put(side,c)}}}}
-    fn entry(&mut self,side:usize){let mut a=self.a(side);let mut d=self.a(1-side);match a.id{ANAN if d.hp>0=>{d.change(1,-1);d.change(3,-1);self.put(1-side,d)},MARGO if self.terrain==0=>self.terrain=if a.item()=="terrain"{8}else{5},EMA if self.living(side)==1=>{a.change(3,1);self.put(side,a)},_=>{}}}
-    fn enter(&mut self,side:usize){self.entry(side);self.seeds()}
+    fn entry(&mut self,side:usize){let mut a=self.a(side);let mut d=self.a(1-side);match a.id{REIA=>{a.gaze_until=self.turn;self.put(side,a)},ANAN if d.hp>0=>{d.change(1,-1);d.change(3,-1);self.put(1-side,d)},MARGO if self.terrain==0=>self.terrain=if a.item()=="terrain"{8}else{5},EMA if self.living(side)==1=>{a.change(3,1);self.put(side,a)},_=>{}}}
+    fn enter(&mut self,side:usize){self.entry(side);let mut a=self.a(side);if a.id==REIA{a.gaze_until=self.turn+1;self.put(side,a)}self.seeds()}
     fn clear_clairvoyance(&mut self){for side in 0..2{let mut c=self.a(side);c.clairvoyant=false;self.put(side,c);}}
     fn switch(&mut self,side:usize,i:usize,baton:bool){self.clear_clairvoyance();let mut a=self.a(side);let mut d=self.a(1-side);if d.trapped==a.id as i32{d.trapped=-1;self.put(1-side,d)}let old=a;a.reset();self.put(side,a);self.active[side]=i;if baton{let mut c=self.a(side);c.stages=old.stages;c.accuracy=old.accuracy;c.evasion=old.evasion;c.crit=old.crit;c.sub=old.sub;self.put(side,c)}self.enter(side)}
-    pub fn legal(&self,side:usize)->Vec<Action>{let a=self.a(side);let d=self.a(1-side);let mut out=Vec::with_capacity(6);if a.hp==0||d.hp==0||!(d.id==REIA||a.trapped==d.id as i32&&!a.has(GHOST)){out.extend(self.reserves(side).into_iter().map(Action::Switch));}if a.hp>0{let old=out.len();out.extend((0..4).filter(|&i|a.usable(i)).map(|i|Action::Move(i as i32)));if old==out.len(){out.push(Action::Move(-1))}}out}
+    pub fn legal(&self,side:usize)->Vec<Action>{let a=self.a(side);let d=self.a(1-side);let mut out=Vec::with_capacity(6);if a.hp==0||d.hp==0||!((d.id==REIA&&d.gaze_until>=self.turn)||a.trapped==d.id as i32&&!a.has(GHOST)){out.extend(self.reserves(side).into_iter().map(Action::Switch));}if a.hp>0{let old=out.len();out.extend((0..4).filter(|&i|a.usable(i)).map(|i|Action::Move(i as i32)));if old==out.len(){out.push(Action::Move(-1))}}out}
     fn limit(&self,m:&Move)->i32{match m.multi_hit.as_str(){"fainted"=>self.teams.iter().flatten().filter(|c|c.hp==0).count()as i32,"silver"=>6,"double"=>2,_=>1}}
     fn blocked(&self,m:&Move,d:Fighter)->bool{self.terrain>0&&m.priority>0&&!m.protect&&!m.clairvoyance&&grounded(d,self)}
     fn pick(&self,side:usize)->Option<usize>{let mut best=None;let mut v=f64::NEG_INFINITY;for i in self.reserves(side){let x=self.reserve_score(side,i);if x>v{best=Some(i);v=x}}best}

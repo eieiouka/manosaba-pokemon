@@ -113,7 +113,7 @@ export function rankActions(s,side){
      const first=(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)>0;
      if(a.id==='noa'&&d.id==='coco'){
       const threat=Math.max(0,...d.moves.map((t,i)=>canUseMove(d,i)&&t.category!=='status'?damage(d,a,t,100,crit(d,t),first,s)*hitLimit(s,t):0));
-      if(threat>0&&a.hp>threat&&a.hp<=2*threat)v=2;
+      if(a.hp>threat&&(a.hp<a.maxHp*.30||threat>0&&a.hp<=2*threat))v=2;
       else if(threat>=a.hp&&first&&a.hp<a.maxHp)v=2;
      }else if(a.hp<a.maxHp*.55)v=.55+(a.item==='chesto'?.5:0)+(a.status?.15:0);
     }

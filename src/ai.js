@@ -38,6 +38,7 @@ function reserveValue(s,side,i,context={}){
 }
 export function chooseReserve(s,side,list,context={}){
  let safe=list.filter(i=>cocoEntrySafe(s,side,i,context));const a=active(s,side),d=active(s,1-side);
+ if(d.id==='anan'&&!(d.status==='sleep'&&d.sleepTurns>0)){const alternatives=list.filter(i=>s.teams[side][i].id!=='noa');if(alternatives.length){list=alternatives;safe=safe.filter(i=>alternatives.includes(i));}}
  if(a.id==='noa'&&context.freeEntry&&isWallCoreTeam(s.teams[side])&&!['coco','meruru','reia'].includes(d.id)){const i=safe.find(i=>s.teams[side][i].id==='anan'&&ananSafe(s,d,s.teams[side][i],true));if(i!==undefined)return i;}
  if(d.hp>0&&isWallCoreTeam(s.teams[side])){const id=d.id==='meruru'?'nanoka':d.id==='hiro'?'anan':d.id==='coco'?'noa':null;const i=safe.find(i=>s.teams[side][i].id===id&&(id==='anan'?ananSafe(s,d,s.teams[side][i]):s.teams[side][i].hp>bestHit(s,d,s.teams[side][i])));if(i!==undefined)return i;}
  if(d.id==='coco'&&d.hp>0&&isCocoCoreTeam(s.teams[side])){const nano=list.find(i=>isAntiCocoNanoka(s.teams[side][i])&&s.teams[side][i].hp>0);if(nano!==undefined)return nano;const i=list.find(i=>s.teams[side][i].id==='coco'&&s.teams[side][i].hp>0);if(i!==undefined)return i;}
@@ -167,7 +168,10 @@ function predictedFreeEntry(s,side,index){
 export function policyActions(s,side,actions=legalActions(s,side),hypotheses=[s]){
  const mirror=active(s,1-side).id==='coco'&&isCocoCoreTeam(s.teams[side]);
  const safe=actions.filter(a=>a.kind!=='switch'||s.teams[side][a.index]?.id!=='coco'||mirror||hypotheses.every(h=>predictedFreeEntry(h,side,a.index)));
- const allowed=safe.length?safe:actions,own=active(s,side),team=s.teams[side];
+ const own=active(s,side),team=s.teams[side],foe=active(s,1-side);
+ const candidates=safe.length?safe:actions;
+ const guarded=candidates.filter(a=>a.kind!=='switch'||team[a.index]?.id!=='noa'||foe.id!=='anan'||hypotheses.every(h=>active(h,1-side).status==='sleep'&&active(h,1-side).sleepTurns>0));
+ const allowed=guarded.length?guarded:candidates;
  const pressure=ananPressure(s,side,allowed);if(pressure&&hypotheses.every(h=>ananPressure(h,side,allowed)?.index===pressure.index))return [pressure];
  const setup=nanokaSetup(s,side,allowed);if(setup&&hypotheses.every(h=>nanokaSetup(h,side,allowed)?.index===setup.index))return [setup];
  const entry=preferredAnanEntry(s,side,allowed,hypotheses);if(entry)return [entry];

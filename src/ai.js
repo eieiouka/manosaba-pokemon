@@ -173,11 +173,12 @@ export function rolePlan(s,side,actions=legalActions(s,side),hypotheses=[s]){
  const score=(h,x)=>{const u=active(h,side),v=active(h,1-side);
  if(x.kind==='switch'){const q={...h.teams[side][x.index],lockedMove:null};const hit=roleWorst(h,v,q),next=bestHit(h,q,v);if(hit>=q.hp||hit*2>=q.hp)return -10;return Math.min(1.3,next/v.hp)-hit/q.hp-.25+(roleWorst(h,v,u)>=u.hp?.55:0);}
  const m=x.index<0?struggle:u.moves[x.index];if(!m||m.category==='status')return -5;
- const hit=attackValue(h,u,v,m),incoming=roleWorst(h,v,u),first=priority(m)>0||guaranteedFaster(h,u,v);
+ const hit=m.latePower?damage(u,v,m,93,false,true,h)*hitLimit(h,m)*m.accuracy/100:attackValue(h,u,v,m),incoming=roleWorst(h,v,u),first=priority(m)>0||guaranteedFaster(h,u,v);
  const reserves=h.teams[1-side].filter((q,i)=>i!==h.active[1-side]&&q.hp>0);
  const pressure=reserves.length?Math.min(...reserves.map(q=>Math.min(1,attackValue(h,u,q,m)/q.hp))):Math.min(1,hit/v.hp);
  let value=.75*Math.min(1.25,hit/v.hp)+.35*pressure;
  if(first&&guaranteedKO(h,u,v,m))value+=1.1;
+ if(priority(m)>0&&!guaranteedKO(h,u,v,m)&&incoming<u.hp)value-=.65;
  if(!first&&incoming>=u.hp)value-=.85;
  if(m.drain)value+=Math.min(u.maxHp-u.hp,hit*m.drain)/u.maxHp*.6;
  if(m.pivot&&h.teams[side].some((q,i)=>i!==h.active[side]&&q.hp>0))value+=.12;

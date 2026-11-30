@@ -1,0 +1,26 @@
+name: Opponent response search
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'rust/examples/opponent_response_search.rs'
+      - '.github/workflows/opponent-response-search.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Smoke test
+        run: cargo run --release --manifest-path rust/Cargo.toml --example opponent_response_search -- /tmp/response-smoke 2 smoke
+      - name: Benchmark
+        run: cargo run --release --manifest-path rust/Cargo.toml --example opponent_response_search -- /tmp/opponent-response 2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opponent-response-search
+          path: /tmp/opponent-response/*.json
+          if-no-files-found: error

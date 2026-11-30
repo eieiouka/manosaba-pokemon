@@ -79,7 +79,7 @@ export function startSequence(ids,enemy=roster.map(c=>c.id).sort(()=>Math.random
  for(const team of s.teams)team[0].seen=true;
  const steps=[{state:structuredClone(s),delay:950}];
  for(const side of [0,1]){
-  const c=s.teams[side][0];c.seen=true;if(c.ability==='しせんゆうどう'){
+  const c=s.teams[side][0];c.seen=true;if(c.ability==='しせんゆうどう'){c.gazeUntil=s.turn;
    c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};
    s.logs.push(`${side===1?'相手の':''}${c.name}のしせんゆうどう！`);steps.push({state:structuredClone(s),delay:950,sound:'activate',ability});
    s.logs.push('相手は交代できなくなった！');steps.push({state:structuredClone(s),delay:850,ability});continue;
@@ -109,7 +109,7 @@ export function startSequence(ids,enemy=roster.map(c=>c.id).sort(()=>Math.random
 }
 export function start(ids){return startSequence(ids).at(-1).state}
 export const hitLimit=(s,m)=>m.multiHit==='fainted'?s.teams.flat().filter(c=>c.hp<=0).length:m.multiHit==='silver'?6:m.multiHit==='double'?2:1;
-export const isTrapped=(s,side)=>{const c=s.teams[side][s.active[side]],other=s.teams[1-side][s.active[1-side]];return c.hp>0&&other.hp>0&&(other.ability==='しせんゆうどう'||!!c.trappedBy&&!c.types.includes('ghost')&&c.trappedBy===other.id)};
+export const isTrapped=(s,side)=>{const c=s.teams[side][s.active[side]],other=s.teams[1-side][s.active[1-side]];return c.hp>0&&other.hp>0&&((other.ability==='しせんゆうどう'&&other.gazeUntil>=s.turn)||!!c.trappedBy&&!c.types.includes('ghost')&&c.trappedBy===other.id)};
 // Estimate damage against the possible level-50 HP and relevant defense spreads.
 export const canSwapStatus=(a,d)=>!!a.status&&(!d.status||a.status==='toxic'&&d.status==='poison');
 const canBeneficialSwap=(a,d)=>a.stages.some((v,i)=>i>0&&v<d.stages[i])||['accuracyStage','evasionStage','critRank'].some(key=>(a[key]??0)<(d[key]??0))||canSwapStatus(a,d)||['confusion','drowsy','taunted','silenced'].some(key=>(a[key]??0)>(d[key]??0));
@@ -234,7 +234,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   const name=(c,side)=>`${side===1?'相手の':''}${c.name}`;
   const entryAbility=side=>{
     const c=current(side);c.seen=true;
-    if(c.ability==='しせんゆうどう'){c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};emit(null,650);emit(`${name(c,side)}のしせんゆうどう！`,950,'activate',ability);emit(`${name(current(1-side),1-side)}は交代できなくなった！`,850,null,ability);return}
+    if(c.ability==='しせんゆうどう'){c.gazeUntil=n.turn+1;c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};emit(null,650);emit(`${name(c,side)}のしせんゆうどう！`,950,'activate',ability);emit(`${name(current(1-side),1-side)}は交代できなくなった！`,850,null,ability);return}
     if(c.ability==='せんのう'){
       const d=current(1-side);if(d.hp<=0)return;
       c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};
@@ -565,6 +565,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(v!==null){c.stages[v]--;emit(`${name(c,side)}の${labels[v]}が下がった！`,850,'down',ability,null,{side,stat:labels[v],delta:-1})}
   }
   const playerRevived=revive(0),cpuRevived=revive(1);
+  for(const side of [0,1]){const c=current(side);if(c.ability==='しせんゆうどう'&&c.gazeUntil===n.turn){c.gazeUntil=null;if(c.hp>0)emit(`${name(c,side)}のしせんゆうどうが解けた！`,850);}}
   n.turn++;
   if(!alive(0)||!alive(1)){n.winner=alive(0)?0:1;emit(null,0,n.winner===0?'victory':'defeat')}
   else{

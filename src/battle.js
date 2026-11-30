@@ -296,6 +296,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   if(!pending&&action.kind==='switch'&&(isTrapped(n,0)||!n.teams[0][action.index]?.hp||action.index===n.active[0]))return [];
   if(!pending&&action.kind==='move'&&(!canUseMove(current(0),action.index)))return [];
   const actions=pending?.actions??[action,options.opponentAction??chooseCpu(n)];
+  if(!pending&&current(1).id==='nanoka'&&current(0).id==='hanna'){const a=current(1);const pivot=a.moves.findIndex((m,i)=>m.pivot&&canUseMove(a,i));const shot=a.moves.findIndex((m,i)=>m.multiHit==='silver'&&canUseMove(a,i));if(pivot>=0||shot>=0)actions[1]={kind:'move',index:pivot>=0?pivot:shot};}
   if(!pending&&options.opponentAction){const x=actions[1];if(x.kind==='switch'&&(isTrapped(n,1)||!reserves(1).includes(x.index))||x.kind==='move'&&!canUseMove(current(1),x.index))return []}
   const priority=side=>actions[side].kind==='switch'?6:movePriority(current(side).moves[actions[side].index]);
   const difference=priority(0)-priority(1)||(rankedStat(current(0),5)-rankedStat(current(1),5))*(n.trickRoom&&actions.every(x=>x.kind==='move')?-1:1);

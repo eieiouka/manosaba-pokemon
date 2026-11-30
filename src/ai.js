@@ -90,7 +90,14 @@ export function rankActions(s,side){
     if(m.protect&&a.ability==='かそく'&&a.stages[5]<6&&a.protectTurn!==s.turn-1)v=.55;
     if(m.protect&&d.status==='toxic'&&a.protectTurn!==s.turn-1&&incoming>0)v=.45+Math.min(.5,(d.toxicCounter??0)*.09);
     if(m.amnesia&&a.stages[4]<5&&d.moves.some(m=>m.category==='special')&&incoming<a.hp*.65)v=.5;
-    if(m.rest&&a.hp<a.maxHp*.55)v=.55+(a.item==='chesto'?.5:0)+(a.status?.15:0);
+    if(m.rest){
+     const first=(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)>0;
+     if(a.id==='noa'&&d.id==='coco'){
+      const threat=Math.max(0,...d.moves.map((t,i)=>canUseMove(d,i)&&t.category!=='status'?damage(d,a,t,100,crit(d,t),first,s)*hitLimit(s,t):0));
+      if(threat>0&&a.hp>threat&&a.hp<=2*threat)v=2;
+      else if(threat>=a.hp&&first&&a.hp<a.maxHp)v=2;
+     }else if(a.hp<a.maxHp*.55)v=.55+(a.item==='chesto'?.5:0)+(a.status?.15:0);
+    }
     if(m.recover&&a.hp<a.maxHp*.65)v=.4+Math.min(.5,1-a.hp/a.maxHp)-Math.min(.4,incoming/a.hp*.2);
     if(m.toxic&&!d.status&&!d.types.includes('poison')&&!d.types.includes('steel'))v=.55;
     if(m.yawn&&!d.status&&!d.drowsy)v=.45;

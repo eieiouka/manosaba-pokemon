@@ -455,6 +455,8 @@ function wallCorePlan(s,hypotheses,actions,recommendations,rng){
  const pivotSafe=a.hp>Math.max(pivotEarly,scarfDanger)&&(!d.subHp||d.clairvoyant)&&(d.evasionStage??0)<=(a.accuracyStage??0)&&d.ability!=='げんし';
  if(a.id==='nanoka'&&d.id==='hanna'){const bullet=attacks.find(x=>a.moves[x.index].name==='しんそく');if(bullet&&(d.hp===d.maxHp&&d.item==='sash'||guaranteedKO(s,a,d,a.moves[bullet.index])))return pick(bullet,'wallAttack');const pivot=usable(a,actions,'pivot');if(pivot&&a.hp>early)return pick(pivot,'wallPivot');}
  if(d.id==='reia'&&a.id!=='noa'&&!isTrapped(s,1)){const entry=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index]?.id==='noa');if(entry)return pick(entry,'wallBack');}
+ if(d.id==='miria'){if(a.id==='nanoka'){const shot=attacks.find(x=>a.moves[x.index].multiHit==='silver');if(shot)return pick(shot,'wallAttack');}else{const entry=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index]?.id==='nanoka');if(entry)return pick(entry,'wallBack');}}
+ if(d.id==='margo'&&a.id==='nanoka'){const shot=attacks.find(x=>a.moves[x.index].multiHit==='silver'&&guaranteedKO(s,a,d,a.moves[x.index]));if(shot)return pick(shot,'wallKO');const taunt=usable(a,actions,'taunt');if(taunt&&!d.taunted&&faster(s,a,d))return pick(taunt,'wallAttack');}
  const openingRocks=a.id==='nanoka'&&s.turn===1&&!s.stealthRock?.[0]&&a.hp===a.maxHp&&threat<a.maxHp*.6&&hypotheticalReserve(s)&&usable(a,actions,'stealthRock');
  if(openingRocks)return pick(openingRocks,'nanokaRocks');
  if(a.id==='nanoka'&&d.id==='meruru'&&a.hp>early){const rocks=usable(a,actions,'stealthRock'),knock=usable(a,actions,'knockOff');if(rocks&&!s.stealthRock?.[0]&&hypotheticalReserve(s))return pick(rocks,'nanokaRocks');if(knock&&(d.item||!d.revealedItem)&&!d.subHp)return pick(knock,'nanokaKnock');}
@@ -467,7 +469,7 @@ function wallCorePlan(s,hypotheses,actions,recommendations,rng){
  }
  const backs=actions.filter(x=>x.kind==='switch'&&viableBack(s,x));
  const back=id=>backs.find(x=>s.teams[1][x.index].id===id);
- const preferred=d.id==='meruru'?'nanoka':d.id==='coco'?'noa':d.id==='hiro'?'anan':null;
+ const preferred=['meruru','miria'].includes(d.id)?'nanoka':d.id==='coco'?'noa':d.id==='hiro'?'anan':null;
  const escape=usable(a,actions,'pivot');
  const canPivot=a.id==='nanoka'&&escape&&pivotSafe&&hit(escape)>0&&Math.max(pivotEarly,scarfDanger)<a.maxHp*.6;
  if(preferred&&a.id!==preferred&&back(preferred)){if(canPivot&&d.id!=='coco')return pick(escape,'wallPivot');return pick(back(preferred),'wallBack');}

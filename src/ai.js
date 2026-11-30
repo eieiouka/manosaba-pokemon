@@ -115,6 +115,14 @@ export function rankActions(s,side){
   }
   ranked.push({action:x,score:v});
  }
+ // Rest timing chooses the stay-in move, not whether to switch.
+ if(a.id==='noa'&&d.id==='coco'){
+  const rest=ranked.find(r=>r.action.kind==='move'&&a.moves[r.action.index]?.rest);
+  if(rest&&rest.score===2){
+   const other=ranked.filter(r=>r!==rest&&r.action.kind==='move');
+   if(other.length)rest.score=Math.max(...other.map(r=>r.score))+1e-6;
+  }
+ }
  return ranked.sort((a,b)=>b.score-a.score);
 }
 export function quickAction(s,side){return rankActions(s,side)[0]?.action}
@@ -154,7 +162,7 @@ export function search(s,{depth=1,samples=2,rolloutTurns=1,iterations=48,rng=Mat
  if(Date.now()>deadline)throw new Error('search deadline');
  const valueFn=context?.valueFn??evaluate;
  const useBeam=context&&!root&&context.beam>0;
- const actions=useBeam?[0,1].map(side=>rankActions(s,side).slice(0,context.beam).map(x=>x.action)):[legalActions(s,0),legalActions(s,1)];
+ const actions=useBeam?[0,1].map(side=>(()=>{const ranked=rankActions(s,side);const keep=ranked.slice(0,context.beam);if(active(s,side).id==='noa'&&active(s,1-side).id==='coco')for(const r of ranked)if(r.action.kind==='switch'&&!keep.includes(r))keep.push(r);return keep.map(x=>x.action)})()):[legalActions(s,0),legalActions(s,1)];
  if(s.winner!==null||!actions[0].length||!actions[1].length)return {actions,value:valueFn(s),row:[],col:[]};
  let key,localRng=rng;
  if(context){

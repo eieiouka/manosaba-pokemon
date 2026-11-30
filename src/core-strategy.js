@@ -453,7 +453,7 @@ function wallCorePlan(s,hypotheses,actions,recommendations,rng){
  const scarfDanger=a.id==='nanoka'?scarfPivotDanger(s,a,d):0;
  const pivotEarly=Math.max(early,worst(s,d,a,moves(d).filter(m=>m.sucker)));
  const pivotSafe=a.hp>Math.max(pivotEarly,scarfDanger)&&(!d.subHp||d.clairvoyant)&&(d.evasionStage??0)<=(a.accuracyStage??0)&&d.ability!=='げんし';
- if(a.id==='nanoka'&&d.id==='hanna'){const bullet=attacks.find(x=>a.moves[x.index].name==='しんそく');if(bullet&&(d.hp===d.maxHp&&d.item==='sash'||guaranteedKO(s,a,d,a.moves[bullet.index])))return pick(bullet,'wallAttack');const pivot=usable(a,actions,'pivot');if(pivot&&a.hp>early)return pick(pivot,'wallPivot');}
+ if(a.id==='nanoka'&&d.id==='hanna'){const pivot=usable(a,actions,'pivot'),shot=attacks.find(x=>a.moves[x.index].multiHit==='silver');if(pivot&&s.teams[1].some((c,i)=>i!==s.active[1]&&c.hp>0))return pick(pivot,'wallPivot');if(shot)return pick(shot,'wallAttack');}
  if(d.id==='reia'&&a.id!=='noa'&&!isTrapped(s,1)){const entry=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index]?.id==='noa');if(entry)return pick(entry,'wallBack');}
  if(d.id==='miria'){if(a.id==='nanoka'){const shot=attacks.find(x=>a.moves[x.index].multiHit==='silver');if(shot)return pick(shot,'wallAttack');}else{const entry=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index]?.id==='nanoka');if(entry)return pick(entry,'wallBack');}}
  if(d.id==='margo'&&a.id==='nanoka'){const shot=attacks.find(x=>a.moves[x.index].multiHit==='silver'&&guaranteedKO(s,a,d,a.moves[x.index]));if(shot)return pick(shot,'wallKO');const taunt=usable(a,actions,'taunt');if(taunt&&!d.taunted&&faster(s,a,d))return pick(taunt,'wallAttack');}

@@ -149,6 +149,10 @@ export function policyActions(s,side,actions=legalActions(s,side),hypotheses=[s]
   const offense=allowed.filter(a=>a.kind==='switch'||a.index<0||own.moves[a.index]?.category!=='status');
   if(offense.length)return offense;
  }
+ if(own.id==='anan'&&active(s,1-side).id!=='anan'&&isCocoCoreTeam(team)&&team.some(c=>c.id==='coco'&&c.hp<=0)){
+  const progress=allowed.filter(a=>a.kind!=='move'||!own.moves[a.index]?.yawn);
+  if(progress.length)return progress;
+ }
  return allowed;
 }
 export function quickAction(s,side){const ranked=rankActions(s,side),allowed=policyActions(s,side,ranked.map(x=>x.action));return ranked.find(x=>allowed.some(a=>a.kind===x.action.kind&&a.index===x.action.index))?.action}

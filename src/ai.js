@@ -25,6 +25,7 @@ function bestHit(s,a,d){
  return Math.max(0,...a.moves.map((m,i)=>canUseMove(a,i)?attackValue(s,a,d,m):0));
 }
 function ananSafe(s,d,c,freeEntry=false){if(!c||c.hp<=0)return false;const foe={...d,stages:d.stages.map((v,i)=>i===1||i===3?Math.max(-6,v-1):v)};const hit=Math.max(0,...foe.moves.map((m,i)=>canUseMove(foe,i)&&m.category!=='status'?damage(foe,c,m,100,crit(foe,m),false,s)*hitLimit(s,m):0));return hit*(freeEntry?1:2)<c.hp&&hit<c.maxHp*.5;}
+function preferredAnanEntry(s,side,actions,hypotheses=[s]){const own=active(s,side),d=active(s,1-side);if(own.id==='anan'||['reia','meruru','coco'].includes(d.id))return null;return actions.find(a=>a.kind==='switch'&&s.teams[side][a.index].id==='anan'&&hypotheses.every(h=>ananSafe(h,active(h,1-side),h.teams[side][a.index])));}
 function reserveValue(s,side,i){
  const a=s.teams[side][i],d=active(s,1-side);if(d.hp<=0)return a.hp/a.maxHp+(a.id==='ema'&&s.teams[side].filter(c=>c.hp>0).length>1?-.6:0);
  const switching=i!==s.active[side];const sent={...a,lockedMove:null,clairvoyant:switching?false:a.clairvoyant};const target=switching?{...d,clairvoyant:false}:d;const weakened=a.ability==='せんのう'?{...target,stages:target.stages.map((v,i)=>i===1||i===3?Math.max(-6,v-1):v)}:target;const attack=bestHit(s,sent,weakened)/d.maxHp,defense=bestHit(s,weakened,sent)/a.maxHp;
@@ -130,7 +131,7 @@ export function rankActions(s,side){
  }
  return ranked.sort((a,b)=>b.score-a.score);
 }
-export function quickAction(s,side){return rankActions(s,side)[0]?.action}
+export function quickAction(s,side){return preferredAnanEntry(s,side,legalActions(s,side))??rankActions(s,side)[0]?.action}
 function rollout(s,rng,turns,valueFn=evaluate){
  for(let i=0;i<turns&&s.winner===null;i++){
   const a=quickAction(s,0),b=quickAction(s,1);if(!a||!b)break;

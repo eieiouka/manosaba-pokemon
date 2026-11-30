@@ -2,10 +2,12 @@
 // are existential; opposing choices and every possible chance result are
 // universal. A cutoff is UNKNOWN, never a proof of winning or losing.
 import {guaranteedFinish,resolveSequence} from './battle.js';
-import {chooseReserve,rankActions,cpuView,legalActions} from './ai.js';
+import {chooseReserve,rankActions,cpuView,legalActions,policyActions} from './ai.js';
+import {isWallCoreTeam} from './cpu-core.js';
 
 const LIMIT=Symbol('forced-win limit'),BRANCH=Symbol('forced-win branch');
 const key=s=>JSON.stringify({...s,logs:undefined,pendingSwitch:s.pendingSwitch??null});
+const proofChoices=(s,side,actions)=>{const a=s.teams[side][s.active[side]];return a.id==='noa'&&a.item!=='chesto'&&isWallCoreTeam(s.teams[side])?policyActions(s,side,actions):actions;};
 
 // The worker is recreated each turn. Carry a proven continuation back to
 // the battle screen so the next turn does not have to rediscover its proof.
@@ -13,7 +15,7 @@ export function followForcedWin(s,plan){
  if(!plan?.length||s.pendingSwitch||s.winner!==null)return null;
  const hypotheses=cpuView(s);if(hypotheses.length!==1)return null;
  const entry=plan.find(x=>x.key===key(hypotheses[0]));
- if(!entry||!legalActions(s,1).some(a=>a.kind===entry.action.kind&&a.index===entry.action.index))return null;
+ if(!entry||!proofChoices(s,1,legalActions(s,1)).some(a=>a.kind===entry.action.kind&&a.index===entry.action.index))return null;
  return {...entry.action,proofDepth:entry.depth,proofPlan:plan};
 }
 
@@ -51,7 +53,7 @@ export function proveForcedWin(s,{side=1,maxDepth=3,budget=20,maxReplays=2500}={
  function winningAction(state,remaining){
   if(state.winner!==null||remaining<=0)return null;
   check();const instant=guaranteedFinish(state,side);if(instant)return remember(state,instant,1);
-  const own=rankActions(state,side).map(x=>x.action),foes=rankActions(state,1-side).map(x=>x.action);
+  const own=proofChoices(state,side,rankActions(state,side).map(x=>x.action)),foes=rankActions(state,1-side).map(x=>x.action);
   if(!own.length||!foes.length)return null;
   for(const action of own){
    check();

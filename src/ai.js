@@ -176,6 +176,7 @@ export function policyActions(s,side,actions=legalActions(s,side),hypotheses=[s]
  if(foe.id==='reia'&&own.id!=='noa'&&!isTrapped(s,side)){const entry=allowed.find(x=>x.kind==='switch'&&team[x.index]?.id==='noa');if(entry)return [entry];}
  if(foe.id==='miria'){if(own.id==='nanoka'){const shot=allowed.find(x=>x.kind==='move'&&own.moves[x.index]?.multiHit==='silver');if(shot)return [shot];}else{const entry=allowed.find(x=>x.kind==='switch'&&team[x.index]?.id==='nanoka');if(entry)return [entry];}}
  if(foe.id==='margo'&&own.id==='nanoka'){const shot=allowed.find(x=>x.kind==='move'&&own.moves[x.index]?.multiHit==='silver'&&guaranteedKO(s,own,foe,own.moves[x.index]));if(shot)return [shot];const taunt=allowed.find(x=>x.kind==='move'&&own.moves[x.index]?.taunt);if(taunt&&!foe.taunted&&(rankedStat(own,5)-rankedStat(foe,5))*(s.trickRoom?-1:1)>0)return [taunt];}
+ if(own.id==='noa'&&foe.id==='hanna'){const jet=allowed.find(x=>x.kind==='move'&&own.moves[x.index]?.name==='アクアジェット');if(jet&&guaranteedKO(s,own,foe,own.moves[jet.index]))return [jet];const liquid=allowed.find(x=>x.kind==='move'&&own.moves[x.index]?.liquidControl);if(liquid&&own.hp>bestHit(s,foe,own))return [liquid];}
  const pressure=ananPressure(s,side,allowed);if(pressure&&hypotheses.every(h=>ananPressure(h,side,allowed)?.index===pressure.index))return [pressure];
  const setup=nanokaSetup(s,side,allowed);if(setup&&hypotheses.every(h=>nanokaSetup(h,side,allowed)?.index===setup.index))return [setup];
  const entry=preferredAnanEntry(s,side,allowed,hypotheses);if(entry)return [entry];

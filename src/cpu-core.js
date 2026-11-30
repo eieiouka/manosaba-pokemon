@@ -3,7 +3,7 @@ import {roster} from './data.js';
 const base=id=>roster.find(c=>c.id===id);
 const move=(name,type,category,power,pp,extra={})=>({name,type,category,power,accuracy:100,pp:Math.floor(pp*8/5),contact:category==='physical',...extra});
 const existing=name=>roster.flatMap(c=>c.moves).find(m=>m.name===name);
-export const cpuCoreIds=['nanoka','anan','hiro'];
+export const cpuCoreIds=['sherry','hiro','noa'];
 const cpuCoreRosterIds=cpuCoreIds;
 // Use only the six publicly displayed species, never the player's actual
 // three selections. Meruru is the priority matchup when both are present.
@@ -17,7 +17,9 @@ export const coreMoveOptions={
 export const cpuCoreBuilds={
  coco:{points:[32,0,2,0,0,32],nature:[100,100,100,90,100,110],item:'leftovers'},
  anan:{points:[32,0,32,0,2,0],nature:[100,90,110,100,100,100],item:'helmet',moves:[base('anan').moves.find(m=>m.toxic),base('anan').moves.find(m=>m.yawn),base('anan').moves.find(m=>m.recover),base('anan').moves.find(m=>m.name==='ヘドロばくだん')]},
- hiro:{points:[32,2,0,0,32,0],nature:[100,100,100,90,110,100],item:'vest',moves:base('hiro').moves},
+ sherry:{points:[32,32,0,0,2,0],nature:[100,110,100,100,100,90],ivs:[31,31,31,31,31,0],item:'vest',moves:base('sherry').moves},
+ hiro:{points:[32,32,0,0,2,0],nature:[100,110,100,90,100,100],item:'band',moves:base('hiro').moves},
+ noa:{points:[32,0,0,32,2,0],nature:[100,90,100,110,100,100],item:'specs',moves:[base('noa').moves.find(m=>m.liquidControl),base('noa').moves.find(m=>m.burnChance),move('ムーンフォース','fairy','special',95,15,{lowerSpAChance:30,description:'30%の確率で相手の特攻を下げる。'}),coreMoveOptions.noa[0]]},
  nanoka:{points:[32,0,12,0,2,20],nature:[100,100,100,90,100,110],item:'dice',moves:[base('nanoka').moves.find(m=>m.multiHit==='silver'),existing('ちょうはつ'),coreMoveOptions.nanoka[3],coreMoveOptions.nanoka[5]]}
 };
 export const isWallCoreTeam=team=>['anan','nanoka','noa'].every(id=>team.some(c=>c.id===id))&&team.some(c=>c.id==='nanoka'&&c.moves.some(m=>m.stealthRock));

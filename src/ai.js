@@ -170,6 +170,7 @@ function roleWorst(s,a,d){return Math.max(0,...a.moves.map((m,i)=>canUseMove(a,i
 export function rolePlan(s,side,actions=legalActions(s,side),hypotheses=[s]){
  const a=active(s,side),d=active(s,1-side),hs=hypotheses.length?hypotheses:[s];
  const moves=actions.filter(x=>x.kind==='move');
+ if(a.id==='sherry'&&d.id==='anan'){const jet=moves.find(x=>a.moves[x.index]?.name==='マッハパンチ'&&hs.every(h=>guaranteedKO(h,active(h,side),active(h,1-side),active(h,side).moves[x.index])));if(jet)return jet;const entry=actions.find(x=>x.kind==='switch'&&s.teams[side][x.index].id==='noa'&&hs.every(h=>{const q={...h.teams[side][x.index],lockedMove:null},v=active(h,1-side);return roleWorst(h,v,q)*2<q.hp&&bestHit(h,q,v)>v.maxHp*.5;}));if(entry)return entry;}
  const sucker=moves.find(x=>a.moves[x.index]?.sucker&&hs.every(h=>{const u=active(h,side),v=active(h,1-side),m=u.moves[x.index];return !v.subHp&&guaranteedKO(h,u,v,m)&&v.moves.some((z,i)=>canUseMove(v,i)&&z.category!=='status')&&!guaranteedFaster(h,u,v);}));if(sucker)return sucker;
  const score=(h,x)=>{const u=active(h,side),v=active(h,1-side);
  if(x.kind==='switch'){const q={...h.teams[side][x.index],lockedMove:null};const hit=roleWorst(h,v,q),next=bestHit(h,q,v);if(hit>=q.hp||hit*2>=q.hp)return -10;if(next<=0)return -10;const current=bestHit(h,u,v);const bad=current<v.maxHp*.5&&roleWorst(h,v,u)>current;return Math.min(1.3,next/v.hp)-hit/q.hp-.25+(bad?.65:0)+(roleWorst(h,v,u)>=u.hp?.55:0);}

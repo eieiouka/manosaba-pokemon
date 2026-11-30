@@ -181,9 +181,34 @@ export function coreMirrorPlan(s,actions,recommendations=false){
  if(guard&&guardReady(s,a))return pick(guard,'mirrorGuard');
  return null;
 }
+export function corePriorityPlan(s,hypotheses,actions,recommendations=false){
+ const a=active(s,1),d=active(s,0);if(a.id!=='coco'||!a.hp||!d.hp||!isCocoCoreTeam(s.teams[1]))return null;
+ const pick=(x,reason)=>x?(recommendations?[{...x,detail:{method:'corePlan',reason,probability:1}}]:x):null;
+ const attack=usable(a,actions,'storedPower'),guard=usable(a,actions,'clairvoyance'),sub=usable(a,actions,'substitute'),taunt=usable(a,actions,'taunt');
+ const canAct=!['sleep','freeze'].includes(a.status)&&!a.confusion,fast=publicSpeedOrder(s,1)==='faster';
+ if(d.id==='sherry'&&!cocoImmediateKO(s,hypotheses,actions)){
+  const back=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='anan'&&viableBack(s,x));if(back)return pick(back,'sherryBack');
+ }
+ if(!canAct||!attack)return null;
+ const hit=bodyDamage(s,a,d,attack);
+ if(d.id==='nanoka'){
+  const boosts=a.stages.slice(1).reduce((sum,v)=>sum+Math.max(0,v),0)+Math.max(0,a.evasionStage??0)+Math.max(0,a.accuracyStage??0);
+  if((hit>=d.maxHp*.25||boosts>=4&&hit>=d.maxHp*.15)&&(fast||a.hp>earlyHit(s,d,a)))return pick(attack,'nanokaPressure');
+ }
+ const possible=hypotheses.flatMap(h=>h.teams[0].filter(c=>c.id==='ema'&&c.hp>0));
+ if(!possible.length||d.id==='ema'||['sherry','nanoka','coco','meruru','reia','hanna','hiro','arisa'].includes(d.id)||d.hp>=d.maxHp||hit<d.hp)return null;
+ if(a.evasionStage>=4&&a.stages[4]>=2&&possible.every(e=>guaranteedFaster(s,a,e)))return null;
+ const safe=!a.clairvoyant&&(sleeping(d)||a.subHp>0&&!d.moves.some((m,i)=>canUseMove(d,i)&&(m.soundMove||m.multiHit||m.ohko)));
+ if(!safe)return null;
+ if(guard&&guardReady(s,a)&&a.evasionStage<6)return pick(guard,'emaPrep');
+ if(!a.subHp&&sub&&a.hp>subCost(a)&&sleeping(d))return pick(sub,'emaPrep');
+ if(a.subHp&&taunt)return pick(taunt,'emaPrep');
+ return null;
+}
 export function coreCocoActions(s,hypotheses,actions){
  if(active(s,1).id!=='coco'||!active(s,1).hp||!isCocoCoreTeam(s.teams[1]))return actions;
  const mirrorChoice=coreMirrorPlan(s,actions);if(mirrorChoice)return [mirrorChoice];
+ const priorityChoice=corePriorityPlan(s,hypotheses,actions);if(priorityChoice)return [priorityChoice];
  const finish=cocoImmediateKO(s,hypotheses,actions);if(finish)return [finish];
  const a=active(s,1),d=active(s,0),c=cocoConditions(s,actions),allowed=c.stay?actions.filter(x=>x.kind==='move'):c.backs;
  if(!allowed.length||!c.stay)return allowed.length?allowed:actions;
@@ -213,6 +238,7 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
  if(!isCocoCoreTeam(s.teams[1])||!hypotheses.length)return null;
  const a=active(s,1),d=active(s,0);if(!a.hp||!d.hp)return null;
  const mirrorChoice=coreMirrorPlan(s,actions,recommendations);if(mirrorChoice)return mirrorChoice;
+ const priorityChoice=corePriorityPlan(s,hypotheses,actions,recommendations);if(priorityChoice)return priorityChoice;
  const vestNoa=a.id==='noa'&&a.moves.some(m=>m.burnChance)&&a.moves.some(m=>m.liquidControl)&&!a.moves.some(m=>m.yawn);
  const coco=s.teams[1].find(c=>c.id==='coco'),canCoco=coco?.hp>Math.floor(coco?.maxHp/4)&&coco.moves.some((m,i)=>m.substitute&&canUseMove(coco,i))&&healthy(coco);
  // Match lethal is not the same as taking one opposing Pokemon down.
@@ -276,7 +302,7 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   const back=wallSwitch(s,actions,hasNanoka?'nanoka':'noa');
   if(iceBack)return pick(iceBack,'meruruBack');
   if(canAct&&puppet&&a.hp>early&&(!d.subHp||d.clairvoyant)&&guaranteedKO(s,a,d,a.moves[puppet.index]))return pick(puppet,'ananKO');
-  if(canCoco&&sleeping(d)){const entry=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='coco');if(entry)return pick(entry,'ananSleep');}
+  if(canCoco&&sleeping(d)){const entry=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='coco');if(entry&&d.id!=='sherry')return pick(entry,'ananSleep');}
   if(back&&(!canHeal||threat>a.maxHp*.5||a.hp<=early))return pick(back,'wallBack');
   if(!canAct)return null;
   if(d.status==='toxic'&&d.ability!=='ちゆのまほう'){
@@ -305,7 +331,7 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   const priorityKO=needsPriority(s,a,d)&&attacks.find(x=>(a.moves[x.index].priority??0)>0&&(!d.subHp||d.clairvoyant)&&guaranteedKO(s,a,d,a.moves[x.index]));
   if(priorityKO)return pick(priorityKO,'nanokaKO');
   if(d.id==='meruru'){const iron=attacks.find(x=>a.moves[x.index].name==='アイアンヘッド'),silver=attacks.find(x=>a.moves[x.index].multiHit==='silver'&&a.item==='dice');if(silver||iron)return pick(silver??iron,'nanokaIce');}
-  if(canCoco&&sleeping(d)){const entry=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='coco');if(entry)return pick(entry,'ananSleep');}
+  if(canCoco&&sleeping(d)){const entry=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='coco');if(entry&&d.id!=='sherry')return pick(entry,'ananSleep');}
   const win=winningAttack(s,a,d,attacks);if(win)return pick(win,'nanokaWin');
   const anan=actions.find(x=>x.kind==='switch'&&s.teams[1][x.index].id==='anan'&&viableBack(s,x));
   if(anan){const c=s.teams[1][anan.index];if(worst(s,entryFoe(d,c),c)<=c.maxHp*.5)return pick(anan,'nanokaSave');}

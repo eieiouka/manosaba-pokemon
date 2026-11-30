@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {startSequence} from '../src/battle.js';
+import {cpuCoreBuilds} from '../src/cpu-core.js';
+import {legalActions,cpuView} from '../src/ai.js';
+import {corePriorityPlan} from '../src/core-strategy.js';
+import {roster} from '../src/data.js';
+import {learnableMoves,normalizeLoadout} from '../src/build-loadout.js';
+const state=id=>startSequence([id,'hiro','ema'],['coco','anan','noa'],null,{cpuBuilds:cpuCoreBuilds}).at(-1).state;
+const rec=s=>corePriorityPlan(s,cpuView(s),legalActions(s,1),true)?.[0];
+let s=state('sherry');assert.equal(rec(s)?.detail.reason,'sherryBack');s.teams[1][1].hp=1;assert.equal(rec(s),undefined);
+s=state('nanoka');let a=s.teams[1][0],d=s.teams[0][0];a.stages=[0,3,3,0,0,2];a.evasionStage=3;a.subHp=42;assert.equal(rec(s)?.detail.reason,'nanokaPressure');
+s=state('noa');a=s.teams[1][0];d=s.teams[0][0];a.subHp=42;a.stages[5]=2;d.hp=1;assert.equal(rec(s)?.detail.reason,'emaPrep');s.teams[0].forEach(x=>x.seen=true);s.teams[0][2].hp=0;assert.equal(rec(s),undefined);
+s=state('reia');s.teams[0][0].hp=1;s.teams[1][0].subHp=42;assert.equal(rec(s),undefined);
+const m=roster.find(c=>c.id==='meruru');assert.equal(m.moves.length,4);assert(!learnableMoves(m).some(x=>x.ohko));assert(!normalizeLoadout(m,{moves:['れいとうビーム','フリーズドライ','ぜったいれいど','こおりのつぶて']}).moves.includes('ぜったいれいど'));
+console.log('Sherry safe receiver, Nanoka pressure, Emma preparation and Meruru move removal passed.');

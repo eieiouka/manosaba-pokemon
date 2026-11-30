@@ -76,7 +76,7 @@ export function rankActions(s,side){
  const ranked=[];
  for(const x of actions){
   let v;
-  if(x.kind==='switch'){v=reserveValue(s,side,x.index)-reserveValue(s,side,s.active[side])-.35;if(a.drowsy===1)v+=.65;if(best>=d.hp)v-=.8}
+  if(x.kind==='switch'){v=reserveValue(s,side,x.index)-reserveValue(s,side,s.active[side])-.35;if(a.drowsy===1)v+=.65;const target=s.teams[side][x.index];if(isWallCoreTeam(s.teams[side])){if(a.id==='anan'&&d.id==='reia'&&target.id==='noa')v+=1.2;else if(a.id==='anan'&&d.id==='hiro'&&target.id==='noa'&&d.lastMove==null)v+=.8;else if(target.id==='anan'&&d.id!=='reia'&&target.hp>bestHit(s,d,target)*2)v+=.45;}if(best>=d.hp)v-=.8}
   else{
    const m=x.index<0?struggle:a.moves[x.index];
    if(m.category==='status'){
@@ -87,6 +87,7 @@ export function rankActions(s,side){
     if(m.agility&&a.stages[5]<5&&incoming<a.hp*.55)v=.35+(a.stages[5]<2?.2:0);
     if(m.substitute&&!a.subHp&&a.hp>a.maxHp/4&&incoming<a.hp*.6)v=.6;
     if(m.baton&&s.teams[side].some((c,i)=>i!==s.active[side]&&c.hp>0))v=.12+.16*(Math.max(0,a.stages[1])+Math.max(0,a.stages[3]))+.14*Math.max(0,a.stages[5])+(a.subHp?.2:0);
+    if(m.protect&&a.id==='anan'&&d.id==='reia'&&isTrapped(s,side)&&a.protectTurn!==s.turn-1)v=2;
     if(m.protect&&a.ability==='かそく'&&a.stages[5]<6&&a.protectTurn!==s.turn-1)v=.55;
     if(m.protect&&d.status==='toxic'&&a.protectTurn!==s.turn-1&&incoming>0)v=.45+Math.min(.5,(d.toxicCounter??0)*.09);
     if(m.amnesia&&a.stages[4]<5&&d.moves.some(m=>m.category==='special')&&incoming<a.hp*.65)v=.5;
@@ -108,7 +109,7 @@ export function rankActions(s,side){
     if(m.gravity&&!s.gravity&&s.psychicTerrain>2&&s.teams[side].some(c=>c.id==='hanna'&&c.hp>0))v=.55;
     if(m.confuse&&!d.confusion&&!(m.soundMove&&a.silenced>0)&&s.teams[side].some((c,i)=>i!==s.active[side]&&c.hp>0))v=.55*(accuracyChance(m,a,d,s)/100);
     if(m.taunt&&!d.taunted&&d.moves.some(t=>t.dance||t.swordsDance||t.calmMind||t.gravity))v=.35;
-   }else{const dmg=attackValue(s,a,d,m);v=dmg/Math.max(1,d.hp);if(dmg>=d.hp&&priority(m)>0)v+=.7;
+   }else{const dmg=attackValue(s,a,d,m);v=dmg/Math.max(1,d.hp);if(a.id==='noa'&&d.id==='reia'&&m.name==='ねっとう')v+=.65;if(a.id==='noa'&&m.pivot&&s.teams[side].some(c=>c.id==='anan'&&c.hp>0&&c!==a))v+=.35;if(a.id==='nanoka'&&m.knockOff&&d.item&&s.turn<=5)v+=.25;if(dmg>=d.hp&&priority(m)>0)v+=.7;
     if(m.ignite&&dmg>0)v+=(!d.status&&!d.types.includes('fire')&&!d.subHp?.65:0)+(a.stages[1]<6?.3:0);
     if(m.swapStages){const weights=[0,.15,.1,.15,.1,.1];const gain=d.stages.reduce((sum,x,i)=>sum+Math.max(0,x-a.stages[i])*weights[i],0)+.08*['accuracyStage','evasionStage','critRank'].reduce((sum,key)=>sum+Math.max(0,(d[key]??0)-(a[key]??0)),0);const status=(canSwapStatus(a,d)?.35:0)+['confusion','drowsy','taunted','silenced'].reduce((sum,key)=>sum+.12*Math.max(0,(a[key]??0)-(d[key]??0)),0);if(gain+status>0)v+=.15+gain+status;}
    }
@@ -151,7 +152,7 @@ function equilibrium(payoff,iterations=48){
 export function createSearchContext({seed=1,beam=3,cacheEntries=50000,valueFn=evaluate}={}){
  return {seed:seed>>>0,beam,cacheEntries,valueFn,cache:new Map(),nodes:0,hits:0};
 }
-const dynamicKeys=['id','hp','maxHp','item','ability','stats','stages','pp','lockedMove','lastMove','encoreTurns','encoreMove','critRank','accuracyStage','evasionStage','status','sleepTurns','toxicCounter','drowsy','protectStreak','protectTurn','clairvoyanceTurn','clairvoyant','subHp','confusion','taunted','trappedBy','silenced','revivalUsed','fainted'];
+const dynamicKeys=['id','hp','maxHp','item','ability','stats','stages','pp','lockedMove','lastMove','encoreTurns','encoreMove','critRank','accuracyStage','evasionStage','status','sleepTurns','toxicCounter','drowsy','protectStreak','protectTurn','clairvoyanceTurn','clairvoyant','subHp','confusion','taunted','trappedBy','gazeUntil','silenced','revivalUsed','fainted'];
 function positionKey(s){
  return JSON.stringify([s.turn,s.active,s.winner,s.psychicTerrain,s.gravity,s.trickRoom,s.pendingSwitch??null,s.teams.map(t=>t.map(c=>dynamicKeys.map(k=>c[k])))]);
 }

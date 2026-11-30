@@ -225,7 +225,7 @@ function BattleApp({onTitle}){
  const [itemNotice,setItemNotice]=useState(null);
  const [statNotice,setStatNotice]=useState(null);
  const busyRef=useRef(false),playbackTimer=useRef(null),cpuThinkRef=useRef(null),proofPlanRef=useRef(null);
- const chooseForBattle=state=>{const a=state.teams[1][state.active[1]],d=state.teams[0][state.active[0]];if(a.id==='nanoka'&&d.id==='hanna'){const legal=legalActions(state,1);const pivot=legal.find(x=>x.kind==='move'&&a.moves[x.index]?.pivot);const shot=legal.find(x=>x.kind==='move'&&a.moves[x.index]?.multiHit==='silver');const forced=(state.teams[1].some((c,i)=>i!==state.active[1]&&c.hp>0)?pivot:null)??shot;if(forced)return Promise.resolve(forced);}return Promise.resolve(followForcedWin(state,proofPlanRef.current)??thinkCpu(state));};
+ const chooseForBattle=state=>{const a=state.teams[1][state.active[1]],d=state.teams[0][state.active[0]];if(a.id==='nanoka'&&d.id==='hanna'){const legal=legalActions(state,1);const pivot=legal.find(x=>x.kind==='move'&&a.moves[x.index]?.pivot);const shot=legal.find(x=>x.kind==='move'&&a.moves[x.index]?.multiHit==='silver');const forced=pivot??shot;if(forced)return Promise.resolve(forced);}return Promise.resolve(followForcedWin(state,proofPlanRef.current)??thinkCpu(state));};
  const prepareCpu=state=>{
   if(!canPrepareCpu(state)){cpuThinkRef.current=null;return;}
   if(cpuThinkRef.current?.state!==state)cpuThinkRef.current={state,promise:chooseForBattle(state)};

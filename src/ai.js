@@ -172,8 +172,8 @@ export function rolePlan(s,side,actions=legalActions(s,side),hypotheses=[s]){
  const moves=actions.filter(x=>x.kind==='move');
  const sucker=moves.find(x=>a.moves[x.index]?.sucker&&hs.every(h=>{const u=active(h,side),v=active(h,1-side),m=u.moves[x.index];return !v.subHp&&guaranteedKO(h,u,v,m)&&v.moves.some((z,i)=>canUseMove(v,i)&&z.category!=='status')&&!guaranteedFaster(h,u,v);}));if(sucker)return sucker;
  const priorityKO=moves.find(x=>a.moves[x.index]&&!a.moves[x.index].sucker&&priority(a.moves[x.index])>0&&hs.every(h=>guaranteedKO(h,active(h,side),active(h,1-side),active(h,side).moves[x.index])));if(priorityKO)return priorityKO;
- const matchup=(h,u,v,entry=false)=>{const incoming=roleWorst(h,v,u),out=bestHit(h,u,v);const first=(rankedStat(u,5)-rankedStat(v,5))*(h.trickRoom?-1:1)>0;const turns=out>0?Math.ceil(v.hp/out):Infinity;const hits=turns-(first?1:0)+(entry?1:0);const remaining=u.hp-incoming*Math.max(0,hits);return {wins:out>0&&remaining>0,remaining,out,incoming};};
- const bad=hs.every(h=>!matchup(h,active(h,side),active(h,1-side)).wins);
+ const matchup=(h,u,v,entry=false)=>{const incoming=roleWorst(h,v,u),out=bestHit(h,u,v);const first=(rankedStat(u,5)-rankedStat(v,5))*(h.trickRoom?-1:1)>0;const recovery=v.moves.some((m,i)=>m.recover&&canUseMove(v,i))?Math.floor(v.maxHp/2):0;const turns=out>0&&(out>recovery||out>=v.hp)?Math.ceil(v.hp/out):Infinity;const hits=turns-(first?1:0)+(entry?1:0);const remaining=u.hp-incoming*Math.max(0,hits);return {wins:out>0&&remaining>0,remaining,out,incoming};};
+ const bad=hs.filter(h=>!matchup(h,active(h,side),active(h,1-side)).wins).length>=hs.length/2;
  const switches=actions.filter(x=>x.kind==='switch'&&hs.every(h=>{const v=active(h,1-side),q={...h.teams[side][x.index],lockedMove:null};const z=matchup(h,q,v,true);return z.wins&&z.incoming<q.hp&&z.out>0;}));
  if(bad&&switches.length)return switches.sort((x,y)=>{const val=z=>hs.reduce((n,h)=>{const q={...h.teams[side][z.index],lockedMove:null},v=active(h,1-side);return n+matchup(h,q,v,true).remaining/q.maxHp;},0);return val(y)-val(x);})[0];
  if(moves.length)actions=moves;

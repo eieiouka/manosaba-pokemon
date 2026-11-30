@@ -1,4 +1,4 @@
-import {isCocoCoreTeam,isAntiCocoNanoka} from './cpu-core.js';
+import {isCocoCoreTeam,isAntiCocoNanoka,isWallCoreTeam} from './cpu-core.js';
 import {learnableMoves} from './build-loadout.js';
 import {roster} from './data.js';
 import {legalActions} from './ai.js';
@@ -247,6 +247,7 @@ export function coreCocoActions(s,hypotheses,actions){
 // High-level plan only. Uncertain or unsafe cases fall back to the normal
 // mixed search, and proven wins are checked by the caller before this rule.
 export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.random){
+ if(isWallCoreTeam(s.teams[1]))return wallCorePlan(s,actions,recommendations);
  if(!isCocoCoreTeam(s.teams[1])||!hypotheses.length)return null;
  const a=active(s,1),d=active(s,0);if(!a.hp||!d.hp)return null;
  const mirrorChoice=coreMirrorPlan(s,actions,recommendations);if(mirrorChoice)return mirrorChoice;
@@ -433,3 +434,48 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
  if(a.hp<=worst(s,d,a,early)){const back=receiver(s,actions,anan?'anan':'nanoka');return pick(back,'back');}
  return pick(yawn,'yawn');
 }
+function wallCorePlan(s,actions,recommendations){
+ const a=active(s,1),d=active(s,0);if(!a.hp||!d.hp||['sleep','freeze'].includes(a.status)||a.confusion)return null;
+ const pick=(x,reason)=>x?(recommendations?[{...x,detail:{method:'corePlan',reason,probability:1}}]:x):null;
+ const attacks=actions.filter(x=>x.kind==='move'&&x.index>=0&&a.moves[x.index].category!=='status');
+ const hit=x=>damage(a,d,a.moves[x.index],93,false,false,s);
+ const best=attacks.filter(x=>!a.moves[x.index].pivot).sort((x,y)=>hit(y)-hit(x))[0];
+ const ko=attacks.find(x=>guaranteedKO(s,a,d,a.moves[x.index])&&(!d.subHp||d.clairvoyant||a.moves[x.index].soundMove)&&a.hp>earlyHit(s,d,a));
+ if(ko)return pick(ko,'wallKO');
+ const threat=worst(s,d,a),early=earlyHit(s,d,a),backs=actions.filter(x=>x.kind==='switch'&&viableBack(s,x));
+ const back=id=>backs.find(x=>s.teams[1][x.index].id===id);
+ const preferred=d.id==='meruru'?'nanoka':['hiro','coco'].includes(d.id)?'noa':null;
+ if(preferred&&a.id!==preferred&&back(preferred))return pick(back(preferred),'wallBack');
+ const safe=backs.map(x=>({x,c:s.teams[1][x.index]})).map(({x,c})=>({x,risk:worst(s,entryFoe(d,c),c)/c.hp})).sort((x,y)=>x.risk-y.risk)[0];
+ const escape=usable(a,actions,'pivot');
+ if(safe&&(threat>=a.hp||threat>=a.maxHp/2)&&safe.risk<threat/a.hp*.75){
+  if(a.id==='nanoka'&&escape&&hit(escape)>0&&!d.subHp&&publicSpeedOrder(s,1)==='faster'&&early===0&&d.ability!=='げんし')return pick(escape,'wallPivot');
+  return pick(safe.x,'wallBack');
+ }
+ if(a.id==='anan'){
+  const heal=usable(a,actions,'recover'),toxic=usable(a,actions,'toxic');
+  const healWorth=heal&&a.hp>early&&(a.hp<a.maxHp||early>0)&&(a.maxHp-a.hp+early>=Math.floor(a.maxHp/2)||a.hp<=2*threat);
+  if(healWorth&&d.status==='toxic')return pick(heal,'ananHeal');
+  if(healWorth&&a.hp<=2*threat)return pick(heal,'ananHeal');
+  if(toxic&&poisonable(d)&&a.hp>early)return pick(toxic,'ananToxic');
+  if(healWorth)return pick(heal,'ananHeal');
+  return pick(best,'ananPuppet');
+ }
+ if(a.id==='nanoka'){
+  const iron=attacks.find(x=>a.moves[x.index].name==='アイアンヘッド'),rocks=usable(a,actions,'stealthRock'),knock=usable(a,actions,'knockOff'),pivot=usable(a,actions,'pivot');
+  if(d.id==='meruru'&&iron)return pick(iron,'nanokaIce');
+  if(rocks&&!s.stealthRock?.[0]&&a.hp>early&&hypotheticalReserve(s))return pick(rocks,'nanokaRocks');
+  if(knock&&(d.item||!d.revealedItem)&&a.hp>early&&!d.subHp)return pick(knock,'nanokaKnock');
+  if(pivot&&safe&&safe.risk<.4&&safe.risk<threat/a.hp*.65&&a.hp>early&&hit(pivot)>0)return pick(pivot,'wallPivot');
+  return pick(best??pivot,'wallAttack');
+ }
+ if(a.id==='noa'){
+  const scald=attacks.find(x=>a.moves[x.index].burnChance),liquid=attacks.find(x=>a.moves[x.index].liquidControl),pivot=attacks.find(x=>a.moves[x.index].pivot);
+  if(d.id==='coco'&&scald)return pick(scald,'noaScald');
+  if(pivot&&d.id==='reia'&&threat>=a.maxHp/2&&hit(pivot)>0&&a.hp>early&&s.teams[1].some((c,i)=>i!==s.active[1]&&c.hp>0&&viableBack(s,{kind:'switch',index:i})))return pick(pivot,'wallPivot');
+  if(!d.status&&scald&&liquid&&!d.types.some(t=>t==='water'||t==='grass')&&hit(scald)>=hit(best)*.75)return pick(scald,'noaScald');
+  return pick(best??pivot,'wallAttack');
+ }
+ return null;
+}
+const hypotheticalReserve=s=>s.teams[0].some((c,i)=>i!==s.active[0]&&c.hp>0);

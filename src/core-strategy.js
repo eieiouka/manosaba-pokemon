@@ -458,6 +458,11 @@ function wallCorePlan(s,hypotheses,actions,recommendations,rng){
  if(a.id==='nanoka'&&d.id==='meruru'&&a.hp>early){const rocks=usable(a,actions,'stealthRock'),knock=usable(a,actions,'knockOff');if(rocks&&!s.stealthRock?.[0]&&hypotheticalReserve(s))return pick(rocks,'nanokaRocks');if(knock&&(d.item||!d.revealedItem)&&!d.subHp)return pick(knock,'nanokaKnock');}
  const ko=attacks.find(x=>(!a.moves[x.index].pivot||a.id!=='nanoka'||pivotSafe)&&guaranteedKO(s,a,d,a.moves[x.index])&&(!d.subHp||d.clairvoyant||a.moves[x.index].soundMove)&&a.hp>early);
  if(ko)return pick(ko,'wallKO');
+ if(a.id==='noa'){
+  const rest=usable(a,actions,'rest'),residual=a.status==='burn'?Math.floor(a.maxHp/16):a.status==='toxic'?Math.floor(a.maxHp*Math.min(15,(a.toxicCounter??0)+1)/16):a.status==='poison'?Math.floor(a.maxHp/8):0;
+  const missing=a.maxHp-a.hp+early,willSurvive=a.hp>early&&(a.hp<a.maxHp||early>0);
+  if(rest&&willSurvive&&a.item==='chesto'&&(missing>=a.maxHp*.5||a.hp<=2*threat+residual||a.status&&missing>=a.maxHp*.35))return pick(rest,'noaRest');
+ }
  const backs=actions.filter(x=>x.kind==='switch'&&viableBack(s,x));
  const back=id=>backs.find(x=>s.teams[1][x.index].id===id);
  const preferred=d.id==='meruru'?'nanoka':['hiro','coco'].includes(d.id)?'noa':null;

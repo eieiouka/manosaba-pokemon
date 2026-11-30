@@ -13,7 +13,7 @@ const additions={
  arisa:[existing('インファイト'),extra('フレアドライブ','fire','physical',120,100,15,'与えたダメージの1/3の反動を受ける。10%の確率で相手をやけどにする。',{recoil:1/3,burnChance:10})],
 };
 export function learnableMoves(character){
- return [...new Map([...character.moves,...common.map(existing),...(additions[character.id]??[]),...(coreMoveOptions[character.id]??[])].filter(Boolean).map(m=>[m.name,m])).values()];
+ return [...new Map([...character.moves,...common.map(existing),...(additions[character.id]??[]),...(coreMoveOptions[character.id]??[])].filter(m=>m&&m.name!=='くろいきり'&&m.name!=='黒い霧'&&!m.haze).map(m=>[m.name,m])).values()];
 }
 export function abilityOptions(character){
  return [{name:character.ability,description:character.abilityDescription}];
@@ -23,6 +23,7 @@ export function itemOptions(){
 }
 export function normalizeLoadout(character,custom){
  const pool=learnableMoves(character);let names=custom?.moves;
+ if(Array.isArray(names))names=names.map(n=>n==='くろいきり'||n==='黒い霧'?null:n);
  if(character.id==='meruru'&&Array.isArray(names)&&names.includes('ぜったいれいど')){const replacement=['ふぶき','まもる','みがわり','ねむる','たいあたり'].find(n=>!names.includes(n)&&pool.some(m=>m.name===n));names=names.map(n=>n==='ぜったいれいど'?replacement??null:n);}
  if(character.id==='reia'&&Array.isArray(names)&&names.includes('アンコール')){const replacement=['たいあたり','まもる','みがわり','ねむる'].find(n=>!names.includes(n)&&pool.some(m=>m.name===n));names=names.map(n=>n==='アンコール'?replacement:n);}
  if(Array.isArray(names))names=names.map(n=>character.id==='anan'&&n==='つきのひかり'&&pool.some(m=>m.name==='なまける')?'なまける':character.id==='nanoka'&&n==='シャドークロー'&&pool.some(m=>m.name==='かげぬい')?'かげぬい':n);

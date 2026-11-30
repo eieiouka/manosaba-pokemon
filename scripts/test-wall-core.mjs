@@ -3,12 +3,15 @@ import {cpuCoreBuilds,chooseCoreTeam,cpuCoreParty} from '../src/cpu-core.js';
 import {startSequence,damage,resolveSequence} from '../src/battle.js';
 import {corePlan} from '../src/core-strategy.js';
 import {legalActions,policyActions,transition} from '../src/ai.js';
+import {roster} from '../src/data.js';
+import {learnableMoves,normalizeLoadout} from '../src/build-loadout.js';
+for(const c of roster){assert(!learnableMoves(c).some(m=>m.name==='くろいきり'||m.haze));assert(!normalizeLoadout(c,{moves:['たいあたり','くろいきり',null,null]}).moves.includes('くろいきり'));}
 const start=id=>startSequence([id,'emma','hanna'].map(x=>x==='emma'?'ema':x),chooseCoreTeam(),null,{cpuBuilds:cpuCoreBuilds}).at(-1).state;
 const rec=s=>corePlan(s,[s],policyActions(s,1,legalActions(s,1)),true)?.[0];
 assert.deepEqual(chooseCoreTeam(),['nanoka','anan','noa']);assert.equal(new Set(cpuCoreParty().map(c=>c.id)).size,6);
 const s=start('hiro');assert.equal(rec(s).kind,'switch');assert.equal(rec(s).index,2);
-const c=start('coco');assert([2,3].includes(rec(c).index));c.active[1]=2;assert.equal(rec(c).detail.reason,'noaScald');
-const ice=start('meruru');assert.equal(rec(ice).index,1);
+const c=start('coco');assert.equal(rec(c).detail.reason,'nanokaRocks');c.active[1]=2;assert.equal(rec(c).detail.reason,'noaScald');
+const ice=start('meruru');ice.turn=2;assert.equal(rec(ice).index,1);
 const wall=start('margo');wall.teams[0][0].moves=[{name:'トリックルーム',category:'status',type:'psychic',accuracy:100,pp:8,trickRoom:true}];wall.teams[0][0].pp=[8];assert.equal(rec(wall).detail.reason,'nanokaRocks');
 const a=wall.teams[1][0];assert.equal(a.item,'sitrus');assert.equal(a.stats[5],191);assert.deepEqual(a.moves.map(m=>m.name),['ステルスロック','アイアンヘッド','はたきおとす','とんぼがえり']);
 const placed=transition(wall,{kind:'move',index:0},{kind:'move',index:0},()=>.99);assert.equal(placed.stealthRock[0],true);assert.equal(wall.stealthRock[0],false);assert.notEqual(rec(placed)?.detail.reason,'nanokaRocks');
@@ -16,4 +19,8 @@ const entered=transition(placed,{kind:'switch',index:1},{kind:'move',index:0},()
 const knocked=start('margo');const foe=knocked.teams[0][0];foe.item='leftovers';foe.revealedItem='leftovers';const m=knocked.teams[1][0].moves[2];assert(damage(knocked.teams[1][0],foe,m,100)>damage(knocked.teams[1][0],{...foe,item:null},m,100));
 const after=transition(knocked,{kind:'move',index:2},{kind:'move',index:2},()=>.99);assert.equal(after.teams[0][0].item,null);
 const dead=start('hiro');dead.stealthRock[0]=true;dead.teams[0][0].hp=0;dead.teams[0][1].hp=1;dead.teams[0][2].hp=0;const end=resolveSequence(dead,{kind:'switch',index:1},()=>.99).at(-1).state;assert.equal(end.winner,1);
+const stall=start('hanna');stall.active[1]=1;stall.turn=2;const tank=stall.teams[1][1],target=stall.teams[0][0];assert.deepEqual(tank.moves.map(m=>m.name),['どくどく','まもる','なまける','あやつりにんぎょう']);
+target.moves=[{name:'たいあたり',type:'normal',category:'physical',power:40,accuracy:100,pp:32}];target.pp=[32];assert.equal(rec(stall).detail.reason,'ananToxic');target.status='toxic';assert.equal(rec(stall).detail.reason,'ananGuard');
+const protectedTurn=transition(stall,{kind:'move',index:0},{kind:'move',index:1},()=>.99);assert.equal(protectedTurn.teams[1][1].hp,tank.hp);assert(protectedTurn.teams[0][0].hp<target.hp);assert.notEqual(rec(protectedTurn).detail.reason,'ananGuard');
+const threshold=start('hanna'),tn=threshold.teams[1][0],td=threshold.teams[0][0];td.moves=[{name:'リーフブレード',type:'grass',category:'physical',power:40,accuracy:100,pp:32}];td.pp=[32];while(damage(td,tn,td.moves[0],100)<tn.maxHp*.55&&td.moves[0].power<500)td.moves[0].power++;assert(damage(td,tn,td.moves[0],100)>=tn.maxHp*.55&&damage(td,tn,td.moves[0],100)<tn.maxHp*.6);assert.equal(rec(threshold).detail.reason,'nanokaRocks');
 console.log('Wall core, hazard switch damage, hazard KO, and Knock Off passed.');

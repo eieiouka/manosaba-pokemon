@@ -52,6 +52,7 @@ export function groupedItemOptions(){
 }
 export function normalizeLoadout(character,custom){
  const pool=learnableMoves(character);let names=custom?.moves;
+ if(character.id==='meruru'&&Array.isArray(names)&&names.includes('ぜったいれいど')){const replacement=['ふぶき','まもる','みがわり','ねむる','たいあたり'].find(n=>!names.includes(n)&&pool.some(m=>m.name===n));names=names.map(n=>n==='ぜったいれいど'?replacement??null:n);}
  if(character.id==='reia'&&Array.isArray(names))names=names.map(n=>n==='アンコール'?null:n);
  if(Array.isArray(names))names=names.map(n=>character.id==='anan'&&n==='つきのひかり'&&pool.some(m=>m.name==='なまける')?'なまける':character.id==='nanoka'&&n==='シャドークロー'&&pool.some(m=>m.name==='かげぬい')?'かげぬい':n);
  const ability=abilityOptions(character).find(a=>a.name===custom?.ability)?.name??character.ability;

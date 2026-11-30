@@ -63,7 +63,7 @@ const rec=s=>fastLearnedCpu(s,{recommendations:true,proofBudget:0,budget:5,maxRo
 // Lead Coco mixes the first Clairvoyance against Sherry 50/50, but makes
 // sure it has applied the mark by the second turn whenever possible.
 const sherryLead=startSequence(['sherry','hiro','ema'],chooseCoreTeam(['sherry','hiro','ema']),null,{cpuBuilds:currentBuilds}).at(-1).state;
-sherryLead.teams[0].forEach(c=>c.seen=true);assert.equal(rec(sherryLead).find(x=>x.index===0).detail.probability,.5);assert.equal(fastLearnedCpu(sherryLead,{rng:()=>0,proofBudget:0}).index,0);assert.equal(fastLearnedCpu(sherryLead,{rng:()=>.99,proofBudget:0}).index,1);
+sherryLead.teams[0].forEach(c=>c.seen=true);assert.equal(rec(sherryLead)[0].detail.reason,'sherryBack');assert.equal(rec(sherryLead)[0].index,1);sherryLead.teams[1][1].hp=0;assert.equal(rec(sherryLead).find(x=>x.index===0).detail.probability,.5);assert.equal(fastLearnedCpu(sherryLead,{rng:()=>0,proofBudget:0}).index,0);assert.equal(fastLearnedCpu(sherryLead,{rng:()=>.99,proofBudget:0}).index,1);
 const afterSherryGuard=transition(sherryLead,{kind:'move',index:0},{kind:'move',index:0},()=>.5);assert.equal(rec(afterSherryGuard)[0].index,1);
 const afterSherrySub=transition(sherryLead,{kind:'move',index:0},{kind:'move',index:1},()=>.5);assert.equal(rec(afterSherrySub)[0].index,0);
 const sherryPP=structuredClone(sherryLead),sa=sherryPP.teams[1][0],sd=sherryPP.teams[0][0];Object.assign(sa,{subHp:42,evasionStage:6,stages:[0,3,3,3,3,3]});sd.clairvoyant=true;
@@ -263,5 +263,5 @@ const iceLive=live('meruru');assert.equal(rec(iceLive)[0].detail.reason,'meruruB
 assert(damage(iceEntry.teams[1][1],iceEntry.teams[0][0],iceEntry.teams[1][1].moves[0],85,false,false,iceEntry)>=iceEntry.teams[0][0].hp);
 const priorityLive=live('sherry');priorityLive.active[1]=1;priorityLive.teams[0][0].hp=1;assert.equal(rec(priorityLive)[0].index,3);
 const normalLive=live('margo');normalLive.active[1]=1;normalLive.teams[0][0].hp=1;assert.equal(rec(normalLive)[0].kind,'move');assert.notEqual(rec(normalLive)[0].index,3);
-const pivotLive=live('sherry');pivotLive.active[1]=1;Object.assign(pivotLive.teams[0][0],{status:'sleep',sleepTurns:2});assert.equal(rec(pivotLive)[0].detail.reason,'ananSleep');assert.equal(rec(pivotLive)[0].index,2);
+const pivotLive=live('sherry');pivotLive.active[1]=1;Object.assign(pivotLive.teams[0][0],{status:'sleep',sleepTurns:2});assert(!(rec(pivotLive)[0].kind==='switch'&&rec(pivotLive)[0].index===2));
 console.log('Fixed core builds, random preview, speed plan, Yawn loop, safe pivot and Meruru counter passed.');

@@ -7,7 +7,7 @@ import {proveForcedWin} from './forced-win.js';
 import {cocoSearch} from './coco-strategy.js';
 import {noaSearch} from './noa-strategy.js';
 import {ananSearch} from './anan-strategy.js';
-import {corePlan,coreCocoActions,coreMirrorPlan} from './core-strategy.js';
+import {corePlan,coreCocoActions,coreMirrorPlan,corePriorityPlan} from './core-strategy.js';
 import {solveMixed,drawMixed} from './mixed-policy.js';
 import checkpoint from './league-champion.json' with {type:'json'};
 const model=validateModel(checkpoint);
@@ -65,6 +65,7 @@ export function fastLearnedCpu(s,{budget=45,maxRounds=6,rng=Math.random,recommen
   }catch{/* Optional proof failure must not disable the normal AI. */}
  }
  actions=policyActions(s,1,actions,hypotheses);
+ const matchup=corePriorityPlan(s,hypotheses,actions,recommendations);if(matchup)return matchup;
  const priority=priorityFinisher(s,1);if(priority&&actions.some(x=>x.kind==='move'&&x.index===priority.index))return recommendations?[{...priority,detail:{method:'corePlan',reason:'priorityKO',probability:1}}]:priority;
  actions=coreCocoActions(s,hypotheses,actions);
  const planned=corePlan(s,hypotheses,actions,recommendations,rng);if(planned)return planned;

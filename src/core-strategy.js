@@ -2,7 +2,7 @@ import {isCocoCoreTeam,isAntiCocoNanoka,isWallCoreTeam} from './cpu-core.js';
 import {learnableMoves} from './build-loadout.js';
 import {roster} from './data.js';
 import {legalActions} from './ai.js';
-import {canUseMove,damage,rankedStat,hitLimit,guaranteedFaster,publicSpeedOrder,guaranteedKO,needsPriority} from './battle.js';
+import {canUseMove,damage,rankedStat,hitLimit,guaranteedFaster,publicSpeedOrder,guaranteedKO,needsPriority,isTrapped} from './battle.js';
 
 const active=(s,i)=>s.teams[i][s.active[i]];
 const faster=(s,a,d)=>(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)>0;
@@ -453,6 +453,7 @@ function wallCorePlan(s,hypotheses,actions,recommendations,rng){
  const scarfDanger=a.id==='nanoka'?scarfPivotDanger(s,a,d):0;
  const pivotEarly=Math.max(early,worst(s,d,a,moves(d).filter(m=>m.sucker)));
  const pivotSafe=a.hp>Math.max(pivotEarly,scarfDanger)&&(!d.subHp||d.clairvoyant)&&(d.evasionStage??0)<=(a.accuracyStage??0)&&d.ability!=='げんし';
+ if(a.id==='nanoka'&&d.id==='hanna'&&s.turn===1){const pivot=usable(a,actions,'pivot');if(pivot)return pick(pivot,'wallPivot');}
  const openingRocks=a.id==='nanoka'&&s.turn===1&&!s.stealthRock?.[0]&&a.hp===a.maxHp&&threat<a.maxHp*.6&&hypotheticalReserve(s)&&usable(a,actions,'stealthRock');
  if(openingRocks)return pick(openingRocks,'nanokaRocks');
  if(a.id==='nanoka'&&d.id==='meruru'&&a.hp>early){const rocks=usable(a,actions,'stealthRock'),knock=usable(a,actions,'knockOff');if(rocks&&!s.stealthRock?.[0]&&hypotheticalReserve(s))return pick(rocks,'nanokaRocks');if(knock&&(d.item||!d.revealedItem)&&!d.subHp)return pick(knock,'nanokaKnock');}
@@ -465,7 +466,7 @@ function wallCorePlan(s,hypotheses,actions,recommendations,rng){
  }
  const backs=actions.filter(x=>x.kind==='switch'&&viableBack(s,x));
  const back=id=>backs.find(x=>s.teams[1][x.index].id===id);
- const preferred=d.id==='meruru'?'nanoka':['hiro','coco'].includes(d.id)?'noa':null;
+ const preferred=d.id==='meruru'?'nanoka':d.id==='coco'?'noa':d.id==='hiro'?'anan':null;
  const escape=usable(a,actions,'pivot');
  const canPivot=a.id==='nanoka'&&escape&&pivotSafe&&hit(escape)>0&&Math.max(pivotEarly,scarfDanger)<a.maxHp*.6;
  if(preferred&&a.id!==preferred&&back(preferred)){if(canPivot&&d.id!=='coco')return pick(escape,'wallPivot');return pick(back(preferred),'wallBack');}
@@ -475,7 +476,9 @@ function wallCorePlan(s,hypotheses,actions,recommendations,rng){
   return pick(safe.x,'wallBack');
  }
  if(a.id==='anan'){
-  const heal=usable(a,actions,'recover'),toxic=usable(a,actions,'toxic'),guard=usable(a,actions,'protect'),ready=guard&&guardReady(s,a);
+  const heal=usable(a,actions,'recover'),toxic=usable(a,actions,'toxic'),yawn=usable(a,actions,'yawn'),guard=usable(a,actions,'protect'),ready=guard&&guardReady(s,a);
+  if(d.id==='reia'&&isTrapped(s,1)&&heal&&a.hp>early)return pick(heal,'ananHeal');
+  if(a.hp>2*threat&&threat<=a.maxHp*.5){if(toxic&&poisonable(d))return pick(toxic,'ananToxic');if(yawn&&!d.status&&!d.drowsy&&!poisonable(d))return pick(yawn,'ananYawn');}
   const healWorth=heal&&a.hp>early&&(a.hp<a.maxHp||early>0)&&(a.maxHp-a.hp+early>=Math.floor(a.maxHp/2)||a.hp<=2*threat);
   const poisonSwitch=toxic&&hypotheses.some(h=>legalActions(h,0).some(x=>x.kind==='switch'&&poisonable(h.teams[0][x.index])));
   if(poisonSwitch&&threat<=a.maxHp*.20&&a.hp>2*threat&&!healWorth&&!poisonable(d))return pick(toxic,'ananPoisonSwitch');

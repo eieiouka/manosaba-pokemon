@@ -296,6 +296,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   if(!pending&&action.kind==='switch'&&(isTrapped(n,0)||!n.teams[0][action.index]?.hp||action.index===n.active[0]))return [];
   if(!pending&&action.kind==='move'&&(!canUseMove(current(0),action.index)))return [];
   const actions=pending?.actions??[action,options.opponentAction??chooseCpu(n)];
+  if(!pending&&current(1).id==='sherry'&&current(0).id==='sherry'){const a=current(1),d=current(0),x=actions[1];if(x.kind==='move'&&a.moves[x.index]?.name==='マッハパンチ'&&!guaranteedKO(n,a,d,a.moves[x.index])){const i=a.moves.findIndex((m,k)=>m.latePower&&canUseMove(a,k));if(i>=0)actions[1]={kind:'move',index:i};}}
   if(!pending&&current(0).id==='hanna'){const a=current(1),d=current(0);const find=f=>a.moves.findIndex((m,i)=>f(m)&&canUseMove(a,i));let i=-1;if(a.id==='nanoka'){i=find(m=>m.pivot);if(i<0)i=find(m=>m.multiHit==='silver');}else if(a.id==='anan'){i=find(m=>m.name==='ヘドロばくだん');}else if(a.id==='noa'){const jet=find(m=>m.name==='アクアジェット');if(jet>=0&&guaranteedKO(n,a,d,a.moves[jet]))i=jet;else i=find(m=>m.liquidControl);if(i<0)i=jet;}if(i>=0)actions[1]={kind:'move',index:i};}
   if(!pending&&options.opponentAction){const x=actions[1];if(x.kind==='switch'&&(isTrapped(n,1)||!reserves(1).includes(x.index))||x.kind==='move'&&!canUseMove(current(1),x.index))return []}
   const priority=side=>actions[side].kind==='switch'?6:movePriority(current(side).moves[actions[side].index]);

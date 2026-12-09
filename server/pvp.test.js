@@ -36,8 +36,8 @@ test('PvP preserves human action against Hanna and Sherry',()=>{
  assert.equal(r.active[1],1);
 });
 test('manual pivot for second player and turn continuation',()=>{
- const s=startSequence(['ema','sherry','hanna'],['hiro','noa','nanoka']).at(-1).state;
- const r=resolveSequence(s,{kind:'move',index:1},()=>.5,{pvp:true,opponentAction:{kind:'move',index:2}}).at(-1).state;
+ const s=startSequence(['hanna','sherry','ema'],['hiro','noa','nanoka']).at(-1).state;
+ const r=resolveSequence(s,{kind:'move',index:3},()=>.5,{pvp:true,opponentAction:{kind:'move',index:2}}).at(-1).state;
  assert.equal(r.pendingSwitch?.reason,'pivot');assert.equal(r.pendingSwitch.side,1);
  const next=resolveSequence(r,{kind:'switch',index:1},()=>.5,{pvp:true}).at(-1).state;assert.equal(next.active[1],1);assert.equal(next.turn,2);
 });

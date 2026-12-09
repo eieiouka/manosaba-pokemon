@@ -1,6 +1,7 @@
 import React,{useState,useLayoutEffect,useEffect,useCallback,useRef} from 'react';
 import {createRoot} from 'react-dom/client';
 import {createPortal} from 'react-dom';
+import {OnlineBattle} from './online.jsx';
 import {roster,types,colors,items,struggle} from './data.js';
 import {cpuCoreParty,chooseCoreTeam,cpuCoreBuilds} from './cpu-core.js';
 import {start,startSequence,resolveSequence,makeTeam,canUseMove,damageRange,isTrapped} from './battle.js';
@@ -405,8 +406,8 @@ function readSavedParty(){
   return {ids,training:Object.fromEntries(ids.map(id=>[id,normalizeTraining(roster.find(c=>c.id===id),saved?.training?.[id])])),loadouts:normalizeTeamLoadouts(ids,saved?.loadouts??{})};
  }catch{return {ids:[],training:{},loadouts:{}}}
 }
-function TitleScreen({onBuild,onBattle}){
- const creditDialog=useRef(null);
+function TitleScreen({onBuild,onBattle,onOnline}){
+ const creditDialog=useRef(null),modeDialog=useRef(null);
  const measure=()=>{
   const width=window.innerWidth,height=window.innerHeight,portrait=width<=680&&width<height;
   return {portrait,scale:Math.min(width/(portrait?390:920),height/(portrait?700:640))};
@@ -420,12 +421,13 @@ function TitleScreen({onBuild,onBattle}){
     <h1>まのさばポケモン</h1>
     <nav className="title-menu" aria-label="メインメニュー">
      <button type="button" className="title-button" onClick={onBuild}>構築を組む<span aria-hidden="true">›</span></button>
-     <button type="button" className="title-button title-button-primary" onClick={onBattle}>対戦する<span aria-hidden="true">›</span></button>
+     <button type="button" className="title-button title-button-primary" onClick={()=>modeDialog.current?.showModal()}>対戦する<span aria-hidden="true">›</span></button>
     </nav>
    </div>
    <div className="title-art" aria-hidden="true"><img src="/characters/nanoka.png" alt=""/></div>
   </div>
   <div className="title-credits"><div>計画性のないナノカちゃん作</div><small>イラスト：緑地モロヘイヤ</small><button type="button" className="credit-button" onClick={()=>creditDialog.current?.showModal()}>クレジット</button></div>
+  {createPortal(<dialog className="credit-dialog battle-mode-dialog" ref={modeDialog} aria-labelledby="battle-mode-title" onClick={e=>{if(e.target===e.currentTarget)modeDialog.current?.close()}}><div className="credit-dialog-content"><h2 id="battle-mode-title">対戦モードを選択</h2><button type="button" className="title-button title-button-primary" onClick={()=>{modeDialog.current?.close();onOnline()}}>対人戦<span>›</span></button><button type="button" className="title-button" onClick={()=>{modeDialog.current?.close();onBattle()}}>CPU戦<span>›</span></button><button type="button" className="credit-close" onClick={()=>modeDialog.current?.close()}>戻る</button></div></dialog>,document.body)}
   {createPortal(<dialog className="credit-dialog" ref={creditDialog} aria-labelledby="credit-dialog-title" onClick={e=>{if(e.target===e.currentTarget)creditDialog.current?.close()}}>
    <div className="credit-dialog-content">
     <h2 id="credit-dialog-title">クレジット</h2>
@@ -471,7 +473,8 @@ function App(){
  const [screen,setScreen]=useState('title');
  const title=()=>setScreen('title');
  if(screen==='battle')return <BattleApp onTitle={title}/>;
+ if(screen==='online')return <OnlineBattle saved={readSavedParty()} onTitle={title} onBuild={()=>setScreen('builder')}/>;
  if(screen==='builder')return <TeamBuilder onTitle={title}/>;
- return <TitleScreen onBuild={()=>setScreen('builder')} onBattle={()=>setScreen('battle')}/>;
+ return <TitleScreen onBuild={()=>setScreen('builder')} onBattle={()=>setScreen('battle')} onOnline={()=>setScreen('online')}/>;
 }
 createRoot(document.getElementById('root')).render(<App/>);

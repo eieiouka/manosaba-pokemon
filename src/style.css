@@ -369,7 +369,7 @@ main.title-screen.title-portrait{width:390px;height:700px;padding:20px 14px 20px
 .title-portrait .title-art{order:2;width:225px;margin:8px 0 2px}
 .title-portrait .title-menu{order:3;width:340px;max-width:none;margin-top:6px;gap:10px}
 .title-portrait .title-button{min-height:58px;font-size:20px;padding:14px 20px}
-.title-portrait .title-credits{font-size:28px;letter-spacing:.015em;padding-top:10px;margin-bottom:34px;white-space:nowrap}
+.title-portrait .title-credits{font-size:23px;letter-spacing:0;padding-top:10px;margin-bottom:34px;white-space:nowrap}
 .title-portrait .title-credits small{font-size:22px}
 .title-portrait .credit-button{font-size:16px;min-height:40px}
 .result-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
@@ -458,3 +458,5 @@ main.title-screen.title-portrait{width:390px;height:700px;padding:20px 14px 20px
  .result-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
  .result-actions button{min-width:0;padding:11px 6px}
 }
+
+.battle-mode-dialog .credit-dialog-content{display:grid;gap:12px}.battle-mode-dialog .title-button{width:100%;min-height:52px;font-size:18px}.online-screen{max-width:760px;margin:auto;padding:16px}.online-screen button{min-height:44px;margin:4px}.online-roster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.online-roster button{overflow-wrap:anywhere}.online-roster .chosen{outline:2px solid #c7a7ff}.online-log{max-height:200px;overflow:auto}.online-screen progress{width:100%}

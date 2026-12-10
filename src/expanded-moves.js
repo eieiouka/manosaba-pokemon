@@ -71,11 +71,13 @@ const themes={ema:['fire','psychic','dark','ghost','water'],sherry:['normal','gr
 const utility={ema:'めいそう ちょうはつ あくび アンコール',sherry:'つるぎのまい ちょうはつ ステルスロック こうそくいどう',hanna:'つるぎのまい こうそくいどう ちょうはつ こうごうせい ねむりごな',hiro:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',margo:'トリックルーム すてゼリフ ちょうはつ さいみんじゅつ じゅうりょく めいそう あくび',nanoka:'つるぎのまい こうそくいどう ちょうはつ ステルスロック あやしいひかり',anan:'どくどく あくび ちょうはつ あやしいひかり ドわすれ さいみんじゅつ',miria:'めいそう ドわすれ こうそくいどう じこさいせい あくび',noa:'ドわすれ あくび めいそう ちょうはつ',reia:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',arisa:'つるぎのまい こうそくいどう バトンタッチ ちょうはつ',coco:'ちょうはつ あやしいひかり めいそう ドわすれ こうそくいどう',meruru:'めいそう ドわすれ こうそくいどう あやしいひかり'};
 // Ema's curated learnset; intentionally not padded to 50. Other characters keep their own move data.
 export const emaRemovedMoves=new Set(["こんじょうアタック","おとあらし","エコーショット","かえんバースト","ねっとう","シャドーボール","イカサマ","かみくだく","バークアウト","メガトンキック","メガトンパンチ","フェアリーブレード","ようせいのつばさ","チャームボイス"]);
+export const sherryRemovedMoves=new Set(['ストーンエッジ','いわなだれ']);
+const sherryCoverage=['アイスパンチ','かみなりパンチ'];
 export const retiredMoves=new Set(["ようせいのつばさ","チャームボイス"]);
 const emaMoveNames=["まじょごろし","マジカルフレイム","ハイパーボイス","あくのはどう","まもる","みがわり","ねむる","ムーンフォース","めいそう","ちょうはつ","あくび","アンコール","たいあたり","でんこうせっか","のしかかり","ひっかく","きりさく","たたきつける","スピードスター","スターキャノン","りんしょう","じゃれつく","マジカルシャイン","ドレインキッス","ようせいのひかり","だいもんじ","かえんほうしゃ","ねっぷう","ひのこ","サイコキネシス","みらいのひかり","サイコブラスト","サイケこうせん","ねんりき","アシストパワー","ダークバースト","おんがえし","はどうだん","きあいだま","エナジーボール","ギガドレイン","10まんボルト","でんげきは","みずのはどう","なみのり","れいとうビーム","からげんき"];
 // Only original moves may have invented effects; official moves use their
 // canonical single-battle effects (not doubles-only interactions).
-const emaEffects={
+const originalEffects={
  "ようせいのひかり": {
   "lowerAtkChance": 30,
   "description": "30%の確率で相手の攻撃を1段階下げる。"
@@ -91,9 +93,69 @@ const emaEffects={
  "ダークバースト": {
   "lowerAtkChance": 30,
   "description": "30%の確率で相手の攻撃を1段階下げる。"
+ },
+ "エコーショット": {
+  "lowerSpAChance": 60,
+  "description": "音技。身代わりを貫通し、60%の確率で相手の特攻を1段階下げる。"
+ },
+ "ほのおのとっしん": {
+  "burnChance": 30,
+  "description": "30%の確率で相手をやけどにする。"
+ },
+ "むしのやいば": {
+  "lowerAtkChance": 50,
+  "description": "50%の確率で相手の攻撃を1段階下げる。"
+ },
+ "むしのはどう": {
+  "lowerSpAChance": 50,
+  "description": "50%の確率で相手の特攻を1段階下げる。"
+ },
+ "ナイトショット": {
+  "confuseChance": 30,
+  "description": "30%の確率で相手を混乱させる。"
+ },
+ "のろいのひかり": {
+  "lowerSpAChance": 30,
+  "description": "30%の確率で相手の特攻を1段階下げる。"
+ },
+ "ごうりきなげ": {
+  "lowerAtkChance": 50,
+  "description": "50%の確率で相手の攻撃を1段階下げる。"
+ },
+ "すなショット": {
+  "lowerAtkChance": 50,
+  "description": "50%の確率で相手の攻撃を1段階下げる。"
+ },
+ "アシッドショット": {
+  "lowerSpDChance": 60,
+  "description": "60%の確率で相手の特防を1段階下げる。"
+ },
+ "ポイズンスモッグ": {
+  "lowerSpAChance": 50,
+  "description": "50%の確率で相手の特攻を1段階下げる。"
+ },
+ "ようかいえき": {
+  "lowerSpDChance": 60,
+  "description": "60%の確率で相手の特防を1段階下げる。"
+ },
+ "エレキショット": {
+  "paralysisChance": 20,
+  "description": "20%の確率で相手をまひ状態にする。"
+ },
+ "フェアリーブレード": {
+  "lowerAtkChance": 20,
+  "description": "20%の確率で相手の攻撃を1段階下げる。"
+ },
+ "エアステップ": {
+  "flinchChance": 20,
+  "description": "20%の確率で相手をひるませる。"
  }
 };
 const officialEffects={
+ "かみなりパンチ":{"paralysisChance":10,"description":"10%の確率で相手をまひ状態にする。"},
+ "むしのさざめき":{"lowerSpDChance":10,"description":"音技。身代わりを貫通し、10%の確率で相手の特防を1段階下げる。"},
+ "シグナルビーム":{"confuseChance":10,"description":"10%の確率で相手を混乱させる。"},
+ "とびかかる":{"lowerAtkChance":100,"description":"相手の攻撃を必ず1段階下げる。"},
  "のしかかり": {
   "paralysisChance": 30,
   "description": "30%の確率で相手をまひ状態にする。"
@@ -169,7 +231,7 @@ const officialEffects={
 function officialMove(m){
  if(m.name==='からげんき')return {...m,facade:true,description:'自分がどく・もうどく・まひ・やけど状態なら威力が2倍。やけどによる物理火力低下を受けない。'};
  if(m.name==='ロックショット')return {...m,power:25,pp:16,contact:false,multiHit:'rock',description:'2～5回連続で攻撃する。いかさまダイスを持つと4～5回に固定される。'};
- return officialEffects[m.name]?{...m,...officialEffects[m.name]}:m;
+ return {...m,...(officialEffects[m.name]??{}),...(originalEffects[m.name]??{})};
 }
 const returnMove={name:'おんがえし',type:'normal',category:'physical',power:100,accuracy:100,pp:32,contact:true,description:'追加効果なし。'};
 function emaLearnset(original){
@@ -179,7 +241,7 @@ function emaLearnset(original){
  return emaMoveNames.map(name=>{
   const move=pool.get(name);
   if(!move)throw Error('Missing Ema move: '+name);
-  return {...officialMove(move),...(emaEffects[name]??{})};
+  return officialMove(move);
  });
 }
 export function expandLearnset(c,original){
@@ -219,5 +281,9 @@ export function expandLearnset(c,original){
   for(const m of group.slice(0,6))add(m);
  }
  for(const t of types)for(const m of expandedCatalog.filter(m=>m.type===t&&m.category!=='status'))add(m);
+ if(c.id==='sherry'){
+  for(const name of sherryRemovedMoves)map.delete(name);
+  for(const name of sherryCoverage){const m=lookup(name);if(m&&!map.has(name))map.set(name,m);}
+ }
  return [...map.values()].filter(m=>!retiredMoves.has(m.name)).map(officialMove);
 }

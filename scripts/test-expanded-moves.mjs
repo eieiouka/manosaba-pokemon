@@ -64,6 +64,16 @@ assert.deepEqual(normalizeLoadout(ema,{moves:['こんじょうアタック','よ
 assert.equal(emaMove('マジカルシャイン').lowerSpAChance,undefined);
 assert.equal(emaMove('なみのり').lowerAtkChance,undefined);
 assert(roster.every(c=>learnableMoves(c).every(m=>!m.description?.includes('このゲーム独自の威力・効果設定'))));
+const anan=roster.find(c=>c.id==='anan'),sherry=roster.find(c=>c.id==='sherry');
+assert.deepEqual(anan.types,['poison','bug']);
+assert(learnableMoves(anan).some(m=>m.name==='むしのさざめき'));
+const sherryPool=learnableMoves(sherry);
+assert(!sherryPool.some(m=>['ストーンエッジ','いわなだれ'].includes(m.name)));
+for(const name of ['アイスパンチ','かみなりパンチ'])assert(sherryPool.some(m=>m.name===name),name);
+assert.deepEqual(normalizeLoadout(sherry,{moves:['ストーンエッジ','いわなだれ','ゴリラパンチ','じゃれつく']}).moves,[null,null,'ゴリラパンチ','じゃれつく']);
+assert.equal(learnableMoves(anan).find(m=>m.name==='むしのはどう').lowerSpAChance,50);
+assert.equal(learnableMoves(anan).find(m=>m.name==='むしのさざめき').lowerSpDChance,10);
+assert.equal(sherryPool.find(m=>m.name==='かみなりパンチ').paralysisChance,10);
 const nanoka=roster.find(c=>c.id==='nanoka');
 assert.equal(normalizeLoadout(nanoka,{moves:['シャドークロー','まもる','みがわり','ねむる']}).moves[0],'かげぬい');
 console.log(all.size,'distinct moves');

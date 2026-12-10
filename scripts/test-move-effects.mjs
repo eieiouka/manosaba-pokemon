@@ -103,3 +103,14 @@ test('Rock Shot is noncontact, hits 2–5 times or 4–5 with Loaded Dice',()=>{
   assert(end.logs.some(log=>log.includes(hits+'回当たった')),item+' '+rng);
  }
 });
+
+test('Anan is Poison/Bug and Earthquake is neutral even with Huge Power',()=>{
+ const sherry=roster.find(c=>c.id==='sherry'),anan=roster.find(c=>c.id==='anan'),m=get('sherry','じしん');
+ const s=startSequence(['sherry'],['anan'],null,{playerBuilds:{sherry:{item:null,moves:[m]}},cpuBuilds:{anan:{item:null,moves:[wait]}}}).at(-1).state;
+ const a=s.teams[0][0],d=s.teams[1][0];
+ assert.deepEqual(d.types,['poison','bug']);assert.equal(a.stages[1],-1);
+ assert.equal(a.stats[1],128);assert.equal(d.stats[2],148);assert.equal(d.maxHp,184);
+ assert.equal(damage(a,d,m,85),44);assert.equal(damage(a,d,m,100),52);
+ assert.equal(damage({...a,stages:[0,0,0,0,0,0]},d,m,85),66);
+ assert.equal(damage({...a,stages:[0,0,0,0,0,0]},d,m,100),78);
+});

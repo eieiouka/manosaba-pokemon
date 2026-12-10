@@ -1,5 +1,5 @@
 import {roster,items} from './data.js';
-import {expandLearnset,emaRemovedMoves,retiredMoves} from './expanded-moves.js';
+import {expandLearnset,emaRemovedMoves,retiredMoves,sherryRemovedMoves} from './expanded-moves.js';
 
 // 人間とCPUの構築で同じ技データを参照する。
 const existing=name=>roster.flatMap(c=>c.moves).find(m=>m.name===name);
@@ -36,6 +36,10 @@ export function normalizeLoadout(character,custom){
  if(Array.isArray(names)){
   names=names.map(n=>n==='こんじょうアタック'?'からげんき':retiredMoves.has(n)?null:n);
   if(character.id==='ema')names=names.map(n=>emaRemovedMoves.has(n)?null:n);
+  if(character.id==='sherry')names=names.map(n=>sherryRemovedMoves.has(n)?null:n);
+  // Anan's new Bug type changes the automatically generated coverage list.
+  // Keep the legal slots of any previously saved build.
+  if(character.id==='anan')names=names.map(n=>n!==null&&!pool.some(m=>m.name===n)?null:n);
   // A legacy renamed slot may already coexist with the new move name.
   const seen=new Set();names=names.map(n=>{if(n===null)return null;if(seen.has(n))return null;seen.add(n);return n});
  }

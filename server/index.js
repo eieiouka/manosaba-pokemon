@@ -51,6 +51,14 @@ function ratingView(m,i){
  const profile=m.finalProfiles?m.finalProfiles[i]:profileView(m.players[i].profile);
  return {rated:!!m.rated,profile,ratingChange:m.changes?.[i]??null,recordExcluded:!!m.recordExcluded};
 }
+// Reuse exactly the same visibility boundary for each animation snapshot.
+function battleView(s,i){return {
+   turn:s.turn,own:s.teams[i],ownActive:s.active[i],enemy:publicCharacter(active(s,1-i)),
+   enemySeen:s.teams[1-i].filter(c=>c.seen).map(publicCharacter),logs:s.logs.slice(-50).map(log=>localize(log,i)),
+   psychicTerrain:s.psychicTerrain,gravity:s.gravity,trickRoom:s.trickRoom,stealthRock:s.stealthRock,
+   reflect:[0,1].map(j=>active(s,j).reflect??0),lightScreen:[0,1].map(j=>active(s,j).lightScreen??0),pending:!!s.pendingSwitch
+ }}
+function retainAnimation(m,steps){m.animation={id:(m.animation?.id??0)+1,steps};}
 export function view(m,i,serverNow=Date.now()){
  const s=m.state;
  return {
@@ -61,12 +69,11 @@ export function view(m,i,serverNow=Date.now()){
   }),
   preview:m.players.map(p=>p.party.ids),selected:!!m.selections[i],selection:m.selections[i]??[],
   code:m.players[i].code,waiting:!!m.actions[i],serverNow,deadline:m.deadline,result:m.result,allowed:allowedActions(m,i),
-  battle:s?{
-   turn:s.turn,own:s.teams[i],ownActive:s.active[i],enemy:publicCharacter(active(s,1-i)),
-   enemySeen:s.teams[1-i].filter(c=>c.seen).map(publicCharacter),logs:s.logs.slice(-50).map(log=>localize(log,i)),
-   psychicTerrain:s.psychicTerrain,gravity:s.gravity,trickRoom:s.trickRoom,stealthRock:s.stealthRock,
-   reflect:[0,1].map(j=>active(s,j).reflect??0),lightScreen:[0,1].map(j=>active(s,j).lightScreen??0),pending:!!s.pendingSwitch
-  }:null
+  battle:s?battleView(s,i):null,
+  animation:m.animation?{id:m.animation.id,frames:m.animation.steps.map(step=>({
+   battle:battleView(step.state,i),delay:step.delay,sound:step.sound??null,
+   ability:step.ability??null,itemNotice:step.itemNotice??null,statNotice:step.statNotice??null
+  }))}:null
  };
 }
 const defaultOrigins=['http://localhost:5173','http://127.0.0.1:5173','https://manosaba-pokemon.vercel.app'];
@@ -114,7 +121,8 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
  };
  const startSelectedBattle=m=>{
   if(m.state||m.result||!m.selections.every(Boolean))return;
-  m.state=startSequence(m.selections[0],m.selections[1],m.players.map(p=>p.party.ids),{playerBuilds:m.players[0].party.builds,cpuBuilds:m.players[1].party.builds,pvp:true}).at(-1).state;
+  const steps=startSequence(m.selections[0],m.selections[1],m.players.map(p=>p.party.ids),{playerBuilds:m.players[0].party.builds,cpuBuilds:m.players[1].party.builds,pvp:true});
+  m.state=steps.at(-1).state;retainAnimation(m,steps);
   m.revision++;m.deadline=clock()+turnMs;
  };
  const settle=async m=>{
@@ -162,7 +170,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    try{if(await handlePersistence(req,res))return}
    catch{return json(503,{error:'戦績の保存先に接続できません。時間をおいて再度お試しください。'})}
   }
-  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,features:['room-code','expanded-moves','profiles','ladder','match-history']});
+  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation']});
   try{
    let body={};
    if(req.method==='POST'){
@@ -244,7 +252,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
      const options={pvp:true,opponentAction:m.actions[1],replacements:Object.fromEntries(sides.map(j=>[j,m.actions[j].index]))};
      const steps=resolveSequence(m.state,m.actions[sides[0]],random,options);
      if(!steps.length){m.actions=[null,null];m.revision++;return json(409,{error:'行動を処理できませんでした'})}
-     m.state=steps.at(-1).state;m.actions=[null,null];m.revision++;m.deadline=clock()+turnMs;
+     m.state=steps.at(-1).state;retainAnimation(m,steps);m.actions=[null,null];m.revision++;m.deadline=clock()+turnMs;
      m.state.logs=m.state.logs.slice(-50);
      if(m.state.winner!==null)await finish(m,m.state.winner,'対戦終了');
     }

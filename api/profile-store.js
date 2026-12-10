@@ -10,22 +10,29 @@ export default async function handler(req,res){
  const token=req.headers.authorization;
  if(req.method!=='POST'||!/^Bearer [0-9a-f]{64}$/.test(token??''))return res.status(403).end();
  const payload=req.body;
+ let stage='verify';
  if(typeof payload!=='string'||payload.length>3000000)return res.status(400).end();
  try{
   const hash=createHash('sha256').update(payload).digest('hex');
   const check=await fetch(verifier,{method:'POST',headers:{authorization:token,'x-request-digest':hash},redirect:'error',signal:AbortSignal.timeout(8000)});
   if(check.status!==204)return res.status(403).end();
+  stage='parse';
   const {action,etag,db}=JSON.parse(payload);
   if(action==='load'){
+   stage='blob-read';
    const obj=await get(file,{access:'private',useCache:false});
+   stage='snapshot-decode';
    return res.status(200).json(obj?{data:await new Response(obj.stream).json(),etag:obj.blob.etag}:{data:null,etag:null});
   }
   if(action!=='save'||!db?.players||db.version!==1||!(etag===null||typeof etag==='string'&&etag))return res.status(400).end();
+  stage='blob-write';
   const result=await put(file,JSON.stringify(db),{access:'private',addRandomSuffix:false,contentType:'application/json',
    ...(etag?{allowOverwrite:true,ifMatch:etag}:{allowOverwrite:false})});
   return res.status(200).json({etag:result.etag});
  }catch(e){
-  console.error('Profile storage request failed',e.name);
+  // Do not log the request body, credentials or database contents.
+  const detail=String(e?.message??'').replace(/https?:\/\/\S+/g,'[url]').replace(/vercel_blob_\S+|Bearer\s+\S+|[0-9a-f]{64}/gi,'[redacted]').slice(0,240);
+  console.error('Profile storage request failed',stage,e?.name,detail);
   return res.status(503).end();
  }
 }

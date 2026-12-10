@@ -113,3 +113,19 @@ main.online-screen{position:relative;top:auto;left:auto;transform:none;width:100
 .online-screen header .online-exit{position:relative;z-index:3;flex-shrink:0;min-height:44px;min-width:58px;pointer-events:auto}
 .online-exit-dialog button{min-height:44px;touch-action:manipulation}
 @media(max-width:680px){.online-damage>strong{font-size:14px}}
+
+/* Online playback uses the CPU battle's actual intermediate HP snapshots. */
+.online-fighter{position:relative;overflow:hidden}
+.online-fighter>.online-portrait{flex:0 0 auto;display:grid;place-items:center}
+.online-portrait img{display:block}
+.online-fighter>.ability-notice,.online-fighter>.stat-notice{flex:none;min-width:0;z-index:4}
+.online-fighter>.stat-notice{bottom:0}
+.online-effect-hit{animation:online-hit .34s ease-out}
+.online-effect-heal{animation:online-heal .7s ease-out}
+.online-effect-switch{animation:online-switch .45s ease-out}
+.online-effect-protect{animation:online-heal .5s ease-out}
+.online-psychic-field{background:radial-gradient(ellipse,#a2438266,#563a8e66);border-radius:12px}
+@keyframes online-hit{0%,100%{transform:translateX(0);filter:none}20%,60%{transform:translateX(-5px);filter:brightness(1.8) sepia(1) saturate(3)}40%,80%{transform:translateX(5px)}}
+@keyframes online-heal{0%,100%{filter:none}45%{filter:drop-shadow(0 0 9px #8affbc) brightness(1.5)}}
+@keyframes online-switch{0%{transform:scale(.7);opacity:.3}100%{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){.online-portrait img{animation:none}}

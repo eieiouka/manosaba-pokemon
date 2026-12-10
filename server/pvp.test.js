@@ -322,3 +322,27 @@ test('both unfinished selections default to the first three in each saved party;
  now+=100;
  assert.deepEqual((await call('/state',A)).result,{winner:0,reason:'時間切れ'});
 });
+
+test('PvP playback contains ordered public frames and never exposes an opponent build',async t=>{
+ const call=await api(t);
+ const A=(await call('/queue',null,{party:{ids:a}})).token;
+ const B=(await call('/queue',null,{party:{ids:b}})).token;
+ await call('/select',A,{revision:0,ids:a.slice(0,3)});
+ const start=await call('/select',B,{revision:0,ids:b.slice(0,3)});
+ assert(start.animation.frames.length>=1);
+ const prior=await call('/state',A);
+ await call('/action',A,{revision:prior.revision,action:{kind:'move',index:2}});
+ const result=await call('/action',B,{revision:prior.revision,action:{kind:'move',index:0}});
+ const again=await call('/state',B);
+ assert.equal(result.animation.id,prior.animation.id+1);
+ assert.deepEqual(result.animation,again.animation);
+ assert(result.animation.frames.some(f=>f.sound));
+ for(const f of result.animation.frames){
+  assert.equal(f.battle.enemy.stats,undefined);
+  assert.equal(f.battle.enemy.pp,undefined);
+  assert.equal(f.battle.pendingSwitch,undefined);
+  assert(f.battle.enemy.moves.every(m=>typeof m==='string'));
+  assert(f.battle.enemySeen.every(c=>c.stats===undefined&&c.pp===undefined));
+ }
+ assert.equal(result.animation.frames.at(-1).battle.turn,result.battle.turn);
+});

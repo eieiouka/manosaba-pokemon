@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {onlineDamageRange} from './online-damage.js';
+import {unlockAttackAudio,playAttackSound} from './sounds.js';
 import {roster,types,colors,items,struggle} from './data.js';
 import {PlayerProfile,profileKey,readProfile,cacheProfile,request} from './profile.jsx';
 import {isPartyReady} from './build-storage.js';
@@ -18,17 +19,20 @@ function Mini({id}){
  const c=character(id);
  return <span className="online-mini"><img src={'/characters/'+id+'.png'} alt=""/><strong>{c.short}</strong><Types values={c.types}/></span>
 }
-function Fighter({c,own}){
+function Fighter({c,own,notice,hitEffect,frameKey}){
  const hp=own?Math.ceil(c.hp/c.maxHp*100):c.hpPercent;
  const effects=[ailments[c.status],(c.airborne||c.airborneMove!=null)&&'空中',c.confusion>0&&'混乱',(c.substitute||c.subHp)>0&&'身代わり',c.drowsy>0&&'ねむけ',c.taunted>0&&'ちょうはつ',c.perishCount>0&&'ほろび '+c.perishCount,...[...c.stages,c.accuracyStage,c.evasionStage,c.critRank].map((x,i)=>x?['HP','攻撃','防御','特攻','特防','素早さ','命中','回避','急所'][i]+(x>0?'+':'')+x:'')].filter(Boolean);
  return <div className={'online-fighter'+(own?' online-own':'')}>
-  <img src={'/characters/'+c.id+'.png'} alt=""/>
+  <div className="online-portrait"><img key={c.id+':'+(hitEffect?frameKey:'idle')} className={hitEffect?'online-effect-'+hitEffect:''} src={'/characters/'+((own?c.subHp>0:c.substitute)?'substitute':c.id)+'.png'} alt=""/></div>
   <div>
    <div className="online-id"><small>{own?'自分':'相手'}</small><strong>{c.name}</strong><Types values={c.types}/></div>
    <div className="online-bar"><div style={{width:hp+'%',background:hp>50?'#73d6a3':hp>20?'#f4cb67':'#ff7f90'}}/></div>
    <div className="online-hp">HP {own?c.hp+' / '+c.maxHp:hp+'%'} <span>{effects.join(' ・ ')}</span></div>
    {c.item&&<small>{items[c.item]?.name}</small>}
   </div>
+  {notice?.ability&&<div className="ability-notice"><small>{c.name}の特性</small><strong>{notice.ability.ability}</strong></div>}
+  {notice?.itemNotice&&<div className="ability-notice item-notice"><small>{c.name}の持ち物</small><strong>{notice.itemNotice.item}</strong></div>}
+  {notice?.statNotice&&<div className={'stat-notice '+(notice.statNotice.delta>0?'stage-up':'stage-down')}><span>{notice.statNotice.stat}</span><span className="stat-notice-arrows">{(notice.statNotice.delta>0?'▲':'▼').repeat(Math.abs(notice.statNotice.delta))}</span></div>}
  </div>
 }
 function BattleLog({logs,revision}){
@@ -59,6 +63,9 @@ function RatingResult({state}){
 export function OnlineBattle({saved,onTitle,onBuild}){
  const [profile,setProfile]=useState(readProfile);
  const [exitPrompt,setExitPrompt]=useState(null);
+ const [frame,setFrame]=useState(null);
+ const playback=useRef({key:null,timer:null,running:false});
+ const stopPlayback=()=>{clearTimeout(playback.current.timer);playback.current.running=false;setFrame(null)};
  const [state,setState]=useState({phase:getToken()?'restoring':isPartyReady(saved)?'lobby':'no-party'});
  const [selected,setSelected]=useState([]),[code,setCode]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now()),[tab,setTab]=useState('move');
  const token=useRef(getToken()),alive=useRef(false),inFlight=useRef(false),latest=useRef(null),leaving=useRef(false),offset=useRef(0);
@@ -74,11 +81,30 @@ export function OnlineBattle({saved,onTitle,onBuild}){
   if(data.profile&&(!prev?.profile||prev.revision!==data.revision)){cacheProfile(data.profile);setProfile(data.profile)}
   latest.current=data;
   setState(data);
+  const batch=data.animation,key=batch&&data.matchId+':'+batch.id;
+  if(batch?.frames?.length&&key!==playback.current.key){
+   const alreadyBattle=prev?.matchId===data.matchId||prev?.phase==='queue';
+   playback.current.key=key;
+   if(!alreadyBattle)return;
+   clearTimeout(playback.current.timer);playback.current.running=true;
+   let last=prev?.battle??batch.frames[0].battle;
+   const play=index=>{
+    if(!alive.current||leaving.current){playback.current.running=false;return}
+    if(index>=batch.frames.length){playback.current.running=false;setFrame(null);return}
+    const step=batch.frames[index],current=step.battle;
+    const effect=(old,next,own)=>{if(!old||!next||old.id!==next.id)return old&&next?'switch':null;const x=own?old.hp:old.hpPercent,y=own?next.hp:next.hpPercent;return y<x?'hit':y>x?'heal':step.sound==='protect'?'protect':null};
+    setFrame({...step,key:key+':'+index,ownEffect:effect(last.own[last.ownActive],current.own[current.ownActive],true),enemyEffect:effect(last.enemy,current.enemy,false)});
+    last=current;
+    if(step.sound)playAttackSound(step.sound);
+    playback.current.timer=setTimeout(()=>play(index+1),Math.max(50,step.delay??0));
+   };
+   play(0);
+  }
  };
  const fail=e=>{
   if(!alive.current||leaving.current)return;
   if(e.status===401){
-   token.current=null;remember(null);setState({phase:'expired'});
+   token.current=null;remember(null);stopPlayback();setState({phase:'expired'});
   }
   setError(e.message);
  };
@@ -96,11 +122,11 @@ export function OnlineBattle({saved,onTitle,onBuild}){
   };
   poll();
   const clock=setInterval(()=>setNow(Date.now()+offset.current),500);
-  return()=>{cancelled=true;alive.current=false;clearTimeout(timer);clearInterval(clock)};
+  return()=>{cancelled=true;alive.current=false;clearTimeout(timer);clearInterval(clock);clearTimeout(playback.current.timer);playback.current.running=false};
  },[]);
  const join=async matchCode=>{
   if(inFlight.current)return;
-  inFlight.current=true;setError('');setState({phase:'connecting'});
+  unlockAttackAudio();inFlight.current=true;setError('');setState({phase:'connecting'});
   try{
    const health=await request('/health',null,undefined,90000);
    if(leaving.current||!alive.current)return;
@@ -115,8 +141,8 @@ export function OnlineBattle({saved,onTitle,onBuild}){
   }finally{inFlight.current=false}
  };
  const send=async(path,body)=>{
-  if(inFlight.current||!token.current||leaving.current)return;
-  inFlight.current=true;setBusy(true);setError('');
+  if(inFlight.current||!token.current||leaving.current||playback.current.running)return;
+  unlockAttackAudio();inFlight.current=true;setBusy(true);setError('');
   try{accept(await request(path,token.current,{...body,revision:state.revision}))}
   catch(e){fail(e)}
   finally{inFlight.current=false;if(alive.current)setBusy(false)}
@@ -128,7 +154,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
  };
  const leave=async(force=false)=>{
   if(leaving.current)return;
-  setExitPrompt(null);leaving.current=true;setBusy(true);
+  setExitPrompt(null);stopPlayback();leaving.current=true;setBusy(true);
   if(token.current){
    try{
     const result=await request('/leave',token.current,{},9500);
@@ -148,12 +174,12 @@ export function OnlineBattle({saved,onTitle,onBuild}){
   }
   remember(null);token.current=null;onTitle();
  };
- const b=state.battle,own=b?.own[b.ownActive],allowed=state.allowed??[],seconds=state.deadline?Math.max(0,Math.ceil((state.deadline-now)/1000)):null;
+ const animating=!!frame,b=frame?.battle??state.battle,own=b?.own[b.ownActive],allowed=animating?[]:state.allowed??[],seconds=state.deadline?Math.max(0,Math.ceil((state.deadline-now)/1000)):null;
  const choose=id=>setSelected(s=>s.includes(id)?s.filter(x=>x!==id):s.length<3?[...s,id]:s);
  const can=(kind,index)=>allowed.some(a=>a.kind===kind&&a.index===index);
  const act=(kind,index)=>send('/action',{action:{kind,index}});
  const switchTab=b?.pending||tab==='switch';
- const phase=state.phase;
+ const phase=animating?'battle':state.phase;
  const screen=useRef(null);
  useEffect(()=>{screen.current.scrollTop=0},[phase]);
  return <main ref={screen} className="online-screen">
@@ -213,19 +239,22 @@ export function OnlineBattle({saved,onTitle,onBuild}){
     {b.stealthRock?.[state.side]&&<span>自陣に岩</span>}
     {b.stealthRock?.[1-state.side]&&<span>相手側に岩</span>}
    </div>
-   <div className="online-versus"><Fighter c={b.enemy}/><Fighter c={own} own/></div>
-   <BattleLog logs={b.logs} revision={state.revision}/>
+   <div className={'online-versus'+(b.psychicTerrain>0?' online-psychic-field':'')}>
+    <Fighter c={b.enemy} frameKey={frame?.key} hitEffect={frame?.enemyEffect} notice={{ability:frame?.ability?.side===1-state.side?frame.ability:null,itemNotice:frame?.itemNotice?.side===1-state.side?frame.itemNotice:null,statNotice:frame?.statNotice?.side===1-state.side?frame.statNotice:null}}/>
+    <Fighter c={own} own frameKey={frame?.key} hitEffect={frame?.ownEffect} notice={{ability:frame?.ability?.side===state.side?frame.ability:null,itemNotice:frame?.itemNotice?.side===state.side?frame.itemNotice:null,statNotice:frame?.statNotice?.side===state.side?frame.statNotice:null}}/>
+   </div>
+   <BattleLog logs={b.logs} revision={frame?.key??state.revision}/>
   </>}
   {phase==='battle'&&<section>
    <div className="online-controls">
-    <strong role="status">{state.waiting?'相手の行動待ち':!allowed.length?'相手の交代待ち':b.pending?'交代先を選択':'行動を選択'}</strong>
-    <button aria-pressed={!switchTab} onClick={()=>setTab('move')} disabled={b.pending}>技</button>
-    <button aria-pressed={!!switchTab} onClick={()=>setTab('switch')}>交代</button>
+    <strong role="status">{animating?'演出中…':state.waiting?'相手の行動待ち':!allowed.length?'相手の交代待ち':b.pending?'交代先を選択':'行動を選択'}</strong>
+    <button aria-pressed={!switchTab} onClick={()=>setTab('move')} disabled={animating||b.pending}>技</button>
+    <button aria-pressed={!!switchTab} onClick={()=>setTab('switch')} disabled={animating}>交代</button>
    </div>
    {switchTab?<div className="online-roster online-reserves">{b.own.map((c,index)=>
     <button key={c.id} disabled={busy||!can('switch',index)} onClick={()=>act('switch',index)}><Mini id={c.id}/>{c.hp}/{c.maxHp} HP<br/>{ailments[c.status]}</button>)}
    </div>:<div className="online-moves">{(can('move',-1)?[struggle]:own.moves).map((m,i)=>{
-    const index=m.struggle?-1:i,range=onlineDamageRange(state,m);
+    const index=m.struggle?-1:i,range=onlineDamageRange({...state,battle:b},m);
     return <button key={m.name} disabled={busy||!can('move',index)} onClick={()=>act('move',index)}>
      <strong>{m.name}</strong><span><Types values={[m.type]}/>　PP {own.pp[index]??'—'}</span>
      <span className="online-damage">{range.label&&range.label!=='変化'&&<small className={'effect-tag '+(range.label.includes('抜群')?'effective':range.label.includes('半減')?'resisted':'ineffective')}>{range.label}</small>}{range.min!=null&&<strong>{range.min===range.max?range.min:range.min+'～'+range.max}％<small> ダメージ</small></strong>}</span>

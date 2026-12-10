@@ -63,7 +63,7 @@ export function openPersistence(send=fetch){
   if(req.method==='POST'&&(path==='/profile'||path==='/queue'||path==='/history')){
    if(!ready){
     loading??=restore().finally(()=>{loading=null});
-    await loading;
+    try{await loading}catch(e){console.error('Profile restore failed',e.message);throw e}
    }
    if(failed)throw Error('Profile storage currently unavailable');
   }

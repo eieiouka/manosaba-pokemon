@@ -1,0 +1,21 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {startSequence} from '../src/battle.js';
+import {onlineDamageRange} from '../src/online-damage.js';
+import {view} from '../server/index.js';
+const party=ids=>({party:{ids},profile:null,code:''});
+test('PvP damage estimate is public-only and responds to revealed changes',()=>{
+ const ids=['ema','hiro','nanoka'],foe=['sherry','hanna','noa'];
+ const state=startSequence(ids,foe).at(-1).state;
+ const match={id:'test',players:[party(ids),party(foe)],selections:[ids,foe],actions:[null,null],state,revision:1,deadline:100,result:null};
+ const a=state.teams[0][0],d=state.teams[1][0],m=a.moves.find(m=>m.category!=='status');
+ const before=view(match,0),range=onlineDamageRange(before,m);
+ assert(Number.isFinite(range.min)&&range.min>=0&&range.max>=range.min);
+ assert.equal(before.battle.enemy.stats,undefined);
+ d.stats[2]*=2;d.stats[4]*=2;d.item='vest';d.revealedItem=null;
+ assert.deepEqual(onlineDamageRange(view(match,0),m),range);
+ d.revealedItem='vest';assert.equal(view(match,0).battle.enemy.activeItem,'vest');
+ d.item=null;assert.equal(view(match,0).battle.enemy.activeItem,null);
+ assert.deepEqual(onlineDamageRange(view(match,0),m),range);
+ assert.equal(onlineDamageRange(view(match,0),{category:'status'}).min,null);
+});

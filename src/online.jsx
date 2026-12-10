@@ -1,4 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
+import {onlineDamageRange} from './online-damage.js';
 import {roster,types,colors,items,struggle} from './data.js';
 import {PlayerProfile,profileKey,readProfile,cacheProfile,request} from './profile.jsx';
 import {isPartyReady} from './build-storage.js';
@@ -25,7 +27,7 @@ function Fighter({c,own}){
    <div className="online-id"><small>{own?'自分':'相手'}</small><strong>{c.name}</strong><Types values={c.types}/></div>
    <div className="online-bar"><div style={{width:hp+'%',background:hp>50?'#73d6a3':hp>20?'#f4cb67':'#ff7f90'}}/></div>
    <div className="online-hp">HP {own?c.hp+' / '+c.maxHp:hp+'%'} <span>{effects.join(' ・ ')}</span></div>
-   {(c.ability||c.item)&&<small>{[c.ability,items[c.item]?.name].filter(Boolean).join(' ・ ')}</small>}
+   {c.item&&<small>{items[c.item]?.name}</small>}
   </div>
  </div>
 }
@@ -56,6 +58,7 @@ function RatingResult({state}){
 
 export function OnlineBattle({saved,onTitle,onBuild}){
  const [profile,setProfile]=useState(readProfile);
+ const [exitPrompt,setExitPrompt]=useState(null);
  const [state,setState]=useState({phase:getToken()?'restoring':isPartyReady(saved)?'lobby':'no-party'});
  const [selected,setSelected]=useState([]),[code,setCode]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now()),[tab,setTab]=useState('move');
  const token=useRef(getToken()),alive=useRef(false),inFlight=useRef(false),latest=useRef(null),leaving=useRef(false),offset=useRef(0);
@@ -118,23 +121,28 @@ export function OnlineBattle({saved,onTitle,onBuild}){
   catch(e){fail(e)}
   finally{inFlight.current=false;if(alive.current)setBusy(false)}
  };
- const quit=async()=>{
+ const quit=()=>{
   if(leaving.current)return;
-  if(['battle','selection','restoring'].includes(state.phase)&&!window.confirm('対戦中の場合は降参になります。タイトルに戻りますか？'))return;
-  leaving.current=true;setBusy(true);
+  if(['battle','selection','restoring'].includes(state.phase)){setExitPrompt('surrender');return}
+  leave();
+ };
+ const leave=async(force=false)=>{
+  if(leaving.current)return;
+  setExitPrompt(null);leaving.current=true;setBusy(true);
   if(token.current){
    try{
     const result=await request('/leave',token.current,{},9500);
     if(result.profile)cacheProfile(result.profile);
     if(result.rated&&result.result&&state.phase!=='finished'){
      token.current=null;remember(null);leaving.current=false;setBusy(false);setError('');
-     setState({...state,...result,phase:'finished',deadline:null,waiting:false});
+     const finished={...state,...result,phase:'finished',deadline:null,waiting:false};
+     latest.current=finished;setState(finished);
      return;
     }
    }
    catch(e){
-    if(e.status!==401&&state.phase!=='finished'&&!window.confirm('サーバーに接続できません。退出が届かない場合は切断扱いになります。タイトルに戻りますか？')){
-     leaving.current=false;setBusy(false);return;
+    if(e.status!==401&&state.phase!=='finished'&&!force){
+     leaving.current=false;setBusy(false);setExitPrompt('retry');return;
     }
    }
   }
@@ -152,7 +160,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
   <header>
    <h1>オンライン対戦</h1>
    {seconds!==null&&<strong className={'online-time'+(seconds<=10?' urgent':'')}>残り {seconds} 秒</strong>}
-   <button className="ghost" onClick={quit} disabled={busy}>{['battle','selection'].includes(phase)?'降参':['queue','connecting'].includes(phase)?'キャンセル':'戻る'}</button>
+   <button type="button" className="ghost online-exit" onClick={quit} disabled={leaving.current}>{['battle','selection'].includes(phase)?'降参':['queue','connecting'].includes(phase)?'キャンセル':'戻る'}</button>
   </header>
   {error&&<p role="alert">{error}{token.current&&' 自動で再接続します。'}</p>}
   {['selection','battle','finished'].includes(phase)&&state.players&&<Players state={state}/>}
@@ -217,11 +225,10 @@ export function OnlineBattle({saved,onTitle,onBuild}){
    {switchTab?<div className="online-roster online-reserves">{b.own.map((c,index)=>
     <button key={c.id} disabled={busy||!can('switch',index)} onClick={()=>act('switch',index)}><Mini id={c.id}/>{c.hp}/{c.maxHp} HP<br/>{ailments[c.status]}</button>)}
    </div>:<div className="online-moves">{(can('move',-1)?[struggle]:own.moves).map((m,i)=>{
-    const index=m.struggle?-1:i;
+    const index=m.struggle?-1:i,range=onlineDamageRange(state,m);
     return <button key={m.name} disabled={busy||!can('move',index)} onClick={()=>act('move',index)}>
      <strong>{m.name}</strong><span><Types values={[m.type]}/>　PP {own.pp[index]??'—'}</span>
-     <small>{{physical:'物理',special:'特殊',status:'変化'}[m.category]}　威力 {m.fixedDamage?'固定'+m.fixedDamage:m.power||'—'}　命中 {m.accuracy||'—'}</small>
-     <small>{m.description}</small>
+     <span className="online-damage">{range.label&&range.label!=='変化'&&<small className={'effect-tag '+(range.label.includes('抜群')?'effective':range.label.includes('半減')?'resisted':'ineffective')}>{range.label}</small>}{range.min!=null&&<strong>{range.min===range.max?range.min:range.min+'～'+range.max}％<small> ダメージ</small></strong>}</span>
     </button>
    })}</div>}
    <details className="online-seen"><summary>相手のパーティと確認した技</summary>
@@ -229,5 +236,6 @@ export function OnlineBattle({saved,onTitle,onBuild}){
    </details>
   </section>}
   {phase==='finished'&&<section className="online-wait"><h2>{state.result.winner===2?'引き分け':state.result.winner===state.side?'勝利！':'敗北…'}</h2><p>{state.result.reason}</p><RatingResult state={state}/><button className="primary" disabled={busy} onClick={quit}>タイトルに戻る</button></section>}
+  {exitPrompt&&createPortal(<div className="info-backdrop" onClick={()=>setExitPrompt(null)}><section role="alertdialog" aria-modal="true" aria-label={exitPrompt==='surrender'?'降参の確認':'退出の確認'} className="info-dialog surrender-dialog online-exit-dialog" onClick={e=>e.stopPropagation()}><div className="info-heading"><h2>{exitPrompt==='surrender'?'降参しますか？':'サーバーに接続できません'}</h2></div><p>{exitPrompt==='surrender'?'降参すると、この対戦は敗北になります。':'退出が届かない場合は切断扱いになります。タイトルに戻りますか？'}</p><div className="surrender-actions"><button type="button" className="ghost" onClick={()=>setExitPrompt(null)}>キャンセル</button><button type="button" className="surrender-confirm" onClick={()=>leave(exitPrompt==='retry')}>{exitPrompt==='surrender'?'降参する':'タイトルに戻る'}</button></div></section></div>,document.body)}
  </main>
 }

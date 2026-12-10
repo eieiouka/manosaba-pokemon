@@ -106,3 +106,10 @@ main.online-screen{position:relative;top:auto;left:auto;transform:none;width:100
  .online-players small{font-size:11px}
  .online-players span{font-size:10px}
 }
+
+.online-damage{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;width:100%;min-height:22px;color:#f3f0fa}
+.online-damage>strong{font-variant-numeric:tabular-nums;margin-left:auto;font-size:16px}
+.online-damage>strong small{font-size:11px;font-weight:400}
+.online-screen header .online-exit{position:relative;z-index:3;flex-shrink:0;min-height:44px;min-width:58px;pointer-events:auto}
+.online-exit-dialog button{min-height:44px;touch-action:manipulation}
+@media(max-width:680px){.online-damage>strong{font-size:14px}}

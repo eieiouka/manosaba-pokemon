@@ -144,3 +144,15 @@ test('Hanna Poison Jab, Crunch and Hurricane use canonical secondary effects',()
   if(key==='poisonChance'){d.subHp=0;d.types=['poison'];assert.equal(run().status,null);}
  }
 });
+
+test('Hiro learns Dragon Dance and Flame Charge with their original effects',()=>{
+ const dance=position('hiro','りゅうのまい');
+ const after=turn(dance).teams[0][0];
+ assert.deepEqual(after.types,['fire','dragon']);
+ assert.equal(after.stages[1],1);assert.equal(after.stages[5],1);
+ const charge=position('hiro','ニトロチャージ');
+ assert.equal(turn(charge).teams[0][0].stages[5],1);
+ const swipe=position('hiro','ワイドブレイカー');
+ swipe.teams[1][0].types=['normal'];
+ assert.equal(turn(swipe).teams[1][0].stages[1],-1);
+});

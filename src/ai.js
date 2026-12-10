@@ -63,7 +63,7 @@ function material(s,side){
  return s.teams[side].reduce((v,c,i)=>{
  if(c.hp<=0)return v;
  const on=i===s.active[side],fraction=c.hp/c.maxHp+(on&&!c.clairvoyant?(c.subHp??0)/c.maxHp:0);
- return v+0.65+fraction+(c.item==='sash'&&c.hp===c.maxHp?.12:0)+(c.ability==='しにもどり'&&!c.revivalUsed?.24:0)-(c.status==='burn'?.10:0)-(c.status==='sleep'||c.status==='freeze'?.13:0)-(c.status==='poison'?.12:0)-(c.status==='toxic'?.13+.035*Math.min(5,c.toxicCounter??0):0)-(on&&c.drowsy>0?.16:0)-(on&&c.confusion>0?.18:0)-(on&&c.taunted>0&&c.moves.some(m=>m.dance||m.swordsDance||m.calmMind||m.confuse||m.gravity)?.09:0)+(on?.07*(c.evasionStage??0)+.035*(c.accuracyStage??0)+.085*(c.stages[1]+c.stages[3])+.035*(c.stages[2]+c.stages[4]+c.stages[5])+.045*(c.critRank??0):0);
+ return v+0.65+fraction+(c.item==='sash'&&c.hp===c.maxHp?.12:0)+(c.ability==='しにもどり'&&!c.revivalUsed?.24:0)-(c.status==='burn'?.10:0)-(c.status==='sleep'||c.status==='freeze'?.13:0)-(c.status==='poison'?.12:0)-(c.status==='toxic'?.13+.035*Math.min(5,c.toxicCounter??0):0)-(on&&c.drowsy>0?.16:0)-(on&&c.confusion>0?.18:0)-(on&&c.taunted>0&&c.moves.some(m=>m.dance||m.swordsDance||m.dragonDance||m.calmMind||m.confuse||m.gravity)?.09:0)+(on?.07*(c.evasionStage??0)+.035*(c.accuracyStage??0)+.085*(c.stages[1]+c.stages[3])+.035*(c.stages[2]+c.stages[4]+c.stages[5])+.045*(c.critRank??0):0);
  },0);
 }
 export function evaluate(s){
@@ -90,7 +90,7 @@ function terrainValue(s,side){
    const hit=attackValue({...s,psychicTerrain:0},d,c,m);
    threat=Math.max(threat,Math.min(1,hit/c.hp));
   }
-  benefit+=threat*(c.moves.some(m=>m.dance||m.swordsDance||m.calmMind)?.10:.055);
+  benefit+=threat*(c.moves.some(m=>m.dance||m.swordsDance||m.dragonDance||m.calmMind)?.10:.055);
  }
  return duration*benefit;
 }
@@ -106,7 +106,7 @@ export function rankActions(s,side){
    const m=x.index<0?struggle:a.moves[x.index];
    if(m.category==='status'){
     v=-1;
-    if((m.dance||m.swordsDance)&&a.stages[1]<4&&best<d.hp&&(incoming<a.hp*.55||(a.item==='sash'&&a.hp===a.maxHp)))v=.7+Math.min(best/d.hp,.4);
+    if((m.dance||m.swordsDance||m.dragonDance)&&a.stages[1]<4&&best<d.hp&&(incoming<a.hp*.55||(a.item==='sash'&&a.hp===a.maxHp)))v=.7+Math.min(best/d.hp,.4);
     if(m.calmMind&&(a.stages[3]<6||a.stages[4]<6)&&best<d.hp&&incoming<a.hp*.65)v=.58+Math.min(.35,best/d.hp);
     if(m.clairvoyance){const streak=Math.max(a.clairvoyanceTurn??0,a.protectTurn??0)===s.turn-1?a.protectStreak??0:0;const first=(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)>0;v=((a.evasionStage<6?.4:.06)+(first?.25+(incoming/a.hp)*.25:0))*Math.pow(1/3,streak);}
     if(m.agility&&a.stages[5]<5&&incoming<a.hp*.55)v=.35+(a.stages[5]<2?.2:0);
@@ -137,7 +137,7 @@ export function rankActions(s,side){
     if(m.gravity&&!s.gravity&&s.psychicTerrain>2&&s.teams[side].some(c=>c.id==='hanna'&&c.hp>0))v=.55;
     if(m.confuse&&!d.confusion&&!(m.soundMove&&a.silenced>0)&&s.teams[side].some((c,i)=>i!==s.active[side]&&c.hp>0))v=.55*Math.min(1,m.accuracy/100*(s.gravity?5/3:1));
     if(m.taunt&&!d.taunted&&a.id==='anan'&&d.id==='anan')v=1.1;
-    else if(m.taunt&&!d.taunted&&d.moves.some(t=>t.dance||t.swordsDance||t.calmMind||t.gravity))v=.35;
+    else if(m.taunt&&!d.taunted&&d.moves.some(t=>t.dance||t.swordsDance||t.dragonDance||t.calmMind||t.gravity))v=.35;
    }else{const dmg=attackValue(s,a,d,m);v=dmg/Math.max(1,d.hp);if(a.id==='noa'&&['reia','coco'].includes(d.id)&&m.name==='ねっとう')v+=.65;if(a.id==='noa'&&d.id!=='coco'&&m.pivot&&s.teams[side].some(c=>c.id==='anan'&&ananSafe(s,d,c,(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)<0)))v+=.65;if(a.id==='nanoka'&&m.knockOff&&d.item&&s.turn<=5)v+=.25;if(priorityFinishers.size)v=Math.min(1,v);if(priorityFinishers.has(x.index)||preferPriority&&dmg>=d.hp&&priority(m)>0)v+=.7;
     if(m.ignite&&dmg>0)v+=(!d.status&&!d.types.includes('fire')&&!d.subHp?.65:0)+(a.stages[1]<6?.3:0);
     if(m.swapStages){const weights=[0,.15,.1,.15,.1,.1];const gain=d.stages.reduce((sum,x,i)=>sum+Math.max(0,x-a.stages[i])*weights[i],0)+.08*['accuracyStage','evasionStage','critRank'].reduce((sum,key)=>sum+Math.max(0,(d[key]??0)-(a[key]??0)),0);const status=(canSwapStatus(a,d)?.35:0)+['confusion','drowsy','taunted','silenced'].reduce((sum,key)=>sum+.12*Math.max(0,(a[key]??0)-(d[key]??0)),0);if(gain+status>0)v+=.15+gain+status;}

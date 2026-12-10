@@ -2,7 +2,7 @@
 const rows = [
 ['normal','physical','たいあたり:40','でんこうせっか:40:100:30:p','しんそく:80:100:5:P','のしかかり:85','メガトンパンチ:80:85','メガトンキック:120:75','ひっかく:40','きりさく:70:100:20:c','からげんき:70:100:20','たたきつける:80:75'],
 ['normal','special','スピードスター:60:100:20:h','ハイパーボイス:90:100:10:s','スターキャノン:90:90:5','りんしょう:60:100:15:s','おとあらし:90:100:10:s','エコーショット:40:100:15:s'],
-['fire','physical','ほのおのパンチ:75:100:15:b','ほのおのキバ:65:95:15:b','かえんぐるま:60:100:20:b','ほのおのとっしん:50','ほのおのムチ:80','ひのこぎり:85:95:15:b'],
+['fire','physical','フレアドライブ:120:100:15:rb','ニトロチャージ:50:100:20','ほのおのパンチ:75:100:15:b','ほのおのキバ:65:95:15:b','かえんぐるま:60:100:20:b','ほのおのとっしん:50','ほのおのムチ:80','ひのこぎり:85:95:15:b'],
 ['fire','special','ひのこ:40:100:25:b','かえんほうしゃ:90:100:15:b','だいもんじ:110:85:5:b','ねっぷう:95:90:10:b','マジカルフレイム:75:100:10:l','かえんバースト:100:90:5'],
 ['water','physical','アクアジェット:40:100:20:p','アクアテール:90:90','たきのぼり:80:100:15:f','クイックターン:60:100:20:u','シェルブレード:75:95','クラブハンマー:100:90:10:c'],
 ['water','special','みずでっぽう:40','みずのはどう:60','なみのり:90','ハイドロポンプ:110:80:5','ねっとう:80:100:15:B','バブルこうせん:65'],
@@ -28,7 +28,7 @@ const rows = [
 ['rock','special','パワージェム:80','げんしのちから:60'],
 ['ghost','physical','シャドークロー:70:100:15:c','かげうち:40:100:30:p','ゴーストラッシュ:90','シャドーパンチ:60:100:20:h','ゴーストインパクト:110:90:5'],
 ['ghost','special','シャドーボール:80','のろいのひかり:65','ナイトショット:60','あやしいかぜ:60'],
-['dragon','physical','ドラゴンクロー:80','ドラゴンスイング:60:90','ドラゴンダイブ:100:75'],
+['dragon','physical','ドラゴンクロー:80','ドラゴンスイング:60:90','ドラゴンダイブ:100:75:10:f','ワイドブレイカー:60:100:15'],
 ['dragon','special','りゅうのはどう:85','りゅうのいぶき:60','ドラゴンバースト:100:90:5'],
 ['dark','physical','つじぎり:70:100:15:c','かみくだく:80','かみつく:60:100:25:f','ふいうち:70:100:5:k','イカサマ:95:100:15:q','はたきおとす:65:100:20:o','じごくづき:80:100:15:z'],
 ['dark','special','あくのはどう:80:100:15:f','バークアウト:55:95:15:ls','ダークバースト:75'],
@@ -45,6 +45,7 @@ expandedCatalog.push(
 status('まもる','normal',10,'先制して相手の技を防ぐ。連続成功率は低下。',{protect:true,priority:4}),
 status('みがわり','normal',10,'最大HPの1/4で身代わりを作る。',{substitute:true}),
 status('ねむる','psychic',5,'全回復して2ターン眠る。',{rest:true}),
+status('りゅうのまい','dragon',20,'自分の攻撃と素早さを1段階ずつ上げる。',{dragonDance:true}),
 status('つるぎのまい','normal',20,'攻撃を2段階上げる。',{swordsDance:true}),
 status('めいそう','psychic',20,'特攻・特防を1段階上げる。',{calmMind:true}),
 status('こうそくいどう','psychic',30,'素早さを2段階上げる。',{agility:true}),
@@ -78,6 +79,8 @@ const emaMoveNames=["まじょごろし","マジカルフレイム","ハイパ�
 // Only original moves may have invented effects; official moves use their
 // canonical single-battle effects (not doubles-only interactions).
 const originalEffects={
+ "ドラゴンスイング":{"lowerSpeedChance":50,"description":"50%の確率で相手の素早さを1段階下げる。"},
+ "ほのおのムチ":{"lowerDefChance":20,"description":"20%の確率で相手の防御を1段階下げる。"},
  "スカイアタック":{"flinchChance":10,"description":"10%の確率で相手をひるませる。"},
  "リーフバースト":{"description":"追加効果なし。"},
  "ようせいのひかり": {
@@ -154,6 +157,10 @@ const originalEffects={
  }
 };
 const officialEffects={
+ "ドラゴンダイブ":{"flinchChance":20,"description":"20%の確率で相手をひるませる。"},
+ "りゅうのいぶき":{"paralysisChance":30,"description":"30%の確率で相手をまひ状態にする。"},
+ "ワイドブレイカー":{"lowerAtkChance":100,"description":"相手の攻撃を必ず1段階下げる。"},
+ "ニトロチャージ":{"selfSpeedUp":true,"description":"自分の素早さを1段階上げる。"},
  "どくづき":{"poisonChance":30,"description":"30%の確率で相手をどく状態にする。"},
  "かみくだく":{"lowerDefChance":20,"description":"20%の確率で相手の防御を1段階下げる。"},
  "かみつく":{"flinchChance":30,"description":"30%の確率で相手をひるませる。"},
@@ -258,6 +265,7 @@ export function expandLearnset(c,original){
  // to its original user rather than granting it to every normal pool.
  const add=m=>{
   if(!m||map.size>=50||map.has(m.name)||m.name==='しんそく')return;
+  if(c.id!=='hiro'&&['フレアドライブ','ニトロチャージ','ワイドブレイカー','りゅうのまい'].includes(m.name))return;
   if(c.id==='nanoka'&&m.name==='シャドークロー')return;
   map.set(m.name,m);
  };
@@ -267,7 +275,7 @@ export function expandLearnset(c,original){
  const featured={
   sherry:'じしん ストーンエッジ コメットパンチ',
   hanna:'どくづき シザークロス かげうち ブレイブバード',
-  hiro:'アイアンヘッド かみくだく ドリルライナー',
+  hiro:'アイアンヘッド かみくだく ドリルライナー インファイト りゅうのまい',
   margo:'ムーンフォース シャドーボール ボルトチェンジ',
   nanoka:'ドレインパンチ ストーンエッジ かみなりパンチ',
   anan:'ギガドレイン バークアウト シャドーボール',

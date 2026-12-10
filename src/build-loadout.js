@@ -39,7 +39,7 @@ export function normalizeLoadout(character,custom){
   if(character.id==='sherry')names=names.map(n=>sherryRemovedMoves.has(n)?null:n);
   // Anan's new Bug type changes the automatically generated coverage list.
   // Keep the legal slots of any previously saved build.
-  if(character.id==='anan')names=names.map(n=>n!==null&&!pool.some(m=>m.name===n)?null:n);
+  if(character.id==='anan'||character.id==='hiro')names=names.map(n=>n!==null&&!pool.some(m=>m.name===n)?null:n);
   // A legacy renamed slot may already coexist with the new move name.
   const seen=new Set();names=names.map(n=>{if(n===null)return null;if(seen.has(n))return null;seen.add(n);return n});
  }

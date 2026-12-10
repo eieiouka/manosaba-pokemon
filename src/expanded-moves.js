@@ -249,7 +249,7 @@ const officialEffects={
 };
 function officialMove(m){
  if(m.name==='からげんき')return {...m,facade:true,description:'自分がどく・もうどく・まひ・やけど状態なら威力が2倍。やけどによる物理火力低下を受けない。'};
- if(m.name==='ロックショット')return {...m,power:25,pp:16,contact:false,multiHit:'rock',description:'2～5回連続で攻撃する。いかさまダイスを持つと4～5回に固定される。'};
+ if(m.name==='ロックショット')return {...m,power:25,pp:16,contact:false,multiHit:'rock',description:'2～5回連続で攻撃する。いかさまダイスを持つと5回に固定される。'};
  return {...m,...(officialEffects[m.name]??{}),...(originalEffects[m.name]??{})};
 }
 const returnMove={name:'おんがえし',type:'normal',category:'physical',power:100,accuracy:100,pp:32,contact:true,description:'追加効果なし。'};

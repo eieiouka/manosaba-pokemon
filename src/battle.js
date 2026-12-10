@@ -117,8 +117,8 @@ export function startSequence(ids,enemy=roster.map(c=>c.id).sort(()=>Math.random
 }
 export function start(ids){return startSequence(ids).at(-1).state}
 export const hitLimit=(s,m)=>m.multiHit==='fainted'?s.teams.flat().filter(c=>c.hp<=0).length:m.multiHit==='silver'?6:m.multiHit==='rock'?5:m.multiHit==='double'?2:1;
-export const minimumHits=(s,a,m)=>m.multiHit==='silver'&&a.item!=='dice'?1:m.multiHit==='rock'?(a.item==='dice'?4:2):hitLimit(s,m);
-export const expectedHits=(s,a,m)=>m.multiHit==='silver'?(a.item==='dice'?6:3.5):m.multiHit==='rock'?(a.item==='dice'?4.5:3):hitLimit(s,m);
+export const minimumHits=(s,a,m)=>m.multiHit==='silver'&&a.item!=='dice'?1:m.multiHit==='rock'?(a.item==='dice'?5:2):hitLimit(s,m);
+export const expectedHits=(s,a,m)=>m.multiHit==='silver'?(a.item==='dice'?6:3.5):m.multiHit==='rock'?(a.item==='dice'?5:3):hitLimit(s,m);
 export const isTrapped=(s,side)=>{const c=s.teams[side][s.active[side]],other=s.teams[1-side][s.active[1-side]];return c.hp>0&&(c.airborneMove!=null||other.hp>0&&((other.ability==='しせんゆうどう'&&other.gazeUntil>=s.turn)||!!c.trappedBy&&!c.types.includes('ghost')&&c.trappedBy===other.id))};
 // Estimate damage against the possible level-50 HP and relevant defense spreads.
 export const canSwapStatus=(a,d)=>!!a.status&&(!d.status||a.status==='toxic'&&d.status==='poison');
@@ -486,7 +486,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       const delta=Math.min(1,3-a.critRank);if(delta>0){a.critRank+=delta;emit(`${name(a,side)}の急所ランクが上がった！`,850,'up',null,null,{side,stat:'急所',delta})}continue;
     }
     if(m.sucker&&(side!==order[0]||actions[1-side].kind!=='move'||current(1-side).moves[actions[1-side].index]?.category==='status')){emit('しかし上手く決まらなかった！');continue}
-    const limit=m.multiHit==='silver'?(a.item==='dice'?6:1+integer(6)):m.multiHit==='rock'?(a.item==='dice'?4+integer(2):[2,2,2,3,3,3,4,5][integer(8)]):hitLimit(n,m);
+    const limit=m.multiHit==='silver'?(a.item==='dice'?6:1+integer(6)):m.multiHit==='rock'?(a.item==='dice'?5:[2,2,2,3,3,3,4,5][integer(8)]):hitLimit(n,m);
     if(m.soundMove&&a.silenced>0){emit(`${name(a,side)}は音の技が出せない！`);continue}
     if(!limit){emit('しかし上手く決まらなかった！');continue}
     const e=matchup(m,d,n,a);

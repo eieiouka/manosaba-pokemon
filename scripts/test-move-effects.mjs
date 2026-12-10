@@ -92,13 +92,14 @@ test('Facade doubles power for burn, poison and paralysis, bypassing burn penalt
  }
  for(const status of ['sleep','freeze'])assert.equal(damage({...a,status},d,m),ordinary,status);
 });
-test('Rock Shot is noncontact, hits 2–5 times or 4–5 with Loaded Dice',()=>{
+test('Rock Shot is noncontact, hits 2–5 times or exactly 5 with Loaded Dice',()=>{
  const s=position('sherry','ロックショット'),a=s.teams[0][0],d=s.teams[1][0],m=a.moves[0];
  assert.equal(m.power,25);assert.equal(m.contact,false);
  assert.equal(minimumHits(s,a,m),2);assert.equal(expectedHits(s,a,m),3);
  d.hp=d.maxHp=1000;
- for(const [item,rng,hits] of [[null,.1,2],[null,.88,5],['dice',.1,4],['dice',.88,5]]){
+ for(const [item,rng,hits] of [[null,.1,2],[null,.88,5],['dice',.1,5],['dice',.88,5]]){
   a.item=item;
+  assert.equal(minimumHits(s,a,m),item==='dice'?5:2);assert.equal(expectedHits(s,a,m),item==='dice'?5:3);
   const end=resolveSequence(s,move(0),()=>rng,{pvp:true,opponentAction:move(0)}).at(-1).state;
   assert(end.logs.some(log=>log.includes(hits+'回当たった')),item+' '+rng);
  }

@@ -94,6 +94,10 @@ assert.equal(hiroPool.find(m=>m.name==='りゅうのいぶき').paralysisChance,
 assert.equal(hiroPool.find(m=>m.name==='ワイドブレイカー').lowerAtkChance,100);
 assert.deepEqual(normalizeLoadout(hiro,{moves:['マッハパンチ','ドラゴンクロー','ひかきぼう','とんぼがえり']}).moves,[null,'ドラゴンクロー','ひかきぼう','とんぼがえり']);
 const nanoka=roster.find(c=>c.id==='nanoka');
+const nanokaPool=learnableMoves(nanoka);
+assert(!nanokaPool.some(m=>['かみなりパンチ','ゴーストインパクト','ゴーストラッシュ'].includes(m.name)));
+assert.equal(nanokaPool.find(m=>m.name==='あしばらい').lowerSpeedChance,100);
+assert.deepEqual(normalizeLoadout(nanoka,{moves:['かみなりパンチ','ゴーストインパクト','ゴーストラッシュ','かげぬい']}).moves,[null,null,null,'かげぬい']);
 assert.equal(normalizeLoadout(nanoka,{moves:['シャドークロー','まもる','みがわり','ねむる']}).moves[0],'かげぬい');
 console.log(all.size,'distinct moves');
 

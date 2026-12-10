@@ -156,3 +156,12 @@ test('Hiro learns Dragon Dance and Flame Charge with their original effects',()=
  swipe.teams[1][0].types=['normal'];
  assert.equal(turn(swipe).teams[1][0].stages[1],-1);
 });
+
+test('Nanoka Leg Sweep lowers target Speed by one stage',()=>{
+ const s=position('nanoka','あしばらい');
+ s.teams[1][0].types=['normal'];
+ s.teams[1][0].hp=s.teams[1][0].maxHp=1000;
+ assert.equal(s.teams[0][0].moves[0].lowerSpeedChance,100);
+ const end=turn(s);
+ assert.equal(end.teams[1][0].stages[5],-1);
+});

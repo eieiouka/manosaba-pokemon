@@ -72,6 +72,7 @@ const themes={ema:['fire','psychic','dark','ghost','water'],sherry:['normal','gr
 const utility={ema:'めいそう ちょうはつ あくび アンコール',sherry:'つるぎのまい ちょうはつ ステルスロック こうそくいどう',hanna:'つるぎのまい こうそくいどう ちょうはつ こうごうせい ねむりごな',hiro:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',margo:'トリックルーム すてゼリフ ちょうはつ さいみんじゅつ じゅうりょく めいそう あくび',nanoka:'つるぎのまい こうそくいどう ちょうはつ ステルスロック あやしいひかり',anan:'どくどく あくび ちょうはつ あやしいひかり ドわすれ さいみんじゅつ',miria:'めいそう ドわすれ こうそくいどう じこさいせい あくび',noa:'ドわすれ あくび めいそう ちょうはつ',reia:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',arisa:'つるぎのまい こうそくいどう バトンタッチ ちょうはつ',coco:'ちょうはつ あやしいひかり めいそう ドわすれ こうそくいどう',meruru:'めいそう ドわすれ こうそくいどう あやしいひかり'};
 // Ema's curated learnset; intentionally not padded to 50. Other characters keep their own move data.
 export const emaRemovedMoves=new Set(["こんじょうアタック","おとあらし","エコーショット","かえんバースト","ねっとう","シャドーボール","イカサマ","かみくだく","バークアウト","メガトンキック","メガトンパンチ","フェアリーブレード","ようせいのつばさ","チャームボイス"]);
+export const nanokaRemovedMoves=new Set(['かみなりパンチ','ゴーストインパクト','ゴーストラッシュ']);
 export const sherryRemovedMoves=new Set(['ストーンエッジ','いわなだれ','きあいストレート','あしばらい','フェアリーブレード']);
 const sherryCoverage=['アイスパンチ','かみなりパンチ'];
 export const retiredMoves=new Set(["ようせいのつばさ","チャームボイス"]);
@@ -157,6 +158,7 @@ const originalEffects={
  }
 };
 const officialEffects={
+ "あしばらい":{"lowerSpeedChance":100,"description":"相手の素早さを必ず1段階下げる。"},
  "ドラゴンダイブ":{"flinchChance":20,"description":"20%の確率で相手をひるませる。"},
  "りゅうのいぶき":{"paralysisChance":30,"description":"30%の確率で相手をまひ状態にする。"},
  "ワイドブレイカー":{"lowerAtkChance":100,"description":"相手の攻撃を必ず1段階下げる。"},
@@ -297,6 +299,10 @@ export function expandLearnset(c,original){
   for(const m of group.slice(0,6))add(m);
  }
  for(const t of types)for(const m of expandedCatalog.filter(m=>m.type===t&&m.category!=='status'))add(m);
+ if(c.id==='nanoka'){
+  for(const name of nanokaRemovedMoves)map.delete(name);
+  const sweep=lookup('あしばらい');if(!map.has(sweep.name))map.set(sweep.name,sweep);
+ }
  if(c.id==='sherry'){
   for(const name of sherryRemovedMoves)map.delete(name);
   for(const name of sherryCoverage){const m=lookup(name);if(m&&!map.has(name))map.set(name,m);}

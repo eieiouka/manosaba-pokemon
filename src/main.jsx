@@ -15,7 +15,7 @@ import {expertReserve} from './expert-cpu.js';
 import {PlayerProfile} from './profile.jsx';
 import {opponentPartyEntries} from './opponent-party.js';
 import {MAX_STAT_POINTS,TOTAL_TRAINING_POINTS,trainingTotal,normalizeTraining,calculateTrainingStats,changeTrainingPoint,changeTrainingNature} from './training.js';
-import {learnableMoves,abilityOptions,itemOptions,normalizeLoadout,normalizeTeamLoadouts,heldItemOwners,configuredMoves} from './build-loadout.js';
+import {learnableMoves,abilityOptions,itemOptions,normalizeLoadout,normalizeTeamLoadouts,clearHeldItems,heldItemOwners,configuredMoves} from './build-loadout.js';
 // Selection simulations run outside React's UI thread.
 function selectionRequest(own,opponent,kind='recommend'){
  return new Promise(resolve=>{
@@ -472,6 +472,19 @@ function BuilderPressButton({children,onClick,onHold,holdOnRelease=false,...prop
  const release=()=>{const held=armed.current;cancel();if(held)onHold?.()};
  return <button type="button" {...props} onPointerDown={start} onPointerMove={e=>{if(origin.current&&Math.hypot(e.clientX-origin.current[0],e.clientY-origin.current[1])>10)cancel()}} onPointerUp={release} onPointerCancel={cancel} onPointerLeave={cancel} onContextMenu={e=>e.preventDefault()} onClick={e=>{if(pressed.current&&e.detail!==0){pressed.current=false;e.preventDefault();return}onClick?.()}}>{children}</button>;
 }
+function ResetItemsModal({onConfirm,onClose}){
+ const dialogRef=useRef(null),cancelRef=useRef(null);
+ useEffect(()=>{
+  const dialog=dialogRef.current,previous=document.activeElement;
+  dialog.showModal();cancelRef.current?.focus();
+  return()=>{dialog.close();previous?.focus?.()};
+ },[]);
+ return createPortal(<dialog ref={dialogRef} role="alertdialog" aria-labelledby="reset-items-title" aria-describedby="reset-items-description" className="info-dialog builder-reset-dialog" onCancel={onClose}>
+  <div className="info-heading"><h2 id="reset-items-title">本当にリセットしますか？</h2></div>
+  <p id="reset-items-description">全員の持ち物を「持ち物なし」に戻します。保存済みの持ち物もリセットします。</p>
+  <div className="builder-reset-actions"><button ref={cancelRef} type="button" className="ghost" onClick={onClose}>いいえ</button><button type="button" className="builder-reset-confirm" onClick={onConfirm}>はい</button></div>
+ </dialog>,document.body);
+}
 function TeamBuilder({onTitle}){
  const [saved]=useState(readSavedParty);
  const [selected,setSelected]=useState(saved.ids),[notice,setNotice]=useState(''),[info,setInfo]=useState(null),[trainingById,setTrainingById]=useState(saved.training),[loadoutById,setLoadoutById]=useState(saved.loadouts);
@@ -481,6 +494,18 @@ function TeamBuilder({onTitle}){
  const closeInfo=useCallback(()=>setInfo(null),[]);
  const toggle=id=>{setNotice('');const next=selected.includes(id)?selected.filter(x=>x!==id):selected.length<6?[...selected,id]:selected;setSelected(next);setLoadoutById(old=>({...old,...normalizeTeamLoadouts(next,old)}))};
  const save=()=>{if(selected.length!==6)return;try{const training=Object.fromEntries(selected.map(id=>[id,normalizeTraining(roster.find(c=>c.id===id),trainingById[id])]));const loadouts=normalizeTeamLoadouts(selected,loadoutById);localStorage.setItem(BUILD_STORAGE_KEY,JSON.stringify({ids:selected,training,loadouts}));setNotice('構築を保存しました')}catch{setNotice('この端末では保存できませんでした')}};
+ const resetItems=()=>{
+  try{
+   const raw=localStorage.getItem(BUILD_STORAGE_KEY);
+   if(raw!==null){
+    const stored=JSON.parse(raw);
+    if(stored&&typeof stored==='object'&&!Array.isArray(stored))localStorage.setItem(BUILD_STORAGE_KEY,JSON.stringify({...stored,loadouts:clearHeldItems(stored.loadouts??{})}));
+   }
+   setLoadoutById(clearHeldItems);
+   setNotice('全員の持ち物をリセットしました');
+  }catch{setNotice('持ち物をリセットできませんでした。もう一度お試しください');}
+  setInfo(null);
+ };
  const training=info?.character?normalizeTraining(info.character,trainingById[info.character.id]):null;
  const loadout=info?.character?normalizeLoadout(info.character,loadoutById[info.character.id]):null;
  const changeTraining=next=>{if(!info?.character)return;setNotice('');setTrainingById(old=>({...old,[info.character.id]:next}))};
@@ -491,8 +516,8 @@ function TeamBuilder({onTitle}){
   <div className="builder-intro"><span>6人を選択・技を長押しで変更</span><strong>{selected.length} / 6</strong></div>
   <div className="builder-slots">{Array.from({length:6},(_,i)=>{const c=roster.find(x=>x.id===selected[i]);const held=c?itemOptions().find(item=>item.id===normalizeLoadout(c,loadoutById[c.id]).item):null;return c?<div className="builder-slot filled" key={c.id}><BuilderPressButton className="builder-slot-character" onClick={()=>setInfo({character:c})} onHold={()=>toggle(c.id)} holdOnRelease aria-label={`${c.name}の能力確認（長押しで解除）`}><img src={`/characters/${c.id}.png`} alt=""/><div className="builder-slot-meta"><strong>{c.name}</strong><div className="type-list">{c.types.map(t=><Type key={t} type={t}/>)}</div></div><span className="builder-slot-index">{i+1}</span></BuilderPressButton><BuilderPressButton className={'builder-item'+(held.id===null?' empty':'')} onClick={held.id===null?undefined:()=>setInfo({item:held})} onHold={()=>setInfo({character:c,itemPicker:true})}>{held.name}</BuilderPressButton></div>:<div className="builder-slot" key={`empty-${i}`}>{i+1}</div>})}</div>
   <div className="builder-grid">{roster.map(c=>{const i=selected.indexOf(c.id);return <BuilderPressButton className={'builder-character'+(i>=0?' chosen':'')} key={c.id} aria-label={c.name} aria-pressed={i>=0} disabled={i<0&&selected.length===6} onClick={()=>i>=0?setInfo({character:c}):toggle(c.id)} onHold={i>=0?()=>toggle(c.id):undefined} holdOnRelease><img src={`/characters/${c.id}.png`} alt=""/><strong>{c.short}</strong></BuilderPressButton>})}</div>
-  <div className="builder-save"><span role="status">{notice}</span><button className="primary" disabled={selected.length!==6} onClick={save}>構築を保存</button></div>
-  {info&&<InfoModal builder character={info.character} item={info.item} itemPicker={info.itemPicker} occupiedItems={occupiedItems} onClose={closeInfo} inBattle={false} training={training} onTrainingChange={changeTraining} loadout={loadout} onLoadoutChange={changeLoadout}/>}
+  <div className="builder-save"><span role="status">{notice}</span><div className="builder-save-actions"><button type="button" className="ghost" onClick={()=>setInfo({resetItems:true})}>構築リセット</button><button className="primary" disabled={selected.length!==6} onClick={save}>構築を保存</button></div></div>
+  {info?.resetItems?<ResetItemsModal onConfirm={resetItems} onClose={closeInfo}/>:info&&<InfoModal builder character={info.character} item={info.item} itemPicker={info.itemPicker} occupiedItems={occupiedItems} onClose={closeInfo} inBattle={false} training={training} onTrainingChange={changeTraining} loadout={loadout} onLoadoutChange={changeLoadout}/>}
  </main>
 }
 function App(){

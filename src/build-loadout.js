@@ -35,8 +35,11 @@ export function normalizeLoadout(character,custom){
  if(Array.isArray(names))names=names.map(n=>character.id==='anan'&&n==='つきのひかり'&&pool.some(m=>m.name==='なまける')?'なまける':character.id==='nanoka'&&n==='シャドークロー'&&pool.some(m=>m.name==='かげぬい')?'かげぬい':n);
  const ability=abilityOptions(character).find(a=>a.name===custom?.ability)?.name??character.ability;
  const moves=Array.isArray(names)&&names.length===4&&new Set(names).size===4&&names.every(n=>pool.some(m=>m.name===n))?names:character.moves.map(m=>m.name);
- const item=custom?.item===null||Object.hasOwn(items,custom?.item)?custom.item:character.item??null;
+ const item=Object.hasOwn(items,custom?.item)?custom.item:null;
  return {ability,moves:[...moves],item};
+}
+export function clearHeldItems(loadouts={}){
+ return Object.fromEntries(Object.entries(loadouts).map(([id,loadout])=>[id,{...loadout,item:null}]));
 }
 // The first holder in the team keeps an item; subsequent duplicate holders are cleared.
 export function normalizeTeamLoadouts(ids,custom={}){

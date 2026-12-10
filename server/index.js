@@ -117,6 +117,8 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   const rated=!recordExcluded&&!p.code&&!!waiting.profile&&!!p.profile&&p.profile!==waiting.profile;
   const m={id:randomUUID(),players:[waiting,p],profileCards,recordExcluded,rated,selections:[null,null],actions:[null,null],
    state:null,result:null,revision:0,deadline:clock()+selectionMs};
+  // Start the disconnect grace at matchmaking, not the last queue poll.
+  waiting.last=p.last=clock();
   matches.set(m.id,m);waiting.match=m;p.match=m;
  };
  const startSelectedBattle=m=>{
@@ -128,8 +130,14 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
  const settle=async m=>{
   if(m.result)return;
   if(m.pendingResult)return finish(m,m.pendingResult.winner,m.pendingResult.reason);
-  const now=clock(),gone=m.players.map(p=>now-p.last>=disconnectMs);
-  if(gone.some(Boolean))return finish(m,gone.every(Boolean)?2:gone[0]?1:0,'切断');
+  const now=clock(),disconnected=m.players.map(p=>now-p.last>=disconnectMs);
+  // Determine the outcome on the server, independent of who polls first.
+  // A single disconnected player forfeits; only a simultaneous loss of
+  // both connections is a draw. A completed result cannot be overwritten.
+  if(disconnected[0]||disconnected[1]){
+   const winner=disconnected[0]&&disconnected[1]?2:disconnected[0]?1:0;
+   return finish(m,winner,'切断');
+  }
   if(now<m.deadline)return;
   if(!m.state){
    for(const i of [0,1])if(!m.selections[i])m.selections[i]=m.players[i].party.ids.slice(0,3);

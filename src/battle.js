@@ -128,7 +128,7 @@ export function damageRange(s,a,d,m){
  const e=terrainBlocked(s,m,visible)?0:matchup(m,visible,s,a);
  const hits=hitLimit(s,m);
  if(m.ignite&&terrainBlocked(s,m,visible))return {label:'無効',min:0,max:0};
- if(m.category==='status')return (m.soundMove&&a.silenced>0||a.taunted>0||m.sleep&&!!d.status||m.toxic&&(!!d.status||d.types.includes('poison')||d.types.includes('steel'))||m.yawn&&(!!d.status||d.drowsy>0)||(m.recover||m.rest)&&a.hp>=a.maxHp||m.amnesia&&a.stages[4]>=6||m.swapStages&&!canBeneficialSwap(a,d)||m.substitute&&a.hp<=Math.floor(a.maxHp/4)||m.baton&&!s.teams.some(t=>t.includes(a)&&t.some(c=>c!==a&&c.hp>0))||m.agility&&a.stages[5]>=6||m.calmMind&&a.stages[3]>=6&&a.stages[4]>=6||m.encore&&(d.lastMove==null||d.lastMove<0||d.encoreTurns>0||!d.moves[d.lastMove]||d.moves[d.lastMove].encore||!(d.pp[d.lastMove]>0))||m.parting&&(!s.teams.some(t=>t.includes(a)&&t.some(c=>c!==a&&c.hp>0))||d.stages[1]<=-6&&d.stages[3]<=-6)||m.stealthRock&&s.stealthRock?.[1-s.teams.findIndex(t=>t.includes(a))]||m.gravity&&s.gravity>0||m.swordsDance&&a.stages[1]>=6||m.dragonDance&&a.stages[1]>=6&&a.stages[5]>=6||m.dance&&a.stages[1]>=6&&a.critRank>=3)?{label:'失敗',min:0,max:0}:{label:'変化',min:null,max:null};
+ if(m.category==='status')return (m.soundMove&&a.silenced>0||a.taunted>0||m.sleep&&!!d.status||m.paralyze&&(!!d.status||d.types.includes('electric')||!e)||m.toxic&&(!!d.status||d.types.includes('poison')||d.types.includes('steel'))||m.yawn&&(!!d.status||d.drowsy>0)||(m.recover||m.rest)&&a.hp>=a.maxHp||m.amnesia&&a.stages[4]>=6||m.swapStages&&!canBeneficialSwap(a,d)||m.substitute&&a.hp<=Math.floor(a.maxHp/4)||m.baton&&!s.teams.some(t=>t.includes(a)&&t.some(c=>c!==a&&c.hp>0))||m.agility&&a.stages[5]>=6||m.calmMind&&a.stages[3]>=6&&a.stages[4]>=6||m.encore&&(d.lastMove==null||d.lastMove<0||d.encoreTurns>0||!d.moves[d.lastMove]||d.moves[d.lastMove].encore||!(d.pp[d.lastMove]>0))||m.parting&&(!s.teams.some(t=>t.includes(a)&&t.some(c=>c!==a&&c.hp>0))||d.stages[1]<=-6&&d.stages[3]<=-6)||m.stealthRock&&s.stealthRock?.[1-s.teams.findIndex(t=>t.includes(a))]||m.gravity&&s.gravity>0||m.swordsDance&&a.stages[1]>=6||m.dragonDance&&a.stages[1]>=6&&a.stages[5]>=6||m.dance&&a.stages[1]>=6&&a.critRank>=3)?{label:'失敗',min:0,max:0}:{label:'変化',min:null,max:null};
  const label=e===0?'無効':e>=4?'かなり抜群':e>1?'抜群':e<=.25?'かなり半減':e<1?'半減':'';
  if(!hits||(m.soundMove&&a.silenced>0))return {label:'失敗',min:0,max:0};
  if(!e)return {label:'無効',min:0,max:0};
@@ -361,7 +361,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       if(n.gravity>0){emit('重力が強くて飛び上がれなかった！');continue}
       if(!landing){a.airborneMove=act.index;emit(`${name(a,side)}は空中へ飛び上がった！`,850);continue;}
     }
-    if(d.airborneMove!=null&&!n.gravity&&!hitsAirborne(m)&&(m.category!=='status'||m.toxic||m.yawn||m.sleep||m.confuse||m.taunt||m.swapStages||m.ignite||m.parting||m.encore||m.strengthSap)){
+    if(d.airborneMove!=null&&!n.gravity&&!hitsAirborne(m)&&(m.category!=='status'||m.toxic||m.yawn||m.sleep||m.paralyze||m.confuse||m.taunt||m.swapStages||m.ignite||m.parting||m.encore||m.strengthSap)){
       emit(`${name(d,1-side)}は空中にいる！`,850);continue;
     }
     if(m.stealthRock){if(n.stealthRock[1-side])emit('しかし上手く決まらなかった！');else{n.stealthRock[1-side]=true;emit(`${name(d,1-side)}の場にとがった岩が浮かんだ！`,850,'hit')}continue}
@@ -372,7 +372,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       if(d.hp>0&&!d.clairvoyant){d.clairvoyant=true;emit(`${name(d,1-side)}は千里眼状態になった！`,850)}
       continue;
     }
-    if(d.clairvoyanceTurn===n.turn&&(m.category!=='status'||m.toxic||m.yawn||m.sleep||m.confuse||m.taunt||m.swapStages||m.ignite||m.parting||m.encore||m.strengthSap)){a.lastClairvoyanceBlockedTurn=n.turn;emit(`${name(d,1-side)}は相手の技をかわした！`,850);continue}
+    if(d.clairvoyanceTurn===n.turn&&(m.category!=='status'||m.toxic||m.yawn||m.sleep||m.paralyze||m.confuse||m.taunt||m.swapStages||m.ignite||m.parting||m.encore||m.strengthSap)){a.lastClairvoyanceBlockedTurn=n.turn;emit(`${name(d,1-side)}は相手の技をかわした！`,850);continue}
     if(m.dragonDance){
       if(a.stages[1]>=6&&a.stages[5]>=6){emit('しかし上手く決まらなかった！');continue}
       for(const [index,stat] of [[1,'攻撃'],[5,'素早さ']])if(a.stages[index]<6){a.stages[index]++;emit(`${name(a,side)}の${stat}が上がった！`,850,'up',null,null,{side,stat,delta:1})}
@@ -389,7 +389,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       a.protectStreak=streak+1;a.protectTurn=n.turn;
       emit(`${name(a,side)}は守りの体勢に入った！`,850,'protect');continue;
     }
-    if(d.protectTurn===n.turn&&(m.category!=='status'||m.toxic||m.yawn||m.sleep||m.confuse||m.taunt||m.swapStages||m.ignite||m.parting||m.encore||m.strengthSap)){
+    if(d.protectTurn===n.turn&&(m.category!=='status'||m.toxic||m.yawn||m.sleep||m.paralyze||m.confuse||m.taunt||m.swapStages||m.ignite||m.parting||m.encore||m.strengthSap)){
       emit(`${name(d,1-side)}は攻撃から身を守った！`,850);continue;
     }
     if(m.substitute){
@@ -403,7 +403,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       else{n.pendingSwitch={reason:'baton',side,actions,order,next:pos+1,flinched:[...flinched]};emit('交代する魔法少女を選択！',0);return steps}
       continue;
     }
-    if(d.subHp&&!m.soundMove&&!d.clairvoyant&&(m.toxic||m.yawn||m.sleep||m.confuse||m.parting||m.strengthSap)){emit('身代わりに防がれた！');continue}
+    if(d.subHp&&!m.soundMove&&!d.clairvoyant&&(m.toxic||m.yawn||m.sleep||m.paralyze||m.confuse||m.parting||m.strengthSap)){emit('身代わりに防がれた！');continue}
     if(m.reflect||m.lightScreen){
       const key=m.reflect?'reflect':'lightScreen';
       if(a[key]>0){emit('しかし上手く決まらなかった！');continue}
@@ -440,6 +440,12 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(m.recover){
       if(a.hp>=a.maxHp){emit('しかし上手く決まらなかった！');continue}
       a.hp=Math.min(a.maxHp,a.hp+Math.max(1,Math.floor(a.maxHp/2)));emit(`${name(a,side)}はHPを回復した！`,850,'heal');continue;
+    }
+    if(m.paralyze){
+      if(d.types.includes('electric')||!matchup(m,d,n,a)){emit(`${name(d,1-side)}には効果がないようだ…`);continue}
+      if(d.status){emit('しかし上手く決まらなかった！');continue}
+      if(!pct(accuracyChance(m,a,d,n))){emit('しかし外れてしまった！');continue}
+      d.status='paralysis';d.drowsy=0;emit(`${name(d,1-side)}はまひした！`,850);continue;
     }
     if(m.toxic){
       if(d.types.includes('poison')||d.types.includes('steel')){emit(`${name(d,1-side)}には効果がないようだ…`);continue}

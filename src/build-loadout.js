@@ -1,5 +1,5 @@
 import {roster,items} from './data.js';
-import {expandLearnset,emaRemovedMoves,retiredMoves,sherryRemovedMoves,nanokaRemovedMoves,arisaRemovedMoves} from './expanded-moves.js';
+import {expandLearnset,emaRemovedMoves,retiredMoves,sherryRemovedMoves,nanokaRemovedMoves,arisaRemovedMoves,cocoRemovedMoves,noaRemovedMoves} from './expanded-moves.js';
 
 // 人間とCPUの構築で同じ技データを参照する。
 const existing=name=>roster.flatMap(c=>c.moves).find(m=>m.name===name);
@@ -30,7 +30,6 @@ export function itemOptions(){
 export function normalizeLoadout(character,custom){
  const pool=learnableMoves(character);let names=custom?.moves;
  if(Array.isArray(names))names=names.map(n=>n==='くろいきり'||n==='黒い霧'?null:n);
- if(character.id==='meruru'&&Array.isArray(names)&&names.includes('ぜったいれいど')){const replacement=['ふぶき','まもる','みがわり','ねむる','たいあたり'].find(n=>!names.includes(n)&&pool.some(m=>m.name===n));names=names.map(n=>n==='ぜったいれいど'?replacement??null:n);}
  if(character.id==='reia'&&Array.isArray(names)&&names.includes('アンコール')){const replacement=['たいあたり','まもる','みがわり','ねむる'].find(n=>!names.includes(n)&&pool.some(m=>m.name===n));names=names.map(n=>n==='アンコール'?replacement:n);}
  if(Array.isArray(names))names=names.map(n=>character.id==='anan'&&n==='つきのひかり'&&pool.some(m=>m.name==='なまける')?'なまける':character.id==='nanoka'&&n==='シャドークロー'&&pool.some(m=>m.name==='かげぬい')?'かげぬい':n);
  if(Array.isArray(names)){
@@ -39,6 +38,8 @@ export function normalizeLoadout(character,custom){
   if(character.id==='sherry')names=names.map(n=>sherryRemovedMoves.has(n)?null:n);
   if(character.id==='nanoka')names=names.map(n=>nanokaRemovedMoves.has(n)?null:n);
   if(character.id==='arisa')names=names.map(n=>arisaRemovedMoves.has(n)?null:n);
+  if(character.id==='coco')names=names.map(n=>cocoRemovedMoves.has(n)?null:n);
+  if(character.id==='noa')names=names.map(n=>noaRemovedMoves.has(n)?null:n);
   // Anan's new Bug type changes the automatically generated coverage list.
   // Keep the legal slots of any previously saved build.
   if(character.id==='anan'||character.id==='hiro')names=names.map(n=>n!==null&&!pool.some(m=>m.name===n)?null:n);

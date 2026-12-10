@@ -131,6 +131,7 @@ export function rankActions(s,side){
     if(m.recover&&a.id==='anan'&&d.id==='hiro'&&a.hp<a.maxHp*.65&&incoming<a.hp)v=1.2;
     if(m.stealthRock&&!s.stealthRock?.[1-side]&&s.teams[1-side].filter(c=>c.hp>0).length>1)v=.65;
     if(m.yawn&&!d.status&&!d.drowsy)v=.45;
+    if(m.paralyze&&!d.status&&!d.types.includes('electric')&&!d.types.includes('ground'))v=.55;
     if(m.encore&&d.lastMove!=null&&d.lastMove>=0&&!d.encoreTurns&&d.moves[d.lastMove]?.category==='status'&&d.pp[d.lastMove]>0)v=.9;
     if(m.sleep&&!d.status&&!(m.soundMove&&a.silenced>0))v=.75;
     if(m.trickRoom&&!s.trickRoom&&rankedStat(a,5)<rankedStat(d,5))v=.45;
@@ -161,7 +162,7 @@ export function rankActions(s,side){
 function predictedFreeEntry(s,side,index){
  if(cocoEntrySafe(s,side,index))return true;
  const d=active(s,1-side),ranked=rankActions(s,1-side),top=ranked[0];if(!top)return false;
- const harmless=x=>x.action.kind==='switch'||(()=>{const m=d.moves[x.action.index];return m?.category==='status'&&!m.toxic&&!m.yawn&&!m.sleep&&!m.confuse&&!m.taunt&&!m.encore;})();
+ const harmless=x=>x.action.kind==='switch'||(()=>{const m=d.moves[x.action.index];return m?.category==='status'&&!m.toxic&&!m.yawn&&!m.sleep&&!m.paralyze&&!m.confuse&&!m.taunt&&!m.encore;})();
  if(!harmless(top))return false;
  const bestThreat=Math.max(-Infinity,...ranked.filter(x=>!harmless(x)).map(x=>x.score));
  return top.score>=bestThreat+.40;

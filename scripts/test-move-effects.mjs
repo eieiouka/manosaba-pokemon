@@ -195,3 +195,28 @@ test('Bounce charges, avoids ordinary attacks, forces landing and consumes PP on
  assert(next.teams[1][0].hp<d.hp);assert(next.teams[0][0].hp<up.hp);
  const gravity=structuredClone(s);gravity.gravity=2;assert.equal(turn(gravity).teams[0][0].airborneMove,null);
 });
+
+test('Thunder Wave respects type immunity, substitute, status and accuracy',()=>{
+ const s=position('coco','でんじは'),d=s.teams[1][0];
+ assert.equal(turn(s).teams[1][0].status,'paralysis');
+ for(const types of [['ground'],['electric']]){
+  const t=structuredClone(s);t.teams[1][0].types=types;
+  assert.equal(turn(t).teams[1][0].status,null);
+ }
+ const sub=structuredClone(s);sub.teams[1][0].subHp=100;
+ assert.equal(turn(sub).teams[1][0].status,null);
+ const miss=resolveSequence(s,move(0),()=>.99,{pvp:true,opponentAction:move(0)}).at(-1).state;
+ assert.equal(miss.teams[1][0].status,null);
+});
+test('Meruru Sheer Cold is a 30 percent one-hit KO and fails against Ice',()=>{
+ const s=position('meruru','ぜったいれいど'),a=s.teams[0][0],d=s.teams[1][0],m=a.moves[0];
+ assert.equal(m.ohko,true);assert.equal(m.accuracy,30);
+ assert.equal(damage(a,d,m),d.hp);
+ const hit=resolveSequence(s,move(0),()=>.1,{pvp:true,opponentAction:move(0)}).at(-1).state;
+ assert.equal(hit.teams[1][0].hp,0);
+ assert.equal(turn(s).teams[1][0].hp,d.hp);
+ const ice=structuredClone(s);ice.teams[1][0].types=['ice'];
+ assert.equal(damage(a,ice.teams[1][0],m),0);
+ const immune=resolveSequence(ice,move(0),()=>.1,{pvp:true,opponentAction:move(0)}).at(-1).state;
+ assert.equal(immune.teams[1][0].hp,d.hp);
+});

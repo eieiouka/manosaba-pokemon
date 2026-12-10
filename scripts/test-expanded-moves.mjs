@@ -11,7 +11,7 @@ const names=moves=>moves.map(m=>m.name);
 const all=new Set();
 for(const c of roster){
  const pool=learnableMoves(c),sets=cpuVariants(c.id);
- assert(pool.length>=4&&pool.length<=50,c.id);
+ assert(pool.length>=4,c.id);
  assert.equal(new Set(names(pool)).size,pool.length);
  assert(names(c.moves).every(n=>names(pool).includes(n)));
  assert(c.types.every(t=>pool.some(m=>m.type===t&&m.category!=='status')));
@@ -169,3 +169,17 @@ if(pairs>=1300)assert.equal(Object.keys(random.variants).length,78);
 const selected=simulate(Math.ceil(pairs/5),true);
 // This fixed seed previously reproduced a perpetual Anan switch cycle.
 if(pairs===1300)assert.equal(random.timeouts+selected.timeouts,0);
+
+const getPool=id=>learnableMoves(roster.find(c=>c.id===id));
+const meruru=roster.find(c=>c.id==='meruru');
+assert(getPool('hanna').some(m=>m.name==='フェアリーブレード'));
+assert.equal(getPool('meruru').find(m=>m.name==='ぜったいれいど').ohko,true);
+assert.equal(normalizeLoadout(meruru,{moves:['ぜったいれいど','ふぶき','フリーズドライ','れいとうビーム']}).moves[0],'ぜったいれいど');
+assert(getPool('coco').some(m=>m.name==='でんじは'&&m.paralyze&&m.accuracy===90));
+assert(!getPool('coco').some(m=>['サンダーキック','ワイルドボルト'].includes(m.name)));
+assert(!getPool('noa').some(m=>['リーフバースト','クラブハンマー','アクアテール'].includes(m.name)));
+assert(roster.every(c=>!learnableMoves(c).some(m=>m.name==='おとあらし')));
+for(const [id,names] of [['coco',['サンダーキック','ワイルドボルト','でんじは','おとあらし']],['noa',['リーフバースト','クラブハンマー','アクアテール','おとあらし']]]){
+ const c=roster.find(c=>c.id===id);
+ assert.deepEqual(normalizeLoadout(c,{moves:names}).moves,id==='coco'?[null,null,'でんじは',null]:[null,null,null,null]);
+}

@@ -72,11 +72,13 @@ const themes={ema:['fire','psychic','dark','ghost','water'],sherry:['normal','gr
 const utility={ema:'めいそう ちょうはつ あくび アンコール',sherry:'つるぎのまい ちょうはつ ステルスロック こうそくいどう',hanna:'つるぎのまい こうそくいどう ちょうはつ こうごうせい ねむりごな',hiro:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',margo:'トリックルーム すてゼリフ ちょうはつ さいみんじゅつ じゅうりょく めいそう あくび',nanoka:'つるぎのまい こうそくいどう ちょうはつ ステルスロック あやしいひかり',anan:'どくどく あくび ちょうはつ あやしいひかり ドわすれ さいみんじゅつ',miria:'めいそう ドわすれ こうそくいどう じこさいせい あくび',noa:'ドわすれ あくび めいそう ちょうはつ',reia:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',arisa:'つるぎのまい こうそくいどう バトンタッチ ちょうはつ',coco:'ちょうはつ あやしいひかり めいそう ドわすれ こうそくいどう',meruru:'めいそう ドわすれ こうそくいどう あやしいひかり'};
 // Ema's curated learnset; intentionally not padded to 50. Other characters keep their own move data.
 export const emaRemovedMoves=new Set(["こんじょうアタック","おとあらし","エコーショット","かえんバースト","ねっとう","シャドーボール","イカサマ","かみくだく","バークアウト","メガトンキック","メガトンパンチ","フェアリーブレード","ようせいのつばさ","チャームボイス"]);
+export const cocoRemovedMoves=new Set(['サンダーキック','ワイルドボルト']);
+export const noaRemovedMoves=new Set(['リーフバースト','クラブハンマー','アクアテール']);
 export const arisaRemovedMoves=new Set(['ブレイブバード']);
 export const nanokaRemovedMoves=new Set(['かみなりパンチ','ゴーストインパクト','ゴーストラッシュ']);
 export const sherryRemovedMoves=new Set(['ストーンエッジ','いわなだれ','きあいストレート','あしばらい','フェアリーブレード']);
 const sherryCoverage=['アイスパンチ','かみなりパンチ'];
-export const retiredMoves=new Set(["ようせいのつばさ","チャームボイス","ゴーストインパクト","ゴーストラッシュ"]);
+export const retiredMoves=new Set(["ようせいのつばさ","チャームボイス","ゴーストインパクト","ゴーストラッシュ","おとあらし"]);
 const emaMoveNames=["まじょごろし","マジカルフレイム","ハイパーボイス","あくのはどう","まもる","みがわり","ねむる","ムーンフォース","めいそう","ちょうはつ","あくび","アンコール","たいあたり","でんこうせっか","のしかかり","ひっかく","きりさく","たたきつける","スピードスター","スターキャノン","りんしょう","じゃれつく","マジカルシャイン","ドレインキッス","ようせいのひかり","だいもんじ","かえんほうしゃ","ねっぷう","ひのこ","サイコキネシス","みらいのひかり","サイコブラスト","サイケこうせん","ねんりき","アシストパワー","ダークバースト","おんがえし","はどうだん","きあいだま","エナジーボール","ギガドレイン","10まんボルト","でんげきは","みずのはどう","なみのり","れいとうビーム","からげんき"];
 // Only original moves may have invented effects; official moves use their
 // canonical single-battle effects (not doubles-only interactions).
@@ -300,6 +302,13 @@ export function expandLearnset(c,original){
   for(const m of group.slice(0,6))add(m);
  }
  for(const t of types)for(const m of expandedCatalog.filter(m=>m.type===t&&m.category!=='status'))add(m);
+ if(c.id==='hanna')map.set('フェアリーブレード',lookup('フェアリーブレード'));
+ if(c.id==='meruru')map.set('ぜったいれいど',{name:'ぜったいれいど',type:'ice',category:'special',power:0,accuracy:30,pp:8,contact:false,ohko:true,description:'一撃必殺技。命中すると相手をひんしにする。こおりタイプには無効。'});
+ if(c.id==='coco'){
+  for(const name of cocoRemovedMoves)map.delete(name);
+  map.set('でんじは',status('でんじは','electric',20,'相手をまひ状態にする。じめん・でんきタイプには無効。',{paralyze:true},90));
+ }
+ if(c.id==='noa')for(const name of noaRemovedMoves)map.delete(name);
  if(c.id==='arisa'){
   for(const name of arisaRemovedMoves)map.delete(name);
   map.set('とびはねる',{name:'とびはねる',type:'flying',category:'physical',power:85,accuracy:85,pp:8,contact:true,bounce:true,paralysisChance:30,description:'1ターン目に空中へ飛び上がり、2ターン目に攻撃する。空中ではほとんどの技を受けない。30%の確率で相手をまひさせる。じゅうりょく中は使えない。'});

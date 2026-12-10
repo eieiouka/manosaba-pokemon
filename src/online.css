@@ -107,12 +107,8 @@ main.online-screen{position:relative;top:auto;left:auto;transform:none;width:100
  .online-players span{font-size:10px}
 }
 
-.online-damage{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;width:100%;min-height:22px;color:#f3f0fa}
-.online-damage>strong{font-variant-numeric:tabular-nums;margin-left:auto;font-size:16px}
-.online-damage>strong small{font-size:11px;font-weight:400}
 .online-screen header .online-exit{position:relative;z-index:3;flex-shrink:0;min-height:44px;min-width:58px;pointer-events:auto}
 .online-exit-dialog button{min-height:44px;touch-action:manipulation}
-@media(max-width:680px){.online-damage>strong{font-size:14px}}
 
 /* Online playback uses the CPU battle's actual intermediate HP snapshots. */
 .online-fighter{position:relative;overflow:hidden}
@@ -129,3 +125,9 @@ main.online-screen{position:relative;top:auto;left:auto;transform:none;width:100
 @keyframes online-heal{0%,100%{filter:none}45%{filter:drop-shadow(0 0 9px #8affbc) brightness(1.5)}}
 @keyframes online-switch{0%{transform:scale(.7);opacity:.3}100%{transform:scale(1);opacity:1}}
 @media(prefers-reduced-motion:reduce){.online-portrait img{animation:none}}
+
+/* CPU and PvP share the actual move-card markup and typography. */
+.online-shared-moves .move-button{padding:5px 10px;row-gap:4px}
+.online-shared-moves .move-meta .type{font-size:14px}
+.online-controls .opponent-party-button{white-space:nowrap;color:#f9df69;font-weight:700;padding:6px 12px;font-size:13px}
+@media(max-width:680px){.online-shared-moves .move-button{padding:8px 9px;row-gap:7px}.online-shared-moves .move-meta .type{font-size:13px}.online-controls .opponent-party-button{padding:6px 7px;font-size:12px}}

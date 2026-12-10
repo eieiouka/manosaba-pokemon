@@ -1,4 +1,6 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useCallback,useEffect,useRef,useState} from 'react';
+import {MoveButton,OpponentPartyModal} from './battle-ui.jsx';
+import {onlineOpponentPartyEntries} from './opponent-party.js';
 import {createPortal} from 'react-dom';
 import {onlineDamageRange} from './online-damage.js';
 import {unlockAttackAudio,playAttackSound} from './sounds.js';
@@ -63,6 +65,9 @@ function RatingResult({state}){
 export function OnlineBattle({saved,onTitle,onBuild}){
  const [profile,setProfile]=useState(readProfile);
  const [exitPrompt,setExitPrompt]=useState(null);
+ const [opponentOpen,setOpponentOpen]=useState(false),[inspectMove,setInspectMove]=useState(null);
+ const closeOpponent=useCallback(()=>setOpponentOpen(false),[]);
+ const resultSound=useRef(null);
  const [frame,setFrame]=useState(null);
  const playback=useRef({key:null,timer:null,running:false});
  const stopPlayback=()=>{clearTimeout(playback.current.timer);playback.current.running=false;setFrame(null)};
@@ -159,7 +164,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
    try{
     const result=await request('/leave',token.current,{},9500);
     if(result.profile)cacheProfile(result.profile);
-    if(result.rated&&result.result&&state.phase!=='finished'){
+    if(result.result&&state.phase!=='finished'){
      token.current=null;remember(null);leaving.current=false;setBusy(false);setError('');
      const finished={...state,...result,phase:'finished',deadline:null,waiting:false};
      latest.current=finished;setState(finished);
@@ -180,6 +185,13 @@ export function OnlineBattle({saved,onTitle,onBuild}){
  const act=(kind,index)=>send('/action',{action:{kind,index}});
  const switchTab=b?.pending||tab==='switch';
  const phase=animating?'battle':state.phase;
+ useEffect(()=>{
+  if(phase!=='finished'||!state.result||state.result.winner===2)return;
+  const key=state.matchId??'current-match';
+  if(resultSound.current===key)return;
+  resultSound.current=key;
+  playAttackSound(state.result.winner===state.side?'victory':'defeat');
+ },[phase,state.matchId,state.result?.winner,state.side]);
  const screen=useRef(null);
  useEffect(()=>{screen.current.scrollTop=0},[phase]);
  return <main ref={screen} className="online-screen">
@@ -250,21 +262,18 @@ export function OnlineBattle({saved,onTitle,onBuild}){
     <strong role="status">{animating?'演出中…':state.waiting?'相手の行動待ち':!allowed.length?'相手の交代待ち':b.pending?'交代先を選択':'行動を選択'}</strong>
     <button aria-pressed={!switchTab} onClick={()=>setTab('move')} disabled={animating||b.pending}>技</button>
     <button aria-pressed={!!switchTab} onClick={()=>setTab('switch')} disabled={animating}>交代</button>
+    <button type="button" className="opponent-party-button" onClick={()=>setOpponentOpen(true)}>相手の構築</button>
    </div>
    {switchTab?<div className="online-roster online-reserves">{b.own.map((c,index)=>
     <button key={c.id} disabled={busy||!can('switch',index)} onClick={()=>act('switch',index)}><Mini id={c.id}/>{c.hp}/{c.maxHp} HP<br/>{ailments[c.status]}</button>)}
-   </div>:<div className="online-moves">{(can('move',-1)?[struggle]:own.moves).map((m,i)=>{
+   </div>:<div className="moves online-shared-moves">{(can('move',-1)?[struggle]:own.moves).map((m,i)=>{
     const index=m.struggle?-1:i,range=onlineDamageRange({...state,battle:b},m);
-    return <button key={m.name} disabled={busy||!can('move',index)} onClick={()=>act('move',index)}>
-     <strong>{m.name}</strong><span><Types values={[m.type]}/>　PP {own.pp[index]??'—'}</span>
-     <span className="online-damage">{range.label&&range.label!=='変化'&&<small className={'effect-tag '+(range.label.includes('抜群')?'effective':range.label.includes('半減')?'resisted':'ineffective')}>{range.label}</small>}{range.min!=null&&<strong>{range.min===range.max?range.min:range.min+'～'+range.max}％<small> ダメージ</small></strong>}</span>
-    </button>
+    return <MoveButton key={m.name} m={m} pp={own.pp[index]??0} range={range} disabled={busy||animating} locked={!can('move',index)} onUse={()=>act('move',index)} onInspect={setInspectMove}/>;
    })}</div>}
-   <details className="online-seen"><summary>相手のパーティと確認した技</summary>
-    {state.preview[1-state.side].map(id=><p key={id}>{character(id).short}　{b.enemySeen.find(c=>c.id===id)?.moves.join(' / ')||'—'}</p>)}
-   </details>
   </section>}
-  {phase==='finished'&&<section className="online-wait"><h2>{state.result.winner===2?'引き分け':state.result.winner===state.side?'勝利！':'敗北…'}</h2><p>{state.result.reason}</p><RatingResult state={state}/><button className="primary" disabled={busy} onClick={quit}>タイトルに戻る</button></section>}
+  {phase==='finished'&&<section className="online-wait"><h2>{state.result.winner===2?'引き分け':state.result.winner===state.side?'勝利！':'敗北…'}</h2><p>{state.result.reason}</p><RatingResult state={state}/><button className="primary" disabled={busy} onClick={quit}>タイトルに戻る</button>{state.preview&&<button type="button" className="ghost" onClick={()=>setOpponentOpen(true)}>相手の構築</button>}</section>}
+  {opponentOpen&&state.preview&&<OpponentPartyModal publicEntries={onlineOpponentPartyEntries(state.preview[1-state.side],b?.enemySeen,roster)} onClose={closeOpponent}/>}
+  {inspectMove&&createPortal(<div className="info-backdrop" onClick={()=>setInspectMove(null)}><section className="info-dialog" role="dialog" aria-modal="true" aria-label={inspectMove.name} onClick={e=>e.stopPropagation()}><div className="info-heading"><h2>{inspectMove.name}</h2><button className="ghost" onClick={()=>setInspectMove(null)}>閉じる</button></div><Types values={[inspectMove.type]}/><p>{{physical:'物理',special:'特殊',status:'変化'}[inspectMove.category]}　威力 {inspectMove.fixedDamage?'固定'+inspectMove.fixedDamage:inspectMove.power||'—'}　命中 {inspectMove.accuracy||'—'}</p><p>{inspectMove.description}</p></section></div>,document.body)}
   {exitPrompt&&createPortal(<div className="info-backdrop" onClick={()=>setExitPrompt(null)}><section role="alertdialog" aria-modal="true" aria-label={exitPrompt==='surrender'?'降参の確認':'退出の確認'} className="info-dialog surrender-dialog online-exit-dialog" onClick={e=>e.stopPropagation()}><div className="info-heading"><h2>{exitPrompt==='surrender'?'降参しますか？':'サーバーに接続できません'}</h2></div><p>{exitPrompt==='surrender'?'降参すると、この対戦は敗北になります。':'退出が届かない場合は切断扱いになります。タイトルに戻りますか？'}</p><div className="surrender-actions"><button type="button" className="ghost" onClick={()=>setExitPrompt(null)}>キャンセル</button><button type="button" className="surrender-confirm" onClick={()=>leave(exitPrompt==='retry')}>{exitPrompt==='surrender'?'降参する':'タイトルに戻る'}</button></div></section></div>,document.body)}
  </main>
 }

@@ -15,7 +15,8 @@ import {expertReserve} from './expert-cpu.js';
 import {PlayerProfile} from './profile.jsx';
 import {opponentPartyEntries} from './opponent-party.js';
 import {MAX_STAT_POINTS,TOTAL_TRAINING_POINTS,trainingTotal,normalizeTraining,calculateTrainingStats,changeTrainingPoint,changeTrainingNature} from './training.js';
-import {learnableMoves,abilityOptions,itemOptions,normalizeLoadout,normalizeTeamLoadouts,clearHeldItems,heldItemOwners,configuredMoves} from './build-loadout.js';
+import {learnableMoves,abilityOptions,itemOptions,normalizeLoadout,normalizeTeamLoadouts,heldItemOwners,configuredMoves} from './build-loadout.js';
+import {BUILD_STORAGE_KEY,readSavedParty,resetSavedParty,isPartyReady} from './build-storage.js';
 // Selection simulations run outside React's UI thread.
 function selectionRequest(own,opponent,kind='recommend'){
  return new Promise(resolve=>{
@@ -133,7 +134,7 @@ function InfoModal({character,move:initialMove,item:initialItem,itemPicker=false
  return createPortal(<div className="info-backdrop" onClick={onClose}><section role="dialog" aria-modal="true" aria-label={title} className={'info-dialog'+(builder?' builder-info':'')} onClick={e=>e.stopPropagation()}>
  <div className="info-heading"><h2>{title}</h2><button ref={closeRef} className="ghost" onClick={goBack}>{nested?'戻る':'閉じる'}</button></div>
  {statusEffect||detailStatus?<><h3>状態の効果</h3><p>千里眼状態になった魔法少女は、相手の技に身代わりを貫通される。どちらかが交代すると解除される。</p></>:analysis?<><p>{analysis.intro}</p>{analysis.rows.map((row,i)=><div key={i} style={{marginTop:12,borderTop:'1px solid #49445d',paddingTop:8}}><h3 style={{color:'#f9df69'}}>{row.title}</h3>{row.lines.map((line,j)=><p key={j}>{line}</p>)}</div>)}</>:item?<><h3>持ち物の効果</h3><p>{item.description}</p></>:move?<><div className="type-list"><Type type={move.type}/><span>{move.category==='physical'?'物理':move.category==='status'?'変化':'特殊'}</span></div><dl className="stats-list move-stats"><div><dt>威力</dt><dd>{move.power||'－'}</dd></div><div><dt>命中</dt><dd>{move.category==='status'&&!move.sleep&&!move.taunt&&!move.confuse&&!move.toxic&&!move.ignite&&!move.encore?'－':move.accuracy??'－'}</dd></div><div><dt>PP</dt><dd>{move.pp??'－'}</dd></div></dl><h3>技の効果</h3><p>{(move.priority??(move.name==='かげうち'?1:0))>0&&!/^優先度\+\d/.test(move.description??'')?`優先度+${move.priority??1}。`:''}{move.clairvoyance?<>{move.description.split('千里眼状態')[0]}<button type="button" className="status-detail-link" onClick={()=>setDetailStatus(true)}>千里眼状態</button>{move.description.split('千里眼状態')[1]}</>:move.description??(move.name==='かげうち'?'相手より先に攻撃する。':move.name==='サイコカッター'?'急所に当たりやすい攻撃。':'相手に'+(move.category==='physical'?'物理':'特殊')+'ダメージを与える。')}</p></>:detailAbility?<><h3>特性の効果</h3><p>{detailAbility.description??'特性の効果はありません。'}</p></>:picker?<>
- <p>{picker.kind==='move'?`${currentMoves[picker.index].name}と入れ替える技を選んでください。`:picker.kind==='item'?`${character.name}の持ち物を選んでください。`:'使用する特性を選んでください。'}</p>
+ <p>{picker.kind==='move'?(currentMoves[picker.index]?`${currentMoves[picker.index].name}と入れ替える技を選んでください。`:'覚える技を選んでください。'):picker.kind==='item'?`${character.name}の持ち物を選んでください。`:'使用する特性を選んでください。'}</p>
  {picker.kind==='move'&&<div className="move-filters">
   <input type="search" placeholder="技名で検索" aria-label="技名で検索" value={query} onChange={e=>setQuery(e.target.value)}/>
   <select aria-label="技の絞り込み" value={filter} onChange={e=>setFilter(e.target.value)}>
@@ -144,14 +145,14 @@ function InfoModal({character,move:initialMove,item:initialItem,itemPicker=false
   <output>{candidates.length} / {pool.length} 技</output>
  </div>}
  {picker.kind==='move'&&!candidates.length&&<p>条件に合う技がありません。</p>}
- <div className="loadout-options">{picker.kind==='move'?candidates.map(m=>{const equipped=currentMoves.findIndex(x=>x.name===m.name),current=equipped===picker.index;return <div className={'loadout-option'+(current?' current':'')} key={m.name}><button className="loadout-select" disabled={equipped>=0&&!current} onClick={()=>chooseMove(m)}><Type type={m.type}/><span className="move-option-name"><strong>{m.name}</strong><span>{m.category==='physical'?'物理':m.category==='special'?'特殊':'変化'}{m.power?' ・ 威力 '+m.power:''}{m.category!=='status'&&character.types.includes(m.type)?' ・ 一致':''}</span></span>{equipped>=0&&<small>{current?'選択中':'習得済み'}</small>}</button><button className="ghost loadout-detail" onClick={()=>setDetailMove(m)} aria-label={`${m.name}の詳細`}>詳細</button></div>}):picker.kind==='item'?itemOptions().map(i=><div className={'loadout-option'+(i.id===loadout.item?' current':'')} key={i.id??'none'}><button className="loadout-select" disabled={i.id!==null&&occupiedItems?.has(i.id)} onClick={()=>chooseItem(i)}><strong>{i.name}</strong>{i.id===loadout.item?<small>選択中</small>:occupiedItems?.has(i.id)?<small>{occupiedItems.get(i.id)}が使用中</small>:null}</button>{i.id!==null&&<button className="ghost loadout-detail" onClick={()=>setDetailItem(i)} aria-label={`${i.name}の詳細`}>詳細</button>}</div>):abilityOptions(character).map(a=><div className={'loadout-option'+(a.name===loadout.ability?' current':'')} key={a.name}><button className="loadout-select" onClick={()=>chooseAbility(a)}><strong>{a.name}</strong>{a.name===loadout.ability&&<small>選択中</small>}</button><button className="ghost loadout-detail" onClick={()=>setDetailAbility(a)} aria-label={`${a.name}の詳細`}>詳細</button></div>)}</div>
+ <div className="loadout-options">{picker.kind==='move'?candidates.map(m=>{const equipped=currentMoves.findIndex(x=>x?.name===m.name),current=equipped===picker.index;return <div className={'loadout-option'+(current?' current':'')} key={m.name}><button className="loadout-select" disabled={equipped>=0&&!current} onClick={()=>chooseMove(m)}><Type type={m.type}/><span className="move-option-name"><strong>{m.name}</strong><span>{m.category==='physical'?'物理':m.category==='special'?'特殊':'変化'}{m.power?' ・ 威力 '+m.power:''}{m.category!=='status'&&character.types.includes(m.type)?' ・ 一致':''}</span></span>{equipped>=0&&<small>{current?'選択中':'習得済み'}</small>}</button><button className="ghost loadout-detail" onClick={()=>setDetailMove(m)} aria-label={`${m.name}の詳細`}>詳細</button></div>}):picker.kind==='item'?itemOptions().map(i=><div className={'loadout-option'+(i.id===loadout.item?' current':'')} key={i.id??'none'}><button className="loadout-select" disabled={i.id!==null&&occupiedItems?.has(i.id)} onClick={()=>chooseItem(i)}><strong>{i.name}</strong>{i.id===loadout.item?<small>選択中</small>:occupiedItems?.has(i.id)?<small>{occupiedItems.get(i.id)}が使用中</small>:null}</button>{i.id!==null&&<button className="ghost loadout-detail" onClick={()=>setDetailItem(i)} aria-label={`${i.name}の詳細`}>詳細</button>}</div>):abilityOptions(character).map(a=><div className={'loadout-option'+(a.name===loadout.ability?' current':'')} key={a.name}><button className="loadout-select" onClick={()=>chooseAbility(a)}><strong>{a.name}</strong>{a.name===loadout.ability&&<small>選択中</small>}</button><button className="ghost loadout-detail" onClick={()=>setDetailAbility(a)} aria-label={`${a.name}の詳細`}>詳細</button></div>)}</div>
  </>:character?<><div className="info-character"><Portrait c={character}/><div className="info-character-meta"><div className="type-list">{character.types.map(t=><Type key={t} type={t}/>)}</div>{inBattle&&<span className={"held-item"+(opponent&&!character.revealedItem?" empty":!character.item?" spent":"")}>{opponent&&!character.revealedItem?"？？？":items[opponent?character.revealedItem:(character.item??character.initialItem)]?.name??"持ち物なし"}</span>}</div>{builder?<BuilderPressButton className="ability-info-button" onClick={()=>setDetailAbility(currentAbility)} onHold={()=>setPicker({kind:'ability'})}><small>特性</small><strong>{currentAbility?.name??'なし'}</strong></BuilderPressButton>:<div className="ability-info-button"><small>特性</small><strong>{opponent&&!character.revealedAbility?'？？？':character.ability??'なし'}</strong></div>}</div>
  {!builder&&<div className="ability-description"><p>{opponent&&!character.revealedAbility?'？？？':character.abilityDescription??'特性の効果はありません。'}</p></div>}
- <div className="character-moves" aria-label="技一覧">{Array.from({length:4},(_,i)=>{const m=opponent?currentMoves[character.revealedMoves?.[i]]:currentMoves[i];return builder?<BuilderPressButton key={i} className="character-move" disabled={!m} onClick={()=>setDetailMove(m)} onHold={()=>{setFilter('all');setQuery('');setPicker({kind:'move',index:i})}}><Type type={m.type}/><strong>{m.name}</strong></BuilderPressButton>:<button type="button" key={i} className="character-move" disabled={!m} onClick={()=>m&&setDetailMove(m)}>{m?<><Type type={m.type}/><strong>{m.name}</strong></>:<strong>？？？</strong>}</button>})}</div>
- {builder&&<div className="loadout-hint">技は50種類から4つ選択。タップで詳細、長押しで変更</div>}
+ <div className="character-moves" aria-label="技一覧">{Array.from({length:4},(_,i)=>{const m=opponent?currentMoves[character.revealedMoves?.[i]]:currentMoves[i];const openMovePicker=()=>{setFilter('all');setQuery('');setPicker({kind:'move',index:i})};return builder?<BuilderPressButton key={i} className={'character-move'+(!m?' empty':'')} aria-label={m?undefined:`技${i+1}を選ぶ`} onClick={()=>m?setDetailMove(m):openMovePicker()} onHold={openMovePicker}>{m?<><Type type={m.type}/><strong>{m.name}</strong></>:<strong>技を選ぶ</strong>}</BuilderPressButton>:<button type="button" key={i} className="character-move" disabled={!m} onClick={()=>m&&setDetailMove(m)}>{m?<><Type type={m.type}/><strong>{m.name}</strong></>:<strong>？？？</strong>}</button>})}</div>
+ {builder&&<div className="loadout-hint">技は50種類から4つ選択。空欄はタップ、変更は長押し</div>}
  <div className="stat-tabs" role="group" aria-label="能力表示">{(builder?[['base','種族値'],['actual','実数値（育成）']]:[['base','種族値'],['actual','実数値'],['stage','能力変化']]).map(([id,label])=><button key={id} type="button" aria-pressed={statTab===id} className={statTab===id?'active':''} onClick={()=>setStatTab(id)}>{label}</button>)}</div>
  {builder&&statTab==='actual'&&training?<TrainingEditor character={character} training={training} onChange={onTrainingChange}/>:<dl className={'stats-list '+(statTab==='stage'?'stage-list':'')}>{(statTab==='stage'?stageLabels:statLabels).map((label,i)=><div key={label}><dt>{label}</dt><dd style={statTab==='actual'?{color:'#f48bbd',...(opponent?{whiteSpace:'nowrap'}:{})}:undefined}>{statTab==='base'?character.base[i]:statTab==='actual'?(opponent?statRange(character.base[i],i,character.stages?.[i]??0):stageAdjusted((character.stats??makeTeam([character.id])[0].stats)[i],i,character.stages?.[i]??0)):<StageMarks stage={stageValues(character)[i]??0}/>}</dd></div>)}</dl>}</>:<>
- {builder?<><h3>構築</h3><p>13人から6人を選び、構築を保存します。選んだキャラを長押しすると構築から外せます。</p><h3>育成・ステータスの確認</h3><p>選んだキャラをタップすると育成画面が開きます。「実数値（育成）」では各能力の育成ポイントを最大32、合計66まで割り振れます。▲▼で性格補正を選び、選択済みのボタンを再度押すと補正なしになります。</p><h3>技・特性の変更</h3><p>技や特性をタップすると効果を確認でき、長押しすると候補から変更できます。</p><h3>持ち物の変更</h3><p>キャラの下に表示された持ち物名をタップすると効果を確認でき、長押しすると候補から変更できます。同じ持ち物はチーム内で重複できません。</p></>:<>{inBattle?<><h3>毎ターンの行動</h3><p>技を選ぶか、控えの魔法少女に交代します。基本的に素早さの高い側から行動しますが、先制技や交代は優先されます。</p>
+ {builder?<><h3>構築</h3><p>13人から6人を選び、構築を保存します。選んだキャラを長押しすると構築から外せます。</p><h3>育成・ステータスの確認</h3><p>選んだキャラをタップすると育成画面が開きます。「実数値（育成）」では各能力の育成ポイントを最大32、合計66まで割り振れます。▲▼で性格補正を選び、選択済みのボタンを再度押すと補正なしになります。</p><h3>技・特性の変更</h3><p>空の技枠をタップすると、覚える技を選べます。習得済みの技や特性はタップで効果を確認し、長押しで変更できます。6人全員の技を4つ選ぶと構築を保存できます。</p><h3>持ち物の変更</h3><p>キャラの下に表示された持ち物名をタップすると効果を確認でき、長押しすると候補から変更できます。同じ持ち物はチーム内で重複できません。</p><h3>構築リセット</h3><p>確認画面で「はい」を押すと、選んだメンバー・全員の持ち物・技・育成設定と保存済みの構築をすべて消します。</p></>:<>{inBattle?<><h3>毎ターンの行動</h3><p>技を選ぶか、控えの魔法少女に交代します。基本的に素早さの高い側から行動しますが、先制技や交代は優先されます。</p>
  <h3>勝利条件</h3><p>魔法少女のHPが0になると倒れ、控えと交代します。相手の3人を全員倒すと勝利です。</p><h3>技の確認</h3><p>技ボタンを長押しすると、威力・命中・効果を確認できます。</p></>:<><h3>選出</h3><p>6人の魔法少女から、バトルに参加させる3人を選びます。1人目に選んだ魔法少女が最初に場に出ます。</p></>}
  {!inBattle&&<><h3>持ち物の確認</h3><p>持ち物名を長押しすると、効果を確認できます。</p></>}<h3>ステータスの確認</h3><p>{inBattle?'立ち絵を長押しすると、魔法少女の種族値・実数値・能力変化を確認できます。':'キャラの選出カードを長押しすると、魔法少女の種族値・実数値・能力変化を確認できます。'}</p></>}
  </>}
@@ -213,7 +214,7 @@ function SurrenderModal({onConfirm,onClose}){
 }
 function playerParty(useSaved){
  const saved=useSaved&&readSavedParty();
- if(!saved||saved.ids.length!==6)return randomSix();
+ if(!saved||!isPartyReady(saved))return randomSix();
  return saved.ids.map(id=>{
   const c=roster.find(c=>c.id===id),training=saved.training[id],loadout=saved.loadouts[id];
   return {...c,...training,stats:calculateTrainingStats(c,training),ability:loadout.ability,item:loadout.item,moves:configuredMoves(c,loadout)};
@@ -422,15 +423,6 @@ function BattleApp({onTitle,useSaved}){
  {info?.surrender?<SurrenderModal onConfirm={surrender} onClose={closeInfo}/>:info?.enemyParty&&battle?<OpponentPartyModal battle={battle} party={parties[1]} onClose={closeInfo}/>:info&&<InfoModal analysis={info.ai?analysis:null} statusEffect={info.statusEffect} item={info.item} move={info.move} character={battle&&info.character?(battle.teams[info.opponent?1:0].find(c=>c.id===info.character.id)??info.character):info.character} onClose={closeInfo} inBattle={!!battle} opponent={info.opponent}/>}
  </main>
 }
-const BUILD_STORAGE_KEY='manosaba-pokemon-party-v1';
-function readSavedParty(){
- try{
-  const saved=JSON.parse(localStorage.getItem(BUILD_STORAGE_KEY)??'[]');
-  const raw=Array.isArray(saved)?saved:saved?.ids;
-  const ids=Array.isArray(raw)?[...new Set(raw)].filter(id=>roster.some(c=>c.id===id)).slice(0,6):[];
-  return {ids,training:Object.fromEntries(ids.map(id=>[id,normalizeTraining(roster.find(c=>c.id===id),saved?.training?.[id])])),loadouts:normalizeTeamLoadouts(ids,saved?.loadouts??{})};
- }catch{return {ids:[],training:{},loadouts:{}}}
-}
 function TitleScreen({onBuild,onBattle,onOnline}){
  const creditDialog=useRef(null),modeDialog=useRef(null);
  const measure=()=>{
@@ -453,7 +445,7 @@ function TitleScreen({onBuild,onBattle,onOnline}){
    <div className="title-art" aria-hidden="true"><img src="/characters/nanoka.png" alt=""/></div>
   </div>
   <div className="title-credits"><div>計画性のないナノカちゃん作</div><small>イラスト：緑地モロヘイヤ</small><button type="button" className="credit-button" onClick={()=>creditDialog.current?.showModal()}>クレジット</button></div>
-  {createPortal(<dialog className="credit-dialog battle-mode-dialog" ref={modeDialog} aria-labelledby="battle-mode-title" onClick={e=>{if(e.target===e.currentTarget)modeDialog.current?.close()}}><div className="credit-dialog-content"><h2 id="battle-mode-title">対戦モードを選択</h2><button type="button" className="title-button title-button-primary" onClick={()=>{modeDialog.current?.close();onOnline()}}>オンライン対戦<span>›</span></button>{readSavedParty().ids.length===6&&<button type="button" className="title-button" onClick={()=>{modeDialog.current?.close();onBattle(true)}}>CPU戦（保存した構築）<span>›</span></button>}<button type="button" className="title-button" onClick={()=>{modeDialog.current?.close();onBattle(false)}}>CPU戦（ランダム）<span>›</span></button><button type="button" className="credit-close" onClick={()=>modeDialog.current?.close()}>戻る</button></div></dialog>,document.body)}
+  {createPortal(<dialog className="credit-dialog battle-mode-dialog" ref={modeDialog} aria-labelledby="battle-mode-title" onClick={e=>{if(e.target===e.currentTarget)modeDialog.current?.close()}}><div className="credit-dialog-content"><h2 id="battle-mode-title">対戦モードを選択</h2><button type="button" className="title-button title-button-primary" onClick={()=>{modeDialog.current?.close();onOnline()}}>オンライン対戦<span>›</span></button>{isPartyReady(readSavedParty())&&<button type="button" className="title-button" onClick={()=>{modeDialog.current?.close();onBattle(true)}}>CPU戦（保存した構築）<span>›</span></button>}<button type="button" className="title-button" onClick={()=>{modeDialog.current?.close();onBattle(false)}}>CPU戦（ランダム）<span>›</span></button><button type="button" className="credit-close" onClick={()=>modeDialog.current?.close()}>戻る</button></div></dialog>,document.body)}
   {createPortal(<dialog className="credit-dialog" ref={creditDialog} aria-labelledby="credit-dialog-title" onClick={e=>{if(e.target===e.currentTarget)creditDialog.current?.close()}}>
    <div className="credit-dialog-content">
     <h2 id="credit-dialog-title">クレジット</h2>
@@ -472,16 +464,16 @@ function BuilderPressButton({children,onClick,onHold,holdOnRelease=false,...prop
  const release=()=>{const held=armed.current;cancel();if(held)onHold?.()};
  return <button type="button" {...props} onPointerDown={start} onPointerMove={e=>{if(origin.current&&Math.hypot(e.clientX-origin.current[0],e.clientY-origin.current[1])>10)cancel()}} onPointerUp={release} onPointerCancel={cancel} onPointerLeave={cancel} onContextMenu={e=>e.preventDefault()} onClick={e=>{if(pressed.current&&e.detail!==0){pressed.current=false;e.preventDefault();return}onClick?.()}}>{children}</button>;
 }
-function ResetItemsModal({onConfirm,onClose}){
+function ResetBuildModal({onConfirm,onClose}){
  const dialogRef=useRef(null),cancelRef=useRef(null);
  useEffect(()=>{
   const dialog=dialogRef.current,previous=document.activeElement;
   dialog.showModal();cancelRef.current?.focus();
   return()=>{dialog.close();previous?.focus?.()};
  },[]);
- return createPortal(<dialog ref={dialogRef} role="alertdialog" aria-labelledby="reset-items-title" aria-describedby="reset-items-description" className="info-dialog builder-reset-dialog" onCancel={onClose}>
-  <div className="info-heading"><h2 id="reset-items-title">本当にリセットしますか？</h2></div>
-  <p id="reset-items-description">全員の持ち物を「持ち物なし」に戻します。保存済みの持ち物もリセットします。</p>
+ return createPortal(<dialog ref={dialogRef} role="alertdialog" aria-labelledby="reset-build-title" aria-describedby="reset-build-description" className="info-dialog builder-reset-dialog" onCancel={onClose}>
+  <div className="info-heading"><h2 id="reset-build-title">本当にリセットしますか？</h2></div>
+  <p id="reset-build-description">選んだメンバー・全員の持ち物・覚えている技・育成設定をすべて消し、保存済みの構築もまっさらにします。</p>
   <div className="builder-reset-actions"><button ref={cancelRef} type="button" className="ghost" onClick={onClose}>いいえ</button><button type="button" className="builder-reset-confirm" onClick={onConfirm}>はい</button></div>
  </dialog>,document.body);
 }
@@ -493,17 +485,14 @@ function TeamBuilder({onTitle}){
  useLayoutEffect(()=>{const resize=()=>setLayout(measure());resize();window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize)},[]);
  const closeInfo=useCallback(()=>setInfo(null),[]);
  const toggle=id=>{setNotice('');const next=selected.includes(id)?selected.filter(x=>x!==id):selected.length<6?[...selected,id]:selected;setSelected(next);setLoadoutById(old=>({...old,...normalizeTeamLoadouts(next,old)}))};
- const save=()=>{if(selected.length!==6)return;try{const training=Object.fromEntries(selected.map(id=>[id,normalizeTraining(roster.find(c=>c.id===id),trainingById[id])]));const loadouts=normalizeTeamLoadouts(selected,loadoutById);localStorage.setItem(BUILD_STORAGE_KEY,JSON.stringify({ids:selected,training,loadouts}));setNotice('構築を保存しました')}catch{setNotice('この端末では保存できませんでした')}};
- const resetItems=()=>{
+ const canSave=isPartyReady({ids:selected,loadouts:loadoutById});
+ const save=()=>{if(!canSave)return;try{const training=Object.fromEntries(selected.map(id=>[id,normalizeTraining(roster.find(c=>c.id===id),trainingById[id])]));const loadouts=normalizeTeamLoadouts(selected,loadoutById);localStorage.setItem(BUILD_STORAGE_KEY,JSON.stringify({ids:selected,training,loadouts}));setNotice('構築を保存しました')}catch{setNotice('この端末では保存できませんでした')}};
+ const resetBuild=()=>{
   try{
-   const raw=localStorage.getItem(BUILD_STORAGE_KEY);
-   if(raw!==null){
-    const stored=JSON.parse(raw);
-    if(stored&&typeof stored==='object'&&!Array.isArray(stored))localStorage.setItem(BUILD_STORAGE_KEY,JSON.stringify({...stored,loadouts:clearHeldItems(stored.loadouts??{})}));
-   }
-   setLoadoutById(clearHeldItems);
-   setNotice('全員の持ち物をリセットしました');
-  }catch{setNotice('持ち物をリセットできませんでした。もう一度お試しください');}
+   const empty=resetSavedParty();
+   setSelected(empty.ids);setTrainingById(empty.training);setLoadoutById(empty.loadouts);
+   setNotice('構築をすべてリセットしました');
+  }catch{setNotice('構築をリセットできませんでした。もう一度お試しください');}
   setInfo(null);
  };
  const training=info?.character?normalizeTraining(info.character,trainingById[info.character.id]):null;
@@ -516,8 +505,8 @@ function TeamBuilder({onTitle}){
   <div className="builder-intro"><span>6人を選択・技を長押しで変更</span><strong>{selected.length} / 6</strong></div>
   <div className="builder-slots">{Array.from({length:6},(_,i)=>{const c=roster.find(x=>x.id===selected[i]);const held=c?itemOptions().find(item=>item.id===normalizeLoadout(c,loadoutById[c.id]).item):null;return c?<div className="builder-slot filled" key={c.id}><BuilderPressButton className="builder-slot-character" onClick={()=>setInfo({character:c})} onHold={()=>toggle(c.id)} holdOnRelease aria-label={`${c.name}の能力確認（長押しで解除）`}><img src={`/characters/${c.id}.png`} alt=""/><div className="builder-slot-meta"><strong>{c.name}</strong><div className="type-list">{c.types.map(t=><Type key={t} type={t}/>)}</div></div><span className="builder-slot-index">{i+1}</span></BuilderPressButton><BuilderPressButton className={'builder-item'+(held.id===null?' empty':'')} onClick={held.id===null?undefined:()=>setInfo({item:held})} onHold={()=>setInfo({character:c,itemPicker:true})}>{held.name}</BuilderPressButton></div>:<div className="builder-slot" key={`empty-${i}`}>{i+1}</div>})}</div>
   <div className="builder-grid">{roster.map(c=>{const i=selected.indexOf(c.id);return <BuilderPressButton className={'builder-character'+(i>=0?' chosen':'')} key={c.id} aria-label={c.name} aria-pressed={i>=0} disabled={i<0&&selected.length===6} onClick={()=>i>=0?setInfo({character:c}):toggle(c.id)} onHold={i>=0?()=>toggle(c.id):undefined} holdOnRelease><img src={`/characters/${c.id}.png`} alt=""/><strong>{c.short}</strong></BuilderPressButton>})}</div>
-  <div className="builder-save"><span role="status">{notice}</span><div className="builder-save-actions"><button type="button" className="ghost" onClick={()=>setInfo({resetItems:true})}>構築リセット</button><button className="primary" disabled={selected.length!==6} onClick={save}>構築を保存</button></div></div>
-  {info?.resetItems?<ResetItemsModal onConfirm={resetItems} onClose={closeInfo}/>:info&&<InfoModal builder character={info.character} item={info.item} itemPicker={info.itemPicker} occupiedItems={occupiedItems} onClose={closeInfo} inBattle={false} training={training} onTrainingChange={changeTraining} loadout={loadout} onLoadoutChange={changeLoadout}/>}
+  <div className="builder-save"><span role="status">{notice||(selected.length===6&&!canSave?'6人全員の技を4つ選んでください':'')}</span><div className="builder-save-actions"><button type="button" className="ghost" onClick={()=>setInfo({resetBuild:true})}>構築リセット</button><button className="primary" disabled={!canSave} onClick={save}>構築を保存</button></div></div>
+  {info?.resetBuild?<ResetBuildModal onConfirm={resetBuild} onClose={closeInfo}/>:info&&<InfoModal builder character={info.character} item={info.item} itemPicker={info.itemPicker} occupiedItems={occupiedItems} onClose={closeInfo} inBattle={false} training={training} onTrainingChange={changeTraining} loadout={loadout} onLoadoutChange={changeLoadout}/>}
  </main>
 }
 function App(){

@@ -7,7 +7,7 @@
     "build": "vite build",
     "server": "node server/index.js",
     "test:pvp": "node --test server/pvp.test.js",
-    "test": "node --test server/*.test.js scripts/test-public-position.mjs scripts/test-move-effects.mjs scripts/test-expert.mjs"
+    "test": "node --test server/*.test.js scripts/test-public-position.mjs scripts/test-move-effects.mjs scripts/test-expert.mjs scripts/test-builder-reset.mjs"
   },
   "dependencies": {
     "@vercel/blob": "^2.9.0",

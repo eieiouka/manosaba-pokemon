@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {roster,types,colors,items,struggle} from './data.js';
 import {PlayerProfile,profileKey,readProfile,cacheProfile,request} from './profile.jsx';
+import {isPartyReady} from './build-storage.js';
 import './online.css';
 
 const key='manosaba-pvp-token';
@@ -54,7 +55,7 @@ function RatingResult({state}){
 
 export function OnlineBattle({saved,onTitle,onBuild}){
  const [profile,setProfile]=useState(readProfile);
- const [state,setState]=useState({phase:getToken()?'restoring':saved.ids.length===6?'lobby':'no-party'});
+ const [state,setState]=useState({phase:getToken()?'restoring':isPartyReady(saved)?'lobby':'no-party'});
  const [selected,setSelected]=useState([]),[code,setCode]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now()),[tab,setTab]=useState('move');
  const token=useRef(getToken()),alive=useRef(false),inFlight=useRef(false),latest=useRef(null),leaving=useRef(false),offset=useRef(0);
  const accept=data=>{
@@ -154,7 +155,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
   </header>
   {error&&<p role="alert">{error}{token.current&&' 自動で再接続します。'}</p>}
   {['selection','battle','finished'].includes(phase)&&state.players&&<Players state={state}/>}
-  {phase==='no-party'&&<section className="online-wait"><p>先に6人の構築を保存してください。</p><button className="primary" onClick={onBuild}>構築を組む</button></section>}
+  {phase==='no-party'&&<section className="online-wait"><p>6人全員の技を4つ選び、構築を保存してください。</p><button className="primary" onClick={onBuild}>構築を組む</button></section>}
   {phase==='expired'&&<section className="online-wait"><p>接続の有効期限が切れました。</p><button className="primary" onClick={quit}>タイトルに戻る</button></section>}
   {phase==='lobby'&&<>
    <h2>保存したパーティ</h2>

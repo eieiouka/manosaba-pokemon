@@ -1,0 +1,177 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {roster} from '../src/data.js';
+import {normalizeLoadout,configuredMoves,normalizeTeamLoadouts} from '../src/build-loadout.js';
+import {normalizeTraining} from '../src/training.js';
+import {makeTeam} from '../src/battle.js';
+import {normalizeParty} from '../server/index.js';
+import {BUILD_STORAGE_KEY,createEmptyParty,readSavedParty,resetSavedParty,isPartyReady} from '../src/build-storage.js';
+
+const ids=roster.slice(0,6).map(c=>c.id);
+const character=id=>roster.find(c=>c.id===id);
+const moveNames=id=>character(id).moves.map(m=>m.name);
+function memoryStorage(party){
+ const entries=new Map();
+ if(party!==undefined)entries.set(BUILD_STORAGE_KEY,JSON.stringify(party));
+ return {
+  getItem:key=>entries.get(key)??null,
+  setItem:(key,value)=>entries.set(key,String(value)),
+  removeItem:key=>entries.delete(key)
+ };
+}
+function completeParty(){
+ return {
+  ids:[...ids],
+  training:Object.fromEntries(ids.map(id=>[id,normalizeTraining(character(id))])),
+  loadouts:Object.fromEntries(ids.map(id=>[id,{ability:character(id).ability,item:null,moves:moveNames(id)}]))
+ };
+}
+function assertBlankCharacter(party,id){
+ assert.deepEqual(party.loadouts[id].moves,[null,null,null,null],id+' moves');
+ assert.equal(party.loadouts[id].item,null,id+' item');
+ assert.deepEqual(party.training[id].points,[0,0,0,0,0,0],id+' training points');
+ assert.deepEqual(party.training[id].nature,[100,100,100,100,100,100],id+' nature');
+}
+
+test('new and reset builders start with an empty party and independent blank settings for every character',()=>{
+ const empty=createEmptyParty();
+ assert.deepEqual(empty.ids,[]);
+ assert.equal(isPartyReady(empty),false);
+ for(const c of roster)assertBlankCharacter(empty,c.id);
+ empty.loadouts.ema.moves[0]='まもる';
+ empty.training.ema.points[0]=32;
+ assertBlankCharacter(empty,'sherry');
+ assertBlankCharacter(createEmptyParty(),'ema');
+ const loaded=readSavedParty(memoryStorage());
+ assert.deepEqual(loaded.ids,[]);
+ for(const c of roster)assertBlankCharacter(loaded,c.id);
+});
+
+test('explicit empty move slots survive normalization, adding a move and saving then reading again',()=>{
+ const c=character('ema');
+ let loadout=normalizeLoadout(c,{moves:[null,null,null,null],item:null});
+ assert.deepEqual(loadout.moves,[null,null,null,null]);
+ assert(configuredMoves(c,loadout).every(m=>!m));
+ loadout=normalizeLoadout(c,{...loadout,moves:[null,null,'ムーンフォース',null]});
+ assert.deepEqual(loadout.moves,[null,null,'ムーンフォース',null]);
+ const configured=configuredMoves(c,loadout);
+ assert.equal(configured.length,4);
+ assert.equal(configured[2].name,'ムーンフォース');
+ assert(!configured[0]&&!configured[1]&&!configured[3]);
+ const storage=memoryStorage({ids:['ema'],loadouts:{ema:loadout},training:{ema:{points:[0,0,0,0,0,0],nature:[100,100,100,100,100,100]}}});
+ assert.deepEqual(readSavedParty(storage).loadouts.ema.moves,loadout.moves);
+ assert.equal(isPartyReady(readSavedParty(storage)),false);
+});
+
+test('reading an existing saved party preserves customized moves, items, training and member order',()=>{
+ const saved=completeParty();
+ saved.ids.reverse();
+ saved.loadouts.ema={ability:character('ema').ability,item:'specs',moves:['ムーンフォース','まもる','みがわり','ねむる']};
+ saved.training.ema={points:[32,0,0,32,2,0],nature:[100,90,100,110,100,100]};
+ const storage=memoryStorage(saved),raw=storage.getItem(BUILD_STORAGE_KEY);
+ const loaded=readSavedParty(storage);
+ assert.deepEqual(loaded.ids,saved.ids);
+ for(const id of ids){
+  assert.deepEqual(loaded.loadouts[id],saved.loadouts[id]);
+  assert.deepEqual(loaded.training[id],saved.training[id]);
+ }
+ assert.equal(storage.getItem(BUILD_STORAGE_KEY),raw);
+ assert.equal(isPartyReady(loaded),true);
+ assertBlankCharacter(loaded,'coco');
+});
+
+test('legacy saved member lists retain their previous default moves and training until reset',()=>{
+ for(const legacy of [[...ids],{ids:[...ids],loadouts:{},training:{}}]){
+  const storage=memoryStorage(legacy),loaded=readSavedParty(storage);
+  assert.deepEqual(loaded.ids,ids);
+  for(const id of ids){
+   assert.deepEqual(loaded.loadouts[id].moves,moveNames(id));
+   assert.deepEqual(loaded.training[id],normalizeTraining(character(id)));
+   assert.equal(loaded.loadouts[id].item,null);
+  }
+  assert.equal(isPartyReady(loaded),true);
+  resetSavedParty(storage);
+  for(const c of roster)assertBlankCharacter(readSavedParty(storage),c.id);
+ }
+});
+
+test('only selected teammates participate in duplicate item normalization',()=>{
+ const selected=['sherry','hanna','hiro','margo','nanoka','coco'];
+ const loadouts=Object.fromEntries(['ema',...selected].map(id=>[id,{item:['ema','sherry','hanna'].includes(id)?'sash':null,moves:moveNames(id)}]));
+ const loaded=readSavedParty(memoryStorage({ids:selected,loadouts}));
+ assert.equal(loaded.loadouts.sherry.item,'sash');
+ assert.equal(loaded.loadouts.hanna.item,null);
+});
+
+test('reset removes the saved build and all remembered choices without removing unrelated profile data',()=>{
+ const saved=completeParty();
+ saved.loadouts.ema.item='specs';
+ saved.loadouts.coco={item:'leftovers',moves:moveNames('coco'),ability:character('coco').ability};
+ const storage=memoryStorage(saved);
+ storage.setItem('unrelated-profile','keep-profile-and-rank');
+ const reset=resetSavedParty(storage);
+ assert.deepEqual(reset.ids,[]);
+ assert.equal(storage.getItem(BUILD_STORAGE_KEY),null);
+ assert.equal(storage.getItem('unrelated-profile'),'keep-profile-and-rank');
+ for(const c of roster)assertBlankCharacter(reset,c.id);
+ const reloaded=readSavedParty(storage);
+ assert.deepEqual(reloaded.ids,[]);
+ for(const c of roster)assertBlankCharacter(reloaded,c.id);
+ const readded=normalizeTeamLoadouts(['ema','coco'],reloaded.loadouts);
+ assert.deepEqual(readded.ema.moves,[null,null,null,null]);
+ assert.deepEqual(readded.coco.moves,[null,null,null,null]);
+ assert.equal(readded.ema.item,null);
+ assert.equal(readded.coco.item,null);
+ const rebuilt=completeParty();
+ storage.setItem(BUILD_STORAGE_KEY,JSON.stringify(rebuilt));
+ const afterSave=readSavedParty(storage);
+ assert.equal(isPartyReady(afterSave),true);
+ assertBlankCharacter(afterSave,'coco');
+});
+
+test('failed storage deletion leaves the original saved party intact',()=>{
+ const storage=memoryStorage(completeParty()),before=storage.getItem(BUILD_STORAGE_KEY);
+ storage.removeItem=()=>{throw new Error('storage deletion denied')};
+ assert.throws(()=>resetSavedParty(storage),/storage deletion denied/);
+ assert.equal(storage.getItem(BUILD_STORAGE_KEY),before);
+ assert.equal(isPartyReady(readSavedParty(storage)),true);
+});
+
+test('a ready party needs six distinct known members with four distinct learned moves each',()=>{
+ const ready=completeParty();
+ assert.equal(isPartyReady(ready),true);
+ assert.equal(isPartyReady({...ready,ids:ready.ids.slice(0,5)}),false);
+ assert.equal(isPartyReady({...ready,ids:[...ready.ids.slice(0,5),ready.ids[0]]}),false);
+ assert.equal(isPartyReady({...ready,ids:[...ready.ids.slice(0,5),'missing-character']}),false);
+ for(const moves of [[null,null,null,null],['まもる',null,null,null],['まもる','まもる','みがわり','ねむる'],['unknown-move','まもる','みがわり','ねむる']]){
+  const incomplete=structuredClone(ready);
+  incomplete.loadouts.ema.moves=moves;
+  assert.equal(isPartyReady(incomplete),false,JSON.stringify(moves));
+ }
+ const missing=structuredClone(ready);delete missing.loadouts.ema;
+ assert.equal(isPartyReady(missing),false);
+});
+
+test('online battle validation rejects explicit empty move slots and accepts a completed rebuilt party',()=>{
+ const ready=completeParty();
+ assert.doesNotThrow(()=>normalizeParty(ready));
+ for(const moves of [[null,null,null,null],[...moveNames('ema').slice(0,3),null]]){
+  const incomplete=structuredClone(ready);incomplete.loadouts.ema.moves=moves;
+  assert.throws(()=>normalizeParty(incomplete));
+ }
+});
+
+test('reset and builder edits do not mutate the roster or CPU default battle moves',()=>{
+ const original=structuredClone(roster);
+ const empty=resetSavedParty(memoryStorage(completeParty()));
+ empty.loadouts.ema.moves[0]='まもる';
+ empty.training.ema.points[0]=32;
+ assert.deepEqual(roster,original);
+ const cpu=makeTeam(roster.map(c=>c.id));
+ for(const c of cpu){
+  const expected=original.find(x=>x.id===c.id);
+  assert.deepEqual(c.moves.map(m=>m.name),expected.moves.map(m=>m.name));
+  assert.equal(c.item,expected.item);
+  assert.deepEqual(c.points,expected.points);
+ }
+});

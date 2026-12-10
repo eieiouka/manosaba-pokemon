@@ -39,7 +39,7 @@ const rows = [
 ];
 const flags={p:{priority:1},P:{priority:2},c:{critStage:1},s:{soundMove:true},h:{alwaysHit:true},b:{burnChance:10},B:{burnChance:30},i:{freezeChance:10},I:{freezeChance:10,freezeDry:true},l:{lowerSpA:true},L:{lowerSpAChance:30},a:{lowerAtkChance:10},f:{flinchChance:20},F:{flinchChance:30},d:{drain:.5},D:{drain:.75},u:{pivot:true},x:{selfDefenseDown:true},r:{recoil:1/3},t:{storedPower:true},k:{sucker:true,priority:1},q:{foulPlay:true},o:{knockOff:true},z:{silence:true},n:{contact:false}};
 const descriptions={p:'優先度+1。',P:'優先度+2。',c:'急所に当たりやすい。',s:'音技。身代わりを貫通する。',h:'必中。',b:'10%でやけど。',B:'30%でやけど。',i:'10%でこおり。',I:'みずにも抜群、10%でこおり。',l:'相手の特攻を1段階下げる。',L:'30%で相手の特攻を1段階下げる。',a:'10%で相手の攻撃を1段階下げる。',f:'20%でひるみ。',F:'30%でひるみ。',d:'与えたダメージの半分を回復。',D:'与えたダメージの3/4を回復。',u:'攻撃後に交代。',x:'自分の防御・特防が1段階下がる。',r:'与えたダメージの1/3の反動。',t:'能力上昇に応じ威力が上がる。',k:'相手が攻撃する場合のみ先制。',q:'相手の攻撃を参照。',o:'持ち物を落とし、所持時は威力1.5倍。',z:'2ターン音技を封じる。',n:'非接触。'};
-export const expandedCatalog=rows.flatMap(([type,category,...entries])=>entries.map(entry=>{const [name,power,accuracy=100,pp=15,code='']=entry.split(':');return {name,type,category,power:+power,accuracy:+accuracy,pp:Math.floor(+pp*1.6),contact:category==='physical',...Object.assign({},...[...code].map(k=>flags[k])),description:[...code].map(k=>descriptions[k]).join('')||'攻撃技。このゲーム独自の威力・効果設定。'};}));
+export const expandedCatalog=rows.flatMap(([type,category,...entries])=>entries.map(entry=>{const [name,power,accuracy=100,pp=15,code='']=entry.split(':');return {name,type,category,power:+power,accuracy:+accuracy,pp:Math.floor(+pp*1.6),contact:category==='physical',...Object.assign({},...[...code].map(k=>flags[k])),description:[...code].map(k=>descriptions[k]).join('')||'追加効果なし。'};}));
 const status=(name,type,pp,description,extra,accuracy=100)=>({name,type,category:'status',power:0,accuracy,pp:Math.floor(pp*1.6),contact:false,description,...extra});
 expandedCatalog.push(
 status('まもる','normal',10,'先制して相手の技を防ぐ。連続成功率は低下。',{protect:true,priority:4}),
@@ -69,7 +69,124 @@ status('バトンタッチ','normal',40,'能力変化を引き継いで交代。
 // Character-specific secondary types, in thematic order. No new signature moves.
 const themes={ema:['fire','psychic','dark','ghost','water'],sherry:['normal','ground','rock','steel','fire'],hanna:['flying','bug','normal','ghost','poison'],hiro:['normal','steel','dark','ground','bug'],margo:['ghost','fairy','normal','poison','electric'],nanoka:['dark','normal','fighting','rock','electric'],anan:['psychic','dark','ghost','grass','normal'],miria:['psychic','fairy','ghost','water','grass'],noa:['ice','psychic','grass','normal','electric'],reia:['normal','dark','flying','rock','ground'],arisa:['normal','electric','dark','ground','flying'],coco:['ghost','normal','fairy','electric','poison'],meruru:['water','fairy','psychic','normal','ghost']};
 const utility={ema:'めいそう ちょうはつ あくび アンコール',sherry:'つるぎのまい ちょうはつ ステルスロック こうそくいどう',hanna:'つるぎのまい こうそくいどう ちょうはつ こうごうせい ねむりごな',hiro:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',margo:'トリックルーム すてゼリフ ちょうはつ さいみんじゅつ じゅうりょく めいそう あくび',nanoka:'つるぎのまい こうそくいどう ちょうはつ ステルスロック あやしいひかり',anan:'どくどく あくび ちょうはつ あやしいひかり ドわすれ さいみんじゅつ',miria:'めいそう ドわすれ こうそくいどう じこさいせい あくび',noa:'ドわすれ あくび めいそう ちょうはつ',reia:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',arisa:'つるぎのまい こうそくいどう バトンタッチ ちょうはつ',coco:'ちょうはつ あやしいひかり めいそう ドわすれ こうそくいどう',meruru:'めいそう ドわすれ こうそくいどう あやしいひかり'};
+// Ema's curated 50-move learnset. Other characters keep their own move data.
+export const emaRemovedMoves=new Set(["こんじょうアタック","おとあらし","エコーショット","かえんバースト","ねっとう","シャドーボール","イカサマ","かみくだく","バークアウト"]);
+const emaMoveNames=["まじょごろし","マジカルフレイム","ハイパーボイス","あくのはどう","まもる","みがわり","ねむる","ムーンフォース","めいそう","ちょうはつ","あくび","アンコール","たいあたり","でんこうせっか","のしかかり","メガトンパンチ","メガトンキック","ひっかく","きりさく","たたきつける","スピードスター","スターキャノン","りんしょう","じゃれつく","フェアリーブレード","ようせいのつばさ","マジカルシャイン","ドレインキッス","チャームボイス","ようせいのひかり","だいもんじ","かえんほうしゃ","ねっぷう","ひのこ","サイコキネシス","みらいのひかり","サイコブラスト","サイケこうせん","ねんりき","アシストパワー","ダークバースト","おんがえし","はどうだん","きあいだま","エナジーボール","ギガドレイン","10まんボルト","でんげきは","みずのはどう","なみのり"];
+const emaEffects={
+ "たいあたり": {
+  "lowerAtkChance": 100,
+  "description": "相手の攻撃を必ず1段階下げる。"
+ },
+ "ひっかく": {
+  "lowerSpAChance": 100,
+  "description": "相手の特攻を必ず1段階下げる。"
+ },
+ "のしかかり": {
+  "lowerAtkChance": 20,
+  "description": "20%の確率で相手の攻撃を1段階下げる。"
+ },
+ "メガトンパンチ": {
+  "flinchChance": 20,
+  "description": "20%の確率で相手をひるませる。"
+ },
+ "たたきつける": {
+  "lowerAtkChance": 30,
+  "description": "30%の確率で相手の攻撃を1段階下げる。"
+ },
+ "りんしょう": {
+  "lowerSpAChance": 50,
+  "description": "音技。身代わりを貫通し、50%の確率で相手の特攻を1段階下げる。"
+ },
+ "フェアリーブレード": {
+  "lowerAtkChance": 20,
+  "description": "20%の確率で相手の攻撃を1段階下げる。"
+ },
+ "ようせいのつばさ": {
+  "lowerAtkChance": 50,
+  "description": "50%の確率で相手の攻撃を1段階下げる。"
+ },
+ "マジカルシャイン": {
+  "lowerSpAChance": 20,
+  "description": "20%の確率で相手の特攻を1段階下げる。"
+ },
+ "ようせいのひかり": {
+  "lowerAtkChance": 30,
+  "description": "30%の確率で相手の攻撃を1段階下げる。"
+ },
+ "チャームボイス": {
+  "lowerAtkChance": 50,
+  "description": "必中の音技。身代わりを貫通し、50%の確率で相手の攻撃を1段階下げる。"
+ },
+ "かえんほうしゃ": {
+  "burnChance": 10,
+  "description": "10%の確率で相手をやけどにする。"
+ },
+ "ねっぷう": {
+  "burnChance": 10,
+  "description": "10%の確率で相手をやけどにする。"
+ },
+ "ひのこ": {
+  "burnChance": 40,
+  "description": "40%の確率で相手をやけどにする。"
+ },
+ "サイコキネシス": {
+  "lowerSpAChance": 10,
+  "description": "10%の確率で相手の特攻を1段階下げる。"
+ },
+ "みらいのひかり": {
+  "lowerSpAChance": 20,
+  "description": "20%の確率で相手の特攻を1段階下げる。"
+ },
+ "サイコブラスト": {
+  "lowerSpAChance": 20,
+  "description": "20%の確率で相手の特攻を1段階下げる。"
+ },
+ "サイケこうせん": {
+  "lowerSpAChance": 50,
+  "description": "50%の確率で相手の特攻を1段階下げる。"
+ },
+ "ねんりき": {
+  "lowerSpAChance": 75,
+  "description": "75%の確率で相手の特攻を1段階下げる。"
+ },
+ "ダークバースト": {
+  "lowerAtkChance": 30,
+  "description": "30%の確率で相手の攻撃を1段階下げる。"
+ },
+ "エナジーボール": {
+  "lowerSpAChance": 10,
+  "description": "10%の確率で相手の特攻を1段階下げる。"
+ },
+ "10まんボルト": {
+  "flinchChance": 10,
+  "description": "10%の確率で相手をひるませる。"
+ },
+ "でんげきは": {
+  "lowerSpAChance": 50,
+  "description": "必中。50%の確率で相手の特攻を1段階下げる。"
+ },
+ "みずのはどう": {
+  "lowerAtkChance": 50,
+  "description": "50%の確率で相手の攻撃を1段階下げる。"
+ },
+ "なみのり": {
+  "lowerAtkChance": 10,
+  "description": "10%の確率で相手の攻撃を1段階下げる。"
+ }
+};
+const returnMove={name:'おんがえし',type:'normal',category:'physical',power:100,accuracy:100,pp:32,contact:true,description:'追加効果なし。'};
+function emaLearnset(original){
+ const pool=new Map(expandedCatalog.map(m=>[m.name,m]));
+ for(const m of original)pool.set(m.name,m);
+ pool.set(returnMove.name,returnMove);
+ return emaMoveNames.map(name=>{
+  const move=pool.get(name);
+  if(!move)throw Error('Missing Ema move: '+name);
+  return {...move,...(emaEffects[name]??{})};
+ });
+}
 export function expandLearnset(c,original){
+ if(c.id==='ema')return emaLearnset(original);
  const map=new Map(original.map(m=>[m.name,m]));
  // Retired names are save-data aliases. Keep Extreme Speed exclusive
  // to its original user rather than granting it to every normal pool.
@@ -82,7 +199,6 @@ export function expandLearnset(c,original){
  for(const n of ('まもる みがわり ねむる '+utility[c.id]).split(' '))add(lookup(n));
  // Reserve thematic utility and coverage before allocating generic slots.
  const featured={
-  ema:'シャドーボール ねっとう イカサマ バークアウト',
   sherry:'じしん ストーンエッジ コメットパンチ',
   hanna:'どくづき シザークロス かげうち ブレイブバード',
   hiro:'アイアンヘッド かみくだく ドリルライナー',

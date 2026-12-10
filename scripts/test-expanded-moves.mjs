@@ -35,6 +35,19 @@ for(const c of roster){
  }
  console.log(c.id,pool.length,'moves',sets.length,'sets');
 }
+const ema=roster.find(c=>c.id==='ema'),emaPool=learnableMoves(ema);
+const removed=["こんじょうアタック","おとあらし","エコーショット","かえんバースト","ねっとう","シャドーボール","イカサマ","かみくだく","バークアウト"];
+for(const n of removed)assert(!emaPool.some(m=>m.name===n),n);
+for(const n of ["おんがえし","はどうだん","きあいだま","エナジーボール","ギガドレイン","10まんボルト","でんげきは","みずのはどう","なみのり"])assert(emaPool.some(m=>m.name===n),n);
+const returnMove=emaPool.find(m=>m.name==='おんがえし');
+assert.equal(returnMove.power,100);
+assert.equal(returnMove.accuracy,100);
+assert.equal(returnMove.category,'physical');
+assert.deepEqual(normalizeLoadout(ema,{moves:['ねっとう','ムーンフォース','シャドーボール','まもる']}).moves,[null,'ムーンフォース',null,'まもる']);
+assert.equal(emaPool.find(m=>m.name==='たいあたり').lowerAtkChance,100);
+assert.equal(emaPool.find(m=>m.name==='ねんりき').lowerSpAChance,75);
+assert.equal(emaPool.find(m=>m.name==='ひのこ').burnChance,40);
+assert(roster.every(c=>learnableMoves(c).every(m=>!m.description?.includes('このゲーム独自の威力・効果設定'))));
 const nanoka=roster.find(c=>c.id==='nanoka');
 assert.equal(normalizeLoadout(nanoka,{moves:['シャドークロー','まもる','みがわり','ねむる']}).moves[0],'かげぬい');
 console.log(all.size,'distinct moves');

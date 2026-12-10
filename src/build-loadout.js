@@ -1,5 +1,5 @@
 import {roster,items} from './data.js';
-import {expandLearnset,emaRemovedMoves} from './expanded-moves.js';
+import {expandLearnset,emaRemovedMoves,retiredMoves} from './expanded-moves.js';
 
 // 人間とCPUの構築で同じ技データを参照する。
 const existing=name=>roster.flatMap(c=>c.moves).find(m=>m.name===name);
@@ -33,7 +33,12 @@ export function normalizeLoadout(character,custom){
  if(character.id==='meruru'&&Array.isArray(names)&&names.includes('ぜったいれいど')){const replacement=['ふぶき','まもる','みがわり','ねむる','たいあたり'].find(n=>!names.includes(n)&&pool.some(m=>m.name===n));names=names.map(n=>n==='ぜったいれいど'?replacement??null:n);}
  if(character.id==='reia'&&Array.isArray(names)&&names.includes('アンコール')){const replacement=['たいあたり','まもる','みがわり','ねむる'].find(n=>!names.includes(n)&&pool.some(m=>m.name===n));names=names.map(n=>n==='アンコール'?replacement:n);}
  if(Array.isArray(names))names=names.map(n=>character.id==='anan'&&n==='つきのひかり'&&pool.some(m=>m.name==='なまける')?'なまける':character.id==='nanoka'&&n==='シャドークロー'&&pool.some(m=>m.name==='かげぬい')?'かげぬい':n);
- if(character.id==='ema'&&Array.isArray(names))names=names.map(n=>emaRemovedMoves.has(n)?null:n);
+ if(Array.isArray(names)){
+  names=names.map(n=>n==='こんじょうアタック'?'からげんき':retiredMoves.has(n)?null:n);
+  if(character.id==='ema')names=names.map(n=>emaRemovedMoves.has(n)?null:n);
+  // A legacy renamed slot may already coexist with the new move name.
+  const seen=new Set();names=names.map(n=>{if(n===null)return null;if(seen.has(n))return null;seen.add(n);return n});
+ }
  const ability=abilityOptions(character).find(a=>a.name===custom?.ability)?.name??character.ability;
  const chosen=Array.isArray(names)?names.filter(n=>n!==null):[];
  const moves=Array.isArray(names)&&names.length===4&&new Set(chosen).size===chosen.length&&names.every(n=>n===null||pool.some(m=>m.name===n))?names:character.moves.map(m=>m.name);

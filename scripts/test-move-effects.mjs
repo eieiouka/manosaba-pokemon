@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {roster} from '../src/data.js';
 import {learnableMoves} from '../src/build-loadout.js';
-import {startSequence,resolveSequence,damage,rankedStat} from '../src/battle.js';
+import {startSequence,resolveSequence,damage,rankedStat,minimumHits,expectedHits} from '../src/battle.js';
 
 const move=index=>({kind:'move',index});
 const swap=index=>({kind:'switch',index});
@@ -82,4 +82,24 @@ test('paralysis halves speed and prevents action on a 25% roll',()=>{
  const pp=a.pp[0];
  const next=resolveSequence(s,move(0),()=>.1,{pvp:true,opponentAction:move(0)}).at(-1).state;
  assert.equal(next.teams[0][0].pp[0],pp);
+});
+
+test('Facade doubles power for burn, poison and paralysis, bypassing burn penalty',()=>{
+ const s=position('ema','からげんき'),a=s.teams[0][0],d=s.teams[1][0],m=a.moves[0];
+ const ordinary=damage(a,d,m);
+ for(const status of ['burn','poison','toxic','paralysis']){
+  assert.equal(damage({...a,status},d,m),damage(a,d,{...m,power:140}),status);
+ }
+ for(const status of ['sleep','freeze'])assert.equal(damage({...a,status},d,m),ordinary,status);
+});
+test('Rock Shot is noncontact, hits 2–5 times or 4–5 with Loaded Dice',()=>{
+ const s=position('sherry','ロックショット'),a=s.teams[0][0],d=s.teams[1][0],m=a.moves[0];
+ assert.equal(m.power,25);assert.equal(m.contact,false);
+ assert.equal(minimumHits(s,a,m),2);assert.equal(expectedHits(s,a,m),3);
+ d.hp=d.maxHp=1000;
+ for(const [item,rng,hits] of [[null,.1,2],[null,.88,5],['dice',.1,4],['dice',.88,5]]){
+  a.item=item;
+  const end=resolveSequence(s,move(0),()=>rng,{pvp:true,opponentAction:move(0)}).at(-1).state;
+  assert(end.logs.some(log=>log.includes(hits+'回当たった')),item+' '+rng);
+ }
 });

@@ -1,6 +1,6 @@
 // Expanded learnsets. Only effects implemented by battle.js are used.
 const rows = [
-['normal','physical','たいあたり:40','でんこうせっか:40:100:30:p','しんそく:80:100:5:P','のしかかり:85','メガトンパンチ:80:85','メガトンキック:120:75','ひっかく:40','きりさく:70:100:20:c','こんじょうアタック:70','たたきつける:80:75'],
+['normal','physical','たいあたり:40','でんこうせっか:40:100:30:p','しんそく:80:100:5:P','のしかかり:85','メガトンパンチ:80:85','メガトンキック:120:75','ひっかく:40','きりさく:70:100:20:c','からげんき:70:100:20','たたきつける:80:75'],
 ['normal','special','スピードスター:60:100:20:h','ハイパーボイス:90:100:10:s','スターキャノン:90:90:5','りんしょう:60:100:15:s','おとあらし:90:100:10:s','エコーショット:40:100:15:s'],
 ['fire','physical','ほのおのパンチ:75:100:15:b','ほのおのキバ:65:95:15:b','かえんぐるま:60:100:20:b','ほのおのとっしん:50','ほのおのムチ:80','ひのこぎり:85:95:15:b'],
 ['fire','special','ひのこ:40:100:25:b','かえんほうしゃ:90:100:15:b','だいもんじ:110:85:5:b','ねっぷう:95:90:10:b','マジカルフレイム:75:100:10:l','かえんバースト:100:90:5'],
@@ -70,15 +70,12 @@ status('バトンタッチ','normal',40,'能力変化を引き継いで交代。
 const themes={ema:['fire','psychic','dark','ghost','water'],sherry:['normal','ground','rock','steel','fire'],hanna:['flying','bug','normal','ghost','poison'],hiro:['normal','steel','dark','ground','bug'],margo:['ghost','fairy','normal','poison','electric'],nanoka:['dark','normal','fighting','rock','electric'],anan:['psychic','dark','ghost','grass','normal'],miria:['psychic','fairy','ghost','water','grass'],noa:['ice','psychic','grass','normal','electric'],reia:['normal','dark','flying','rock','ground'],arisa:['normal','electric','dark','ground','flying'],coco:['ghost','normal','fairy','electric','poison'],meruru:['water','fairy','psychic','normal','ghost']};
 const utility={ema:'めいそう ちょうはつ あくび アンコール',sherry:'つるぎのまい ちょうはつ ステルスロック こうそくいどう',hanna:'つるぎのまい こうそくいどう ちょうはつ こうごうせい ねむりごな',hiro:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',margo:'トリックルーム すてゼリフ ちょうはつ さいみんじゅつ じゅうりょく めいそう あくび',nanoka:'つるぎのまい こうそくいどう ちょうはつ ステルスロック あやしいひかり',anan:'どくどく あくび ちょうはつ あやしいひかり ドわすれ さいみんじゅつ',miria:'めいそう ドわすれ こうそくいどう じこさいせい あくび',noa:'ドわすれ あくび めいそう ちょうはつ',reia:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',arisa:'つるぎのまい こうそくいどう バトンタッチ ちょうはつ',coco:'ちょうはつ あやしいひかり めいそう ドわすれ こうそくいどう',meruru:'めいそう ドわすれ こうそくいどう あやしいひかり'};
 // Ema's curated learnset; intentionally not padded to 50. Other characters keep their own move data.
-export const emaRemovedMoves=new Set(["こんじょうアタック","おとあらし","エコーショット","かえんバースト","ねっとう","シャドーボール","イカサマ","かみくだく","バークアウト","メガトンキック","メガトンパンチ","フェアリーブレード"]);
-const emaMoveNames=["まじょごろし","マジカルフレイム","ハイパーボイス","あくのはどう","まもる","みがわり","ねむる","ムーンフォース","めいそう","ちょうはつ","あくび","アンコール","たいあたり","でんこうせっか","のしかかり","ひっかく","きりさく","たたきつける","スピードスター","スターキャノン","りんしょう","じゃれつく","ようせいのつばさ","マジカルシャイン","ドレインキッス","チャームボイス","ようせいのひかり","だいもんじ","かえんほうしゃ","ねっぷう","ひのこ","サイコキネシス","みらいのひかり","サイコブラスト","サイケこうせん","ねんりき","アシストパワー","ダークバースト","おんがえし","はどうだん","きあいだま","エナジーボール","ギガドレイン","10まんボルト","でんげきは","みずのはどう","なみのり","れいとうビーム"];
+export const emaRemovedMoves=new Set(["こんじょうアタック","おとあらし","エコーショット","かえんバースト","ねっとう","シャドーボール","イカサマ","かみくだく","バークアウト","メガトンキック","メガトンパンチ","フェアリーブレード","ようせいのつばさ","チャームボイス"]);
+export const retiredMoves=new Set(["ようせいのつばさ","チャームボイス"]);
+const emaMoveNames=["まじょごろし","マジカルフレイム","ハイパーボイス","あくのはどう","まもる","みがわり","ねむる","ムーンフォース","めいそう","ちょうはつ","あくび","アンコール","たいあたり","でんこうせっか","のしかかり","ひっかく","きりさく","たたきつける","スピードスター","スターキャノン","りんしょう","じゃれつく","マジカルシャイン","ドレインキッス","ようせいのひかり","だいもんじ","かえんほうしゃ","ねっぷう","ひのこ","サイコキネシス","みらいのひかり","サイコブラスト","サイケこうせん","ねんりき","アシストパワー","ダークバースト","おんがえし","はどうだん","きあいだま","エナジーボール","ギガドレイン","10まんボルト","でんげきは","みずのはどう","なみのり","れいとうビーム","からげんき"];
 // Only original moves may have invented effects; official moves use their
 // canonical single-battle effects (not doubles-only interactions).
 const emaEffects={
- "ようせいのつばさ": {
-  "lowerAtkChance": 50,
-  "description": "50%の確率で相手の攻撃を1段階下げる。"
- },
  "ようせいのひかり": {
   "lowerAtkChance": 30,
   "description": "30%の確率で相手の攻撃を1段階下げる。"
@@ -169,7 +166,11 @@ const officialEffects={
   "description": "追加効果なし。"
  }
 };
-function officialMove(m){return officialEffects[m.name]?{...m,...officialEffects[m.name]}:m;}
+function officialMove(m){
+ if(m.name==='からげんき')return {...m,facade:true,description:'自分がどく・もうどく・まひ・やけど状態なら威力が2倍。やけどによる物理火力低下を受けない。'};
+ if(m.name==='ロックショット')return {...m,power:25,pp:16,contact:false,multiHit:'rock',description:'2～5回連続で攻撃する。いかさまダイスを持つと4～5回に固定される。'};
+ return officialEffects[m.name]?{...m,...officialEffects[m.name]}:m;
+}
 const returnMove={name:'おんがえし',type:'normal',category:'physical',power:100,accuracy:100,pp:32,contact:true,description:'追加効果なし。'};
 function emaLearnset(original){
  const pool=new Map(expandedCatalog.map(m=>[m.name,m]));
@@ -218,5 +219,5 @@ export function expandLearnset(c,original){
   for(const m of group.slice(0,6))add(m);
  }
  for(const t of types)for(const m of expandedCatalog.filter(m=>m.type===t&&m.category!=='status'))add(m);
- return [...map.values()].map(officialMove);
+ return [...map.values()].filter(m=>!retiredMoves.has(m.name)).map(officialMove);
 }

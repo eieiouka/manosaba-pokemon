@@ -81,7 +81,7 @@ const accuracyChance=(m,a,d,s)=>{if(m.alwaysHit)return 100;if(m.ohko)return a.ty
 const criticalChance=(m,a)=>[1/24,1/8,1/2,1][Math.max(0,Math.min(3,(a.critRank??0)+(m.critStage??(m.name==='サイコカッター'?1:0))))];
 export function startSequence(ids,enemy=roster.map(c=>c.id).sort(()=>Math.random()-.5).slice(0,3),preview=null,{cpuBuilds={},playerBuilds={},pvp=false}={}){
  const label=side=>pvp?(side===0?'A：':'B：'):side===1?'相手の':'';
- const s={preview,teams:[makeTeam(ids,playerBuilds),makeTeam(enemy,cpuBuilds)],active:[0,0],turn:1,logs:['バトル開始！'],winner:null,psychicTerrain:0,gravity:0,trickRoom:0,stealthRock:[false,false]};
+ const s={preview,teams:[makeTeam(ids,playerBuilds),makeTeam(enemy,cpuBuilds)],active:[0,0],switchStreak:[0,0],turn:1,logs:['バトル開始！'],winner:null,psychicTerrain:0,gravity:0,trickRoom:0,stealthRock:[false,false]};
  // Both leads have already been revealed, even if neither triggers an
  // entry ability that would otherwise produce a new battle snapshot.
  for(const team of s.teams)team[0].seen=true;
@@ -267,7 +267,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     else emit(`${name(c,side)}の特攻はこれ以上上がらない！`,850,null,ability);
   };
   const faint=(c,side)=>{if(!c.hp&&!c.fainted){c.fainted=true;if(current(1-side).trappedBy===c.id)current(1-side).trappedBy=null;emit(`${name(c,side)}は倒れた！`,side===1?2300:1100,'faint')}};
-  const activateItem=(c,side,item,message)=>{emit(null,350);c.revealedItem=item;const notice=itemNotice(c,side,item);emit(message??`${name(c,side)}の${items[item].name}！`,950,'activate',null,notice);return notice};
+  const activateItem=(c,side,item,message)=>{emit(null,item==='sitrus'?750:350);c.revealedItem=item;const notice=itemNotice(c,side,item);emit(message??`${name(c,side)}の${items[item].name}！`,950,'activate',null,notice);return notice};
   const psychicSeeds=()=>{
     if(!n.psychicTerrain)return;
     for(const side of [0,1]){const c=current(side);if(c.hp<=0||c.item!=='psychicSeed'||c.stages[4]>=6)continue;
@@ -320,6 +320,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   if(!options.exactActions&&!options.pvp&&!pending&&current(1).id==='sherry'){const a=current(1),d=current(0),choices=a.moves.map((m,i)=>({m,i})).filter(({m,i})=>canUseMove(a,i)&&m.category!=='status');const late=guaranteedFaster(n,d,a),incoming=Math.max(0,...d.moves.map((m,i)=>canUseMove(d,i)&&m.category!=='status'?damage(d,a,m,100,false,true,n)*hitLimit(n,m):0));const drain=choices.find(({m})=>m.latePower&&!d.subHp&&damage(a,d,m,85,false,late,n)>=d.hp&&(guaranteedFaster(n,a,d)||incoming<a.hp));const finisher=choices.find(({m})=>movePriority(m)>0&&guaranteedKO(n,a,d,m));const normal=choices.filter(({m})=>movePriority(m)===0&&m.accuracy===100&&!d.subHp&&incoming<a.hp&&damage(a,d,m,85,false,late,n)*hitLimit(n,m)>=d.hp).sort((x,y)=>damage(a,d,y.m,93,false,late,n)-damage(a,d,x.m,93,false,late,n))[0];const best=finisher??drain??normal??(actions[1].kind==='move'?drain:null)??(d.id==='sherry'&&actions[1].kind==='move'?choices.sort((x,y)=>damage(a,d,y.m,93,false,late,n)*y.m.accuracy-damage(a,d,x.m,93,false,late,n)*x.m.accuracy)[0]:null);if(best)actions[1]={kind:'move',index:best.i};}
   if(!options.exactActions&&!options.pvp&&!pending&&current(0).id==='hanna'){const a=current(1),d=current(0);const find=f=>a.moves.findIndex((m,i)=>f(m)&&canUseMove(a,i));let i=-1;if(a.id==='nanoka'){i=find(m=>m.pivot);if(i<0)i=find(m=>m.multiHit==='silver');}else if(a.id==='anan'){i=find(m=>m.name==='ヘドロばくだん');}else if(a.id==='noa'){const jet=find(m=>m.name==='アクアジェット');if(jet>=0&&guaranteedKO(n,a,d,a.moves[jet]))i=jet;else i=find(m=>m.liquidControl);if(i<0)i=jet;}if(i>=0)actions[1]={kind:'move',index:i};}
   if(!pending&&options.opponentAction){const x=actions[1];if(x.kind==='switch'&&(isTrapped(n,1)||!reserves(1).includes(x.index))||x.kind==='move'&&!canUseMove(current(1),x.index))return []}
+  if(!pending)n.switchStreak=actions.map((act,side)=>act.kind==='switch'?(s.switchStreak?.[side]??0)+1:0);
   const priority=side=>actions[side].kind==='switch'?6:movePriority(current(side).moves[actions[side].index]);
   const difference=priority(0)-priority(1)||(rankedStat(current(0),5)-rankedStat(current(1),5))*(n.trickRoom&&actions.every(x=>x.kind==='move')?-1:1);
   const order=pending?.order??(difference>0?[0,1]:difference<0?[1,0]:coin(.5)?[0,1]:[1,0]);
@@ -526,7 +527,9 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
         if(critical)emit('急所に当たった！');
       }else{
         d.hp=Math.max(0,d.hp-dealt);
-        emit(null,400,attackSound(m));
+        // Finish the HP-bar drop before showing a threshold-triggered berry.
+        const berryReady=d.item==='sitrus'&&d.hp>0&&d.hp*2<=d.maxHp;
+        emit(null,berryReady?750:400,attackSound(m));
         if(critical)emit('急所に当たった！');
       }
       berry(d,1-side);

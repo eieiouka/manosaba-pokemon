@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {expertAction} from '../src/expert-cpu.js';
+import {expertAction,expertFallback} from '../src/expert-cpu.js';
 import {chooseForBattle} from '../src/expert-request.js';
-import {startSequence} from '../src/battle.js';
+import {startSequence,resolveSequence} from '../src/battle.js';
 import {legalActions,seededRandom} from '../src/ai.js';
 import {publicPosition} from '../src/public-position.js';
 import {strongParty} from '../src/strong-party.js';
@@ -41,4 +41,27 @@ test('weighted teams and learned drafts respect item and character uniqueness',(
   assert.equal(new Set(three).size,3);
   assert(three.every(id=>six.some(x=>x.id===id)));
  }
+});
+
+test('CPU avoids repeated voluntary switches when it can deal useful damage',()=>{
+ const s=open();s.switchStreak=[0,2];
+ const a=s.teams[1][0],d=s.teams[0][0];
+ a.hp=a.maxHp=500;d.hp=d.maxHp=100;a.status=null;d.status=null;
+ a.stats=[500,180,150,180,150,200];d.stats=[100,70,80,70,80,50];
+ a.item=null;a.lockedMove=null;a.stages=[0,0,0,0,0,0];
+ d.item=null;d.stages=[0,0,0,0,0,0];d.types=['normal'];
+ a.moves=[{name:'テスト攻撃',type:'normal',category:'physical',power:80,accuracy:100,pp:16,contact:false}];a.pp=[16];
+ for(const seed of [1,2,3,4,5]){
+  assert.equal(expertAction(s,1,seededRandom(seed),{samples:4,budget:Infinity,masked:true}).kind,'move');
+ }
+ assert.equal(expertFallback(s,1).kind,'move');
+});
+test('voluntary switch streak is public and resets after attacking',()=>{
+ const s=open(),a={kind:'switch',index:1},b={kind:'switch',index:1};
+ const next=resolveSequence(s,a,()=>.5,{opponentAction:b,exactActions:true,fast:true,chooseSwitch:(_,side,list)=>list[0]}).at(-1).state;
+ assert.deepEqual(next.switchStreak,[1,1]);
+ assert.deepEqual(publicPosition(next,1).switchStreak,[1,1]);
+ const acts=[0,1].map(side=>legalActions(next,side).find(x=>x.kind==='move'));
+ const end=resolveSequence(next,acts[0],()=>.5,{opponentAction:acts[1],exactActions:true,fast:true,chooseSwitch:(_,side,list)=>list[0]}).at(-1).state;
+ assert.deepEqual(end.switchStreak,[0,0]);
 });

@@ -273,7 +273,6 @@ function BattleApp({onTitle,saved}){
 }
 function TitleScreen({onBuild,onBattle,onOnline}){
  const creditDialog=useRef(null),modeDialog=useRef(null);
- const ready=isPartyReady(readSavedParty());
  const measure=()=>{
   const width=window.innerWidth,height=window.innerHeight,portrait=width<=680&&width<height;
   return {portrait,scale:Math.min(width/(portrait?390:920),height/(portrait?700:640))};
@@ -294,7 +293,7 @@ function TitleScreen({onBuild,onBattle,onOnline}){
    <div className="title-art" aria-hidden="true"><img src="/characters/nanoka.png" alt=""/></div>
   </div>
   <div className="title-credits"><div>計画性のないナノカちゃん作</div><small>イラスト：緑地モロヘイヤ</small><button type="button" className="credit-button" onClick={()=>creditDialog.current?.showModal()}>クレジット</button></div>
-  {createPortal(<dialog className="credit-dialog battle-mode-dialog" ref={modeDialog} aria-labelledby="battle-mode-title" onClick={e=>{if(e.target===e.currentTarget)modeDialog.current?.close()}}><div className="credit-dialog-content"><h2 id="battle-mode-title">対戦モードを選択</h2><button type="button" className="title-button title-button-primary" onClick={()=>{modeDialog.current?.close();onOnline()}}>オンライン対戦<span>›</span></button><button type="button" className="title-button" disabled={!ready} onClick={()=>{modeDialog.current?.close();onBattle()}}>CPU戦<span>›</span></button>{!ready&&<p>CPU戦には6人全員の技を選んで保存した構築が必要です。<button type="button" className="ghost" onClick={()=>{modeDialog.current?.close();onBuild()}}>構築を組む</button></p>}<button type="button" className="credit-close" onClick={()=>modeDialog.current?.close()}>戻る</button></div></dialog>,document.body)}
+  {createPortal(<dialog className="credit-dialog battle-mode-dialog" ref={modeDialog} aria-labelledby="battle-mode-title" onClick={e=>{if(e.target===e.currentTarget)modeDialog.current?.close()}}><div className="credit-dialog-content"><h2 id="battle-mode-title">対戦モードを選択</h2><button type="button" className="title-button title-button-primary" onClick={()=>{modeDialog.current?.close();onOnline()}}>オンライン対戦<span>›</span></button><button type="button" className="title-button" onClick={()=>{modeDialog.current?.close();onBattle()}}>CPU戦<span>›</span></button><button type="button" className="credit-close" onClick={()=>modeDialog.current?.close()}>戻る</button></div></dialog>,document.body)}
   {createPortal(<dialog className="credit-dialog" ref={creditDialog} aria-labelledby="credit-dialog-title" onClick={e=>{if(e.target===e.currentTarget)creditDialog.current?.close()}}>
    <div className="credit-dialog-content">
     <h2 id="credit-dialog-title">クレジット</h2>
@@ -365,6 +364,6 @@ function App(){
  if(screen==='battle'&&isPartyReady(cpuParty))return <BattleApp onTitle={title} saved={cpuParty}/>;
  if(screen==='online')return <OnlineBattle saved={readSavedParty()} onTitle={title} onBuild={()=>setScreen('builder')}/>;
  if(screen==='builder')return <TeamBuilder onTitle={title}/>;
- return <TitleScreen onBuild={()=>setScreen('builder')} onBattle={enterCpu} onOnline={()=>setScreen('online')}/>;
+ return <TitleScreen onBuild={()=>setScreen('builder')} onBattle={enterCpu} onOnline={()=>setScreen(isPartyReady(readSavedParty())?'online':'builder')}/>;
 }
 createRoot(document.getElementById('root')).render(<App/>);

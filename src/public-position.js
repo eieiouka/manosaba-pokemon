@@ -74,7 +74,7 @@ export function publicPosition(s,side=1){
  // Expose only enough to choose a replacement, never a pending command.
  const pendingSwitch=p?{reason:p.reason,side:p.side,sides:p.sides,next:p.next}:null;
  return structuredClone({teams,active,preview,pendingSwitch,turn:s.turn,winner:s.winner,
-  logs:s.logs??[],stealthRock:s.stealthRock,psychicTerrain:s.psychicTerrain,
+  logs:s.logs??[],switchStreak:s.switchStreak??[0,0],stealthRock:s.stealthRock,psychicTerrain:s.psychicTerrain,
   gravity:s.gravity,trickRoom:s.trickRoom,speedObservation:s.speedObservation,
   speedObservations:s.speedObservations});
 }

@@ -220,3 +220,19 @@ test('Meruru Sheer Cold is a 30 percent one-hit KO and fails against Ice',()=>{
  const immune=resolveSequence(ice,move(0),()=>.1,{pvp:true,opponentAction:move(0)}).at(-1).state;
  assert.equal(immune.teams[1][0].hp,d.hp);
 });
+
+test('Silver Bullet shows HP at or below half before Sitrus activation and healing',()=>{
+ const s=position('nanoka','シルバーバレット'),a=s.teams[0][0],d=s.teams[1][0];
+ a.item='dice';a.stats[5]=200;d.stats[5]=50;d.item='sitrus';d.types=['normal'];d.stats[2]=100;
+ d.hp=d.maxHp=100;
+ const steps=resolveSequence(s,move(0),()=>.5,{pvp:true,opponentAction:move(0)});
+ const at=steps.findIndex(x=>x.sound==='activate'&&x.itemNotice?.item==='オボンのみ');
+ assert(at>0,'berry triggered');
+ const threshold=steps[at].state.teams[1][0].hp;
+ assert(threshold>0&&threshold<=50);
+ assert(steps.slice(0,at).some(x=>x.state.teams[1][0].hp===threshold&&x.delay>=750&&!x.itemNotice));
+ const healed=steps.slice(at+1).find(x=>x.sound==='heal'&&x.itemNotice?.item==='オボンのみ');
+ assert(healed);assert.equal(healed.state.teams[1][0].hp,Math.min(100,threshold+25));
+ assert.equal(healed.state.teams[1][0].item,null);
+ assert.equal(steps.filter(x=>x.sound==='activate'&&x.itemNotice?.item==='オボンのみ').length,1);
+});

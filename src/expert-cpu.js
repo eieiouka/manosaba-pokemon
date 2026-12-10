@@ -98,7 +98,7 @@ function predict(s,side){
  for(const row of ranked){
   const act=row.action;
   if(act.kind==='switch'){
-   row.score=Math.min(row.score,.86);
+   row.score=Math.min(row.score,.62)-.20*(s.switchStreak?.[side]??0);
    if(a.perishCount===1)row.score+=4;
   }else{
    const m=act.index<0?struggle:a.moves[act.index];
@@ -115,8 +115,37 @@ export function expertReserve(state,side,list,context={}){
  const s=publicPosition(state,side);
  return chooseReserve(s,side,list,context);
 }
-export function expertAction(state,side=1,rng=Math.random,{samples=18,budget=150,masked=false}={}){
- const s=masked?state:publicPosition(state,side),actions=legalActions(s,side);
+// Switches cost a turn. Prefer attacking unless the predicted gain is substantial,
+// particularly when the team has already spent turns switching.
+function pressure(s,side,actions){
+ const a=current(s,side),d=current(s,1-side);
+ const attacks=actions.filter(x=>x.kind==='move'&&(x.index<0||a.moves[x.index]?.category!=='status'));
+ const ratio=attacks.reduce((best,x)=>Math.max(best,hit(s,a,d,x.index<0?struggle:a.moves[x.index])/Math.max(1,d.hp)),0);
+ const incoming=d.moves.reduce((best,m,i)=>canUseMove(d,i)?Math.max(best,hit(s,d,a,m)):best,0);
+ const emergency=a.perishCount===1||a.status==='sleep'&&a.sleepTurns>0||a.status==='freeze'||a.drowsy===1;
+ const streak=s.switchStreak?.[side]??0;
+ const canFight=ratio>=.18&&!emergency;
+ const dangerous=incoming>=a.hp&&rankedStat(a,5)<=rankedStat(d,5)&&ratio<1;
+ return {canFight,streak,emergency,dangerous,ratio};
+}
+function attackPreferredActions(s,side,actions){
+ const p=pressure(s,side,actions);
+ // Break unproductive voluntary switch loops. A genuinely helpless combatant
+ // (immunity, sleep, imminent perish, etc.) may still escape.
+ if(p.canFight&&p.streak>=2&&!p.dangerous)return actions.filter(a=>a.kind==='move');
+ return actions;
+}
+export function expertFallback(s,side=1){
+ const actions=attackPreferredActions(s,side,legalActions(s,side));
+ const ranked=predict(s,side).filter(r=>actions.some(a=>a.kind===r.action.kind&&a.index===r.action.index));
+ const p=pressure(s,side,actions);
+ const bestMove=ranked.find(r=>r.action.kind==='move');
+ const best=ranked[0];
+ if(bestMove&&best?.action.kind==='switch'&&!p.emergency&&p.canFight&&best.score<bestMove.score+.25+.15*p.streak)return bestMove.action;
+ return best?.action??actions[0];
+}
+export function expertAction(state,side=1,rng=Math.random,{samples=28,budget=300,masked=false}={}){
+ const s=masked?state:publicPosition(state,side),actions=attackPreferredActions(s,side,legalActions(s,side));
  if(actions.length<2)return actions[0];
  const deadline=performance.now()+budget;
  const totals=actions.map(()=>0),hypothesis=scenarios(s,side);
@@ -132,14 +161,22 @@ export function expertAction(state,side=1,rng=Math.random,{samples=18,budget=150
    const immediate=value(next,side);
    let score=immediate;
    if(next.winner===null){
-    const x=predict(next,side)[0].action,y=predict(next,1-side)[0].action;
-    const after=advance(next,side,x,y,random);
-    score=.39*immediate+.61*value(after,side);
+    const x=expertFallback(next,side),y=expertFallback(next,1-side);
+    if(x&&y){const after=advance(next,side,x,y,random);
+    score=.60*immediate+.40*value(after,side);}
    }
    totals[i]+=score;
   }
   rounds++;
  }
- const results=actions.map((a,i)=>({a,score:totals[i]/rounds-(a.kind==='switch'?(s.turn>22?.10:.035):0)}));
+ const p=pressure(s,side,actions),own=current(s,side);
+ const results=actions.map((a,i)=>{
+  const m=a.kind==='move'?(a.index<0?struggle:own.moves[a.index]):null;
+  // A direct hit is useful progress, but a setup/recovery move may still win
+  // the simulated comparison. Do not reward raw damage that never lands.
+  const bonus=m&&m.category!=='status'?.07*Math.min(1,hit(s,own,current(s,1-side),m)/Math.max(1,current(s,1-side).hp)):0;
+  const cost=a.kind==='switch'&&!p.emergency?(p.dangerous?.045:.09)+(p.canFight?.06:0)+Math.min(.36,.12*p.streak):0;
+  return {a,score:totals[i]/Math.max(1,rounds)+bonus-cost};
+ });
  return results.sort((x,y)=>y.score-x.score)[0].a;
 }

@@ -1,6 +1,6 @@
-import {expertAction} from './expert-cpu.js';
+import {expertAction,expertFallback} from './expert-cpu.js';
 import {publicPosition} from './public-position.js';
-import {legalActions,rankActions} from './ai.js';
+import {legalActions} from './ai.js';
 
 // Start before the player submits. Only a masked position crosses the worker
 // boundary. Old browsers can take the same decision with fewer samples.
@@ -14,12 +14,12 @@ export function chooseForBattle(state){
    if(done)return;
    done=true;clearTimeout(timer);worker?.terminate();
    if(!valid(a)){
-    try{a=expertAction(state,1,Math.random,{samples:3,budget:24})}
-    catch{a=rankActions(safe,1)[0]?.action}
+    try{a=expertAction(state,1,Math.random,{samples:6,budget:65})}
+    catch{a=expertFallback(safe,1)}
    }
    resolve(valid(a)?a:legal[0]);
   }
-  const timer=setTimeout(finish,700);
+  const timer=setTimeout(finish,1100);
   try{
    worker=new Worker(new URL('./expert.worker.js',import.meta.url),{type:'module'});
    worker.onmessage=e=>finish(e.data);

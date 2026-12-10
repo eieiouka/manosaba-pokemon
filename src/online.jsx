@@ -1,30 +1,13 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {roster,types,colors,items,struggle} from './data.js';
+import {PlayerProfile,profileKey,readProfile,cacheProfile,request} from './profile.jsx';
 import './online.css';
 
-const api=(import.meta.env.VITE_PVP_URL||(import.meta.env.DEV?'/pvp-api':'https://manosaba-pokemon-online.onrender.com')).replace(/\/$/,'');
 const key='manosaba-pvp-token';
 const getToken=()=>{try{return sessionStorage.getItem(key)}catch{return null}};
 const remember=t=>{try{if(t)sessionStorage.setItem(key,t);else sessionStorage.removeItem(key)}catch{/* Storage is optional. */}};
 const character=id=>roster.find(c=>c.id===id);
 const ailments={toxic:'もうどく',poison:'どく',burn:'やけど',freeze:'こおり',sleep:'ねむり',paralysis:'まひ'};
-async function request(path,token,body,timeout=10000){
- const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),timeout);
- try{
-  const res=await fetch(api+path,{
-   method:body===undefined?'GET':'POST',signal:abort.signal,cache:'no-store',
-   headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})},
-   body:JSON.stringify(body)
-  });
-  const data=await res.json().catch(()=>null);
-  if(!res.ok||!data)throw Object.assign(Error(data?.error||'サーバーの応答を確認できません。'),{status:res.status});
-  return data;
- }catch(e){
-  if(e.status)throw e;
-  throw Error('対戦サーバーに接続できません。通信環境をご確認ください。');
- }finally{clearTimeout(timer)}
-}
-
 function Types({values}){
  return <span className="online-types">{values.map(t=><span key={t} className="type" style={{background:colors[t]}}>{types[t]}</span>)}</span>
 }
@@ -51,7 +34,26 @@ function BattleLog({logs,revision}){
  return <div className="online-log" ref={box} role="log" aria-label="対戦ログ" tabIndex={0}>{logs.map((log,i)=><div key={i}>{log}</div>)}</div>
 }
 
+function Players({state}){
+ return <div className="online-players">{[state.side,1-state.side].map(i=>{
+  const player=state.players?.[i];
+  return <div key={i}><span>{i===state.side?'自分':'相手'}</span>
+   <strong dir="auto">{player?.nickname||'ゲスト'}</strong><small>{player?.rank||'ランクなし'}</small>
+  </div>
+ })}</div>
+}
+function RatingResult({state}){
+ const p=state.profile,delta=state.ratingChange;
+ if(!state.rated)return <p>{state.code?'合言葉対戦のため、レートの変動はありません。':'レート対象外の対戦です。'}</p>;
+ if(!p||delta==null)return <p>レートの変動はありません。</p>;
+ return <div className="online-rating"><b>{p.rank}</b><div>レート {p.rating-delta} → <strong>{p.rating}</strong>
+  <span className={delta<0?'loss':'gain'}>（{delta>0?'+':''}{delta}）</span></div>
+  <small>{p.wins}勝　{p.losses}敗　{p.draws}分</small>
+ </div>
+}
+
 export function OnlineBattle({saved,onTitle,onBuild}){
+ const [profile,setProfile]=useState(readProfile);
  const [state,setState]=useState({phase:getToken()?'restoring':saved.ids.length===6?'lobby':'no-party'});
  const [selected,setSelected]=useState([]),[code,setCode]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now()),[tab,setTab]=useState('move');
  const token=useRef(getToken()),alive=useRef(false),inFlight=useRef(false),latest=useRef(null),leaving=useRef(false),offset=useRef(0);
@@ -64,6 +66,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
   if(data.serverNow){offset.current=data.serverNow-Date.now();setNow(data.serverNow)}
   if(prev?.revision!==data.revision)setTab('move');
   if(data.selected&&Array.isArray(data.selection))setSelected(data.selection);
+  if(data.profile&&(!prev?.profile||prev.revision!==data.revision)){cacheProfile(data.profile);setProfile(data.profile)}
   latest.current=data;
   setState(data);
  };
@@ -97,7 +100,9 @@ export function OnlineBattle({saved,onTitle,onBuild}){
    const health=await request('/health',null,undefined,90000);
    if(leaving.current||!alive.current)return;
    if(!health.ok||!health.codes||!(health.version>=2))throw Error('対戦サーバーを更新中です。少し待ってから再度お試しください。');
-   const data=await request('/queue',null,{party:saved,code:matchCode||undefined});
+   const identity=profile&&profileKey();
+   if(!matchCode&&(!health.profiles||!identity))throw Error('プロフィールを確認してから再度お試しください。');
+   const data=await request('/queue',null,{party:saved,code:matchCode||undefined,profileKey:identity||undefined},30000);
    if(leaving.current||!alive.current){request('/leave',data.token,{}).catch(()=>{});return}
    token.current=data.token;remember(data.token);accept({phase:'queue',code:matchCode});
   }catch(e){
@@ -116,7 +121,15 @@ export function OnlineBattle({saved,onTitle,onBuild}){
   if(['battle','selection','restoring'].includes(state.phase)&&!window.confirm('対戦中の場合は降参になります。タイトルに戻りますか？'))return;
   leaving.current=true;setBusy(true);
   if(token.current){
-   try{await request('/leave',token.current,{},4500)}
+   try{
+    const result=await request('/leave',token.current,{},9500);
+    if(result.profile)cacheProfile(result.profile);
+    if(result.rated&&result.result&&state.phase!=='finished'){
+     token.current=null;remember(null);leaving.current=false;setBusy(false);setError('');
+     setState({...state,...result,phase:'finished',deadline:null,waiting:false});
+     return;
+    }
+   }
    catch(e){
     if(e.status!==401&&state.phase!=='finished'&&!window.confirm('サーバーに接続できません。退出が届かない場合は切断扱いになります。タイトルに戻りますか？')){
      leaving.current=false;setBusy(false);return;
@@ -131,13 +144,16 @@ export function OnlineBattle({saved,onTitle,onBuild}){
  const act=(kind,index)=>send('/action',{action:{kind,index}});
  const switchTab=b?.pending||tab==='switch';
  const phase=state.phase;
- return <main className="online-screen">
+ const screen=useRef(null);
+ useEffect(()=>{screen.current.scrollTop=0},[phase]);
+ return <main ref={screen} className="online-screen">
   <header>
    <h1>オンライン対戦</h1>
    {seconds!==null&&<strong className={'online-time'+(seconds<=10?' urgent':'')}>残り {seconds} 秒</strong>}
    <button className="ghost" onClick={quit} disabled={busy}>{['battle','selection'].includes(phase)?'降参':['queue','connecting'].includes(phase)?'キャンセル':'戻る'}</button>
   </header>
   {error&&<p role="alert">{error}{token.current&&' 自動で再接続します。'}</p>}
+  {['selection','battle','finished'].includes(phase)&&state.players&&<Players state={state}/>}
   {phase==='no-party'&&<section className="online-wait"><p>先に6人の構築を保存してください。</p><button className="primary" onClick={onBuild}>構築を組む</button></section>}
   {phase==='expired'&&<section className="online-wait"><p>接続の有効期限が切れました。</p><button className="primary" onClick={quit}>タイトルに戻る</button></section>}
   {phase==='lobby'&&<>
@@ -145,12 +161,14 @@ export function OnlineBattle({saved,onTitle,onBuild}){
    <div className="online-roster">{saved.ids.map(id=><Mini key={id} id={id}/>)}</div>
    <div className="online-lobby">
     <section>
-     <h2>ランダム対戦</h2><p>待機中のプレイヤーと対戦します。</p>
-     <button className="primary" onClick={()=>join('')}>相手を探す</button>
+     <h2>ランダム対戦</h2>
+     <PlayerProfile onChange={setProfile}/>
+     <p>{!profile&&'ニックネームを登録してください。'}ランダム対戦のみレートが変動します。全ランクの相手と対戦できます。</p>
+     <button className="primary" disabled={!profile} onClick={()=>join('')}>相手を探す</button>
     </section>
     <form onSubmit={e=>{e.preventDefault();if(code.length>=4)join(code)}}>
      <h2>合言葉対戦</h2>
-     <label htmlFor="online-code">2人で同じ英数字を入力してください。</label>
+     <label htmlFor="online-code">2人で同じ英数字を入力してください。ゲストでも参加でき、レートは変動しません。</label>
      <input id="online-code" value={code} maxLength={8} placeholder="半角英数字 4〜8文字" autoComplete="off" autoCapitalize="characters" spellCheck="false" onChange={e=>setCode(e.target.value.normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8))}/>
      <button className="primary" disabled={code.length<4}>合言葉で対戦</button>
     </form>
@@ -208,6 +226,6 @@ export function OnlineBattle({saved,onTitle,onBuild}){
     {state.preview[1-state.side].map(id=><p key={id}>{character(id).short}　{b.enemySeen.find(c=>c.id===id)?.moves.join(' / ')||'—'}</p>)}
    </details>
   </section>}
-  {phase==='finished'&&<section className="online-wait"><h2>{state.result.winner===2?'引き分け':state.result.winner===state.side?'勝利！':'敗北…'}</h2><p>{state.result.reason}</p><button className="primary" disabled={busy} onClick={quit}>タイトルに戻る</button></section>}
+  {phase==='finished'&&<section className="online-wait"><h2>{state.result.winner===2?'引き分け':state.result.winner===state.side?'勝利！':'敗北…'}</h2><p>{state.result.reason}</p><RatingResult state={state}/><button className="primary" disabled={busy} onClick={quit}>タイトルに戻る</button></section>}
  </main>
 }

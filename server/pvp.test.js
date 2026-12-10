@@ -67,7 +67,7 @@ async function api(t,options={}){
 test('room codes isolate random matchmaking, support cancellation and hide credentials',async t=>{
  const call=await api(t);
  const info=await call('/health');
- assert.equal(info.codes,true);assert.equal(info.version,2);
+ assert.equal(info.codes,true);assert.equal(info.version,3);assert.equal(info.profiles,true);
  await call('/queue',null,{party:{ids:a},code:'123'},400);
  await call('/queue',null,{party:{ids:a},code:'1234!'},400);
  await call('/queue',null,{party:{ids:a},code:'ABCD'},403,'https://example.org');
@@ -171,4 +171,134 @@ test('two clients complete a full game using extended moves and manual replaceme
   }
  }
  assert.fail('match did not end');
+});
+
+import {createProfiles,ratingDelta} from './profiles.js';
+import {rankOf,ranks,nextRating} from '../src/ladder.js';
+const keyA='a'.repeat(64),keyB='b'.repeat(64);
+test('all 17 divisions, exact thresholds and symmetric Elo changes',()=>{
+ assert.equal(ranks.length,17);
+ assert.equal(rankOf(984),'モンスターボール級4');
+ assert.equal(rankOf(1150),'モンスターボール級1');
+ assert.equal(rankOf(1200),'スーパーボール級4');
+ assert.equal(rankOf(1400),'ハイパーボール級4');
+ assert.equal(rankOf(1600),'マスターボール級4');
+ assert.equal(rankOf(1800),'チャンピオン級1');
+ assert.equal(rankOf(2600),'チャンピオン級1');
+ assert.equal(nextRating(1900),null);
+ for(let i=1;i<ranks.length;i++){
+  const at=1000+50*i;
+  assert.equal(nextRating(at-1),at);
+  assert.equal(rankOf(at-1),ranks[i-1]);
+  assert.equal(rankOf(at),ranks[i]);
+ }
+ assert.equal(ratingDelta(1000,1000,0),16);
+ assert.equal(ratingDelta(1000,1000,2),0);
+ assert.equal(ratingDelta(2400,900,0),1);
+ assert.equal(ratingDelta(900,2400,1),-1);
+ assert.equal(ratingDelta(900,2400,0),32);
+});
+test('nickname validation, uniqueness, protected updates, recovery from saved snapshots',async t=>{
+ const saves=[];
+ const call=await api(t,{profiles:createProfiles(null,db=>saves.push(db))});
+ const profile=(profileKey,nickname,status)=>call('/profile',null,{profileKey,nickname,wins:20,rating:4000},status);
+ assert.equal((await profile(keyA)).profile,null);
+ await profile('fake','テスト',400);
+ for(const bad of ['\u202eabc','\nA','\t','1234567890123','　',12345])await profile(keyA,bad,400);
+ const first=await profile(keyA,'　Ａｌｉｃｅ　');
+ assert.deepEqual(first.profile,{nickname:'Ａｌｉｃｅ',rating:1000,nextRating:1050,rank:'モンスターボール級4',wins:0,losses:0,draws:0});
+ await profile(keyB,'aLICE',409);
+ await profile(keyA,'ナノカ');
+ await profile(keyB,'Alice');
+ assert.equal(saves.length,3);
+ assert.equal((await profile(keyA.toUpperCase())).profile.nickname,'ナノカ');
+ assert(!JSON.stringify(saves).includes(keyA));
+ assert(!JSON.stringify(saves).includes(keyB));
+ assert.equal(createProfiles(saves[0]).get(keyA).nickname,'Ａｌｉｃｅ');
+ const reopened=await api(t,{profiles:createProfiles(saves.at(-1))});
+ assert.equal((await reopened('/profile',null,{profileKey:keyA})).profile.nickname,'ナノカ');
+ await reopened('/profile',null,{profileKey:keyA,nickname:'Alice'},409);
+});
+test('ranked random match exposes public cards only, rejects overlap, settles once and isolates old results',async t=>{
+ const saves=[];
+ const call=await api(t,{profiles:createProfiles(null,db=>saves.push(db))});
+ const find=(profileKey,status)=>call('/queue',null,{profileKey,party:{ids:a},rating:2000},status);
+ await find(keyA,404);
+ await call('/profile',null,{profileKey:keyA,nickname:'花'});
+ await call('/profile',null,{profileKey:keyB,nickname:'星'});
+ const A=(await find(keyA)).token;
+ await find(keyA,409);
+ await call('/profile',null,{profileKey:keyA,nickname:'月'},409);
+ const B=(await find(keyB)).token;
+ await find(keyB,409);
+ const opening=await call('/state',A);
+ assert(opening.rated);
+ assert.deepEqual(opening.players,[{nickname:'花',rank:ranks[0]},{nickname:'星',rank:ranks[0]}]);
+ assert(!JSON.stringify(opening).includes(keyB));
+ assert(!JSON.stringify(opening).includes(Object.keys(saves[1].players)[1]));
+ const loss=await call('/leave',B,{winner:1});
+ assert.equal(loss.ratingChange,-16);assert.equal(loss.profile.losses,1);assert.equal(loss.profile.rating,984);
+ const won=await call('/state',A);
+ assert.equal(won.profile.rating,1016);assert.equal(won.ratingChange,16);assert.equal(won.profile.wins,1);
+ await call('/leave',B,{},401);
+ const next=(await find(keyA)).token;
+ const second=(await find(keyB)).token;
+ await call('/leave',next,{});
+ assert.equal((await call('/state',second)).profile.wins,1);
+ assert.deepEqual((await call('/state',A)).profile,won.profile);
+ assert.equal(saves.length,4);
+ assert.equal(createProfiles(saves[2]).get(keyA).rating,1016);
+ assert.equal(createProfiles(saves[3]).get(keyB).losses,1);
+});
+test('coded and legacy guest matches do not update profiles, cutoff and draw processed exactly once',async t=>{
+ let now=100;
+ const call=await api(t,{disconnectMs:100,selectionMs:200,clock:()=>now});
+ const find=async(profileKey,code)=>(await call('/queue',null,{profileKey,code,party:{ids:a}})).token;
+ await call('/profile',null,{profileKey:keyA,nickname:'月'});
+ await call('/profile',null,{profileKey:keyB,nickname:'星'});
+ for(const [code,guest] of [['HELLO',false],['HELLO',true]]){
+  const left=await find(keyA,code),right=await find(guest?undefined:keyB,code);
+  assert.equal((await call('/state',left)).rated,false);
+  await call('/leave',right,{});
+  const result=await call('/state',left);
+  assert.equal(result.ratingChange,null);assert.equal(result.profile.wins,0);
+ }
+ const A=await find(keyA),guest1=await find(),guest2=await find();
+ assert.equal((await call('/state',A)).phase,'queue');
+ const anonymous=await call('/state',guest1);
+ assert.equal(anonymous.phase,'selection');
+ assert.equal(anonymous.rated,false);
+ assert.equal(anonymous.matchId,(await call('/state',guest2)).matchId);
+ const B=await find(keyB);
+ assert.equal((await call('/state',A)).rated,true);
+ now+=101;
+ for(const player of [A,B]){
+  const result=await call('/state',player);
+  assert.equal(result.profile.draws,1);assert.equal(result.ratingChange,0);
+ }
+ const C=await find(keyA),D=await find(keyB);
+ now+=70;await call('/state',D);now+=40;
+ const late=await call('/state',C);
+ assert.equal(late.ratingChange,-16);
+ const other=await call('/state',D);
+ assert.equal(other.ratingChange,16);
+ assert.equal(other.profile.wins,1);
+ assert.equal(other.profile.draws,1);
+});
+
+test('champion and first division see each other in one ranked queue',async t=>{
+ const profiles=createProfiles();
+ const one=profiles.register(keyA,'初対戦'),two=profiles.register(keyB,'王者');
+ two.rating=1800;
+ const call=await api(t,{profiles});
+ const find=async profileKey=>(await call('/queue',null,{profileKey,party:{ids:a}})).token;
+ const A=await find(keyA),B=await find(keyB);
+ for(const token of [A,B]){
+  const data=await call('/state',token);
+  assert.equal(data.phase,'selection');
+  assert.equal(data.rated,true);
+  assert.deepEqual(data.players,[{nickname:one.nickname,rank:ranks[0]},{nickname:two.nickname,rank:ranks.at(-1)}]);
+ }
+ await call('/leave',B,{});
+ assert.equal((await call('/state',A)).ratingChange,32);
 });

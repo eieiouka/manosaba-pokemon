@@ -1,0 +1,73 @@
+import {createHash,randomBytes} from 'node:crypto';
+import {createProfiles} from './profiles.js';
+const vault='https://manosaba-pokemon.vercel.app/api/profile-store';
+const digest=s=>createHash('sha256').update(s).digest('hex');
+export function openPersistence(send=fetch){
+ const proofs=new Map(),profiles={};
+ let ready=false,loading,etag=null,previous=null,pending,saving,retry,failed=false;
+ async function request(args){
+  const secret=randomBytes(32).toString('hex'),body=JSON.stringify(args);
+  proofs.set(secret,digest(body));
+  try{
+   const res=await send(vault,{method:'POST',body,headers:{authorization:'Bearer '+secret,'content-type':'text/plain; charset=utf-8'},signal:AbortSignal.timeout(18000),redirect:'error'});
+   if(!res.ok)throw Error('Snapshot HTTP '+res.status);
+   return await res.json();
+  }finally{proofs.delete(secret)}
+ }
+ async function restore(){
+  const snapshot=await request({action:'load'});
+  if(snapshot.data!==null&&!snapshot.data?.players)throw Error('Invalid snapshot');
+  etag=snapshot.etag;previous=JSON.stringify(snapshot.data);
+  Object.assign(profiles,createProfiles(snapshot.data,save));ready=true;
+ }
+ // Only send one snapshot at a time. Coalesce later changes. If the response
+ // got lost, verify what was committed before trying to replace it.
+ async function drain(){
+  while(pending){
+   const db=pending;
+   const content=JSON.stringify(db);
+   if(failed){
+    const check=await request({action:'load'});
+    const stored=JSON.stringify(check.data);
+    if(stored!==previous&&stored!==content&&stored!==uncertain)throw Error('Profile database changed on another instance');
+    etag=check.etag;previous=stored;failed=false;
+    if(stored===content){if(pending===db)pending=null;continue}
+   }
+   uncertain=content;
+   const saved=await request({action:'save',etag,db});
+   if(!saved.etag)throw Error('Missing ETag');
+   etag=saved.etag;previous=content;uncertain=null;
+   if(pending===db)pending=null;
+  }
+ }
+ let uncertain=null;
+ function run(){
+  if(saving)return saving;
+  clearTimeout(retry);
+  saving=drain().catch(e=>{
+   failed=true;console.error('Profile save retry',e.message);
+   retry=setTimeout(run,12000);retry.unref();
+  }).finally(()=>{saving=null;if(pending&&!failed)run()});
+  return saving;
+ }
+ function save(db){pending=db;void run()}
+ async function handlePersistence(req,res){
+  const path=req.url.split('?')[0];
+  if(path==='/internal/prove'){
+   const secret=req.headers.authorization?.replace(/^Bearer /,'');
+   const valid=req.method==='POST'&&proofs.has(secret)&&proofs.get(secret)===req.headers['x-request-digest'];
+   if(valid)proofs.delete(secret);
+   res.writeHead(valid?204:403,{'Cache-Control':'no-store'});res.end();return true;
+  }
+  if(path==='/health')res.setHeader('X-Profile-Storage',!ready?'idle':failed?'retry':pending?'saving':'ready');
+  if(req.method==='POST'&&(path==='/profile'||path==='/queue')){
+   if(!ready){
+    loading??=restore().finally(()=>{loading=null});
+    await loading;
+   }
+   if(failed)throw Error('Profile storage currently unavailable');
+  }
+  return false;
+ }
+ return {profiles,handlePersistence,flush:async()=>{if(pending)await run();return !pending}};
+}

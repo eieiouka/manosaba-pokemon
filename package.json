@@ -6,9 +6,11 @@
     "dev": "vite",
     "build": "vite build",
     "server": "node server/index.js",
-    "test:pvp": "node --test server/pvp.test.js"
+    "test:pvp": "node --test server/pvp.test.js",
+    "test": "node --test server/*.test.js scripts/test-public-position.mjs scripts/test-move-effects.mjs scripts/test-expert.mjs"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "vite": "^8.0.0"

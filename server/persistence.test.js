@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {openPersistence} from './persistence.js';
+
+test('persistence confirms ownership once, orders writes and restores after restart',async()=>{
+ let store,data=null,etag=null,commits=0;
+ const send=async(url,{headers,body})=>{
+  assert.equal(url,'https://manosaba-pokemon.vercel.app/api/profile-store');
+  const proof={'x-request-digest':createHash('sha256').update(body).digest('hex'),authorization:headers.authorization};
+  const check=async headers=>{
+   let code;
+   await store.handlePersistence({url:'/internal/prove',method:'POST',headers},{writeHead(status){code=status},end(){}});
+   return code;
+  };
+  assert.equal(await check({...proof,'x-request-digest':'bad'}),403);
+  assert.equal(await check(proof),204);
+  assert.equal(await check(proof),403);
+  const request=JSON.parse(body);
+  if(request.action==='load')return Response.json({data,etag});
+  assert.equal(request.etag,etag);
+  commits++;
+  etag='v'+commits;data=request.db;
+  return Response.json({etag});
+ };
+ async function start(){
+  store=openPersistence(send);
+  await store.handlePersistence({url:'/profile',method:'POST'},{});
+ }
+ await start();
+ const key='d'.repeat(64),second='e'.repeat(64);
+ const a=store.profiles.register(key,'藤'),b=store.profiles.register(second,'花');
+ const match={rated:true,players:[{profile:a},{profile:b}]};
+ store.profiles.settle(match,0);
+ store.profiles.settle(match,0);
+ assert(await store.flush());
+ assert(!JSON.stringify(data).includes(key));
+ await start();
+ assert.equal(store.profiles.get(key).rating,1016);
+ assert.equal(store.profiles.get(second).rating,984);
+ assert.equal(store.profiles.get(second).losses,1);
+});
+test('a storage outage must not initialize a blank ranked database',async()=>{
+ const store=openPersistence(async()=>new Response(null,{status:503}));
+ await assert.rejects(store.handlePersistence({url:'/profile',method:'POST'},{}));
+ assert.equal(store.profiles.register,undefined);
+});

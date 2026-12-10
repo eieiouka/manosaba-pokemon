@@ -5,6 +5,7 @@ import {roster} from '../src/data.js';
 import {normalizeTraining} from '../src/training.js';
 import {normalizeTeamLoadouts,configuredMoves} from '../src/build-loadout.js';
 import {startSequence,resolveSequence,canUseMove,isTrapped} from '../src/battle.js';
+import {createProfiles,ProfileError,profileView} from './profiles.js';
 
 export function normalizeParty(raw){
  const ids=raw?.ids;
@@ -44,10 +45,18 @@ const publicCharacter=c=>({
  reflect:c.reflect??0,lightScreen:c.lightScreen??0,perishCount:c.perishCount??0,critRank:c.critRank,accuracyStage:c.accuracyStage,evasionStage:c.evasionStage
 });
 const localize=(log,i)=>log.replaceAll('A：',i===0?'自分の':'相手の').replaceAll('B：',i===1?'自分の':'相手の');
+function ratingView(m,i){
+ const profile=m.finalProfiles?m.finalProfiles[i]:profileView(m.players[i].profile);
+ return {rated:!!m.rated,profile,ratingChange:m.changes?.[i]??null};
+}
 export function view(m,i,serverNow=Date.now()){
  const s=m.state;
  return {
   phase:m.result?'finished':s?'battle':'selection',matchId:m.id,side:i,revision:m.revision,
+  ...ratingView(m,i),players:m.players.map((p,side)=>{
+   const profile=m.finalProfiles?m.finalProfiles[side]:profileView(p.profile);
+   return {nickname:profile?.nickname??'ゲスト',rank:profile?.rank??null};
+  }),
   preview:m.players.map(p=>p.party.ids),selected:!!m.selections[i],selection:m.selections[i]??[],
   code:m.players[i].code,waiting:!!m.actions[i],serverNow,deadline:m.deadline,result:m.result,allowed:allowedActions(m,i),
   battle:s?{
@@ -59,24 +68,33 @@ export function view(m,i,serverNow=Date.now()){
  };
 }
 const defaultOrigins=['http://localhost:5173','http://127.0.0.1:5173','https://manosaba-pokemon.vercel.app'];
-export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=90000,disconnectMs=45000,clock=Date.now}={}){
- const sessions=new Map(),matches=new Map();
- // One waiting player per code. The empty key is exclusively the random queue.
+export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=90000,disconnectMs=45000,clock=Date.now,profiles=createProfiles(),handlePersistence,flush}={}){
+ const sessions=new Map(),matches=new Map(),playing=new Map();
+ // Named players share a single ranked queue at every rank. Legacy guests
+ // only play other guests randomly, but any pair may share a private code.
  const queue=new Map();
+ const queueKey=p=>p.code||(p.profile?'@ranked':'@guest');
+ const release=p=>{if(p.profile&&playing.get(p.profile)===p)playing.delete(p.profile)};
  const remove=p=>{
-  if(queue.get(p.code)===p)queue.delete(p.code);
+  if(queue.get(queueKey(p))===p)queue.delete(queueKey(p));
+  release(p);
   sessions.delete(p.token);
  };
  const finish=(m,winner,reason)=>{
   if(m.result)return;
+  profiles.settle(m,winner);
+  // Keep the result stable even if another game finishes before the player reloads.
+  m.finalProfiles=m.players.map(p=>profileView(p.profile));
+  m.players.forEach(release);
   m.result={winner,reason};m.revision++;m.deadline=null;m.finished=clock();
  };
  const match=p=>{
-  const waiting=queue.get(p.code);
+  const key=queueKey(p),waiting=queue.get(key);
   if(waiting&&clock()-waiting.last>=disconnectMs)remove(waiting);
-  if(!queue.has(p.code)){queue.set(p.code,p);return}
-  queue.delete(p.code);
-  const m={id:randomUUID(),players:[waiting,p],selections:[null,null],actions:[null,null],
+  if(!queue.has(key)){queue.set(key,p);return}
+  queue.delete(key);
+  const rated=!p.code&&!!waiting.profile&&!!p.profile&&p.profile!==waiting.profile;
+  const m={id:randomUUID(),players:[waiting,p],rated,selections:[null,null],actions:[null,null],
    state:null,result:null,revision:0,deadline:clock()+selectionMs};
   matches.set(m.id,m);waiting.match=m;p.match=m;
  };
@@ -87,6 +105,13 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   if(now<m.deadline)return;
   const missing=m.state?requiredSides(m.state.pendingSwitch).filter(i=>!m.actions[i]):[0,1].filter(i=>!m.selections[i]);
   finish(m,missing.length===1?1-missing[0]:2,'時間切れ');
+ };
+ const checkAvailable=profile=>{
+  const old=playing.get(profile);
+  if(!old)return;
+  if(old.match)settle(old.match);
+  else if(clock()-old.last>=disconnectMs)remove(old);
+  if(playing.has(profile))throw new ProfileError('このプロフィールはすでに対戦中か待機中です',409);
  };
  const tick=setInterval(()=>{
   const now=clock();
@@ -106,7 +131,11 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   if(origin&&!origins.includes(origin))return json(403,{error:'許可されていない接続元'});
   if(req.method==='OPTIONS'){res.writeHead(204);return res.end()}
   const path=req.url.split('?')[0];
-  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,version:2,features:['room-code','expanded-moves']});
+  if(handlePersistence){
+   try{if(await handlePersistence(req,res))return}
+   catch{return json(503,{error:'戦績の保存先に接続できません。時間をおいて再度お試しください。'})}
+  }
+  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,version:3,features:['room-code','expanded-moves','profiles','ladder']});
   try{
    let body={};
    if(req.method==='POST'){
@@ -119,13 +148,29 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     body=JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');
     if(!body||typeof body!=='object'||Array.isArray(body))return json(400,{error:'不正なデータです'});
    }
+   if(path==='/profile'&&req.method==='POST'){
+    let profile=profiles.get(body.profileKey);
+    if(Object.hasOwn(body,'nickname')){
+     checkAvailable(profile);
+     profile=profiles.register(body.profileKey,body.nickname);
+     if(flush&&!await flush())return json(503,{error:'プロフィールを保存できませんでした。時間をおいて再度お試しください。'});
+    }
+    return json(200,{profile:profileView(profile)});
+   }
    if(path==='/queue'&&req.method==='POST'){
     if(sessions.size>=1000)return json(503,{error:'混雑しています'});
     const rawCode=body.code??'';
     if(typeof rawCode!=='string'||(rawCode!==''&&!/^[a-zA-Z0-9]{4,8}$/.test(rawCode)))return json(400,{error:'合言葉は半角英数字4〜8文字で入力してください'});
     let party;
     try{party=normalizeParty(body.party)}catch{return json(400,{error:'6人の構築と持ち物を確認してください'})}
-    const p={token:randomUUID(),party,code:rawCode.toUpperCase(),last:clock(),match:null};
+    let profile=null;
+    if(Object.hasOwn(body,'profileKey')){
+     profile=profiles.get(body.profileKey);
+     if(!profile)return json(404,{error:'先にニックネームを登録してください'});
+     checkAvailable(profile);
+    }
+    const p={token:randomUUID(),party,profile,code:rawCode.toUpperCase(),last:clock(),match:null};
+    if(profile)playing.set(profile,p);
     sessions.set(p.token,p);match(p);return json(200,{token:p.token,code:p.code,serverNow:clock()});
    }
    const token=req.headers.authorization?.replace(/^Bearer /,'');
@@ -138,10 +183,10 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    p.last=clock();
    if(path==='/leave'&&req.method==='POST'){
     if(m)finish(m,1-i,'降参');
-    remove(p);return json(200,{ok:true});
+    remove(p);return json(200,{ok:true,...(m?{result:m.result,...ratingView(m,i)}:{profile:profileView(p.profile),ratingChange:null,rated:false})});
    }
    if(path==='/state'&&req.method==='GET'){
-    if(!m)return json(200,{phase:'queue',waiting:1,code:p.code,serverNow:clock()});
+    if(!m)return json(200,{phase:'queue',waiting:1,code:p.code,serverNow:clock(),profile:profileView(p.profile)});
     return json(200,view(m,i,clock()));
    }
    if(!m)return json(409,{error:'まだマッチしていません'});
@@ -173,6 +218,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    }
    return json(400,{error:'現在は操作できません'});
   }catch(e){
+   if(e instanceof ProfileError)return json(e.status,{error:e.message});
    if(e instanceof SyntaxError)return json(400,{error:'不正なデータです'});
    if(!res.destroyed)return json(500,{error:'処理に失敗しました'});
   }
@@ -181,5 +227,13 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const origins=process.env.ORIGINS?.split(',').map(s=>s.trim()).filter(Boolean);
- createServer(origins?{origins}:{}).listen(Number(process.env.PORT)||8788,'0.0.0.0',()=>console.log('PvP server ready'));
+ const persistent=process.env.RENDER==='true'||!!process.env.RENDER_SERVICE_ID||process.env.PROFILE_STORAGE==='cloud';
+ const store=persistent?(await import('./persistence.js')).openPersistence():{};
+ const app=createServer({...store,...(origins?{origins}:{})});
+ if(persistent)process.once('SIGTERM',async()=>{
+  app.close();
+  await store.flush();
+  process.exit(0);
+ });
+ app.listen(Number(process.env.PORT)||8788,'0.0.0.0',()=>console.log('PvP server ready'));
 }

@@ -2,13 +2,17 @@ import React,{useState,useLayoutEffect,useEffect,useCallback,useRef} from 'react
 import {createRoot} from 'react-dom/client';
 import {createPortal} from 'react-dom';
 import {roster,types,colors,items,struggle} from './data.js';
-import {cpuCoreParty,partyBuilds} from './cpu-core.js';
+import {partyBuilds} from './cpu-core.js';
 import {start,startSequence,resolveSequence,makeTeam,canUseMove,damageRange,isTrapped} from './battle.js';
 import './style.css';
 import {OnlineBattle} from './online.jsx';
-import {chooseRoleSelection,chooseCpuTeam,chooseReserve,rankActions,legalActions,policyActions,cpuView} from './ai.js';
+import {chooseReserve,rankActions,legalActions,policyActions,cpuView} from './ai.js';
 import {thinkCpu,canPrepareCpu} from './cpu-request.js';
-import {followForcedWin} from './forced-win.js';
+import {draftTeam} from './cpu-draft.js';
+import {strongParty} from './strong-party.js';
+import {chooseForBattle} from './expert-request.js';
+import {expertReserve} from './expert-cpu.js';
+import {PlayerProfile} from './profile.jsx';
 import {opponentPartyEntries} from './opponent-party.js';
 import {MAX_STAT_POINTS,TOTAL_TRAINING_POINTS,trainingTotal,normalizeTraining,calculateTrainingStats,changeTrainingPoint,changeTrainingNature} from './training.js';
 import {learnableMoves,abilityOptions,itemOptions,normalizeLoadout,normalizeTeamLoadouts,heldItemOwners,configuredMoves} from './build-loadout.js';
@@ -221,9 +225,9 @@ function BattleApp({onTitle,useSaved}){
  const closeInfo=useCallback(()=>setInfo(null),[]);
  const inspect=useCallback((c,opponent=false)=>setInfo({character:c,opponent}),[]);
  useLayoutEffect(()=>{const resize=()=>setGameScale(Math.min(1,window.innerWidth/920,window.innerHeight/640));resize();window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize)},[]);
- const [parties,setParties]=useState(()=>[playerParty(useSaved),cpuCoreParty()]);
+ const [parties,setParties]=useState(()=>[playerParty(useSaved),strongParty()]);
  const [selected,setSelected]=useState([]),[battle,setBattle]=useState(null),[tab,setTab]=useState('move');
- const expireSelection=useCallback(()=>setBattle(b=>b??startSequence(parties[0].slice(0,3).map(c=>c.id),chooseRoleSelection(parties[0],parties[1]),parties.map(p=>p.map(c=>c.id)),{playerBuilds:partyBuilds(parties[0]),cpuBuilds:partyBuilds(parties[1])}).at(-1).state),[parties]);
+ const expireSelection=useCallback(()=>setBattle(b=>b??startSequence(parties[0].slice(0,3).map(c=>c.id),draftTeam(parties[0],parties[1]),parties.map(p=>p.map(c=>c.id)),{playerBuilds:partyBuilds(parties[0]),cpuBuilds:partyBuilds(parties[1])}).at(-1).state),[parties]);
  const toggle=id=>setSelected(s=>s.includes(id)?s.filter(x=>x!==id):s.length<3?[...s,id]:s);
  const [busy,setBusy]=useState(false);
  const [selectionHint,setSelectionHint]=useState(null),[selectionDetail,setSelectionDetail]=useState(null),[actionHint,setActionHint]=useState(null);
@@ -248,8 +252,7 @@ function BattleApp({onTitle,useSaved}){
  const [abilityNotice,setAbilityNotice]=useState(null);
  const [itemNotice,setItemNotice]=useState(null);
  const [statNotice,setStatNotice]=useState(null);
- const busyRef=useRef(false),playbackTimer=useRef(null),cpuThinkRef=useRef(null),proofPlanRef=useRef(null);
- const chooseForBattle=state=>{const a=state.teams[1][state.active[1]],d=state.teams[0][state.active[0]];if(a.id==='nanoka'&&d.id==='hanna'){const legal=legalActions(state,1);const pivot=legal.find(x=>x.kind==='move'&&a.moves[x.index]?.pivot);const shot=legal.find(x=>x.kind==='move'&&a.moves[x.index]?.multiHit==='silver');const forced=pivot??shot;if(forced)return Promise.resolve(forced);}return Promise.resolve(followForcedWin(state,proofPlanRef.current)??thinkCpu(state));};
+ const busyRef=useRef(false),playbackTimer=useRef(null),cpuThinkRef=useRef(null);
  const prepareCpu=state=>{
   if(!canPrepareCpu(state)){cpuThinkRef.current=null;return;}
   if(cpuThinkRef.current?.state!==state)cpuThinkRef.current={state,promise:chooseForBattle(state)};
@@ -263,8 +266,7 @@ function BattleApp({onTitle,useSaved}){
   unlockAttackAudio();
   busyRef.current=true;setBusy(true);
   const cpuAction=battle.pendingSwitch||!battle.teams[0][battle.active[0]].hp?undefined:await (cpuThinkRef.current?.state===battle?cpuThinkRef.current.promise:chooseForBattle(battle));
-  if(cpuAction)proofPlanRef.current=cpuAction.proofPlan??null;
-  const steps=resolveSequence(battle,action,Math.random,{opponentAction:cpuAction?{kind:cpuAction.kind,index:cpuAction.index}:undefined,cpuChooseSwitch:chooseReserve});
+  const steps=resolveSequence(battle,action,Math.random,{opponentAction:cpuAction?{kind:cpuAction.kind,index:cpuAction.index}:undefined,cpuChooseSwitch:expertReserve,exactActions:true});
   if(!steps.length){busyRef.current=false;setBusy(false);return;}
   prepareCpu(steps.at(-1).state);
   busyRef.current=true;setBusy(true);if(canPrepareCpu(battle))setTab('move');
@@ -278,14 +280,14 @@ function BattleApp({onTitle,useSaved}){
   };
   play(0);
  };
- const beginBattle=async()=>{if(battle||busyRef.current)return;unlockAttackAudio();busyRef.current=true;setBusy(true);const preview=parties.map(p=>p.map(c=>c.id));const steps=startSequence(selected,chooseRoleSelection(preview[0],parties[1]),preview,{playerBuilds:partyBuilds(parties[0]),cpuBuilds:partyBuilds(parties[1])});prepareCpu(steps.at(-1).state);const play=i=>{if(i>=steps.length){setAbilityNotice(null);setItemNotice(null);setStatNotice(null);busyRef.current=false;setBusy(false);return}const step=steps[i];setBattle(step.state);setAbilityNotice(step.ability??null);setItemNotice(step.itemNotice??null);setStatNotice(step.statNotice??null);if(step.sound)playAttackSound(step.sound);playbackTimer.current=setTimeout(()=>play(i+1),step.delay)};play(0)};
+ const beginBattle=async()=>{if(battle||busyRef.current)return;unlockAttackAudio();busyRef.current=true;setBusy(true);const preview=parties.map(p=>p.map(c=>c.id));const steps=startSequence(selected,draftTeam(preview[0],parties[1]),preview,{playerBuilds:partyBuilds(parties[0]),cpuBuilds:partyBuilds(parties[1])});prepareCpu(steps.at(-1).state);const play=i=>{if(i>=steps.length){setAbilityNotice(null);setItemNotice(null);setStatNotice(null);busyRef.current=false;setBusy(false);return}const step=steps[i];setBattle(step.state);setAbilityNotice(step.ability??null);setItemNotice(step.itemNotice??null);setStatNotice(step.statNotice??null);if(step.sound)playAttackSound(step.sound);playbackTimer.current=setTimeout(()=>play(i+1),step.delay)};play(0)};
  const surrender=()=>{
   closeInfo();if(!battle||busyRef.current||battle.winner!==null)return;
-  proofPlanRef.current=null;cpuThinkRef.current=null;setActionHint(null);
+  cpuThinkRef.current=null;setActionHint(null);
   setBattle({...battle,winner:1,pendingSwitch:null,logs:[...battle.logs,'降参しました。']});
   unlockAttackAudio();playAttackSound('defeat');
  };
- const reset=()=>{proofPlanRef.current=null;setInfo(null);setParties([playerParty(useSaved),cpuCoreParty()]);setBattle(null);setSelected([]);setTab('move')};
+ const reset=()=>{setInfo(null);setParties([playerParty(useSaved),strongParty()]);setBattle(null);setSelected([]);setTab('move')};
  const active=battle?.teams.map((t,i)=>t[battle.active[i]]);
  const trapped=!!battle&&!battle.pendingSwitch&&isTrapped(battle,0);
  const hints=!busy&&actionHint?.state===battle?actionHint.actions:[];
@@ -442,6 +444,7 @@ function TitleScreen({onBuild,onBattle,onOnline}){
    <div className="title-copy">
     <div className="title-kicker">MANOSABA POKEMON</div>
     <h1>まのさばポケモン</h1>
+    <div className="title-profile"><PlayerProfile/></div>
     <nav className="title-menu" aria-label="メインメニュー">
      <button type="button" className="title-button" onClick={onBuild}>構築を組む<span aria-hidden="true">›</span></button>
      <button type="button" className="title-button title-button-primary" onClick={()=>modeDialog.current?.showModal()}>対戦する<span aria-hidden="true">›</span></button>

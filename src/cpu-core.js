@@ -26,11 +26,34 @@ export const isWallCoreTeam=team=>['anan','nanoka','noa'].every(id=>team.some(c=
 export const isAntiCocoNanoka=c=>c?.id==='nanoka'&&c.item==='dice'&&c.moves.some(m=>m.multiHit==='silver')&&c.moves.some(m=>m.swordsDance);
 function shuffle(list,rng){for(let i=list.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[list[i],list[j]]=[list[j],list[i]]}return list;}
 export function cpuCoreParty(rng=Math.random){
- const extras=[];
- return shuffle([...cpuCoreRosterIds.map(id=>({...base(id),...cpuCoreBuilds[id]})),...extras],rng);
+ const used=new Set();const ids=rng()<.4?cpuCoreRosterIds:shuffle(roster.map(c=>c.id),rng).slice(0,6);
+ return shuffle(ids.map(id=>{const sets=cpuVariants(id), options=sets.filter(c=>!c.item||!used.has(c.item));const c=(rng()<.4&&options.includes(sets[0])?sets[0]:options[Math.floor(rng()*options.length)])??{...sets[0],item:null};if(c.item)used.add(c.item);return c;}),rng);
 }
 export function isCocoCoreTeam(team){
  const anan=team.some(c=>c.id==='anan'&&c.moves.some(m=>m.yawn)&&c.moves.some(m=>m.toxic)),noa=team.some(c=>c.id==='noa'&&c.moves.some(m=>m.yawn||m.liquidControl)&&c.moves.some(m=>m.pivot)),nanoka=team.some(c=>c.id==='nanoka'&&c.moves.some(m=>['しんそく','バレットパンチ'].includes(m.name)));
  return team.some(c=>c.id==='coco')&&(anan&&nanoka||noa&&(anan||nanoka));
 }
 
+
+// Alternative CPU sets. Keep original fixed core as one option, rather than
+// modifying species defaults (used by older strategies and saved builds).
+import {expandLearnset} from './expanded-moves.js';
+export function cpuVariants(id){
+ const c=base(id), baseline={...c,...cpuCoreBuilds[id]};
+ const pool=expandLearnset(c,[...c.moves,...(coreMoveOptions[id]??[])]), byName=n=>pool.find(m=>m.name===n);
+ const best=(cat,type,used)=>pool.filter(m=>m.category===cat&&(!type||m.type===type)&&!used.includes(m.name)&&!m.multiHit&&!m.sucker&&!m.storedPower&&!m.foulPlay&&!m.puppet&&!m.ignite).sort((a,b)=>b.power*b.accuracy*(b.selfDefenseDown?.9:1)-a.power*a.accuracy*(a.selfDefenseDown?.9:1))[0];
+ const cat=c.base[1]>=c.base[3]?'physical':'special', atk=cat==='physical'?1:3;
+ const build=(label,item,style,preferred=[])=>{
+  let moves=[];const put=m=>{if(m&&moves.length<4&&!moves.some(x=>x.name===m.name)&&(item!=='vest'&&!['band','specs','scarf'].includes(item)||m.category!=='status'))moves.push(m)};
+  preferred.forEach(n=>put(byName(n)));for(const type of c.types)put(best(cat,type,moves.map(m=>m.name)));
+  while(moves.length<4){const m=best(cat,null,moves.map(m=>m.name));if(!m)break;put(m);}
+  if(moves.length!==4)return null;
+  const points=[0,0,0,0,0,0],nature=[100,100,100,100,100,100];points[atk]=32;points[style==='fast'?5:0]=32;points[style==='fast'?0:4]=2;nature[style==='fast'?5:atk]=110;nature[atk===1?3:1]=90;
+  return {...c,moves,points,nature,item,variant:label};
+ };
+ const setup=cat==='physical'?'つるぎのまい':'めいそう';
+ const special={sherry:['ゴリラパンチ','じゃれつく','マッハパンチ'],hiro:['ひかきぼう','インファイト','とんぼがえり'],noa:['えきたいそうさ','ねっとう','マジカルシャイン'],nanoka:['シルバーバレット','かげぬい','しんそく'],meruru:['フリーズドライ','れいとうビーム','こおりのつぶて'],reia:['きりさくレイピア','インファイト','つるぎのまい']};
+ const signature=special[id]??c.moves.filter(m=>m.category!=='status').map(m=>m.name);
+ return [{...baseline,variant:'基本型'},build('速攻型','scarf','fast',signature.filter(n=>byName(n)?.category!=='status')),build('火力型',cat==='physical'?'band':'specs','bulk',signature.filter(n=>byName(n)?.category!=='status')),build('積み型','sash','fast',[setup,...signature]),build('対面型','sitrus','bulk',[...signature,'まもる']),build('耐久型','leftovers','bulk',[...c.moves.filter(m=>m.recover||m.yawn||m.toxic||m.rest).map(m=>m.name).slice(0,2),'まもる',...signature])].filter(Boolean);
+}
+export function partyBuilds(party){return Object.fromEntries(party.map(c=>[c.id,c]));}

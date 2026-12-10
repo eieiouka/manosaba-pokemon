@@ -422,7 +422,7 @@ export function liveCpuAction(s,{budget=850,rng=Math.random,maxRounds=60}={}){
 export function chooseRoleSelection(opponents,available){
  const ids=available.map(c=>typeof c==='string'?c:c.id), foes=opponents.map(c=>typeof c==='string'?c:c.id);
  const triples=a=>a.flatMap((x,i)=>a.slice(i+1).flatMap((y,j)=>a.slice(i+j+2).map(z=>[x,y,z])));
- const us=makeTeam(ids,cpuCoreBuilds),them=makeTeam(foes),s={teams:[them,us],active:[0,0],turn:1,trickRoom:0};
+ const us=makeTeam(ids,Object.fromEntries(available.filter(c=>typeof c!=='string').map(c=>[c.id,c]).concat(ids.filter(id=>!available.some(c=>typeof c!=='string'&&c.id===id)).map(id=>[id,cpuCoreBuilds[id]??{}])))),them=makeTeam(foes),s={teams:[them,us],active:[0,0],turn:1,trickRoom:0};
  const pair=(u,v)=>{const out=bestHit(s,u,v),inc=roleWorst(s,v,u),first=rankedStat(u,5)>rankedStat(v,5),hits=Math.ceil(v.hp/Math.max(1,out)),recover=v.moves.some(m=>m.recover)&&out<=v.maxHp/2&&out<v.hp;
  const left=1-inc/u.hp*Math.max(0,hits-(first?1:0));return {duel:recover?-1:Math.max(-1,Math.min(1,left)),entry:recover?-1:Math.max(-1,Math.min(1,left-inc/u.hp)),pressure:out/v.hp};};
  const matrix=us.map(u=>them.map(v=>pair(u,v))), enemy=triples(foes.map((_,i)=>i));let best=null;

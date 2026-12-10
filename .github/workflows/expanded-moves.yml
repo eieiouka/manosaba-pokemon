@@ -1,0 +1,17 @@
+name: Expanded moves validation
+on:
+  push:
+    branches: [expanded-moves-50]
+  pull_request:
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/test-expanded-moves.mjs
+      - run: for test in scripts/test-*.mjs; do if [ "$test" != "scripts/test-expanded-moves.mjs" ]; then node "$test" || exit 1; fi; done

@@ -72,8 +72,8 @@ export function damage(a,d,m,roll=100,critical=false,second=false,s=null){
 }
 const accuracyChance=(m,a,d,s)=>{if(m.alwaysHit)return 100;if(m.ohko)return a.types.includes('ice')?30:20;const stage=Math.max(-6,Math.min(6,(d.ability==='てんねん'?0:a.accuracyStage??0)-(a.ability==='てんねん'?0:d.evasionStage??0)));return Math.min(100,m.accuracy*(stage>=0?3+stage:3)/(stage>=0?3:3-stage)*(s?.gravity?5/3:1))};
 const criticalChance=(m,a)=>[1/24,1/8,1/2,1][Math.max(0,Math.min(3,(a.critRank??0)+(m.critStage??(m.name==='サイコカッター'?1:0))))];
-export function startSequence(ids,enemy=roster.map(c=>c.id).sort(()=>Math.random()-.5).slice(0,3),preview=null,{cpuBuilds={}}={}){
- const s={preview,teams:[makeTeam(ids),makeTeam(enemy,cpuBuilds)],active:[0,0],turn:1,logs:['バトル開始！'],winner:null,psychicTerrain:0,gravity:0,trickRoom:0,stealthRock:[false,false]};
+export function startSequence(ids,enemy=roster.map(c=>c.id).sort(()=>Math.random()-.5).slice(0,3),preview=null,{cpuBuilds={},playerBuilds={}}={}){
+ const s={preview,teams:[makeTeam(ids,playerBuilds),makeTeam(enemy,cpuBuilds)],active:[0,0],turn:1,logs:['バトル開始！'],winner:null,psychicTerrain:0,gravity:0,trickRoom:0,stealthRock:[false,false]};
  // Both leads have already been revealed, even if neither triggers an
  // entry ability that would otherwise produce a new battle snapshot.
  for(const team of s.teams)team[0].seen=true;
@@ -517,6 +517,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(bodyHits&&d.hp>0&&m.lowerAtkChance&&d.stages[1]>-6&&pct(m.lowerAtkChance)){emit(null,650);d.stages[1]--;emit(`${name(d,1-side)}の攻撃が下がった！`,850,'down',null,null,{side:1-side,stat:'攻撃',delta:-1})}
     if(bodyHits&&d.hp>0&&m.flinchChance&&side===order[0]&&actions[1-side].kind==='move'&&pct(m.flinchChance)){emit(null,650);flinched.add(1-side);}
     if(m.drain&&totalDamage>0&&a.hp>0&&a.hp<a.maxHp){emit(null,650);a.hp=Math.min(a.maxHp,a.hp+Math.max(1,Math.floor(totalDamage*m.drain)));emit(`${name(a,side)}はHPを回復した！`,850,'heal')}
+    if(m.recoil&&totalDamage>0&&a.hp>0){a.hp=Math.max(0,a.hp-Math.max(1,Math.floor(totalDamage*m.recoil)));emit(`${name(a,side)}は反動でHPが減った！`,850);}
     faint(d,1-side);faint(a,side);
     if(m.struggle&&a.hp>0){a.hp=Math.max(0,a.hp-Math.max(1,Math.floor(a.maxHp/4)));emit(`${name(a,side)}は反動でHPが減った！`,850);faint(a,side)}
     if(a.item==='orb'&&!m.struggle&&a.hp>0){

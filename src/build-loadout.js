@@ -1,5 +1,6 @@
 import {roster,items} from './data.js';
 import {coreMoveOptions} from './cpu-core.js';
+import {expandLearnset} from './expanded-moves.js';
 
 // 構築用の候補。現行の固定対戦とは分離して管理する。
 const existing=name=>roster.flatMap(c=>c.moves).find(m=>m.name===name);
@@ -13,7 +14,7 @@ const additions={
  arisa:[existing('インファイト'),extra('フレアドライブ','fire','physical',120,100,15,'与えたダメージの1/3の反動を受ける。10%の確率で相手をやけどにする。',{recoil:1/3,burnChance:10})],
 };
 export function learnableMoves(character){
- return [...new Map([...character.moves,...common.map(existing),...(additions[character.id]??[]),...(coreMoveOptions[character.id]??[])].filter(m=>m&&m.name!=='くろいきり'&&m.name!=='黒い霧'&&!m.haze).map(m=>[m.name,m])).values()];
+ return expandLearnset(character,[...new Map([...character.moves,...common.map(existing),...(additions[character.id]??[]),...(coreMoveOptions[character.id]??[])].filter(m=>m&&m.name!=='くろいきり'&&m.name!=='黒い霧'&&!m.haze).map(m=>[m.name,m])).values()]);
 }
 export function abilityOptions(character){
  return [{name:character.ability,description:character.abilityDescription}];

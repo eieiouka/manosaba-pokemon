@@ -45,8 +45,9 @@ export function isPartyReady(party){
  // Explicit saves retain training and loadouts for every character, not only
  // the current six. Keep the existing key/schema across balance updates.
 export function saveParty(party,storage){
- const ids=party.ids;
- if(!isPartyReady(party))throw Error('Incomplete party');
+ const ids=party?.ids;
+ // Saving a draft and entering a battle have different requirements.
+ if(!Array.isArray(ids)||ids.length>6||new Set(ids).size!==ids.length||ids.some(id=>!roster.some(c=>c.id===id)))throw Error('Invalid party');
  const training=Object.fromEntries(roster.map(c=>[c.id,normalizeTraining(c,party.training?.[c.id]??{points:Array(6).fill(0),nature:Array(6).fill(100)})]));
  const loadouts=Object.fromEntries(roster.map(c=>[c.id,normalizeLoadout(c,party.loadouts?.[c.id]??{moves:Array(4).fill(null),item:null})]));
  Object.assign(loadouts,normalizeTeamLoadouts(ids,loadouts));

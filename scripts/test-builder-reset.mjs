@@ -213,3 +213,27 @@ test('updates preserve party order, training, items and legal move names without
  assert.deepEqual(restored.training.coco,loaded.training.coco);
  assert(isPartyReady(restored));
 });
+
+test('save and restore incomplete teams without permitting battle entry',()=>{
+ const storage=memoryStorage();
+ for(const count of [0,1,3,5,6]){
+  const party=createEmptyParty();
+  party.ids=ids.slice(0,count);
+  const id=ids[0],c=character(id);
+  const name=learnableMoves(c)[0].name;
+  party.loadouts[id]={ability:c.ability,item:'sash',moves:[null,name,null,null]};
+  party.training[id]={points:[32,0,0,0,0,0],nature:[100,100,100,100,100,100]};
+  assert.doesNotThrow(()=>saveParty(party,storage));
+  const restored=readSavedParty(storage);
+  assert.deepEqual(restored.ids,party.ids);
+  assert.deepEqual(restored.training[id],party.training[id]);
+  assert.deepEqual(restored.loadouts[id],party.loadouts[id]);
+  assert.equal(isPartyReady(restored),false);
+  assert.throws(()=>normalizeParty(restored));
+ }
+ const before=storage.getItem(BUILD_STORAGE_KEY);
+ assert.throws(()=>saveParty({ids:[ids[0],ids[0]]},storage));
+ assert.equal(storage.getItem(BUILD_STORAGE_KEY),before);
+ saveParty(completeParty(),storage);
+ assert.equal(isPartyReady(readSavedParty(storage)),true);
+});

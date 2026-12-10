@@ -97,6 +97,13 @@ for(const name of ['ひかきぼう','フレアドライブ','ニトロチャー
 assert.equal(hiroPool.find(m=>m.name==='りゅうのいぶき').paralysisChance,30);
 assert.equal(hiroPool.find(m=>m.name==='ワイドブレイカー').lowerAtkChance,100);
 assert.deepEqual(normalizeLoadout(hiro,{moves:['マッハパンチ','ドラゴンクロー','ひかきぼう','とんぼがえり']}).moves,[null,'ドラゴンクロー','ひかきぼう','とんぼがえり']);
+const arisa=roster.find(c=>c.id==='arisa'),arisaPool=learnableMoves(arisa);
+assert(!arisaPool.some(m=>m.name==='ブレイブバード'));
+assert.equal(arisaPool.find(m=>m.name==='とびはねる').paralysisChance,30);
+assert.equal(arisaPool.find(m=>m.name==='とびはねる').bounce,true);
+assert(roster.filter(c=>c.id!=='arisa').every(c=>learnableMoves(c).every(m=>m.name!=='とびはねる')));
+for(const c of roster)for(const m of learnableMoves(c).filter(m=>m.name==='あしばらい'))assert.equal(m.lowerSpeedChance,100);
+assert.deepEqual(normalizeLoadout(arisa,{moves:['ブレイブバード','とびはねる','まもる','みがわり']}).moves,[null,'とびはねる','まもる','みがわり']);
 const nanoka=roster.find(c=>c.id==='nanoka');
 const nanokaPool=learnableMoves(nanoka);
 assert(!nanokaPool.some(m=>['かみなりパンチ','ゴーストインパクト','ゴーストラッシュ'].includes(m.name)));

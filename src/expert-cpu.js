@@ -48,7 +48,7 @@ function hit(s,a,d,m){
  if((m.priority??0)>0&&s.psychicTerrain&&(s.gravity||(!d.types.includes('flying')&&d.ability!=='ふゆう')))return 0;
  const late=(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)<0;
  const hits=expectedHits(s,a,m);
- return damage(a,d,m,93,(a.critRank??0)+(m.critStage??0)>=3,late,s)*hits*(m.alwaysHit?1:m.accuracy/100)*(m.contact&&d.ability==='げんし'?.8:1);
+ return damage(a,d,m,93,(a.critRank??0)+(m.critStage??0)>=3,late,s)*hits*(m.alwaysHit?1:m.accuracy/100)*(m.contact&&d.ability==='げんし'?.8:1)*(m.bounce&&a.airborneMove==null?(s.gravity?0:.5):1);
 }
 function strength(s,side){
  const a=current(s,side),d=current(s,1-side);

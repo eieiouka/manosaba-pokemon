@@ -32,6 +32,7 @@ function estimate(id,seen){
  const index=slot=>slot===-1?-1:known.includes(slot)?known.indexOf(slot):null;
  c.lastMove=index(seen.lastMove);
  c.encoreMove=index(seen.encoreMove);
+ c.airborneMove=seen.airborneMove==null?null:index(seen.airborneMove);
  c.lockedMove=items[item]?.choice?index(seen.lockedMove):null;
  c.initialItem=revealed;
  c.revealedItem=revealed;

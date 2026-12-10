@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {roster} from '../src/data.js';
 import {learnableMoves} from '../src/build-loadout.js';
-import {startSequence,resolveSequence,damage,rankedStat,minimumHits,expectedHits} from '../src/battle.js';
+import {startSequence,resolveSequence,damage,rankedStat,minimumHits,expectedHits,canUseMove,isTrapped} from '../src/battle.js';
 
 const move=index=>({kind:'move',index});
 const swap=index=>({kind:'switch',index});
@@ -181,4 +181,17 @@ test('Anan Night Shade deals exactly 50 HP unless type immune, and never crits',
  d.subHp=60;
  const sub=turn(s);
  assert.equal(sub.teams[1][0].hp,200);assert.equal(sub.teams[1][0].subHp,10);
+});
+
+test('Bounce charges, avoids ordinary attacks, forces landing and consumes PP only once',()=>{
+ const s=position('arisa','とびはねる'),a=s.teams[0][0],d=s.teams[1][0];
+ d.moves=[get('ema','ハイパーボイス')];d.pp=[16];d.hp=d.maxHp=1000;
+ a.stats[5]=200;d.stats[5]=50;a.pp[0]=1;
+ const first=turn(s),up=first.teams[0][0];
+ assert.equal(up.airborneMove,0);assert.equal(up.hp,a.hp);assert.equal(first.teams[1][0].hp,d.hp);
+ assert.equal(up.pp[0],0);assert(canUseMove(up,0));assert(!canUseMove(up,1));assert(!canUseMove(up,-1));assert(isTrapped(first,0));
+ const next=turn(first);
+ assert.equal(next.teams[0][0].airborneMove,null);assert.equal(next.teams[0][0].pp[0],0);
+ assert(next.teams[1][0].hp<d.hp);assert(next.teams[0][0].hp<up.hp);
+ const gravity=structuredClone(s);gravity.gravity=2;assert.equal(turn(gravity).teams[0][0].airborneMove,null);
 });

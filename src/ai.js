@@ -20,6 +20,7 @@ function attackValue(s,a,d,m){
  let value=damage(a,d,m,93,crit(a,m),(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)<0,s)*hits;
  const stage=Math.max(-6,Math.min(6,(a.accuracyStage??0)-(d.evasionStage??0)));value*=m.ohko?(a.types.includes('ice')?.3:.2):Math.min(1,m.accuracy/100*(stage>=0?(3+stage)/3:3/(3-stage))*(s.gravity?5/3:1));if(m.contact&&d.ability==='げんし')value*=.8;
  if(m.sucker)value*=.8;
+ if(m.bounce&&a.airborneMove==null)value*=s.gravity?0:.5;
  return value;
 }
 function bestHit(s,a,d){

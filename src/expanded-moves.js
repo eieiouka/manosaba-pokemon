@@ -72,6 +72,7 @@ const themes={ema:['fire','psychic','dark','ghost','water'],sherry:['normal','gr
 const utility={ema:'めいそう ちょうはつ あくび アンコール',sherry:'つるぎのまい ちょうはつ ステルスロック こうそくいどう',hanna:'つるぎのまい こうそくいどう ちょうはつ こうごうせい ねむりごな',hiro:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',margo:'トリックルーム すてゼリフ ちょうはつ さいみんじゅつ じゅうりょく めいそう あくび',nanoka:'つるぎのまい こうそくいどう ちょうはつ ステルスロック あやしいひかり',anan:'どくどく あくび ちょうはつ あやしいひかり ドわすれ さいみんじゅつ',miria:'めいそう ドわすれ こうそくいどう じこさいせい あくび',noa:'ドわすれ あくび めいそう ちょうはつ',reia:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',arisa:'つるぎのまい こうそくいどう バトンタッチ ちょうはつ',coco:'ちょうはつ あやしいひかり めいそう ドわすれ こうそくいどう',meruru:'めいそう ドわすれ こうそくいどう あやしいひかり'};
 // Ema's curated learnset; intentionally not padded to 50. Other characters keep their own move data.
 export const emaRemovedMoves=new Set(["こんじょうアタック","おとあらし","エコーショット","かえんバースト","ねっとう","シャドーボール","イカサマ","かみくだく","バークアウト","メガトンキック","メガトンパンチ","フェアリーブレード","ようせいのつばさ","チャームボイス"]);
+export const arisaRemovedMoves=new Set(['ブレイブバード']);
 export const nanokaRemovedMoves=new Set(['かみなりパンチ','ゴーストインパクト','ゴーストラッシュ']);
 export const sherryRemovedMoves=new Set(['ストーンエッジ','いわなだれ','きあいストレート','あしばらい','フェアリーブレード']);
 const sherryCoverage=['アイスパンチ','かみなりパンチ'];
@@ -299,6 +300,10 @@ export function expandLearnset(c,original){
   for(const m of group.slice(0,6))add(m);
  }
  for(const t of types)for(const m of expandedCatalog.filter(m=>m.type===t&&m.category!=='status'))add(m);
+ if(c.id==='arisa'){
+  for(const name of arisaRemovedMoves)map.delete(name);
+  map.set('とびはねる',{name:'とびはねる',type:'flying',category:'physical',power:85,accuracy:85,pp:8,contact:true,bounce:true,paralysisChance:30,description:'1ターン目に空中へ飛び上がり、2ターン目に攻撃する。空中ではほとんどの技を受けない。30%の確率で相手をまひさせる。じゅうりょく中は使えない。'});
+ }
  if(c.id==='anan')map.set('ナイトヘッド',{name:'ナイトヘッド',type:'ghost',category:'special',power:0,accuracy:100,pp:24,contact:false,fixedDamage:50,description:'相手に自分のレベルと同じ50の固定ダメージを与える。ノーマルタイプには無効。'});
  if(c.id==='nanoka'){
   for(const name of nanokaRemovedMoves)map.delete(name);

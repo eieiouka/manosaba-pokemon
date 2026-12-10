@@ -137,22 +137,27 @@ test('private matches retain their results but do not change rating or ranked co
 
 test('timeouts and disconnect draws are finalized once with the original reason and completion time',async t=>{
  let now=100;
- const profiles=createProfiles(),call=await api(t,{profiles,clock:()=>now,selectionMs:50,disconnectMs:100});
+ const profiles=createProfiles(),call=await api(t,{profiles,clock:()=>now,selectionMs:50,turnMs:30,disconnectMs:100});
  const [A,B]=await pair(call);
  await call('/select',A,{revision:0,ids:idsA.slice(0,3)});
  now=151;
+ const selected=await call('/state',B);
+ assert.equal(selected.phase,'battle');assert.deepEqual(selected.selection,idsB.slice(0,3));
+ assert.equal(profiles.history(keyA).records.length,0);
+ await call('/action',A,{revision:selected.revision,action:{kind:'move',index:0}});
+ now=182;
  const timed=await call('/state',B);
  assert.deepEqual(timed.result,{winner:0,reason:'時間切れ'});
  const row=profiles.history(keyA).records[0];
- assert.equal(row.finishedAt,151);assert.equal(row.reason,'時間切れ');assert.equal(row.turns,0);
- assert.deepEqual(row.ownSelection,idsA.slice(0,3));assert.deepEqual(row.opponentSelection,[]);
+ assert.equal(row.finishedAt,182);assert.equal(row.reason,'時間切れ');assert.equal(row.turns,1);
+ assert.deepEqual(row.ownSelection,idsA.slice(0,3));assert.deepEqual(row.opponentSelection,idsB.slice(0,1));
  const C=(await call('/queue',null,{profileKey:keyA,party:{ids:idsA}})).token;
  const D=(await call('/queue',null,{profileKey:keyB,party:{ids:idsB}})).token;
- now=252;
+ now=283;
  assert.equal((await call('/state',C)).result.winner,2);
  await call('/state',D);await call('/leave',C,{});await call('/leave',D,{});
  const rows=profiles.history(keyA).records;
- assert.equal(rows.length,2);assert.equal(rows[0].outcome,'draw');assert.equal(rows[0].reason,'切断');assert.equal(rows[0].finishedAt,252);
+ assert.equal(rows.length,2);assert.equal(rows[0].outcome,'draw');assert.equal(rows[0].reason,'切断');assert.equal(rows[0].finishedAt,283);
  assert.equal(profiles.get(keyA).draws,1);
 });
 

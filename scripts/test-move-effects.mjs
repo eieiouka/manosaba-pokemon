@@ -1,0 +1,63 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {roster} from '../src/data.js';
+import {learnableMoves} from '../src/build-loadout.js';
+import {startSequence,resolveSequence,damage} from '../src/battle.js';
+
+const move=index=>({kind:'move',index});
+const swap=index=>({kind:'switch',index});
+const get=(id,name)=>learnableMoves(roster.find(c=>c.id===id)).find(m=>m.name===name);
+const wait=get('ema','めいそう');
+function position(id,skill){
+ const m=get(id,skill);
+ assert(m&&wait);
+ const builds={playerBuilds:{[id]:{item:null,moves:[m,wait]}},cpuBuilds:{ema:{item:null,moves:[wait]}}};
+ return startSequence([id,'hanna'],['ema','reia'],null,builds).at(-1).state;
+}
+const turn=(s,action=move(0),opponentAction=move(0))=>resolveSequence(s,action,()=>.5,{pvp:true,opponentAction}).at(-1).state;
+for(const [name,key,kind] of [['リフレクター','reflect','physical'],['ひかりのかべ','lightScreen','special']]){
+ test(name+' protects the entire side for five turns and critical hits bypass it',()=>{
+  let s=turn(position('margo',name));
+  const a=s.teams[1][0],d=s.teams[0][0];
+  assert.equal(d[key],4);
+  assert.equal(s.teams[0][1][key],4);
+  assert(!a[key]);
+  for(const category of ['physical','special']){
+   const attack={category,power:90,type:'normal'};
+   const clear={...d,[key]:0};
+   const full=damage(a,clear,attack);
+   assert.equal(damage(a,d,attack),category===kind?Math.floor(full/2):full);
+   assert.equal(damage(a,d,attack,100,true),damage(a,clear,attack,100,true));
+  }
+  for(let i=0;i<4;i++)s=turn(s,move(1));
+  assert(s.teams[0].every(c=>c[key]===0));
+ });
+}
+test('perish song counts three full turns, switch clears only the outgoing side',()=>{
+ let s=turn(position('margo','ほろびのうた'));
+ assert.equal(s.teams[0][0].perishCount,3);
+ s=turn(s,move(1),swap(1));
+ assert.equal(s.teams[1][0].perishCount,0);
+ s=turn(s,move(1),swap(0));assert.equal(s.teams[0][0].perishCount,1);
+ s=turn(s,move(1));assert.equal(s.teams[0][0].hp,0);
+ assert.deepEqual(s.pendingSwitch.sides,[0]);
+});
+test('strength sap heals, lowers attack and is blocked by a substitute',()=>{
+ const s=position('miria','ちからをすいとる');s.teams[0][0].hp=1;
+ const after=turn(s);
+ assert.equal(after.teams[1][0].stages[1],-1);
+ assert.equal(after.teams[0][0].hp,Math.min(s.teams[0][0].maxHp,1+s.teams[1][0].stats[1]));
+ s.teams[1][0].subHp=10;
+ const blocked=turn(s);
+ assert.equal(blocked.teams[0][0].hp,1);
+ assert.equal(blocked.teams[1][0].stages[1],0);
+});
+test('recoil is based on actual damage including substitutes',()=>{
+ for(const sub of [0,30]){
+  const s=position('arisa','フレアドライブ');
+  s.teams[1][0].subHp=sub;
+  const after=turn(s),loss=s.teams[1][0].hp-after.teams[1][0].hp+sub-after.teams[1][0].subHp;
+  assert(loss>0);
+  assert.equal(s.teams[0][0].hp-after.teams[0][0].hp,Math.round(loss/3));
+ }
+});

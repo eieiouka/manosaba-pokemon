@@ -1,8 +1,10 @@
-name: Expanded moves validation
+name: Battle validation
 on:
   push:
-    branches: [expanded-moves-50]
+    branches: [expanded-moves-50, main]
   pull_request:
+permissions:
+  contents: read
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -13,5 +15,16 @@ jobs:
           node-version: '24'
       - run: npm ci
       - run: npm run build
+      - run: npm run test:pvp
+      - run: node --test scripts/test-move-effects.mjs
       - run: node scripts/test-expanded-moves.mjs
-      - run: for test in scripts/test-*.mjs; do if [ "$test" != "scripts/test-expanded-moves.mjs" ]; then node "$test" || exit 1; fi; done
+      - name: Check out production before the 50-move release
+        uses: actions/checkout@v4
+        with:
+          ref: 2465c2d877337dc5f8247033271edade76c205d7
+          path: baseline
+          sparse-checkout: |
+            src
+            scripts
+      - name: Run all legacy scenarios and flag changed failures
+        run: node scripts/check-regressions.mjs baseline

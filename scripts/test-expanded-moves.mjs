@@ -1,19 +1,98 @@
 import assert from 'node:assert/strict';
-import {roster} from '../src/data.js';
-import {learnableMoves} from '../src/build-loadout.js';
+import {roster,items} from '../src/data.js';
+import {learnableMoves,configuredMoves,normalizeLoadout} from '../src/build-loadout.js';
+import {normalizeTraining} from '../src/training.js';
 import {cpuVariants,cpuCoreParty,partyBuilds} from '../src/cpu-core.js';
-import {startSequence,makeTeam} from '../src/battle.js';
-import {quickAction,transition,seededRandom} from '../src/ai.js';
-for(const c of roster){const pool=learnableMoves(c);assert.equal(pool.length,50,c.id);assert.equal(new Set(pool.map(m=>m.name)).size,50);assert(c.moves.every(m=>pool.some(n=>n.name===m.name)));for(const v of cpuVariants(c.id)){assert.equal(v.moves.length,4);assert.equal(new Set(v.moves.map(m=>m.name)).size,4);assert(v.moves.every(m=>pool.some(n=>n.name===m.name)));assert(!['band','scarf','specs','vest'].includes(v.item)||v.moves.every(m=>m.category!=='status'));}console.log(c.id,pool.length,cpuVariants(c.id).length);}
-const results={games:0,draws:0,timeouts:0,sideWins:[0,0],variants:{}};
-for(let seed=1;seed<=60;seed++){
- const rng=seededRandom(seed),a=cpuCoreParty(rng),b=cpuCoreParty(rng),ids=b.slice(0,3).map(c=>c.id);
- let s=startSequence(a.slice(0,3).map(c=>c.id),ids,null,{cpuBuilds:partyBuilds(b)}).at(-1).state;
- // Build both teams using the same engine; entry abilities are initialized by startSequence.
- // Re-run mirrored scenario with explicit player builds (default supported below).
- s=startSequence(a.slice(0,3).map(c=>c.id),ids,null,{playerBuilds:partyBuilds(a),cpuBuilds:partyBuilds(b)}).at(-1).state;
- for(let turn=0;turn<100&&s.winner===null;turn++){const x=quickAction(s,0),y=quickAction(s,1);assert(x&&y);s=transition(s,x,y,rng);for(const c of s.teams.flat()){assert(Number.isFinite(c.hp)&&c.hp>=0&&c.hp<=c.maxHp);assert(c.pp.every(p=>p===null||Number.isFinite(p)&&p>=0));}}
- results.games++;if(s.winner===0||s.winner===1)results.sideWins[s.winner]++;else if(s.winner===null)results.timeouts++;else results.draws++;
- for(let side=0;side<2;side++)for(const c of s.teams[side]){const key=c.id+'/'+c.variant;const v=results.variants[key]??={games:0,wins:0};v.games++;v.wins+=Number(s.winner===side);}
+import {startSequence} from '../src/battle.js';
+import {quickAction,transition,seededRandom,chooseRoleSelection} from '../src/ai.js';
+
+const ids=team=>team.map(c=>c.id);
+const names=moves=>moves.map(m=>m.name);
+const all=new Set();
+for(const c of roster){
+ const pool=learnableMoves(c),sets=cpuVariants(c.id);
+ assert.equal(pool.length,50,c.id);
+ assert.equal(new Set(names(pool)).size,50);
+ assert(names(c.moves).every(n=>names(pool).includes(n)));
+ assert(c.types.every(t=>pool.some(m=>m.type===t&&m.category!=='status')));
+ for(const m of pool){
+  all.add(m.name);
+  const chosen=[m,...pool.filter(n=>n!==m).slice(0,3)];
+  assert.deepEqual(names(configuredMoves(c,{moves:names(chosen)})),names(chosen),c.id+' '+m.name);
+ }
+ assert.equal(sets.length,6);
+ assert.equal(new Set(sets.map(v=>v.variant)).size,6);
+ assert.equal(new Set(sets.map(v=>names(v.moves).sort().join('/'))).size,6);
+ assert.equal(new Set(sets.map(v=>v.item)).size,6);
+ for(const v of sets){
+  assert.equal(v.moves.length,4);
+  assert.equal(new Set(names(v.moves)).size,4);
+  assert.deepEqual(v.moves,configuredMoves(c,{moves:names(v.moves)}));
+  assert(v.moves.some(m=>m.category!=='status'));
+  assert(Object.hasOwn(items,v.item));
+  assert(!(items[v.item].choice||v.item==='vest')||v.moves.every(m=>m.category!=='status'));
+  assert.deepEqual(normalizeTraining(c,v),{points:v.points,nature:v.nature});
+ }
+ console.log(c.id,pool.length,'moves',sets.length,'sets');
 }
-console.log(JSON.stringify(results,null,2));
+const nanoka=roster.find(c=>c.id==='nanoka');
+assert.equal(normalizeLoadout(nanoka,{moves:['シャドークロー','まもる','みがわり','ねむる']}).moves[0],'かげぬい');
+console.log(all.size,'distinct moves');
+
+// Sample both previews independently, without using the hidden selection or matchup.
+// Test both random trios and the CPU selector. Swap sides with fresh rolls each time.
+const summary=()=>({games:0,draws:0,timeouts:0,sideWins:[0,0],turns:0,species:{},variants:{}});
+const pairs=Number(process.env.BATTLE_PAIRS??1300);
+assert(Number.isSafeInteger(pairs)&&pairs>0);
+const previewTeam=rng=>{
+ const team=cpuCoreParty(rng);
+ assert.equal(new Set(ids(team)).size,6);
+ assert.equal(new Set(team.map(c=>c.item)).size,6);
+ return team;
+};
+function battle(results,a,b,rng){
+ let s=startSequence(ids(a),ids(b),null,{playerBuilds:partyBuilds(a),cpuBuilds:partyBuilds(b)}).at(-1).state;
+ for(let turn=0;turn<120&&s.winner===null;turn++){
+  const x=quickAction(s,0),y=quickAction(s,1);
+  assert(x&&y);
+  s=transition(s,x,y,rng);
+  results.turns++;
+  for(const c of s.teams.flat()){
+   assert(Number.isFinite(c.hp)&&c.hp>=0&&c.hp<=c.maxHp);
+   assert(c.pp.every((p,i)=>Number.isInteger(p)&&p>=0&&p<=c.moves[i].pp));
+   assert(c.stages.every(k=>Number.isInteger(k)&&Math.abs(k)<=6));
+  }
+ }
+ results.games++;
+ if(s.winner===0||s.winner===1)results.sideWins[s.winner]++;
+ else if(s.winner===null)results.timeouts++;
+ else results.draws++;
+ for(let side=0;side<2;side++)for(const c of s.teams[side]){
+  for(const [table,key] of [[results.species,c.id],[results.variants,c.id+'/'+c.variant]]){
+   const v=table[key]??={games:0,wins:0};
+   v.games++;v.wins+=Number(s.winner===side);
+  }
+ }
+}
+function simulate(count,selection){
+ const draw=seededRandom(0x1f342c17),results=summary();
+ for(let i=0;i<count;i++){
+  const left=previewTeam(draw),right=previewTeam(draw);
+  const pick=(team,other)=>selection
+   ? chooseRoleSelection(ids(other),team).map(id=>team.find(c=>c.id===id))
+   : team.slice(0,3);
+  const a=pick(left,right),b=pick(right,left);
+  assert.equal(new Set(ids(a)).size,3);
+  assert.equal(new Set(ids(b)).size,3);
+  battle(results,a,b,seededRandom(draw()*2**32));
+  battle(results,b,a,seededRandom(draw()*2**32));
+ }
+ console.log(selection?'CPU selection':'Random selection');
+ console.log(JSON.stringify(results));
+ return results;
+}
+const random=simulate(pairs,false);
+if(pairs>=1300)assert.equal(Object.keys(random.variants).length,78);
+const selected=simulate(Math.ceil(pairs/5),true);
+// This fixed seed previously reproduced a perpetual Anan switch cycle.
+if(pairs===1300)assert.equal(random.timeouts+selected.timeouts,0);

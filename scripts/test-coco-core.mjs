@@ -12,7 +12,7 @@ const cpuCoreIds=['coco','noa','nanoka'],cpuCoreBuilds={...liveBuilds,noa:{...li
 const position=id=>startSequence([id,'hiro','ema'].map((x,i)=>i&&x===id?'hanna':x),cpuCoreIds,null,{cpuBuilds:cpuCoreBuilds}).at(-1).state;
 const plan=s=>corePlan(s,[s],legalActions(s,1),true)?.[0];
 const observe=(s,first)=>{s.speedObservation={signature:JSON.stringify([!!s.trickRoom,...s.teams.map((t,i)=>{const c=t[s.active[i]];return [c.id,c.stages[5],c.revealedItem==='scarf'];})]),first}};
-for(let i=0;i<20;i++){const p=cpuCoreParty(seededRandom(Math.imul(i,0x9e3779b9)>>>0)),ids=p.map(c=>c.id);assert.equal(new Set(ids).size,6);assert([...currentIds,'nanoka'].every(id=>ids.includes(id)));}
+for(let i=0;i<20;i++){const p=cpuCoreParty(seededRandom(Math.imul(i,0x9e3779b9)>>>0)),ids=p.map(c=>c.id);assert.equal(new Set(ids).size,6);assert(ids.every(id=>roster.some(c=>c.id===id)));assert.equal(new Set(p.map(c=>c.item)).size,6);}
 // The player preview (not their hidden selection) determines the third CPU
 // member. Both candidate receivers must be present in the CPU preview.
 for(const threats of [[],['hiro'],['meruru'],['hiro','meruru'],['coco'],['hiro','coco'],['coco','meruru']]){

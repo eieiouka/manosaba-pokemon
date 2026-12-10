@@ -70,9 +70,33 @@ status('バトンタッチ','normal',40,'能力変化を引き継いで交代。
 const themes={ema:['fire','psychic','dark','ghost','water'],sherry:['normal','ground','rock','steel','fire'],hanna:['flying','bug','normal','ghost','poison'],hiro:['normal','steel','dark','ground','bug'],margo:['ghost','fairy','normal','poison','electric'],nanoka:['dark','normal','fighting','rock','electric'],anan:['psychic','dark','ghost','grass','normal'],miria:['psychic','fairy','ghost','water','grass'],noa:['ice','psychic','grass','normal','electric'],reia:['normal','dark','flying','rock','ground'],arisa:['normal','electric','dark','ground','flying'],coco:['ghost','normal','fairy','electric','poison'],meruru:['water','fairy','psychic','normal','ghost']};
 const utility={ema:'めいそう ちょうはつ あくび アンコール',sherry:'つるぎのまい ちょうはつ ステルスロック こうそくいどう',hanna:'つるぎのまい こうそくいどう ちょうはつ こうごうせい ねむりごな',hiro:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',margo:'トリックルーム すてゼリフ ちょうはつ さいみんじゅつ じゅうりょく めいそう あくび',nanoka:'つるぎのまい こうそくいどう ちょうはつ ステルスロック あやしいひかり',anan:'どくどく あくび ちょうはつ あやしいひかり ドわすれ さいみんじゅつ',miria:'めいそう ドわすれ こうそくいどう じこさいせい あくび',noa:'ドわすれ あくび めいそう ちょうはつ',reia:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',arisa:'つるぎのまい こうそくいどう バトンタッチ ちょうはつ',coco:'ちょうはつ あやしいひかり めいそう ドわすれ こうそくいどう',meruru:'めいそう ドわすれ こうそくいどう あやしいひかり'};
 export function expandLearnset(c,original){
- const map=new Map(original.map(m=>[m.name,m]));const add=m=>{if(m&&!map.has(m.name)&&map.size<50)map.set(m.name,m)};
+ const map=new Map(original.map(m=>[m.name,m]));
+ // Retired names are save-data aliases. Keep Extreme Speed exclusive
+ // to its original user rather than granting it to every normal pool.
+ const add=m=>{
+  if(!m||map.size>=50||map.has(m.name)||m.name==='しんそく')return;
+  if(c.id==='nanoka'&&m.name==='シャドークロー')return;
+  map.set(m.name,m);
+ };
  const lookup=name=>expandedCatalog.find(m=>m.name===name);
  for(const n of ('まもる みがわり ねむる '+utility[c.id]).split(' '))add(lookup(n));
+ // Reserve thematic utility and coverage before allocating generic slots.
+ const featured={
+  ema:'シャドーボール ねっとう イカサマ バークアウト',
+  sherry:'じしん ストーンエッジ コメットパンチ',
+  hanna:'どくづき シザークロス かげうち ブレイブバード',
+  hiro:'アイアンヘッド かみくだく ドリルライナー',
+  margo:'ムーンフォース シャドーボール ボルトチェンジ',
+  nanoka:'ドレインパンチ ストーンエッジ かみなりパンチ',
+  anan:'ギガドレイン バークアウト シャドーボール',
+  miria:'ねっとう ギガドレイン ドレインキッス',
+  noa:'フリーズドライ れいとうビーム ギガドレイン',
+  reia:'はたきおとす ふいうち つばめがえし じしん',
+  arisa:'ワイルドボルト はたきおとす ブレイブバード',
+  coco:'かげうち じゃれつく どくづき ワイルドボルト',
+  meruru:'シャドーボール ドレインキッス なみのり'
+ };
+ for(const name of featured[c.id].split(' '))add(lookup(name));
  const attackType=c.base[1]>=c.base[3]?'physical':'special';
  const types=[...new Set([...c.types,...themes[c.id]])];
  for(const t of c.types)for(const m of expandedCatalog.filter(m=>m.type===t&&m.category!=='status'))add(m);

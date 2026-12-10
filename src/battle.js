@@ -545,9 +545,11 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(bodyHits&&d.hp>0&&d.status==='freeze'&&m.type==='fire'){d.status=null;emit(`${name(d,1-side)}のこおりがとけた！`,850)}
     if(bodyHits&&d.hp>0&&m.freezeChance&&!d.status&&!d.types.includes('ice')&&pct(m.freezeChance)){emit(null,650);d.status='freeze';d.drowsy=0;emit(`${name(d,1-side)}はこおりついた！`,850,'freeze')}
     if(bodyHits&&d.hp>0&&m.burnChance&&!d.status&&!d.types.includes('fire')&&burnRoll(side,m.burnChance)){emit(null,650);d.status='burn';emit(`${name(d,1-side)}はやけどを負った！`,850,'burn')}
+    if(bodyHits&&d.hp>0&&m.poisonChance&&!d.status&&!d.types.some(t=>t==='poison'||t==='steel')&&pct(m.poisonChance)){emit(null,650);d.status='poison';d.drowsy=0;emit(`${name(d,1-side)}はどくを浴びた！`,850,'poison')}
     if(bodyHits&&d.hp>0&&m.paralysisChance&&!d.status&&!d.types.includes('electric')&&pct(m.paralysisChance)){emit(null,650);d.status='paralysis';d.drowsy=0;emit(`${name(d,1-side)}はまひした！`,850)}
     if(bodyHits&&d.hp>0&&m.confuseChance&&!d.confusion&&pct(m.confuseChance)){emit(null,650);d.confusion=2+integer(4);emit(`${name(d,1-side)}は混乱した！`,850)}
     if(bodyHits&&d.hp>0&&m.lowerSpeedChance&&d.stages[5]>-6&&pct(m.lowerSpeedChance)){emit(null,650);d.stages[5]--;emit(`${name(d,1-side)}の素早さが下がった！`,850,'down',null,null,{side:1-side,stat:'素早さ',delta:-1})}
+    if(bodyHits&&d.hp>0&&m.lowerDefChance&&d.stages[2]>-6&&pct(m.lowerDefChance)){emit(null,650);d.stages[2]--;emit(`${name(d,1-side)}の防御が下がった！`,850,'down',null,null,{side:1-side,stat:'防御',delta:-1})}
     if(bodyHits&&d.hp>0&&m.lowerSpDChance&&d.stages[4]>-6&&pct(m.lowerSpDChance)){emit(null,650);d.stages[4]--;emit(`${name(d,1-side)}の特防が下がった！`,850,'down',null,null,{side:1-side,stat:'特防',delta:-1})}
     if(m.raiseCrit&&a.critRank<3){emit(null,650);const delta=Math.min(m.raiseCrit,3-a.critRank);a.critRank+=delta;emit(`${name(a,side)}の急所ランクが上がった！`,850,'up',null,null,{side,stat:'急所',delta})}
     if(m.selfDefenseDown){emit(null,650);for(const [index,stat] of [[2,'防御'],[4,'特防']])if(a.stages[index]>-6){a.stages[index]--;emit(`${name(a,side)}の${stat}が下がった！`,850,'down',null,null,{side,stat,delta:-1})}}

@@ -109,10 +109,10 @@ test('Anan is Poison/Bug and Earthquake is neutral even with Huge Power',()=>{
  const s=startSequence(['sherry'],['anan'],null,{playerBuilds:{sherry:{item:null,moves:[m]}},cpuBuilds:{anan:{item:null,moves:[wait]}}}).at(-1).state;
  const a=s.teams[0][0],d=s.teams[1][0];
  assert.deepEqual(d.types,['poison','bug']);assert.equal(a.stages[1],-1);
- assert.equal(a.stats[1],128);assert.equal(d.stats[2],148);assert.equal(d.maxHp,184);
- assert.equal(damage(a,d,m,85),44);assert.equal(damage(a,d,m,100),52);
- assert.equal(damage({...a,stages:[0,0,0,0,0,0]},d,m,85),66);
- assert.equal(damage({...a,stages:[0,0,0,0,0,0]},d,m,100),78);
+ assert.equal(a.stats[1],123);assert.equal(d.stats[2],148);assert.equal(d.maxHp,184);
+ assert.equal(damage(a,d,m,85),42);assert.equal(damage(a,d,m,100),50);
+ assert.equal(damage({...a,stages:[0,0,0,0,0,0]},d,m,85),63);
+ assert.equal(damage({...a,stages:[0,0,0,0,0,0]},d,m,100),75);
 });
 
 test('Sherry Rock Tomb is super effective against Poison/Bug Anan and lowers speed',()=>{
@@ -120,11 +120,27 @@ test('Sherry Rock Tomb is super effective against Poison/Bug Anan and lowers spe
  const s=startSequence(['sherry'],['anan'],null,{playerBuilds:{sherry:{item:null,moves:[m]}},cpuBuilds:{anan:{item:null,moves:[wait]}}}).at(-1).state;
  const a=s.teams[0][0],d=s.teams[1][0];
  assert.equal(m.power,60);assert.equal(m.lowerSpeedChance,100);
- assert.equal(damage(a,d,m,85),54);assert.equal(damage(a,d,m,100),64);
- assert.equal(damage({...a,item:'band'},d,m,85),78);
- assert.equal(damage({...a,item:'band'},d,m,100),94);
- assert.equal(damage({...a,stages:[0,0,0,0,0,0]},d,m,85),78);
- assert.equal(damage({...a,stages:[0,0,0,0,0,0]},d,m,100),94);
+ assert.equal(damage(a,d,m,85),52);assert.equal(damage(a,d,m,100),62);
+ assert.equal(damage({...a,item:'band'},d,m,85),76);
+ assert.equal(damage({...a,item:'band'},d,m,100),90);
+ assert.equal(damage({...a,stages:[0,0,0,0,0,0]},d,m,85),76);
+ assert.equal(damage({...a,stages:[0,0,0,0,0,0]},d,m,100),90);
  const end=resolveSequence(s,move(0),()=>.5,{pvp:true,opponentAction:move(0)}).at(-1).state;
  assert.equal(end.teams[1][0].stages[5],-1);
+});
+
+test('Hanna Poison Jab, Crunch and Hurricane use canonical secondary effects',()=>{
+ for(const [skill,key,prob] of [['どくづき','poisonChance',30],['かみくだく','lowerDefChance',20],['ぼうふう','confuseChance',30]]){
+  const s=position('hanna',skill),a=s.teams[0][0],d=s.teams[1][0];
+  assert.equal(a.moves[0][key],prob);
+  a.stats[5]=50;d.stats[5]=200;d.hp=d.maxHp=1000;
+  const run=()=>resolveSequence(s,move(0),()=>.05,{pvp:true,opponentAction:move(0)}).at(-1).state.teams[1][0];
+  const applied=run();
+  if(key==='poisonChance')assert.equal(applied.status,'poison');
+  else if(key==='lowerDefChance')assert.equal(applied.stages[2],-1);
+  else assert(applied.confusion>0);
+  d.subHp=1000;
+  const blocked=run();assert.equal(blocked.status,null);assert.equal(blocked.stages[2],0);assert.equal(blocked.confusion,0);
+  if(key==='poisonChance'){d.subHp=0;d.types=['poison'];assert.equal(run().status,null);}
+ }
 });

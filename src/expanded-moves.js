@@ -78,6 +78,8 @@ const emaMoveNames=["まじょごろし","マジカルフレイム","ハイパ�
 // Only original moves may have invented effects; official moves use their
 // canonical single-battle effects (not doubles-only interactions).
 const originalEffects={
+ "スカイアタック":{"flinchChance":10,"description":"10%の確率で相手をひるませる。"},
+ "リーフバースト":{"description":"追加効果なし。"},
  "ようせいのひかり": {
   "lowerAtkChance": 30,
   "description": "30%の確率で相手の攻撃を1段階下げる。"
@@ -152,6 +154,10 @@ const originalEffects={
  }
 };
 const officialEffects={
+ "どくづき":{"poisonChance":30,"description":"30%の確率で相手をどく状態にする。"},
+ "かみくだく":{"lowerDefChance":20,"description":"20%の確率で相手の防御を1段階下げる。"},
+ "かみつく":{"flinchChance":30,"description":"30%の確率で相手をひるませる。"},
+ "ぼうふう":{"confuseChance":30,"description":"30%の確率で相手を混乱させる。"},
  "がんせきふうじ":{"lowerSpeedChance":100,"description":"相手の素早さを必ず1段階下げる。"},
  "かみなりパンチ":{"paralysisChance":10,"description":"10%の確率で相手をまひ状態にする。"},
  "むしのさざめき":{"lowerSpDChance":10,"description":"音技。身代わりを貫通し、10%の確率で相手の特防を1段階下げる。"},
@@ -273,7 +279,8 @@ export function expandLearnset(c,original){
   meruru:'シャドーボール ドレインキッス なみのり'
  };
  for(const name of featured[c.id].split(' '))add(lookup(name));
- const attackType=c.base[1]>=c.base[3]?'physical':'special';
+ // Huge Power makes Sherry a physical attacker even after her base Attack reduction.
+ const attackType=c.id==='sherry'||c.base[1]>=c.base[3]?'physical':'special';
  const types=[...new Set([...c.types,...themes[c.id]])];
  for(const t of c.types)for(const m of expandedCatalog.filter(m=>m.type===t&&m.category!=='status'))add(m);
  // Coverage is bounded per secondary type, with the stronger attacking stat first.

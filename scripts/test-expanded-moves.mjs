@@ -76,6 +76,16 @@ assert.deepEqual(normalizeLoadout(sherry,{moves:['ストーンエッジ','いわ
 assert.equal(learnableMoves(anan).find(m=>m.name==='むしのはどう').lowerSpAChance,50);
 assert.equal(learnableMoves(anan).find(m=>m.name==='むしのさざめき').lowerSpDChance,10);
 assert.equal(sherryPool.find(m=>m.name==='かみなりパンチ').paralysisChance,10);
+assert.equal(sherry.base[1],60);
+const hannaPool=learnableMoves(roster.find(c=>c.id==='hanna'));
+const hannaMove=n=>hannaPool.find(m=>m.name===n);
+assert.equal(hannaMove('どくづき').poisonChance,30);
+assert.equal(hannaMove('かみくだく').lowerDefChance,20);
+assert.equal(hannaMove('かみつく').flinchChance,30);
+assert.equal(hannaMove('ぼうふう').confuseChance,30);
+assert.equal(hannaMove('エアステップ').flinchChance,20);
+assert.equal(hannaMove('スカイアタック').flinchChance,10);
+assert.equal(hannaMove('むしのやいば').lowerAtkChance,50);
 const nanoka=roster.find(c=>c.id==='nanoka');
 assert.equal(normalizeLoadout(nanoka,{moves:['シャドークロー','まもる','みがわり','ねむる']}).moves[0],'かげぬい');
 console.log(all.size,'distinct moves');

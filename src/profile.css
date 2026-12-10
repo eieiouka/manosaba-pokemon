@@ -40,3 +40,5 @@
  .profile-grade strong{font-size:17px}
  .profile-grade small{font-size:11px}
 }
+
+.transfer-section{display:grid;gap:8px;padding:14px 0;border-bottom:1px solid #4b405e}.transfer-section h3{font-size:16px;color:#f5d383}.transfer-section p{margin:0}.transfer-section .transfer-code{width:100%;min-width:0;padding:10px;border-radius:8px;background:#141020;border:1px solid #827196;color:#f7f2ff;font:600 16px/1.4 monospace;letter-spacing:.03em}.transfer-section .transfer-confirm{display:flex;justify-content:flex-start;align-items:flex-start;font-size:13px;font-weight:400}.transfer-confirm input{margin-top:3px;flex:none;width:18px;height:18px;accent-color:#bea0ef}.transfer-section button{min-height:44px}

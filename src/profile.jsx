@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {START_RATING,STEP,ranks} from './ladder.js';
 import {MatchHistory} from './match-history.jsx';
+import {BUILD_STORAGE_KEY,readSavedParty,saveParty} from './build-storage.js';
 import './profile.css';
 
 const api=(import.meta.env.VITE_PVP_URL||(import.meta.env.DEV?'/pvp-api':'https://manosaba-pokemon-online.onrender.com')).replace(/\/$/,'');
@@ -69,6 +70,7 @@ function Record({profile:p}){
 export function PlayerProfile({onChange}){
  const [profile,setProfile]=useState(readProfile),[nickname,setNickname]=useState(''),[pending,setPending]=useState(''),[error,setError]=useState('');
  const [pane,setPane]=useState('profile'),[history,setHistory]=useState({records:null,limit:50,pending:false,error:''});
+ const [transferCode,setTransferCode]=useState(''),[incomingCode,setIncomingCode]=useState(''),[replaceConfirmed,setReplaceConfirmed]=useState(false),[transferNotice,setTransferNotice]=useState('');
  const dialog=useRef(null),generation=useRef(0),historyGeneration=useRef(0),historyButton=useRef(null),heading=useRef(null);
  const clearHistory=()=>{
   historyGeneration.current++;
@@ -125,8 +127,50 @@ export function PlayerProfile({onChange}){
    setHistory({records:data.records,limit:data.limit||50,pending:false,error:''});
   }catch(e){if(current())setHistory({records:null,limit:50,pending:false,error:e.message})}
  };
+ const openTransfer=()=>{clearHistory();setPane('transfer');setError('');setTransferCode('');setIncomingCode('');setReplaceConfirmed(false);setTransferNotice('')};
+ const issueTransfer=async()=>{
+  if(pending)return;
+  const seq=++generation.current;
+  setPending('コード発行中…');setError('');setTransferCode('');setTransferNotice('');
+  try{
+   const key=profileKey();
+   if(!key||!profile)throw Error('先にプロフィールを登録してください。');
+   const data=await request('/transfer/create',null,{profileKey:key,party:readSavedParty()},30000);
+   if(seq!==generation.current)return;
+   if(!/^[a-f0-9]{20}$/.test(data.code??''))throw Error('コードを発行できませんでした。');
+   setTransferCode(data.code.toUpperCase().match(/.{1,4}/g).join('-'));
+   setTransferNotice('有効期限は10分、使用は1回限りです。');
+  }catch(e){if(seq===generation.current)setError(e.message)}
+  finally{if(seq===generation.current)setPending('')}
+ };
+ const redeemTransfer=async()=>{
+  if(pending||!replaceConfirmed)return;
+  const seq=++generation.current;
+  setPending('引き継ぎ中…');setError('');setTransferNotice('');
+  try{
+   if(sessionStorage.getItem('manosaba-pvp-token'))throw Error('先にオンライン対戦を終了してください。');
+   const code=incomingCode.replace(/[\s-]/g,'').toLowerCase();
+   if(!/^[a-f0-9]{20}$/.test(code))throw Error('20桁の引き継ぎコードを入力してください。');
+   const storage=localStorage,keys=[BUILD_STORAGE_KEY,credential,cache],previous=keys.map(k=>storage.getItem(k));
+   // Check local persistence before consuming the one-use code.
+   storage.setItem('manosaba-transfer-check','1');storage.removeItem('manosaba-transfer-check');
+   const data=await request('/transfer/redeem',null,{code},30000);
+   if(seq!==generation.current)return;
+   if(!/^[a-f0-9]{64}$/.test(data.profileKey??'')||!data.profile||!data.party)throw Error('引き継ぎ情報を確認できませんでした。');
+   try{
+    saveParty(data.party,storage);
+    storage.setItem(credential,data.profileKey);
+    storage.setItem(cache,JSON.stringify(data.profile));
+   }catch{
+    for(let i=0;i<keys.length;i++)try{if(previous[i]===null)storage.removeItem(keys[i]);else storage.setItem(keys[i],previous[i])}catch{}
+    throw Error('端末に保存できませんでした。引き継ぎ元でコードを再発行してください。');
+   }
+   window.location.reload();
+  }catch(e){if(seq===generation.current)setError(e.message)}
+  finally{if(seq===generation.current)setPending('')}
+ };
  const nameLength=Array.from(nickname.trim()).length;
- const saving=pending==='保存中…';
+ const saving=pending==='保存中…'||pending==='コード発行中…'||pending==='引き継ぎ中…';
  return <>
   <button type="button" className="player-profile" aria-haspopup="dialog" onClick={open}>
    <svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7" fill="none">
@@ -137,8 +181,8 @@ export function PlayerProfile({onChange}){
    <i aria-hidden="true">›</i>
   </button>
   {createPortal(<dialog ref={dialog} className="profile-dialog" aria-labelledby="profile-heading"
-   onCancel={e=>{if(saving)e.preventDefault()}} onClose={()=>{generation.current++;clearHistory();setPane('profile');setPending('')}}>
-   <div className="profile-top"><h2 id="profile-heading" ref={heading} tabIndex={-1}>{pane==='history'?'対戦記録':'プロフィール'}</h2>
+   onCancel={e=>{if(saving)e.preventDefault()}} onClose={()=>{generation.current++;clearHistory();setPane('profile');setPending('');setTransferCode('');setIncomingCode('')}}>
+   <div className="profile-top"><h2 id="profile-heading" ref={heading} tabIndex={-1}>{pane==='history'?'対戦記録':pane==='transfer'?'データ引き継ぎ':'プロフィール'}</h2>
     <button type="button" className="ghost" disabled={saving} onClick={()=>dialog.current.close()}>閉じる</button></div>
    {pane==='history'?<>
     <div className="history-toolbar">
@@ -146,6 +190,26 @@ export function PlayerProfile({onChange}){
      <button type="button" className="ghost" disabled={history.pending} onClick={loadHistory}>更新</button>
     </div>
     <MatchHistory {...history} onRetry={loadHistory}/>
+   </>:pane==='transfer'?<>
+    <button type="button" className="ghost" disabled={saving} onClick={()=>{setPane('profile');setError('');setTransferCode('');setIncomingCode('')}}>← プロフィール</button>
+    <div className="transfer-section">
+     <h3>この端末から引き継ぐ</h3>
+     <p>現在のプロフィール・レート・戦績と保存済みの構築を、別の端末で利用できます。</p>
+     <button type="button" className="primary" disabled={!!pending||!profile} onClick={issueTransfer}>引き継ぎコードを発行</button>
+     {transferCode&&<><label htmlFor="transfer-code-out">引き継ぎコード</label><input id="transfer-code-out" className="transfer-code" readOnly value={transferCode} onFocus={e=>e.target.select()}/><button type="button" className="ghost" onClick={async()=>{try{await navigator.clipboard.writeText(transferCode);setTransferNotice('コードをコピーしました。10分以内に引き継いでください。')}catch{setTransferNotice('コード欄を選択してコピーしてください。')}}}>コピー</button><p>コードを他の人に教えないでください。</p></>}
+     {transferNotice&&<p role="status">{transferNotice}</p>}
+    </div>
+    <div className="transfer-section">
+     <h3>別の端末から引き継ぐ</h3>
+     <label htmlFor="transfer-code-in">引き継ぎコード</label>
+     <input id="transfer-code-in" className="transfer-code" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" value={incomingCode} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={40} disabled={saving} onChange={e=>setIncomingCode(e.target.value.toUpperCase())}/>
+     <label className="transfer-confirm"><input type="checkbox" checked={replaceConfirmed} disabled={saving} onChange={e=>setReplaceConfirmed(e.target.checked)}/> この端末のプロフィールと構築を引き継ぎ元に置き換える</label>
+     {profile&&<p>この端末の元のプロフィールに戻すには、元の端末または別の引き継ぎ手段が必要です。</p>}
+     <button type="button" className="primary" disabled={!!pending||!replaceConfirmed||!(/^[0-9A-F]{20}$/.test(incomingCode.replace(/[\s-]/g,'')))} onClick={redeemTransfer}>引き継ぐ</button>
+     <p>元の端末でも引き続き遊べます。戦績は共通ですが、構築は引き継いだ時点のコピーです。</p>
+    </div>
+    {pending&&<p role="status">{pending}</p>}
+    {error&&<p role="alert">{error}</p>}
    </>:<>
    <form onSubmit={e=>{e.preventDefault();if(!pending&&nameLength>0&&nameLength<=12)sync(true)}}>
     <label htmlFor="player-nickname">ニックネーム <small>{nameLength} / 12文字</small></label>
@@ -160,6 +224,7 @@ export function PlayerProfile({onChange}){
    </form>
    {profile?<Record profile={profile}/>:<div className="profile-start"><b>{ranks[0]}</b>　初期レート {START_RATING}</div>}
    {profile&&<button type="button" ref={historyButton} className="profile-history-open" disabled={!!pending} onClick={()=>{setPane('history');loadHistory()}}>対戦記録を見る<span aria-hidden="true">›</span></button>}
+   <button type="button" className="profile-history-open" disabled={!!pending} onClick={openTransfer}>データ引き継ぎ<span aria-hidden="true">›</span></button>
    <p>ランダム対戦の結果でレートが変わります。CPU戦・合言葉対戦・記録対象外の対戦は勝敗数に含みません。</p>
    <details>
     <summary>ランク一覧と昇格条件</summary>
@@ -168,7 +233,7 @@ export function PlayerProfile({onChange}){
      <span>{rank}</span><span>{i===0?'初期ランク':(START_RATING+STEP*i)+' 以上'}</span>
     </li>)}</ol>
    </details>
-   <p className="profile-note">このブラウザーにプロフィールの鍵を保存します。サイトデータを消すと、同じ戦績に戻れなくなります。</p>
+   <p className="profile-note">プロフィールはこのブラウザーに保存されます。別の端末に引き継ぐ前にサイトデータを消さないでください。</p>
    </>}
   </dialog>,document.body)}
  </>

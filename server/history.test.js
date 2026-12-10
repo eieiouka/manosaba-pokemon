@@ -343,3 +343,27 @@ test('concurrent availability checks reserve one queue slot per profile',async t
  await call('/leave',B,{});
  assert.equal((await call('/history',null,{profileKey:keyA})).records.length,1);
 });
+
+test('a one-sided disconnect forfeits a rated match on either side and is recorded once',async t=>{
+ for(const disconnected of [0,1]){
+  let now=1000;
+  const profiles=createProfiles(),call=await api(t,{profiles,clock:()=>now,disconnectMs:45,selectionMs:120,turnMs:90});
+  const tokens=await pair(call),keys=[keyA,keyB],winner=1-disconnected;
+  await call('/select',tokens[0],{revision:0,ids:idsA.slice(0,3)});
+  await call('/select',tokens[1],{revision:0,ids:idsB.slice(0,3)});
+  now+=30;await call('/state',tokens[winner]);
+  now+=16;
+  const result=await call('/state',tokens[winner]);
+  assert.deepEqual(result.result,{winner,reason:'切断'});
+  assert.deepEqual((await call('/state',tokens[disconnected])).result,result.result);
+  assert.equal(profiles.get(keys[winner]).wins,1);
+  assert.equal(profiles.get(keys[disconnected]).losses,1);
+  assert.equal(profiles.get(keys[winner]).rating,1016);
+  assert.equal(profiles.get(keys[disconnected]).rating,984);
+  assert.equal(profiles.history(keys[winner]).records[0].outcome,'win');
+  assert.equal(profiles.history(keys[disconnected]).records[0].outcome,'loss');
+  assert.equal(profiles.history(keys[disconnected]).records[0].reason,'切断');
+  await call('/leave',tokens[disconnected],{});
+  assert.equal(profiles.history(keys[disconnected]).records.length,1);
+ }
+});

@@ -7,6 +7,7 @@ import {normalizeTeamLoadouts,configuredMoves} from '../src/build-loadout.js';
 import {startSequence,resolveSequence,canUseMove,isTrapped} from '../src/battle.js';
 import {createProfiles,ProfileError,profileView} from './profiles.js';
 import {excludedMatch} from './history.js';
+import {createTransfers} from './transfer.js';
 
 export function normalizeParty(raw){
  const ids=raw?.ids;
@@ -79,6 +80,7 @@ export function view(m,i,serverNow=Date.now()){
 const defaultOrigins=['http://localhost:5173','http://127.0.0.1:5173','https://manosaba-pokemon.vercel.app'];
 export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=90000,disconnectMs=45000,clock=Date.now,profiles=createProfiles(),handlePersistence,flush}={}){
  const sessions=new Map(),matches=new Map(),playing=new Map();
+ const transfers=createTransfers(clock);
  // Named players share a single ranked queue at every rank. Legacy guests
  // only play other guests randomly, but any pair may share a private code.
  const queue=new Map();
@@ -117,6 +119,8 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   const rated=!recordExcluded&&!p.code&&!!waiting.profile&&!!p.profile&&p.profile!==waiting.profile;
   const m={id:randomUUID(),players:[waiting,p],profileCards,recordExcluded,rated,selections:[null,null],actions:[null,null],
    state:null,result:null,revision:0,deadline:clock()+selectionMs};
+  // Start the disconnect grace at matchmaking, not the last queue poll.
+  waiting.last=p.last=clock();
   matches.set(m.id,m);waiting.match=m;p.match=m;
  };
  const startSelectedBattle=m=>{
@@ -128,8 +132,14 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
  const settle=async m=>{
   if(m.result)return;
   if(m.pendingResult)return finish(m,m.pendingResult.winner,m.pendingResult.reason);
-  const now=clock(),gone=m.players.map(p=>now-p.last>=disconnectMs);
-  if(gone.some(Boolean))return finish(m,gone.every(Boolean)?2:gone[0]?1:0,'切断');
+  const now=clock(),disconnected=m.players.map(p=>now-p.last>=disconnectMs);
+  // Determine the outcome on the server, independent of who polls first.
+  // A single disconnected player forfeits; only a simultaneous loss of
+  // both connections is a draw. A completed result cannot be overwritten.
+  if(disconnected[0]||disconnected[1]){
+   const winner=disconnected[0]&&disconnected[1]?2:disconnected[0]?1:0;
+   return finish(m,winner,'切断');
+  }
   if(now<m.deadline)return;
   if(!m.state){
    for(const i of [0,1])if(!m.selections[i])m.selections[i]=m.players[i].party.ids.slice(0,3);
@@ -149,7 +159,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   ensureAvailable(profile);
  };
  const tick=setInterval(()=>{
-  const now=clock();
+  const now=clock();transfers.prune();
   for(const p of queue.values())if(now-p.last>=disconnectMs)remove(p);
   for(const m of matches.values()){
    void settle(m).catch(()=>{/* Keep the terminal outcome and retry on the next tick. */});
@@ -170,7 +180,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    try{if(await handlePersistence(req,res))return}
    catch{return json(503,{error:'戦績の保存先に接続できません。時間をおいて再度お試しください。'})}
   }
-  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation']});
+  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer']});
   try{
    let body={};
    if(req.method==='POST'){
@@ -192,6 +202,25 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
      if(flush&&!await flush())return json(503,{error:'プロフィールを保存できませんでした。時間をおいて再度お試しください。'});
     }
     return json(200,{profile:profileView(profile)});
+   }
+   if(path==='/transfer/create'&&req.method==='POST'){
+    const profile=profiles.get(body.profileKey);
+    if(!profile)return json(404,{error:'プロフィールを登録してから引き継いでください。'});
+    await checkAvailable(profile);
+    if(flush&&!await flush())return json(503,{error:'戦績を保存してから再度お試しください。'});
+    try{return json(200,transfers.issue(body.profileKey.toLowerCase(),body.party))}
+    catch{return json(400,{error:'構築を確認してから引き継ぎコードを発行してください。'})}
+   }
+   if(path==='/transfer/redeem'&&req.method==='POST'){
+    const found=transfers.find(body.code);
+    if(!found)return json(404,{error:'引き継ぎコードが無効か、有効期限が切れています。'});
+    const profile=profiles.get(found.entry.profileKey);
+    if(!profile)return json(404,{error:'引き継ぎ元のプロフィールが見つかりません。'});
+    await checkAvailable(profile);
+    if(flush&&!await flush())return json(503,{error:'戦績を保存してから再度お試しください。'});
+    const entry=transfers.consume(found.id,found.entry);
+    if(!entry)return json(404,{error:'引き継ぎコードが無効か、使用済みです。'});
+    return json(200,{profileKey:entry.profileKey,profile:profileView(profile),party:entry.party});
    }
    if(path==='/history'&&req.method==='POST'){
     // Capture before the await: a different game can enqueue a new snapshot

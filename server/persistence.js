@@ -4,7 +4,7 @@ const vault='https://manosaba-pokemon.vercel.app/api/profile-store';
 const digest=s=>createHash('sha256').update(s).digest('hex');
 export function openPersistence(send=fetch){
  const proofs=new Map(),profiles={};
- let ready=false,loading,etag=null,previous=null,pending,saving,retry,failed=false;
+ let ready=false,loading,etag=null,previous=null,pending,saving,retry,failed=false,retryAt=0;
  async function request(args){
   const secret=randomBytes(32).toString('hex'),body=JSON.stringify(args);
   proofs.set(secret,digest(body));
@@ -30,11 +30,11 @@ export function openPersistence(send=fetch){
     const check=await request({action:'load'});
     const stored=JSON.stringify(check.data);
     if(stored!==previous&&stored!==content&&stored!==uncertain)throw Error('Profile database changed on another instance');
-    etag=check.etag;previous=stored;failed=false;
+    etag=check.etag;previous=stored;failed=false;retryAt=0;
     if(stored===content){if(pending===db)pending=null;continue}
    }
    uncertain=content;
-   const saved=await request({action:'save',etag,db});
+   const saved=await request({action:'save',etag,baseDigest:digest(previous??'null'),db});
    if(!saved.etag)throw Error('Missing ETag');
    etag=saved.etag;previous=content;uncertain=null;
    if(pending===db)pending=null;
@@ -43,10 +43,11 @@ export function openPersistence(send=fetch){
  let uncertain=null;
  function run(){
   if(saving)return saving;
+  if(failed&&Date.now()<retryAt)return Promise.resolve();
   clearTimeout(retry);
   saving=drain().catch(e=>{
-   failed=true;console.error('Profile save retry',e.message);
-   retry=setTimeout(run,12000);retry.unref();
+   failed=true;retryAt=Date.now()+12000;console.error('Profile save retry',e.message);
+   retry=setTimeout(run,12050);retry.unref();
   }).finally(()=>{saving=null;if(pending&&!failed)run()});
   return saving;
  }
@@ -60,7 +61,7 @@ export function openPersistence(send=fetch){
    res.writeHead(valid?204:403,{'Cache-Control':'no-store'});res.end();return true;
   }
   if(path==='/health')res.setHeader('X-Profile-Storage',!ready?'idle':failed?'retry':pending?'saving':'ready');
-  if(req.method==='POST'&&(path==='/profile'||path==='/queue'||path==='/history')){
+  if(req.method==='POST'&&(path==='/profile'||path==='/queue'||path==='/history'||path==='/transfer/create'||path==='/transfer/redeem')){
    if(!ready){
     loading??=restore().finally(()=>{loading=null});
     try{await loading}catch(e){console.error('Profile restore failed',e.message);throw e}

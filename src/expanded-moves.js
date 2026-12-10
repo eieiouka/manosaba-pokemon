@@ -69,16 +69,12 @@ status('バトンタッチ','normal',40,'能力変化を引き継いで交代。
 // Character-specific secondary types, in thematic order. No new signature moves.
 const themes={ema:['fire','psychic','dark','ghost','water'],sherry:['normal','ground','rock','steel','fire'],hanna:['flying','bug','normal','ghost','poison'],hiro:['normal','steel','dark','ground','bug'],margo:['ghost','fairy','normal','poison','electric'],nanoka:['dark','normal','fighting','rock','electric'],anan:['psychic','dark','ghost','grass','normal'],miria:['psychic','fairy','ghost','water','grass'],noa:['ice','psychic','grass','normal','electric'],reia:['normal','dark','flying','rock','ground'],arisa:['normal','electric','dark','ground','flying'],coco:['ghost','normal','fairy','electric','poison'],meruru:['water','fairy','psychic','normal','ghost']};
 const utility={ema:'めいそう ちょうはつ あくび アンコール',sherry:'つるぎのまい ちょうはつ ステルスロック こうそくいどう',hanna:'つるぎのまい こうそくいどう ちょうはつ こうごうせい ねむりごな',hiro:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',margo:'トリックルーム すてゼリフ ちょうはつ さいみんじゅつ じゅうりょく めいそう あくび',nanoka:'つるぎのまい こうそくいどう ちょうはつ ステルスロック あやしいひかり',anan:'どくどく あくび ちょうはつ あやしいひかり ドわすれ さいみんじゅつ',miria:'めいそう ドわすれ こうそくいどう じこさいせい あくび',noa:'ドわすれ あくび めいそう ちょうはつ',reia:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',arisa:'つるぎのまい こうそくいどう バトンタッチ ちょうはつ',coco:'ちょうはつ あやしいひかり めいそう ドわすれ こうそくいどう',meruru:'めいそう ドわすれ こうそくいどう あやしいひかり'};
-// Ema's curated 50-move learnset. Other characters keep their own move data.
-export const emaRemovedMoves=new Set(["こんじょうアタック","おとあらし","エコーショット","かえんバースト","ねっとう","シャドーボール","イカサマ","かみくだく","バークアウト"]);
-const emaMoveNames=["まじょごろし","マジカルフレイム","ハイパーボイス","あくのはどう","まもる","みがわり","ねむる","ムーンフォース","めいそう","ちょうはつ","あくび","アンコール","たいあたり","でんこうせっか","のしかかり","メガトンパンチ","メガトンキック","ひっかく","きりさく","たたきつける","スピードスター","スターキャノン","りんしょう","じゃれつく","フェアリーブレード","ようせいのつばさ","マジカルシャイン","ドレインキッス","チャームボイス","ようせいのひかり","だいもんじ","かえんほうしゃ","ねっぷう","ひのこ","サイコキネシス","みらいのひかり","サイコブラスト","サイケこうせん","ねんりき","アシストパワー","ダークバースト","おんがえし","はどうだん","きあいだま","エナジーボール","ギガドレイン","10まんボルト","でんげきは","みずのはどう","なみのり"];
+// Ema's curated learnset; intentionally not padded to 50. Other characters keep their own move data.
+export const emaRemovedMoves=new Set(["こんじょうアタック","おとあらし","エコーショット","かえんバースト","ねっとう","シャドーボール","イカサマ","かみくだく","バークアウト","メガトンキック","メガトンパンチ","フェアリーブレード"]);
+const emaMoveNames=["まじょごろし","マジカルフレイム","ハイパーボイス","あくのはどう","まもる","みがわり","ねむる","ムーンフォース","めいそう","ちょうはつ","あくび","アンコール","たいあたり","でんこうせっか","のしかかり","ひっかく","きりさく","たたきつける","スピードスター","スターキャノン","りんしょう","じゃれつく","ようせいのつばさ","マジカルシャイン","ドレインキッス","チャームボイス","ようせいのひかり","だいもんじ","かえんほうしゃ","ねっぷう","ひのこ","サイコキネシス","みらいのひかり","サイコブラスト","サイケこうせん","ねんりき","アシストパワー","ダークバースト","おんがえし","はどうだん","きあいだま","エナジーボール","ギガドレイン","10まんボルト","でんげきは","みずのはどう","なみのり","れいとうビーム"];
 // Only original moves may have invented effects; official moves use their
 // canonical single-battle effects (not doubles-only interactions).
 const emaEffects={
- "フェアリーブレード": {
-  "lowerAtkChance": 20,
-  "description": "20%の確率で相手の攻撃を1段階下げる。"
- },
  "ようせいのつばさ": {
   "lowerAtkChance": 50,
   "description": "50%の確率で相手の攻撃を1段階下げる。"

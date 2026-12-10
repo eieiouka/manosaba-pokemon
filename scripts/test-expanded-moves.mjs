@@ -11,8 +11,8 @@ const names=moves=>moves.map(m=>m.name);
 const all=new Set();
 for(const c of roster){
  const pool=learnableMoves(c),sets=cpuVariants(c.id);
- assert.equal(pool.length,50,c.id);
- assert.equal(new Set(names(pool)).size,50);
+ assert(pool.length>=4&&pool.length<=50,c.id);
+ assert.equal(new Set(names(pool)).size,pool.length);
  assert(names(c.moves).every(n=>names(pool).includes(n)));
  assert(c.types.every(t=>pool.some(m=>m.type===t&&m.category!=='status')));
  for(const m of pool){
@@ -36,9 +36,13 @@ for(const c of roster){
  console.log(c.id,pool.length,'moves',sets.length,'sets');
 }
 const ema=roster.find(c=>c.id==='ema'),emaPool=learnableMoves(ema);
-const removed=["こんじょうアタック","おとあらし","エコーショット","かえんバースト","ねっとう","シャドーボール","イカサマ","かみくだく","バークアウト"];
+const removed=["こんじょうアタック","おとあらし","エコーショット","かえんバースト","ねっとう","シャドーボール","イカサマ","かみくだく","バークアウト","メガトンキック","メガトンパンチ","フェアリーブレード"];
 for(const n of removed)assert(!emaPool.some(m=>m.name===n),n);
 for(const n of ["おんがえし","はどうだん","きあいだま","エナジーボール","ギガドレイン","10まんボルト","でんげきは","みずのはどう","なみのり"])assert(emaPool.some(m=>m.name===n),n);
+assert.equal(emaPool.length,48);
+assert(emaPool.filter(m=>m.category==='special').length>emaPool.filter(m=>m.category==='physical').length*2);
+assert.equal(emaPool.find(m=>m.name==='れいとうビーム').freezeChance,10);
+assert.deepEqual(normalizeLoadout(ema,{moves:['メガトンキック','メガトンパンチ','フェアリーブレード','まもる']}).moves,[null,null,null,'まもる']);
 const returnMove=emaPool.find(m=>m.name==='おんがえし');
 assert.equal(returnMove.power,100);
 assert.equal(returnMove.accuracy,100);

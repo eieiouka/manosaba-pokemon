@@ -16,6 +16,7 @@ import {PlayerProfile} from './profile.jsx';
 import {opponentPartyEntries} from './opponent-party.js';
 import {MAX_STAT_POINTS,TOTAL_TRAINING_POINTS,trainingTotal,normalizeTraining,calculateTrainingStats,changeTrainingPoint,changeTrainingNature} from './training.js';
 import {learnableMoves,abilityOptions,itemOptions,normalizeLoadout,normalizeTeamLoadouts,heldItemOwners,configuredMoves} from './build-loadout.js';
+import {moveTypeOrder,sortMoveOptions} from './move-order.js';
 import {BUILD_STORAGE_KEY,readSavedParty,resetSavedParty,isPartyReady} from './build-storage.js';
 // Selection simulations run outside React's UI thread.
 function selectionRequest(own,opponent,kind='recommend'){
@@ -113,7 +114,7 @@ function InfoModal({character,move:initialMove,item:initialItem,itemPicker=false
  const [detailItem,setDetailItem]=useState(null);
  const [picker,setPicker]=useState(itemPicker?{kind:'item'}:null);
  const [filter,setFilter]=useState('all'),[query,setQuery]=useState('');
- const pool=picker?.kind==='move'?learnableMoves(character):[];
+ const pool=picker?.kind==='move'?sortMoveOptions(learnableMoves(character)):[];
  const fold=value=>value.trim().normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,k=>String.fromCharCode(k.charCodeAt(0)-96));
  const candidates=pool.filter(m=>fold(m.name).includes(fold(query))&&(filter==='all'||filter===m.type||filter===m.category||
    (filter==='stab'&&character.types.includes(m.type)&&m.category!=='status')));
@@ -140,7 +141,7 @@ function InfoModal({character,move:initialMove,item:initialItem,itemPicker=false
   <select aria-label="技の絞り込み" value={filter} onChange={e=>setFilter(e.target.value)}>
    <option value="all">すべて</option><option value="stab">タイプ一致</option>
    <option value="physical">物理</option><option value="special">特殊</option><option value="status">変化</option>
-   <optgroup label="タイプ">{Object.entries(types).filter(([k])=>pool.some(m=>m.type===k)).map(([k,v])=><option value={k} key={k}>{v}</option>)}</optgroup>
+   <optgroup label="タイプ">{moveTypeOrder.filter(k=>pool.some(m=>m.type===k)).map(k=><option value={k} key={k}>{types[k]}</option>)}</optgroup>
   </select>
   <output>{candidates.length} / {pool.length} 技</output>
  </div>}

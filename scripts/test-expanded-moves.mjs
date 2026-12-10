@@ -67,6 +67,10 @@ assert(roster.every(c=>learnableMoves(c).every(m=>!m.description?.includes('こ�
 const anan=roster.find(c=>c.id==='anan'),sherry=roster.find(c=>c.id==='sherry');
 assert.deepEqual(anan.types,['poison','bug']);
 assert(learnableMoves(anan).some(m=>m.name==='むしのさざめき'));
+assert.equal(learnableMoves(anan).find(m=>m.name==='ナイトヘッド').fixedDamage,50);
+assert(roster.every(c=>learnableMoves(c).every(m=>!['ゴーストインパクト','ゴーストラッシュ'].includes(m.name))));
+assert(roster.filter(c=>c.id!=='anan').every(c=>learnableMoves(c).every(m=>m.name!=='ナイトヘッド')));
+assert.deepEqual(normalizeLoadout(anan,{moves:['ゴーストインパクト','ゴーストラッシュ','ナイトヘッド','なまける']}).moves,[null,null,'ナイトヘッド','なまける']);
 const sherryPool=learnableMoves(sherry);
 assert(!sherryPool.some(m=>['ストーンエッジ','いわなだれ','きあいストレート','あしばらい','フェアリーブレード'].includes(m.name)));
 assert.deepEqual(normalizeLoadout(sherry,{moves:['きあいストレート','あしばらい','フェアリーブレード','ゴリラパンチ']}).moves,[null,null,null,'ゴリラパンチ']);

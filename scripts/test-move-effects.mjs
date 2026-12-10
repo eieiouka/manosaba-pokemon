@@ -165,3 +165,20 @@ test('Nanoka Leg Sweep lowers target Speed by one stage',()=>{
  const end=turn(s);
  assert.equal(end.teams[1][0].stages[5],-1);
 });
+
+test('Anan Night Shade deals exactly 50 HP unless type immune, and never crits',()=>{
+ const s=position('anan','ナイトヘッド'),a=s.teams[0][0],d=s.teams[1][0],m=a.moves[0];
+ assert.equal(m.fixedDamage,50);
+ assert.equal(damage(a,d,m),0);
+ for(const type of ['ghost','psychic','dark','steel','fairy']){
+  d.types=[type];
+  assert.equal(damage(a,d,m,85),50,type);
+  assert.equal(damage({...a,item:'specs',stages:[0,0,0,6,0,0]}, {...d,lightScreen:5,item:'vest'},m,100,true),50,type);
+ }
+ d.types=['psychic'];d.hp=d.maxHp=200;d.subHp=0;
+ const end=turn(s);
+ assert.equal(end.teams[1][0].hp,150);
+ d.subHp=60;
+ const sub=turn(s);
+ assert.equal(sub.teams[1][0].hp,200);assert.equal(sub.teams[1][0].subHp,10);
+});

@@ -47,13 +47,15 @@ const matchup=(m,d,s,a=null)=>{
  if(m.struggle)return 1;
  if(m.ohko)return d.types.includes('ice')?0:1;
  if(m.type==='ground'&&d.ability==='ふゆう'&&!s?.gravity)return 0;
- return a?.ability==='むこせい'||d.ability==='むこせい'?1:typeMatchup(m,d,s);
+ const e=a?.ability==='むこせい'||d.ability==='むこせい'?1:typeMatchup(m,d,s);
+ return m.fixedDamage?(e?1:0):e;
 };
 const terrainBlocked=(s,m,d)=>!!s?.psychicTerrain&&!m.protect&&!m.clairvoyance&&movePriority(m)>0&&grounded(d,s);
 export function damage(a,d,m,roll=100,critical=false,second=false,s=null){
  const e=matchup(m,d,s,a);
  if(!e)return 0;
  if(m.ohko)return Math.max(d.hp,d.subHp??0);
+ if(m.fixedDamage)return m.fixedDamage;
  const i=m.category==='physical'?1:3;
  const attacker=m.foulPlay?{...d,item:a.item,ability:a.ability}:a;
  const attack=m.puppet?Math.max(...[1,3].map(k=>rankedStat({...d,item:a.item,ability:a.ability},k,critical&&(d.stages?.[k]??0)<0))):rankedStat(attacker,i,(d.ability==='てんねん'&&!m.foulPlay)||(a.ability==='てんねん'&&m.foulPlay)||critical&&(attacker.stages?.[i]??0)<0);
@@ -478,14 +480,14 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(e===0){emit(`${name(d,1-side)}には効果がないようだ…`);continue}
     // Reveal offensive held items when their effect contributes to a hit.
     // Only announce the first successful hit that reveals the held item.
-    const powerItem=!m.struggle&&!m.ohko&&(a.item==='band'&&atkIndex===1||a.item==='specs'&&atkIndex===3||a.item==='neverMeltIce'&&m.type==='ice')?a.item:null;
+    const powerItem=!m.struggle&&!m.ohko&&!m.fixedDamage&&(a.item==='band'&&atkIndex===1||a.item==='specs'&&atkIndex===3||a.item==='neverMeltIce'&&m.type==='ice')?a.item:null;
     let hits=0,totalDamage=0,subDamage=0,bodyHits=0;
     for(let i=0;i<limit&&d.hp>0&&a.hp>0;i++){
       if((!['silver','double','rock'].includes(m.multiHit)||i===0)&&!pct(accuracyChance(m,a,d,n))){if(!hits)emit('しかし外れてしまった！');break}
       if(i===0&&m.contact&&d.ability==='げんし'&&coin(.2)){d.revealedAbility=true;emit(`${name(d,1-side)}のげんし！`,950,'activate',{side:1-side,name:d.name,ability:d.ability});emit(`${name(d,1-side)}は攻撃をかわした！`);break}
       if(i===0&&powerItem&&a.revealedItem!==powerItem)activateItem(a,side,powerItem,`${items[powerItem].name}の効果で威力が増した！`);
-      if(i===0&&!m.ohko&&m.category==='special'&&d.item==='vest'&&d.revealedItem!=='vest')activateItem(d,1-side,'vest','とつげきチョッキの効果でダメージが抑えられた！');
-      const critical=!m.ohko&&coin(criticalChance(m,a));
+      if(i===0&&!m.ohko&&!m.fixedDamage&&m.category==='special'&&d.item==='vest'&&d.revealedItem!=='vest')activateItem(d,1-side,'vest','とつげきチョッキの効果でダメージが抑えられた！');
+      const critical=!m.ohko&&!m.fixedDamage&&coin(criticalChance(m,a));
       const roll=85+integer(16);
       const dealt=damage(a,d,m,roll,critical,side===order[1]&&actions[1-side].kind==='move',n);
       if(d.subHp&&!m.soundMove&&!d.clairvoyant){hits++;subDamage+=Math.min(dealt,d.subHp);d.subHp=Math.max(0,d.subHp-dealt);emit(d.subHp?'身代わりが攻撃を受けた！':'身代わりが消えた！',850,attackSound(m));continue}

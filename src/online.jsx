@@ -220,7 +220,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
     const index=m.struggle?-1:i;
     return <button key={m.name} disabled={busy||!can('move',index)} onClick={()=>act('move',index)}>
      <strong>{m.name}</strong><span><Types values={[m.type]}/>　PP {own.pp[index]??'—'}</span>
-     <small>{{physical:'物理',special:'特殊',status:'変化'}[m.category]}　威力 {m.power||'—'}　命中 {m.accuracy||'—'}</small>
+     <small>{{physical:'物理',special:'特殊',status:'変化'}[m.category]}　威力 {m.fixedDamage?'固定'+m.fixedDamage:m.power||'—'}　命中 {m.accuracy||'—'}</small>
      <small>{m.description}</small>
     </button>
    })}</div>}

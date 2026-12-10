@@ -75,7 +75,7 @@ export const emaRemovedMoves=new Set(["こんじょうアタック","おとあ�
 export const nanokaRemovedMoves=new Set(['かみなりパンチ','ゴーストインパクト','ゴーストラッシュ']);
 export const sherryRemovedMoves=new Set(['ストーンエッジ','いわなだれ','きあいストレート','あしばらい','フェアリーブレード']);
 const sherryCoverage=['アイスパンチ','かみなりパンチ'];
-export const retiredMoves=new Set(["ようせいのつばさ","チャームボイス"]);
+export const retiredMoves=new Set(["ようせいのつばさ","チャームボイス","ゴーストインパクト","ゴーストラッシュ"]);
 const emaMoveNames=["まじょごろし","マジカルフレイム","ハイパーボイス","あくのはどう","まもる","みがわり","ねむる","ムーンフォース","めいそう","ちょうはつ","あくび","アンコール","たいあたり","でんこうせっか","のしかかり","ひっかく","きりさく","たたきつける","スピードスター","スターキャノン","りんしょう","じゃれつく","マジカルシャイン","ドレインキッス","ようせいのひかり","だいもんじ","かえんほうしゃ","ねっぷう","ひのこ","サイコキネシス","みらいのひかり","サイコブラスト","サイケこうせん","ねんりき","アシストパワー","ダークバースト","おんがえし","はどうだん","きあいだま","エナジーボール","ギガドレイン","10まんボルト","でんげきは","みずのはどう","なみのり","れいとうビーム","からげんき"];
 // Only original moves may have invented effects; official moves use their
 // canonical single-battle effects (not doubles-only interactions).
@@ -299,6 +299,7 @@ export function expandLearnset(c,original){
   for(const m of group.slice(0,6))add(m);
  }
  for(const t of types)for(const m of expandedCatalog.filter(m=>m.type===t&&m.category!=='status'))add(m);
+ if(c.id==='anan')map.set('ナイトヘッド',{name:'ナイトヘッド',type:'ghost',category:'special',power:0,accuracy:100,pp:24,contact:false,fixedDamage:50,description:'相手に自分のレベルと同じ50の固定ダメージを与える。ノーマルタイプには無効。'});
  if(c.id==='nanoka'){
   for(const name of nanokaRemovedMoves)map.delete(name);
   const sweep=lookup('あしばらい');if(!map.has(sweep.name))map.set(sweep.name,sweep);

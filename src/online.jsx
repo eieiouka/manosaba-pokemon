@@ -17,9 +17,9 @@ const ailments={toxic:'もうどく',poison:'どく',burn:'やけど',freeze:'�
 function Types({values}){
  return <span className="online-types">{values.map(t=><span key={t} className="type" style={{background:colors[t]}}>{types[t]}</span>)}</span>
 }
-function Mini({id}){
+function Mini({id,item,showItem=false}){
  const c=character(id);
- return <span className="online-mini"><img src={'/characters/'+id+'.png'} alt=""/><strong>{c.short}</strong><Types values={c.types}/></span>
+ return <span className="online-mini"><img src={'/characters/'+id+'.png'} alt=""/><strong>{c.short}</strong><Types values={c.types}/>{showItem&&<span className={'held-item'+(!items[item]?' empty':'')}>{items[item]?.name??'持ち物なし'}</span>}</span>
 }
 function Fighter({c,own,notice,hitEffect,frameKey}){
  const hp=own?Math.ceil(c.hp/c.maxHp*100):c.hpPercent;
@@ -232,10 +232,9 @@ export function OnlineBattle({saved,onTitle,onBuild}){
    <h2>相手のパーティ</h2>
    <div className="online-roster">{state.preview[1-state.side].map(id=><Mini key={id} id={id}/>)}</div>
    <h2>自分のパーティ　{selected.length} / 3</h2>
-   <p>最初に選んだ1人が先発です。もう一度押すと解除できます。</p>
    <div className="online-roster">{state.preview[state.side].map(id=>
     <button key={id} aria-pressed={selected.includes(id)} disabled={busy||state.selected||selected.length===3&&!selected.includes(id)} onClick={()=>choose(id)}>
-     <Mini id={id}/>{selected.includes(id)&&<span className="online-order">{selected.indexOf(id)+1}</span>}
+     <Mini id={id} item={saved.loadouts?.[id]?.item} showItem/>{selected.includes(id)&&<span className="online-order">{selected.indexOf(id)+1}</span>}
     </button>)}</div>
    <button className="primary online-confirm" disabled={busy||state.selected||selected.length!==3} onClick={()=>send('/select',{ids:selected})}>{state.selected?'相手の選出待ち':'選出確定'}</button>
   </>}

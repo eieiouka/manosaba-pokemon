@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {rankOf,nextRating,START_RATING} from '../src/ladder.js';
+import {HISTORY_LIMIT,excludedMatch,historyRecord,historyView,validHistory,trimHistories} from './history.js';
 
 export class ProfileError extends Error{
  constructor(message,status=400){super(message);this.status=status}
@@ -39,12 +40,24 @@ export function createProfiles(data=null,save=()=>{}){
  const names=new Map();
  for(const [hash,p] of Object.entries(db.players)){
   if(!validKey(hash)||!p||normalizeName(p.nickname)!==p.nickname||names.has(nameKey(p.nickname))||
-     !Number.isSafeInteger(p.rating)||![p.wins,p.losses,p.draws].every(n=>Number.isSafeInteger(n)&&n>=0))
+     !Number.isSafeInteger(p.rating)||![p.wins,p.losses,p.draws].every(n=>Number.isSafeInteger(n)&&n>=0)||
+     (p.history!==undefined&&!validHistory(p.history)))
    throw Error('Invalid profile record');
   names.set(nameKey(p.nickname),p);
  }
  const get=key=>db.players[digest(key)]??null;
- const commit=()=>save(structuredClone(db));
+ const commit=()=>{
+  const snapshot=structuredClone(db),trimmed=trimHistories(snapshot);
+  save(snapshot);
+  // Do not prune the live database until the save callback accepts the whole
+  // immutable snapshot. Never share the saved snapshot's mutable arrays.
+  for(const hash of trimmed)db.players[hash].history=structuredClone(snapshot.players[hash].history);
+ };
+ const history=key=>{
+  const player=get(key);
+  if(!player)throw new ProfileError('先にニックネームを登録してください',404);
+  return {records:(player.history??[]).map(historyView),limit:HISTORY_LIMIT};
+ };
  const register=(key,value)=>{
   const hash=digest(key);
   const old=db.players[hash];
@@ -61,18 +74,45 @@ export function createProfiles(data=null,save=()=>{}){
   names.set(canonical,player);
   return player;
  };
- const settle=(match,winner)=>{
-  if(!match.rated||match.changes)return;
+ const settle=(match,winner,completion={finishedAt:Date.now(),reason:'対戦終了'})=>{
+  if(match.settled||match.changes)return;
   const players=match.players.map(p=>p.profile);
-  if(!players.every(Boolean)||players[0]===players[1]||![0,1,2].includes(winner))throw Error('Invalid rated match');
-  const delta=ratingDelta(players[0].rating,players[1].rating,winner);
-  const before=players.map(p=>({...p}));
-  players.forEach((p,i)=>{
-   p.rating+=i===0?delta:-delta;
-   p[winner===2?'draws':winner===i?'wins':'losses']++;
-  });
-  try{commit()}catch(e){players.forEach((p,i)=>Object.assign(p,before[i]));throw e}
-  match.changes=[delta,-delta||0];
+  if(players.length!==2||![0,1,2].includes(winner))throw Error('Invalid match');
+  if(players[0]&&players[0]===players[1])throw Error('A profile cannot play against itself');
+  match.profileCards??=players.map(profileView);
+  if(match.recordExcluded||excludedMatch(match.profileCards)){
+   match.recordExcluded=true;match.rated=false;match.settled=true;return;
+  }
+  if(match.id&&players.some(p=>p?.history?.some(record=>record.id===match.id))){
+   match.settled=true;return;
+  }
+  if(match.rated&&(!players.every(Boolean)||players[0]===players[1]))throw Error('Invalid rated match');
+  const delta=match.rated?ratingDelta(players[0].rating,players[1].rating,winner):null;
+  const before=players.map(p=>p?{...p}:null);
+  let changed=false;
+  try{
+   players.forEach((p,i)=>{
+    if(!p)return;
+    if(match.rated){
+     p.rating+=i===0?delta:-delta;
+     p[winner===2?'draws':winner===i?'wins':'losses']++;
+     changed=true;
+    }
+    // A real match has a server-generated ID. Retain the small direct-settle
+    // interface used by rank calculations without manufacturing a history row.
+    if(match.id){
+     const record=historyRecord(match,i,winner,completion,before[i],p);
+     if(!validHistory([record]))throw Error('Invalid match history');
+     p.history=[record,...(p.history??[])].slice(0,HISTORY_LIMIT);changed=true;
+    }
+   });
+   if(changed)commit();
+  }catch(e){
+   players.forEach((p,i)=>{if(p){for(const key of Object.keys(p))if(!Object.hasOwn(before[i],key))delete p[key];Object.assign(p,before[i])}});
+   throw e;
+  }
+  if(match.rated)match.changes=[delta,-delta||0];
+  match.settled=true;
  };
- return {get,register,settle};
+ return {get,register,settle,history};
 }

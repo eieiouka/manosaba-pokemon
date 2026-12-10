@@ -6,6 +6,7 @@ import {normalizeTraining} from '../src/training.js';
 import {normalizeTeamLoadouts,configuredMoves} from '../src/build-loadout.js';
 import {startSequence,resolveSequence,canUseMove,isTrapped} from '../src/battle.js';
 import {createProfiles,ProfileError,profileView} from './profiles.js';
+import {excludedMatch} from './history.js';
 
 export function normalizeParty(raw){
  const ids=raw?.ids;
@@ -28,7 +29,7 @@ const reserves=(s,i)=>s.teams[i].map((c,j)=>c.hp>0&&j!==s.active[i]?j:-1).filter
 const requiredSides=p=>!p?[0,1]:p.reason==='replacement'?p.sides:[p.side??0];
 
 export function allowedActions(m,i){
- if(!m.state||m.result||m.actions[i])return [];
+ if(!m.state||m.result||m.pendingResult||m.actions[i])return [];
  const s=m.state,p=s.pendingSwitch;
  if(!requiredSides(p).includes(i))return [];
  const swaps=p||!isTrapped(s,i)?reserves(s,i).map(index=>({kind:'switch',index})):[];
@@ -48,7 +49,7 @@ const publicCharacter=c=>({
 const localize=(log,i)=>log.replaceAll('A：',i===0?'自分の':'相手の').replaceAll('B：',i===1?'自分の':'相手の');
 function ratingView(m,i){
  const profile=m.finalProfiles?m.finalProfiles[i]:profileView(m.players[i].profile);
- return {rated:!!m.rated,profile,ratingChange:m.changes?.[i]??null};
+ return {rated:!!m.rated,profile,ratingChange:m.changes?.[i]??null,recordExcluded:!!m.recordExcluded};
 }
 export function view(m,i,serverNow=Date.now()){
  const s=m.state;
@@ -83,42 +84,58 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
  };
  const finish=(m,winner,reason)=>{
   if(m.result)return;
-  profiles.settle(m,winner);
-  // Keep the result stable even if another game finishes before the player reloads.
-  m.finalProfiles=m.players.map(p=>profileView(p.profile));
-  m.players.forEach(release);
-  m.result={winner,reason};m.revision++;m.deadline=null;m.finished=clock();
+  if(m.finalizing)return m.finalizing;
+  // A failed synchronous save must retry the same outcome, even if its timer
+  // expires or the other participant sends /leave before the retry succeeds.
+  const completion=m.pendingResult??{winner,reason,finishedAt:clock()};
+  m.pendingResult=completion;
+  m.finalizing=(async()=>{
+   profiles.settle(m,completion.winner,completion);
+   if(flush&&!m.recordExcluded&&!await flush())throw new ProfileError('対戦記録を保存できませんでした。時間をおいて再度お試しください。',503);
+   // Keep the result stable even if another game finishes before the player reloads.
+   m.finalProfiles=m.players.map(p=>profileView(p.profile));
+   m.players.forEach(release);
+   m.result={winner:completion.winner,reason:completion.reason};m.revision++;m.deadline=null;m.finished=completion.finishedAt;
+   delete m.pendingResult;
+  })().finally(()=>{m.finalizing=null});
+  return m.finalizing;
  };
  const match=p=>{
   const key=queueKey(p),waiting=queue.get(key);
   if(waiting&&clock()-waiting.last>=disconnectMs)remove(waiting);
   if(!queue.has(key)){queue.set(key,p);return}
   queue.delete(key);
-  const rated=!p.code&&!!waiting.profile&&!!p.profile&&p.profile!==waiting.profile;
-  const m={id:randomUUID(),players:[waiting,p],rated,selections:[null,null],actions:[null,null],
+  const profileCards=[waiting,p].map(player=>profileView(player.profile));
+  const recordExcluded=excludedMatch(profileCards);
+  const rated=!recordExcluded&&!p.code&&!!waiting.profile&&!!p.profile&&p.profile!==waiting.profile;
+  const m={id:randomUUID(),players:[waiting,p],profileCards,recordExcluded,rated,selections:[null,null],actions:[null,null],
    state:null,result:null,revision:0,deadline:clock()+selectionMs};
   matches.set(m.id,m);waiting.match=m;p.match=m;
  };
- const settle=m=>{
+ const settle=async m=>{
   if(m.result)return;
+  if(m.pendingResult)return finish(m,m.pendingResult.winner,m.pendingResult.reason);
   const now=clock(),gone=m.players.map(p=>now-p.last>=disconnectMs);
-  if(gone.some(Boolean)){finish(m,gone.every(Boolean)?2:gone[0]?1:0,'切断');return}
+  if(gone.some(Boolean))return finish(m,gone.every(Boolean)?2:gone[0]?1:0,'切断');
   if(now<m.deadline)return;
   const missing=m.state?requiredSides(m.state.pendingSwitch).filter(i=>!m.actions[i]):[0,1].filter(i=>!m.selections[i]);
-  finish(m,missing.length===1?1-missing[0]:2,'時間切れ');
+  return finish(m,missing.length===1?1-missing[0]:2,'時間切れ');
  };
- const checkAvailable=profile=>{
+ const ensureAvailable=profile=>{
+  if(playing.has(profile))throw new ProfileError('このプロフィールはすでに対戦中か待機中です',409);
+ };
+ const checkAvailable=async profile=>{
   const old=playing.get(profile);
   if(!old)return;
-  if(old.match)settle(old.match);
+  if(old.match)await settle(old.match);
   else if(clock()-old.last>=disconnectMs)remove(old);
-  if(playing.has(profile))throw new ProfileError('このプロフィールはすでに対戦中か待機中です',409);
+  ensureAvailable(profile);
  };
  const tick=setInterval(()=>{
   const now=clock();
   for(const p of queue.values())if(now-p.last>=disconnectMs)remove(p);
   for(const m of matches.values()){
-   settle(m);
+   void settle(m).catch(()=>{/* Keep the terminal outcome and retry on the next tick. */});
    if(m.result&&now-m.finished>600000){matches.delete(m.id);m.players.forEach(remove)}
   }
  },1000);tick.unref();
@@ -136,7 +153,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    try{if(await handlePersistence(req,res))return}
    catch{return json(503,{error:'戦績の保存先に接続できません。時間をおいて再度お試しください。'})}
   }
-  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,version:3,features:['room-code','expanded-moves','profiles','ladder']});
+  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,features:['room-code','expanded-moves','profiles','ladder','match-history']});
   try{
    let body={};
    if(req.method==='POST'){
@@ -152,11 +169,19 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    if(path==='/profile'&&req.method==='POST'){
     let profile=profiles.get(body.profileKey);
     if(Object.hasOwn(body,'nickname')){
-     checkAvailable(profile);
+     await checkAvailable(profile);
+     ensureAvailable(profiles.get(body.profileKey));
      profile=profiles.register(body.profileKey,body.nickname);
      if(flush&&!await flush())return json(503,{error:'プロフィールを保存できませんでした。時間をおいて再度お試しください。'});
     }
     return json(200,{profile:profileView(profile)});
+   }
+   if(path==='/history'&&req.method==='POST'){
+    // Capture before the await: a different game can enqueue a new snapshot
+    // while this flush resolves. Only return rows covered by this flush.
+    const history=profiles.history(body.profileKey);
+    if(flush&&!await flush())throw new ProfileError('対戦記録を保存できませんでした。時間をおいて再度お試しください。',503);
+    return json(200,history);
    }
    if(path==='/queue'&&req.method==='POST'){
     if(sessions.size>=1000)return json(503,{error:'混雑しています'});
@@ -168,7 +193,8 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     if(Object.hasOwn(body,'profileKey')){
      profile=profiles.get(body.profileKey);
      if(!profile)return json(404,{error:'先にニックネームを登録してください'});
-     checkAvailable(profile);
+     await checkAvailable(profile);
+     ensureAvailable(profile);
     }
     const p={token:randomUUID(),party,profile,code:rawCode.toUpperCase(),last:clock(),match:null};
     if(profile)playing.set(profile,p);
@@ -180,18 +206,19 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    if(!sessions.has(token))return json(401,{error:'接続が切れました'});
    const m=p.match,i=m?.players.indexOf(p);
    // Decide expiry before accepting a late heartbeat, move or resignation.
-   if(m)settle(m);
+   if(m)await settle(m);
    p.last=clock();
    if(path==='/leave'&&req.method==='POST'){
-    if(m)finish(m,1-i,'降参');
+    if(m)await finish(m,1-i,'降参');
     remove(p);return json(200,{ok:true,...(m?{result:m.result,...ratingView(m,i)}:{profile:profileView(p.profile),ratingChange:null,rated:false})});
    }
    if(path==='/state'&&req.method==='GET'){
     if(!m)return json(200,{phase:'queue',waiting:1,code:p.code,serverNow:clock(),profile:profileView(p.profile)});
+    if(m.pendingResult)await settle(m);
     return json(200,view(m,i,clock()));
    }
    if(!m)return json(409,{error:'まだマッチしていません'});
-   if(m.result||body.revision!==m.revision)return json(409,{error:'対戦状態が更新されました'});
+   if(m.result||m.pendingResult||body.revision!==m.revision)return json(409,{error:'対戦状態が更新されました'});
    if(path==='/select'&&req.method==='POST'&&!m.state&&!m.selections[i]){
     const ids=body.ids;
     if(!Array.isArray(ids)||ids.length!==3||new Set(ids).size!==3||ids.some(id=>!p.party.ids.includes(id)))return json(400,{error:'3人を選択してください'});
@@ -213,7 +240,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
      if(!steps.length){m.actions=[null,null];m.revision++;return json(409,{error:'行動を処理できませんでした'})}
      m.state=steps.at(-1).state;m.actions=[null,null];m.revision++;m.deadline=clock()+turnMs;
      m.state.logs=m.state.logs.slice(-50);
-     if(m.state.winner!==null)finish(m,m.state.winner,'対戦終了');
+     if(m.state.winner!==null)await finish(m,m.state.winner,'対戦終了');
     }
     return json(200,view(m,i,clock()));
    }

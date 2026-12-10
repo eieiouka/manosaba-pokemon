@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {START_RATING,STEP,ranks} from './ladder.js';
+import {MatchHistory} from './match-history.jsx';
 import './profile.css';
 
 const api=(import.meta.env.VITE_PVP_URL||(import.meta.env.DEV?'/pvp-api':'https://manosaba-pokemon-online.onrender.com')).replace(/\/$/,'');
@@ -67,15 +68,29 @@ function Record({profile:p}){
 
 export function PlayerProfile({onChange}){
  const [profile,setProfile]=useState(readProfile),[nickname,setNickname]=useState(''),[pending,setPending]=useState(''),[error,setError]=useState('');
- const dialog=useRef(null),generation=useRef(0);
+ const [pane,setPane]=useState('profile'),[history,setHistory]=useState({records:null,limit:50,pending:false,error:''});
+ const dialog=useRef(null),generation=useRef(0),historyGeneration=useRef(0),historyButton=useRef(null),heading=useRef(null);
+ const clearHistory=()=>{
+  historyGeneration.current++;
+  setHistory({records:null,limit:50,pending:false,error:''});
+ };
  const update=p=>{
   cacheProfile(p);setProfile(p);setNickname(p?.nickname??'');onChange?.(p);
  };
  useEffect(()=>{
-  const listener=e=>{if(e.key===cache||e.key===null){const p=readProfile();setProfile(p);onChange?.(p)}};
+  const listener=e=>{if(e.key===cache||e.key===credential||e.key===null){
+   generation.current++;clearHistory();setPane('profile');setPending('');
+   const p=readProfile();setProfile(p);setNickname(p?.nickname??'');onChange?.(p);
+  }};
   window.addEventListener('storage',listener);
-  return()=>{generation.current++;window.removeEventListener('storage',listener)};
+  return()=>{generation.current++;historyGeneration.current++;window.removeEventListener('storage',listener)};
  },[onChange]);
+ useEffect(()=>{
+  if(!dialog.current?.open)return;
+  dialog.current.scrollTop=0;
+  if(pane==='history')heading.current?.focus();
+  else historyButton.current?.focus();
+ },[pane]);
  const sync=async(save)=>{
   const seq=++generation.current;
   setError('');setPending(save?'保存中…':'戦績を更新中…');
@@ -90,9 +105,25 @@ export function PlayerProfile({onChange}){
   finally{if(seq===generation.current)setPending('')}
  };
  const open=()=>{
+  clearHistory();setPane('profile');
   const p=readProfile();setProfile(p);setNickname(p?.nickname??'');setPending('');setError('');
   dialog.current.showModal();
   if(profileKey())sync(false);
+ };
+ const loadHistory=async()=>{
+  const seq=++historyGeneration.current,key=profileKey();
+  setHistory({records:null,limit:50,pending:true,error:''});
+  const current=()=>seq===historyGeneration.current&&profileKey()===key&&dialog.current?.open;
+  try{
+   if(!key)throw Error('プロフィールを登録してから対戦記録を確認してください。');
+   const health=await request('/health',null,undefined,90000);
+   if(!current())return;
+   if(!health.features?.includes('match-history'))throw Error('対戦記録を準備中です。少し待ってから更新してください。');
+   const data=await request('/history',null,{profileKey:key},90000);
+   if(!current())return;
+   if(!Array.isArray(data.records))throw Error('対戦記録を確認できませんでした。再読み込みしてください。');
+   setHistory({records:data.records,limit:data.limit||50,pending:false,error:''});
+  }catch(e){if(current())setHistory({records:null,limit:50,pending:false,error:e.message})}
  };
  const nameLength=Array.from(nickname.trim()).length;
  const saving=pending==='保存中…';
@@ -106,9 +137,16 @@ export function PlayerProfile({onChange}){
    <i aria-hidden="true">›</i>
   </button>
   {createPortal(<dialog ref={dialog} className="profile-dialog" aria-labelledby="profile-heading"
-   onCancel={e=>{if(saving)e.preventDefault()}} onClose={()=>generation.current++}>
-   <div className="profile-top"><h2 id="profile-heading">プロフィール</h2>
+   onCancel={e=>{if(saving)e.preventDefault()}} onClose={()=>{generation.current++;clearHistory();setPane('profile');setPending('')}}>
+   <div className="profile-top"><h2 id="profile-heading" ref={heading} tabIndex={-1}>{pane==='history'?'対戦記録':'プロフィール'}</h2>
     <button type="button" className="ghost" disabled={saving} onClick={()=>dialog.current.close()}>閉じる</button></div>
+   {pane==='history'?<>
+    <div className="history-toolbar">
+     <button type="button" className="ghost" onClick={()=>{clearHistory();setPane('profile')}}>← プロフィール</button>
+     <button type="button" className="ghost" disabled={history.pending} onClick={loadHistory}>更新</button>
+    </div>
+    <MatchHistory {...history} onRetry={loadHistory}/>
+   </>:<>
    <form onSubmit={e=>{e.preventDefault();if(!pending&&nameLength>0&&nameLength<=12)sync(true)}}>
     <label htmlFor="player-nickname">ニックネーム <small>{nameLength} / 12文字</small></label>
     <div className="profile-edit">
@@ -118,10 +156,11 @@ export function PlayerProfile({onChange}){
     {nameLength>12&&<p role="alert">12文字以内で入力してください。</p>}
     {pending&&<p role="status">{pending} 初回の接続には1分ほどかかることがあります。</p>}
     {error&&<p role="alert">{error}</p>}
-    <p>名前とランクは対戦相手に表示されます。レートと戦績は自分だけが確認できます。</p>
+    <p>名前とランクは対戦相手に表示されます。レート・戦績・対戦記録は自分だけが確認できます。</p>
    </form>
    {profile?<Record profile={profile}/>:<div className="profile-start"><b>{ranks[0]}</b>　初期レート {START_RATING}</div>}
-   <p>ランダム対戦の結果でレートが変わります。CPU戦と合言葉対戦は戦績に含みません。</p>
+   {profile&&<button type="button" ref={historyButton} className="profile-history-open" disabled={!!pending} onClick={()=>{setPane('history');loadHistory()}}>対戦記録を見る<span aria-hidden="true">›</span></button>}
+   <p>ランダム対戦の結果でレートが変わります。CPU戦・合言葉対戦・記録対象外の対戦は勝敗数に含みません。</p>
    <details>
     <summary>ランク一覧と昇格条件</summary>
     <p>ランクは現在のレートで決まります。どのランク同士でも対戦できます。</p>
@@ -130,6 +169,7 @@ export function PlayerProfile({onChange}){
     </li>)}</ol>
    </details>
    <p className="profile-note">このブラウザーにプロフィールの鍵を保存します。サイトデータを消すと、同じ戦績に戻れなくなります。</p>
+   </>}
   </dialog>,document.body)}
  </>
 }

@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "server": "node server/index.js",
-    "test:pvp": "node --test server/pvp.test.js",
+    "test:pvp": "node --test server/*.test.js",
     "test": "node --test server/*.test.js scripts/test-public-position.mjs scripts/test-move-effects.mjs scripts/test-expert.mjs scripts/test-builder-reset.mjs"
   },
   "dependencies": {

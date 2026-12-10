@@ -45,6 +45,7 @@ function Players({state}){
 }
 function RatingResult({state}){
  const p=state.profile,delta=state.ratingChange;
+ if(state.recordExcluded)return <p>この対戦は記録対象外です。対戦記録・勝敗数・レートには反映されません。</p>;
  if(!state.rated)return <p>{state.code?'合言葉対戦のため、レートの変動はありません。':'レート対象外の対戦です。'}</p>;
  if(!p||delta==null)return <p>レートの変動はありません。</p>;
  return <div className="online-rating"><b>{p.rank}</b><div>レート {p.rating-delta} → <strong>{p.rating}</strong>

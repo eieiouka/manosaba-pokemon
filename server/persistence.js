@@ -60,7 +60,7 @@ export function openPersistence(send=fetch){
    res.writeHead(valid?204:403,{'Cache-Control':'no-store'});res.end();return true;
   }
   if(path==='/health')res.setHeader('X-Profile-Storage',!ready?'idle':failed?'retry':pending?'saving':'ready');
-  if(req.method==='POST'&&(path==='/profile'||path==='/queue')){
+  if(req.method==='POST'&&(path==='/profile'||path==='/queue'||path==='/history')){
    if(!ready){
     loading??=restore().finally(()=>{loading=null});
     await loading;

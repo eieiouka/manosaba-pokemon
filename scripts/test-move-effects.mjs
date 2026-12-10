@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {roster} from '../src/data.js';
 import {learnableMoves} from '../src/build-loadout.js';
-import {startSequence,resolveSequence,damage} from '../src/battle.js';
+import {startSequence,resolveSequence,damage,rankedStat} from '../src/battle.js';
 
 const move=index=>({kind:'move',index});
 const swap=index=>({kind:'switch',index});
@@ -60,4 +60,26 @@ test('recoil is based on actual damage including substitutes',()=>{
   assert(loss>0);
   assert.equal(s.teams[0][0].hp-after.teams[0][0].hp,Math.round(loss/3));
  }
+});
+
+test('official attack effects resolve correctly and are blocked by substitute',()=>{
+ const cases=[['10まんボルト',c=>c.status,'paralysis'],['のしかかり',c=>c.status,'paralysis'],['ねんりき',c=>c.confusion>0,true],['サイケこうせん',c=>c.confusion>0,true],['みずのはどう',c=>c.confusion>0,true],['サイコキネシス',c=>c.stages[4],0],['エナジーボール',c=>c.stages[4],0]];
+ for(const [skill,read,expected] of cases){
+  const s=position('ema',skill),a=s.teams[0][0],d=s.teams[1][0];
+  a.stats[5]=50;d.stats[5]=200;d.hp=d.maxHp=500;
+  const run=state=>resolveSequence(state,move(0),()=>.05,{pvp:true,opponentAction:move(0)}).at(-1).state.teams[1][0];
+  assert.equal(read(run(s)),expected,skill);
+  d.subHp=500;
+  const blocked=run(s);
+  assert.notEqual(read(blocked),expected,skill+' substitute');
+ }
+});
+test('paralysis halves speed and prevents action on a 25% roll',()=>{
+ const s=position('ema','10まんボルト'),a=s.teams[0][0];
+ const speed=rankedStat(a,5);
+ a.status='paralysis';
+ assert.equal(rankedStat(a,5),Math.max(1,Math.floor(speed/2)));
+ const pp=a.pp[0];
+ const next=resolveSequence(s,move(0),()=>.1,{pvp:true,opponentAction:move(0)}).at(-1).state;
+ assert.equal(next.teams[0][0].pp[0],pp);
 });

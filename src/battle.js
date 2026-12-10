@@ -4,7 +4,8 @@ export const makeTeam=(ids,builds={})=>ids.map(id=>{const c={...roster.find(x=>x
 export function rankedStat(c,index,ignore=false){
  const stage=ignore?0:Math.max(-6,Math.min(6,Math.trunc(c.stages?.[index]??0)));
  const value=Math.max(1,Math.floor(c.stats[index]*(stage>=0?2+stage:2)/(stage>=0?2:2-stage)))*(index===1&&c.ability==='ちからもち'?2:1);
- return items[c.item]?.stat===index?Math.floor(value*1.5):value;
+ const modified=items[c.item]?.stat===index?Math.floor(value*1.5):value;
+ return index===5&&c.status==='paralysis'?Math.max(1,Math.floor(modified/2)):modified;
 }
 // Compare to the fastest (or slowest in Trick Room) possible opposing
 // training without reading its hidden speed spread. Respect revealed Scarf.
@@ -14,7 +15,7 @@ export function guaranteedFaster(s,a,d){
  const other={...d,stats,item:d.revealedItem==='scarf'?'scarf':null};
  return (rankedStat(a,5)-rankedStat(other,5))*(s.trickRoom?-1:1)>0;
 }
-const speedSignature=s=>JSON.stringify([!!s.trickRoom,...s.teams.map((t,i)=>{const c=t[s.active[i]];return [c.id,c.stages[5],c.revealedItem==='scarf'];})]);
+const speedSignature=s=>JSON.stringify([!!s.trickRoom,...s.teams.map((t,i)=>{const c=t[s.active[i]];return [c.id,c.stages[5],c.revealedItem==='scarf',c.status==='paralysis'];})]);
 // Learn only from observed equal-priority action order, never the opponent's
 // hidden speed stat. Changes to ranks, field, or participants invalidate it.
 export function publicSpeedOrder(s,side){
@@ -162,7 +163,7 @@ export function guaranteedKO(s,a,d,m){
 }
 export function priorityFinisher(s,side){
  const a=s.teams[side][s.active[side]],d=s.teams[1-side][s.active[1-side]];
- if(!a.hp||!d.hp||a.status==='sleep'||a.status==='freeze'||a.confusion||!needsPriority(s,a,d))return null;
+ if(!a.hp||!d.hp||a.status==='sleep'||a.status==='freeze'||a.status==='paralysis'||a.confusion||!needsPriority(s,a,d))return null;
  const candidates=a.moves.map((m,i)=>({m,i})).filter(({m,i})=>movePriority(m)>0&&!m.sucker&&canUseMove(a,i)&&(!d.subHp||d.clairvoyant||m.soundMove)&&guaranteedKO(s,a,d,m)).sort((x,y)=>movePriority(y.m)-movePriority(x.m));
  return candidates.length?{kind:'move',index:candidates[0].i}:null;
 }
@@ -171,7 +172,7 @@ export function priorityFinisher(s,side){
 export function guaranteedFinish(s,side){
  if(s.winner!==null||s.pendingSwitch||s.teams[1-side].filter(c=>c.hp>0).length!==1)return null;
  const a=s.teams[side][s.active[side]],d=s.teams[1-side][s.active[1-side]];
- if(a.hp<=0||d.hp<=0||a.status==='sleep'||a.status==='freeze'||a.confusion>0||d.protectTurn===s.turn||d.clairvoyanceTurn===s.turn)return null;
+ if(a.hp<=0||d.hp<=0||a.status==='sleep'||a.status==='freeze'||a.status==='paralysis'||a.confusion>0||d.protectTurn===s.turn||d.clairvoyanceTurn===s.turn)return null;
  const replies=d.moves.filter((m,i)=>canUseMove(d,i));
  if(!replies.length)replies.push(struggle);
  const speed=(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1);
@@ -330,6 +331,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       continue;
     }
     if(flinched.has(side)){emit(`${name(a,side)}はひるんで動けなかった！`);continue}
+    if(a.status==='paralysis'&&coin(.25)){emit(`${name(a,side)}は体がしびれて動けなかった！`,850);continue}
     if(a.status==='freeze'){if(coin(.2)){a.status=null;emit(`${name(a,side)}のこおりがとけた！`,850)}else{emit(`${name(a,side)}はこおりついて動けなかった！`,850);continue}}
     if(a.status==='sleep'){if(a.sleepTurns>0){a.sleepTurns--;emit(`${name(a,side)}はぐうぐう眠っている！`,850,'sleep');continue}a.status=null;emit(`${name(a,side)}は目を覚ました！`)}
     if(a.confusion>0){a.confusion--;if(a.confusion===0)emit(`${name(a,side)}の混乱が解けた！`);else{emit(`${name(a,side)}は混乱している！`);if(coin(1/3)){const selfDamage=damage({...a,item:null},a,{type:'normal',category:'physical',power:40,struggle:true},100);a.hp=Math.max(0,a.hp-selfDamage);emit(`${name(a,side)}はわけもわからず自分を攻撃した！`,850,'hit');faint(a,side);continue}}}
@@ -541,6 +543,9 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(bodyHits&&d.hp>0&&d.status==='freeze'&&m.type==='fire'){d.status=null;emit(`${name(d,1-side)}のこおりがとけた！`,850)}
     if(bodyHits&&d.hp>0&&m.freezeChance&&!d.status&&!d.types.includes('ice')&&pct(m.freezeChance)){emit(null,650);d.status='freeze';d.drowsy=0;emit(`${name(d,1-side)}はこおりついた！`,850,'freeze')}
     if(bodyHits&&d.hp>0&&m.burnChance&&!d.status&&!d.types.includes('fire')&&burnRoll(side,m.burnChance)){emit(null,650);d.status='burn';emit(`${name(d,1-side)}はやけどを負った！`,850,'burn')}
+    if(bodyHits&&d.hp>0&&m.paralysisChance&&!d.status&&!d.types.includes('electric')&&pct(m.paralysisChance)){emit(null,650);d.status='paralysis';d.drowsy=0;emit(`${name(d,1-side)}はまひした！`,850)}
+    if(bodyHits&&d.hp>0&&m.confuseChance&&!d.confusion&&pct(m.confuseChance)){emit(null,650);d.confusion=2+integer(4);emit(`${name(d,1-side)}は混乱した！`,850)}
+    if(bodyHits&&d.hp>0&&m.lowerSpDChance&&d.stages[4]>-6&&pct(m.lowerSpDChance)){emit(null,650);d.stages[4]--;emit(`${name(d,1-side)}の特防が下がった！`,850,'down',null,null,{side:1-side,stat:'特防',delta:-1})}
     if(m.raiseCrit&&a.critRank<3){emit(null,650);const delta=Math.min(m.raiseCrit,3-a.critRank);a.critRank+=delta;emit(`${name(a,side)}の急所ランクが上がった！`,850,'up',null,null,{side,stat:'急所',delta})}
     if(m.selfDefenseDown){emit(null,650);for(const [index,stat] of [[2,'防御'],[4,'特防']])if(a.stages[index]>-6){a.stages[index]--;emit(`${name(a,side)}の${stat}が下がった！`,850,'down',null,null,{side,stat,delta:-1})}}
     if(bodyHits&&d.hp>0&&m.silence){emit(null,650);d.silenced=2;emit(`${name(d,1-side)}は音の技が出せなくなった！`)}

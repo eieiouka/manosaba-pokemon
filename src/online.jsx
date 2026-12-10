@@ -18,7 +18,7 @@ function Mini({id}){
 }
 function Fighter({c,own}){
  const hp=own?Math.ceil(c.hp/c.maxHp*100):c.hpPercent;
- const effects=[ailments[c.status],(c.substitute||c.subHp)>0&&'身代わり',c.drowsy>0&&'ねむけ',c.taunted>0&&'ちょうはつ',c.perishCount>0&&'ほろび '+c.perishCount,...[...c.stages,c.accuracyStage,c.evasionStage,c.critRank].map((x,i)=>x?['HP','攻撃','防御','特攻','特防','素早さ','命中','回避','急所'][i]+(x>0?'+':'')+x:'')].filter(Boolean);
+ const effects=[ailments[c.status],c.confusion>0&&'混乱',(c.substitute||c.subHp)>0&&'身代わり',c.drowsy>0&&'ねむけ',c.taunted>0&&'ちょうはつ',c.perishCount>0&&'ほろび '+c.perishCount,...[...c.stages,c.accuracyStage,c.evasionStage,c.critRank].map((x,i)=>x?['HP','攻撃','防御','特攻','特防','素早さ','命中','回避','急所'][i]+(x>0?'+':'')+x:'')].filter(Boolean);
  return <div className={'online-fighter'+(own?' online-own':'')}>
   <img src={'/characters/'+c.id+'.png'} alt=""/>
   <div>

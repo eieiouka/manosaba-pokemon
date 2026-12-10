@@ -72,31 +72,9 @@ const utility={ema:'めいそう ちょうはつ あくび アンコール',sher
 // Ema's curated 50-move learnset. Other characters keep their own move data.
 export const emaRemovedMoves=new Set(["こんじょうアタック","おとあらし","エコーショット","かえんバースト","ねっとう","シャドーボール","イカサマ","かみくだく","バークアウト"]);
 const emaMoveNames=["まじょごろし","マジカルフレイム","ハイパーボイス","あくのはどう","まもる","みがわり","ねむる","ムーンフォース","めいそう","ちょうはつ","あくび","アンコール","たいあたり","でんこうせっか","のしかかり","メガトンパンチ","メガトンキック","ひっかく","きりさく","たたきつける","スピードスター","スターキャノン","りんしょう","じゃれつく","フェアリーブレード","ようせいのつばさ","マジカルシャイン","ドレインキッス","チャームボイス","ようせいのひかり","だいもんじ","かえんほうしゃ","ねっぷう","ひのこ","サイコキネシス","みらいのひかり","サイコブラスト","サイケこうせん","ねんりき","アシストパワー","ダークバースト","おんがえし","はどうだん","きあいだま","エナジーボール","ギガドレイン","10まんボルト","でんげきは","みずのはどう","なみのり"];
+// Only original moves may have invented effects; official moves use their
+// canonical single-battle effects (not doubles-only interactions).
 const emaEffects={
- "たいあたり": {
-  "lowerAtkChance": 100,
-  "description": "相手の攻撃を必ず1段階下げる。"
- },
- "ひっかく": {
-  "lowerSpAChance": 100,
-  "description": "相手の特攻を必ず1段階下げる。"
- },
- "のしかかり": {
-  "lowerAtkChance": 20,
-  "description": "20%の確率で相手の攻撃を1段階下げる。"
- },
- "メガトンパンチ": {
-  "flinchChance": 20,
-  "description": "20%の確率で相手をひるませる。"
- },
- "たたきつける": {
-  "lowerAtkChance": 30,
-  "description": "30%の確率で相手の攻撃を1段階下げる。"
- },
- "りんしょう": {
-  "lowerSpAChance": 50,
-  "description": "音技。身代わりを貫通し、50%の確率で相手の特攻を1段階下げる。"
- },
  "フェアリーブレード": {
   "lowerAtkChance": 20,
   "description": "20%の確率で相手の攻撃を1段階下げる。"
@@ -105,33 +83,9 @@ const emaEffects={
   "lowerAtkChance": 50,
   "description": "50%の確率で相手の攻撃を1段階下げる。"
  },
- "マジカルシャイン": {
-  "lowerSpAChance": 20,
-  "description": "20%の確率で相手の特攻を1段階下げる。"
- },
  "ようせいのひかり": {
   "lowerAtkChance": 30,
   "description": "30%の確率で相手の攻撃を1段階下げる。"
- },
- "チャームボイス": {
-  "lowerAtkChance": 50,
-  "description": "必中の音技。身代わりを貫通し、50%の確率で相手の攻撃を1段階下げる。"
- },
- "かえんほうしゃ": {
-  "burnChance": 10,
-  "description": "10%の確率で相手をやけどにする。"
- },
- "ねっぷう": {
-  "burnChance": 10,
-  "description": "10%の確率で相手をやけどにする。"
- },
- "ひのこ": {
-  "burnChance": 40,
-  "description": "40%の確率で相手をやけどにする。"
- },
- "サイコキネシス": {
-  "lowerSpAChance": 10,
-  "description": "10%の確率で相手の特攻を1段階下げる。"
  },
  "みらいのひかり": {
   "lowerSpAChance": 20,
@@ -141,39 +95,85 @@ const emaEffects={
   "lowerSpAChance": 20,
   "description": "20%の確率で相手の特攻を1段階下げる。"
  },
- "サイケこうせん": {
-  "lowerSpAChance": 50,
-  "description": "50%の確率で相手の特攻を1段階下げる。"
- },
- "ねんりき": {
-  "lowerSpAChance": 75,
-  "description": "75%の確率で相手の特攻を1段階下げる。"
- },
  "ダークバースト": {
   "lowerAtkChance": 30,
   "description": "30%の確率で相手の攻撃を1段階下げる。"
- },
- "エナジーボール": {
-  "lowerSpAChance": 10,
-  "description": "10%の確率で相手の特攻を1段階下げる。"
- },
- "10まんボルト": {
-  "flinchChance": 10,
-  "description": "10%の確率で相手をひるませる。"
- },
- "でんげきは": {
-  "lowerSpAChance": 50,
-  "description": "必中。50%の確率で相手の特攻を1段階下げる。"
- },
- "みずのはどう": {
-  "lowerAtkChance": 50,
-  "description": "50%の確率で相手の攻撃を1段階下げる。"
- },
- "なみのり": {
-  "lowerAtkChance": 10,
-  "description": "10%の確率で相手の攻撃を1段階下げる。"
  }
 };
+const officialEffects={
+ "のしかかり": {
+  "paralysisChance": 30,
+  "description": "30%の確率で相手をまひ状態にする。"
+ },
+ "10まんボルト": {
+  "paralysisChance": 10,
+  "description": "10%の確率で相手をまひ状態にする。"
+ },
+ "サイコキネシス": {
+  "lowerSpDChance": 10,
+  "description": "10%の確率で相手の特防を1段階下げる。"
+ },
+ "エナジーボール": {
+  "lowerSpDChance": 10,
+  "description": "10%の確率で相手の特防を1段階下げる。"
+ },
+ "ねんりき": {
+  "confuseChance": 10,
+  "description": "10%の確率で相手を混乱させる。"
+ },
+ "サイケこうせん": {
+  "confuseChance": 10,
+  "description": "10%の確率で相手を混乱させる。"
+ },
+ "みずのはどう": {
+  "confuseChance": 20,
+  "description": "20%の確率で相手を混乱させる。"
+ },
+ "ひのこ": {
+  "burnChance": 10,
+  "description": "10%の確率で相手をやけどにする。"
+ },
+ "スピードスター": {
+  "alwaysHit": true,
+  "description": "必中。"
+ },
+ "でんげきは": {
+  "alwaysHit": true,
+  "description": "必中。"
+ },
+ "はどうだん": {
+  "alwaysHit": true,
+  "description": "必中。"
+ },
+ "チャームボイス": {
+  "alwaysHit": true,
+  "soundMove": true,
+  "description": "必中の音技。身代わりを貫通する。"
+ },
+ "りんしょう": {
+  "soundMove": true,
+  "description": "音技。身代わりを貫通する。"
+ },
+ "たいあたり": {
+  "description": "追加効果なし。"
+ },
+ "ひっかく": {
+  "description": "追加効果なし。"
+ },
+ "メガトンパンチ": {
+  "description": "追加効果なし。"
+ },
+ "たたきつける": {
+  "description": "追加効果なし。"
+ },
+ "マジカルシャイン": {
+  "description": "追加効果なし。"
+ },
+ "なみのり": {
+  "description": "追加効果なし。"
+ }
+};
+function officialMove(m){return officialEffects[m.name]?{...m,...officialEffects[m.name]}:m;}
 const returnMove={name:'おんがえし',type:'normal',category:'physical',power:100,accuracy:100,pp:32,contact:true,description:'追加効果なし。'};
 function emaLearnset(original){
  const pool=new Map(expandedCatalog.map(m=>[m.name,m]));
@@ -182,7 +182,7 @@ function emaLearnset(original){
  return emaMoveNames.map(name=>{
   const move=pool.get(name);
   if(!move)throw Error('Missing Ema move: '+name);
-  return {...move,...(emaEffects[name]??{})};
+  return {...officialMove(move),...(emaEffects[name]??{})};
  });
 }
 export function expandLearnset(c,original){
@@ -222,5 +222,5 @@ export function expandLearnset(c,original){
   for(const m of group.slice(0,6))add(m);
  }
  for(const t of types)for(const m of expandedCatalog.filter(m=>m.type===t&&m.category!=='status'))add(m);
- return [...map.values()];
+ return [...map.values()].map(officialMove);
 }

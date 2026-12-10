@@ -1,36 +1,150 @@
 import {roster} from './data.js';
+import {learnableMoves,coreMoveOptions} from './build-loadout.js';
 
 const base=id=>roster.find(c=>c.id===id);
-const move=(name,type,category,power,pp,extra={})=>({name,type,category,power,accuracy:100,pp:Math.floor(pp*8/5),contact:category==='physical',...extra});
-const existing=name=>roster.flatMap(c=>c.moves).find(m=>m.name===name);
+export {coreMoveOptions};
 export const cpuCoreIds=['sherry','hiro','noa'];
-const cpuCoreRosterIds=['sherry','hiro','noa','nanoka','meruru','reia'];
-// Use only the six publicly displayed species, never the player's actual
-// three selections. Meruru is the priority matchup when both are present.
 export function chooseCoreTeam(){return [...cpuCoreIds];}
-// Alternate sets for this CPU core, leaving the standard builds available.
-export const coreMoveOptions={
- anan:[move('あくび','normal','status',0,10,{yawn:true,description:'相手をねむけ状態にし、次のターン終了時に眠らせる。'})],
- noa:[move('クイックターン','water','physical',60,20,{pivot:true,description:'攻撃した後、控えの魔法少女と交代する。'}),move('あくび','normal','status',0,10,{yawn:true,description:'相手をねむけ状態にし、次のターン終了時に眠らせる。'}),existing('まもる'),move('マジカルシャイン','fairy','special',80,10,{description:'フェアリータイプの特殊攻撃。'})],
- nanoka:[move('アイアンヘッド','steel','physical',80,15,{flinchChance:30,description:'30%の確率で相手をひるませる。'}),existing('インファイト'),move('バレットパンチ','steel','physical',40,30,{priority:1,description:'優先度+1で先に攻撃する。'}),move('ステルスロック','rock','status',0,20,{stealthRock:true,description:'相手の場に岩を設置する。交代で出た相手にいわタイプ相性に応じたダメージを与える。'}),move('はたきおとす','dark','physical',65,20,{knockOff:true,description:'相手の持ち物を落とす。持ち物があれば威力が1.5倍になる。'}),existing('とんぼがえり')]
-};
 export const cpuCoreBuilds={
  coco:{points:[32,0,2,0,0,32],nature:[100,100,100,90,100,110],item:'leftovers'},
  anan:{points:[32,0,32,0,2,0],nature:[100,90,110,100,100,100],item:'helmet',moves:[base('anan').moves.find(m=>m.toxic),base('anan').moves.find(m=>m.yawn),base('anan').moves.find(m=>m.recover),base('anan').moves.find(m=>m.puppet)]},
  sherry:{points:[32,32,0,0,2,0],nature:[100,110,100,100,100,90],ivs:[31,31,31,31,31,0],item:'vest',moves:base('sherry').moves},
  hiro:{points:[32,32,0,0,2,0],nature:[100,110,100,90,100,100],item:'band',moves:base('hiro').moves},
  noa:{points:[32,0,0,32,2,0],nature:[100,90,100,110,100,100],item:'specs',moves:[base('noa').moves.find(m=>m.liquidControl),base('noa').moves.find(m=>m.burnChance),coreMoveOptions.noa[3],coreMoveOptions.noa[0]]},
- nanoka:{points:[32,32,0,0,2,0],nature:[100,110,100,90,100,100],item:'dice',moves:[base('nanoka').moves.find(m=>m.multiHit==='silver'),coreMoveOptions.nanoka[1],move('しんそく','normal','physical',80,5,{priority:2,description:'優先度+2で先制攻撃する。'}),coreMoveOptions.nanoka[5]]}
+ nanoka:{points:[32,32,0,0,2,0],nature:[100,110,100,90,100,100],item:'dice',moves:[base('nanoka').moves.find(m=>m.multiHit==='silver'),coreMoveOptions.nanoka[1],base('nanoka').moves.find(m=>m.name==='しんそく'),coreMoveOptions.nanoka[5]]}
 };
 export const isWallCoreTeam=team=>['anan','nanoka','noa'].every(id=>team.some(c=>c.id===id))&&team.some(c=>c.id==='nanoka'&&c.moves.some(m=>m.stealthRock));
 export const isAntiCocoNanoka=c=>c?.id==='nanoka'&&c.item==='dice'&&c.moves.some(m=>m.multiHit==='silver')&&c.moves.some(m=>m.swordsDance);
 function shuffle(list,rng){for(let i=list.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[list[i],list[j]]=[list[j],list[i]]}return list;}
 export function cpuCoreParty(rng=Math.random){
- const extras=[];
- return shuffle([...cpuCoreRosterIds.map(id=>({...base(id),...cpuCoreBuilds[id]})),...extras],rng);
+ const used=new Set();
+ // A fresh random preview removes the old 40% bias towards one lineup.
+ // Six distinct item options per character guarantee a legal sixth pick.
+ return shuffle(roster.map(c=>c.id),rng).slice(0,6).map(id=>{
+  const options=cpuVariants(id).filter(c=>!used.has(c.item));
+  const choice=options[Math.floor(rng()*options.length)];
+  used.add(choice.item);
+  return choice;
+ });
 }
 export function isCocoCoreTeam(team){
  const anan=team.some(c=>c.id==='anan'&&c.moves.some(m=>m.yawn)&&c.moves.some(m=>m.toxic)),noa=team.some(c=>c.id==='noa'&&c.moves.some(m=>m.yawn||m.liquidControl)&&c.moves.some(m=>m.pivot)),nanoka=team.some(c=>c.id==='nanoka'&&c.moves.some(m=>['しんそく','バレットパンチ'].includes(m.name)));
  return team.some(c=>c.id==='coco')&&(anan&&nanoka||noa&&(anan||nanoka));
 }
 
+
+// Max two stats, put the remaining two points in a third. The two
+// trailing numbers select the nature's boosted and reduced stats.
+const spreads={
+ swift:[1,5,0,5,3], force:[1,5,0,1,3], heavy:[0,1,4,1,3],
+ quick:[3,5,0,5,1], cast:[3,5,0,3,1], tank:[0,3,2,3,1],
+ guard:[0,2,4,2,1], shield:[0,4,2,4,1], lead:[0,5,2,5,3],
+ brace:[0,2,4,2,3], slow:[0,3,2,3,5]
+};
+// Five deliberate alternatives to each default. Each row describes a
+// distinct plan with its own moves, stat spread and held item.
+const alternatives={
+ ema:[
+  ['終盤の切り札','specs','cast','まじょごろし ムーンフォース ハイパーボイス かえんほうしゃ'],
+  ['アンコール','sash','quick','アンコール ムーンフォース マジカルフレイム シャドーボール'],
+  ['催眠誘導','sitrus','guard','あくび ハイパーボイス ねっとう ムーンフォース'],
+  ['瞑想吸収','leftovers','tank','めいそう ドレインキッス マジカルフレイム ハイパーボイス'],
+  ['特殊受け','vest','tank','ムーンフォース マジカルフレイム サイコキネシス イカサマ']
+ ],
+ sherry:[
+  ['先制制圧','band','heavy','マッハパンチ インファイト じゃれつく じごくづき'],
+  ['岩設置','helmet','brace','ステルスロック ドレインパンチ フェアリーブレード がんせきふうじ'],
+  ['剣舞','sitrus','heavy','つるぎのまい ドレインパンチ じゃれつく マッハパンチ'],
+  ['ねむカゴ','chesto','heavy','ねむる じゃれつく マッハパンチ じしん'],
+  ['密着戦','leftovers','brace','ゴリラパンチ ちょうはつ フェアリーブレード ストーンエッジ']
+ ],
+ hanna:[
+  ['先発離脱','band','swift','リーフブレード はたきおとす とんぼがえり かぜのやいば'],
+  ['急所狙い','orb','swift','しっとのまい リーフブレード かぜのやいば ふいうち'],
+  ['眠りと吸収','leftovers','swift','ねむりごな ウッドホーン はたきおとす みがわり'],
+  ['高速追撃','scarf','force','パワーウィップ かみくだく とんぼがえり どくづき'],
+  ['先制択','sitrus','force','かげうち ふいうち リーフブレード ブレイブバード']
+ ],
+ hiro:[
+  ['高速離脱','scarf','force','ひかきぼう とんぼがえり インファイト アイアンヘッド'],
+  ['復活と先制','sitrus','heavy','ひかきぼう ドレインパンチ マッハパンチ とんぼがえり'],
+  ['設置と挑発','helmet','lead','ステルスロック ちょうはつ ほのおのパンチ ドレインパンチ'],
+  ['剣舞','orb','swift','つるぎのまい ひかきぼう マッハパンチ かみくだく'],
+  ['特殊受け','vest','heavy','ほのおのパンチ ドレインパンチ ドリルライナー でんこうせっか']
+ ],
+ margo:[
+  ['低速砲台','specs','slow','サイコキネシス あくのはどう ムーンフォース ボルトチェンジ'],
+  ['眠り誘導','helmet','guard','げんわくのこえ サイコキネシス イカサマ すてゼリフ'],
+  ['瞑想吸収','leftovers','guard','めいそう ドレインキッス サイコキネシス あくのはどう'],
+  ['時空反転','sitrus','slow','トリックルーム サイコキネシス イカサマ ムーンフォース'],
+  ['特殊受け','vest','tank','サイコキネシス バークアウト イカサマ ボルトチェンジ']
+ ],
+ nanoka:[
+  ['封じと剣舞','sash','swift','つるぎのまい かげぬい アイアンヘッド かげうち'],
+  ['岩設置','helmet','lead','ステルスロック はたきおとす バレットパンチ とんぼがえり'],
+  ['追撃','band','swift','アイアンヘッド かげぬい バレットパンチ かみなりパンチ'],
+  ['封じと挑発','leftovers','lead','かげぬい ちょうはつ ドレインパンチ みがわり'],
+  ['交代と妨害','sitrus','lead','とんぼがえり あやしいひかり アイアンヘッド かげうち']
+ ],
+ anan:[
+  ['猛毒耐久','blackSludge','shield','どくどく まもる なまける あやつりにんぎょう'],
+  ['対特殊','vest','tank','ヘドロウェーブ バークアウト ギガドレイン あやつりにんぎょう'],
+  ['催眠と回復','sitrus','tank','あくび ヘドロばくだん なまける シャドーボール'],
+  ['毒の砲台','specs','tank','ヘドロウェーブ あくのはどう あやつりにんぎょう ギガドレイン'],
+  ['挑発と妨害','leftovers','guard','ちょうはつ どくどく ヘドロばくだん イカサマ']
+ ],
+ miria:[
+  ['等倍突破','specs','cast','ハイパーボイス ねっとう ギガドレイン ムーンフォース'],
+  ['瞑想回復','leftovers','guard','めいそう ハイパーボイス ねっとう あさのひかり'],
+  ['状態反転','helmet','tank','いれかわり あくび ハイパーボイス あさのひかり'],
+  ['先制と吸収','sash','cast','でんこうせっか ハイパーボイス ドレインキッス めいそう'],
+  ['特殊受け','vest','tank','ハイパーボイス いれかわり ねっとう ギガドレイン']
+ ],
+ noa:[
+  ['ねむカゴ','chesto','guard','えきたいそうさ ねっとう ドわすれ ねむる'],
+  ['あくび交代','sitrus','guard','あくび クイックターン えきたいそうさ まもる'],
+  ['瞑想吸収','leftovers','guard','めいそう ドレインキッス ねっとう えきたいそうさ'],
+  ['特殊受け','vest','tank','えきたいそうさ れいとうビーム ムーンフォース クイックターン'],
+  ['対物理','helmet','guard','ねっとう あくび ムーンフォース アクアジェット']
+ ],
+ reia:[
+  ['拘束速攻','scarf','force','きりさくレイピア インファイト はたきおとす じしん'],
+  ['剣舞先制','sash','swift','つるぎのまい きりさくレイピア マッハパンチ ふいうち'],
+  ['岩設置','sitrus','lead','ステルスロック ちょうはつ アイアンヘッド ドレインパンチ'],
+  ['先制二択','band','heavy','インファイト きりさくレイピア マッハパンチ バレットパンチ'],
+  ['特殊受け','vest','heavy','アイアンヘッド ドレインパンチ ブレイブバード はたきおとす']
+ ],
+ arisa:[
+  ['加速突破','orb','force','すばやいはっか フレアドライブ インファイト まもる'],
+  ['剣舞継承','sash','force','つるぎのまい バトンタッチ ほのおのパンチ マッハパンチ'],
+  ['対物理','helmet','brace','すばやいはっか ドレインパンチ はたきおとす まもる'],
+  ['反動速攻','band','force','フレアドライブ インファイト ワイルドボルト ブレイブバード'],
+  ['吸収継戦','leftovers','heavy','すばやいはっか ドレインパンチ みがわり ほのおのパンチ']
+ ],
+ coco:[
+  ['千里眼と先制','sash','swift','せんりがん サイコファング ふいうち イカサマ'],
+  ['高速妨害','scarf','force','はたきおとす サイコファング じゃれつく じごくづき'],
+  ['先制追撃','band','force','かげうち ふいうち サイコファング はたきおとす'],
+  ['能力活用','sitrus','lead','せんりがん つけあがる イカサマ サイコカッター'],
+  ['対面火力','orb','swift','かげうち イカサマ じゃれつく サイコファング']
+ ],
+ meruru:[
+  ['氷と水','specs','quick','れいとうビーム フリーズドライ なみのり シャドーボール'],
+  ['瞑想回復','leftovers','quick','めいそう フリーズドライ ドレインキッス みがわり'],
+  ['追撃','sash','cast','フリーズドライ こおりのつぶて なみのり ムーンフォース'],
+  ['高速制圧','scarf','cast','れいとうビーム ねっとう サイコキネシス フリーズドライ'],
+  ['自然回復','orb','quick','フリーズドライ れいとうビーム ハイドロポンプ ドレインキッス']
+ ]
+};
+export function cpuVariants(id){
+ const c=base(id),pool=new Map(learnableMoves(c).map(m=>[m.name,m]));
+ const basic={...c,...cpuCoreBuilds[id],variant:'基本型'};
+ basic.moves=basic.moves.map(m=>pool.get(m.name));
+ return [basic,...alternatives[id].map(([variant,item,style,skills])=>{
+  const [a,b,d,plus,minus]=spreads[style],points=Array(6).fill(0),nature=Array(6).fill(100);
+  points[a]=points[b]=32;points[d]=2;
+  nature[plus]=110;nature[minus]=90;
+  return {...c,variant,item,points,nature,moves:skills.split(' ').map(n=>pool.get(n))};
+ })];
+}
+export function partyBuilds(party){return Object.fromEntries(party.map(c=>[c.id,c]));}

@@ -1,0 +1,213 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {roster,types,colors,items,struggle} from './data.js';
+import './online.css';
+
+const api=(import.meta.env.VITE_PVP_URL||(import.meta.env.DEV?'/pvp-api':'https://manosaba-pokemon-online.onrender.com')).replace(/\/$/,'');
+const key='manosaba-pvp-token';
+const getToken=()=>{try{return sessionStorage.getItem(key)}catch{return null}};
+const remember=t=>{try{if(t)sessionStorage.setItem(key,t);else sessionStorage.removeItem(key)}catch{/* Storage is optional. */}};
+const character=id=>roster.find(c=>c.id===id);
+const ailments={toxic:'もうどく',poison:'どく',burn:'やけど',freeze:'こおり',sleep:'ねむり',paralysis:'まひ'};
+async function request(path,token,body,timeout=10000){
+ const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),timeout);
+ try{
+  const res=await fetch(api+path,{
+   method:body===undefined?'GET':'POST',signal:abort.signal,cache:'no-store',
+   headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})},
+   body:JSON.stringify(body)
+  });
+  const data=await res.json().catch(()=>null);
+  if(!res.ok||!data)throw Object.assign(Error(data?.error||'サーバーの応答を確認できません。'),{status:res.status});
+  return data;
+ }catch(e){
+  if(e.status)throw e;
+  throw Error('対戦サーバーに接続できません。通信環境をご確認ください。');
+ }finally{clearTimeout(timer)}
+}
+
+function Types({values}){
+ return <span className="online-types">{values.map(t=><span key={t} className="type" style={{background:colors[t]}}>{types[t]}</span>)}</span>
+}
+function Mini({id}){
+ const c=character(id);
+ return <span className="online-mini"><img src={'/characters/'+id+'.png'} alt=""/><strong>{c.short}</strong><Types values={c.types}/></span>
+}
+function Fighter({c,own}){
+ const hp=own?Math.ceil(c.hp/c.maxHp*100):c.hpPercent;
+ const effects=[ailments[c.status],(c.substitute||c.subHp)>0&&'身代わり',c.drowsy>0&&'ねむけ',c.taunted>0&&'ちょうはつ',c.perishCount>0&&'ほろび '+c.perishCount,...[...c.stages,c.accuracyStage,c.evasionStage,c.critRank].map((x,i)=>x?['HP','攻撃','防御','特攻','特防','素早さ','命中','回避','急所'][i]+(x>0?'+':'')+x:'')].filter(Boolean);
+ return <div className={'online-fighter'+(own?' online-own':'')}>
+  <img src={'/characters/'+c.id+'.png'} alt=""/>
+  <div>
+   <div className="online-id"><small>{own?'自分':'相手'}</small><strong>{c.name}</strong><Types values={c.types}/></div>
+   <div className="online-bar"><div style={{width:hp+'%',background:hp>50?'#73d6a3':hp>20?'#f4cb67':'#ff7f90'}}/></div>
+   <div className="online-hp">HP {own?c.hp+' / '+c.maxHp:hp+'%'} <span>{effects.join(' ・ ')}</span></div>
+   {(c.ability||c.item)&&<small>{[c.ability,items[c.item]?.name].filter(Boolean).join(' ・ ')}</small>}
+  </div>
+ </div>
+}
+function BattleLog({logs,revision}){
+ const box=useRef(null);
+ useEffect(()=>{box.current.scrollTop=box.current.scrollHeight},[revision]);
+ return <div className="online-log" ref={box} role="log" aria-label="対戦ログ" tabIndex={0}>{logs.map((log,i)=><div key={i}>{log}</div>)}</div>
+}
+
+export function OnlineBattle({saved,onTitle,onBuild}){
+ const [state,setState]=useState({phase:getToken()?'restoring':saved.ids.length===6?'lobby':'no-party'});
+ const [selected,setSelected]=useState([]),[code,setCode]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now()),[tab,setTab]=useState('move');
+ const token=useRef(getToken()),alive=useRef(false),inFlight=useRef(false),latest=useRef(null),leaving=useRef(false),offset=useRef(0);
+ const accept=data=>{
+  if(!alive.current||leaving.current)return;
+  const prev=latest.current;
+  // A poll issued before a POST may finish after it. Never undo a submitted action.
+  if(prev?.matchId&&(!data.matchId||prev.revision>data.revision))return;
+  if(prev?.matchId&&prev.revision===data.revision&&((prev.selected&&!data.selected)||(prev.waiting&&!data.waiting)))return;
+  if(data.serverNow){offset.current=data.serverNow-Date.now();setNow(data.serverNow)}
+  if(prev?.revision!==data.revision)setTab('move');
+  if(data.selected&&Array.isArray(data.selection))setSelected(data.selection);
+  latest.current=data;
+  setState(data);
+ };
+ const fail=e=>{
+  if(!alive.current||leaving.current)return;
+  if(e.status===401){
+   token.current=null;remember(null);setState({phase:'expired'});
+  }
+  setError(e.message);
+ };
+ useEffect(()=>{
+  alive.current=true;
+  let cancelled=false,timer;
+  const poll=async()=>{
+   if(!cancelled&&token.current&&!inFlight.current&&!leaving.current&&latest.current?.phase!=='finished'){
+    try{
+     const data=await request('/state',token.current);
+     if(!cancelled&&token.current&&!inFlight.current){accept(data);setError('')}
+    }catch(e){if(!cancelled&&token.current&&!inFlight.current)fail(e)}
+   }
+   if(!cancelled)timer=setTimeout(poll,1000);
+  };
+  poll();
+  const clock=setInterval(()=>setNow(Date.now()+offset.current),500);
+  return()=>{cancelled=true;alive.current=false;clearTimeout(timer);clearInterval(clock)};
+ },[]);
+ const join=async matchCode=>{
+  if(inFlight.current)return;
+  inFlight.current=true;setError('');setState({phase:'connecting'});
+  try{
+   const health=await request('/health',null,undefined,90000);
+   if(leaving.current||!alive.current)return;
+   if(!health.ok||!health.codes||!(health.version>=2))throw Error('対戦サーバーを更新中です。少し待ってから再度お試しください。');
+   const data=await request('/queue',null,{party:saved,code:matchCode||undefined});
+   if(leaving.current||!alive.current){request('/leave',data.token,{}).catch(()=>{});return}
+   token.current=data.token;remember(data.token);accept({phase:'queue',code:matchCode});
+  }catch(e){
+   if(alive.current&&!leaving.current){setState({phase:'lobby'});fail(e)}
+  }finally{inFlight.current=false}
+ };
+ const send=async(path,body)=>{
+  if(inFlight.current||!token.current||leaving.current)return;
+  inFlight.current=true;setBusy(true);setError('');
+  try{accept(await request(path,token.current,{...body,revision:state.revision}))}
+  catch(e){fail(e)}
+  finally{inFlight.current=false;if(alive.current)setBusy(false)}
+ };
+ const quit=async()=>{
+  if(leaving.current)return;
+  if(['battle','selection','restoring'].includes(state.phase)&&!window.confirm('対戦中の場合は降参になります。タイトルに戻りますか？'))return;
+  leaving.current=true;setBusy(true);
+  if(token.current){
+   try{await request('/leave',token.current,{},4500)}
+   catch(e){
+    if(e.status!==401&&state.phase!=='finished'&&!window.confirm('サーバーに接続できません。退出が届かない場合は切断扱いになります。タイトルに戻りますか？')){
+     leaving.current=false;setBusy(false);return;
+    }
+   }
+  }
+  remember(null);token.current=null;onTitle();
+ };
+ const b=state.battle,own=b?.own[b.ownActive],allowed=state.allowed??[],seconds=state.deadline?Math.max(0,Math.ceil((state.deadline-now)/1000)):null;
+ const choose=id=>setSelected(s=>s.includes(id)?s.filter(x=>x!==id):s.length<3?[...s,id]:s);
+ const can=(kind,index)=>allowed.some(a=>a.kind===kind&&a.index===index);
+ const act=(kind,index)=>send('/action',{action:{kind,index}});
+ const switchTab=b?.pending||tab==='switch';
+ const phase=state.phase;
+ return <main className="online-screen">
+  <header>
+   <h1>オンライン対戦</h1>
+   {seconds!==null&&<strong className={'online-time'+(seconds<=10?' urgent':'')}>残り {seconds} 秒</strong>}
+   <button className="ghost" onClick={quit} disabled={busy}>{['battle','selection'].includes(phase)?'降参':['queue','connecting'].includes(phase)?'キャンセル':'戻る'}</button>
+  </header>
+  {error&&<p role="alert">{error}{token.current&&' 自動で再接続します。'}</p>}
+  {phase==='no-party'&&<section className="online-wait"><p>先に6人の構築を保存してください。</p><button className="primary" onClick={onBuild}>構築を組む</button></section>}
+  {phase==='expired'&&<section className="online-wait"><p>接続の有効期限が切れました。</p><button className="primary" onClick={quit}>タイトルに戻る</button></section>}
+  {phase==='lobby'&&<>
+   <h2>保存したパーティ</h2>
+   <div className="online-roster">{saved.ids.map(id=><Mini key={id} id={id}/>)}</div>
+   <div className="online-lobby">
+    <section>
+     <h2>ランダム対戦</h2><p>待機中のプレイヤーと対戦します。</p>
+     <button className="primary" onClick={()=>join('')}>相手を探す</button>
+    </section>
+    <form onSubmit={e=>{e.preventDefault();if(code.length>=4)join(code)}}>
+     <h2>合言葉対戦</h2>
+     <label htmlFor="online-code">2人で同じ英数字を入力してください。</label>
+     <input id="online-code" value={code} maxLength={8} placeholder="半角英数字 4〜8文字" autoComplete="off" autoCapitalize="characters" spellCheck="false" onChange={e=>setCode(e.target.value.normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8))}/>
+     <button className="primary" disabled={code.length<4}>合言葉で対戦</button>
+    </form>
+   </div>
+   <button className="ghost" onClick={onBuild}>構築を変更</button>
+  </>}
+  {['restoring','connecting','queue'].includes(phase)&&<section className="online-wait" role="status">
+   <h2>{phase==='restoring'?'対戦に復帰中…':phase==='connecting'?'サーバーに接続中…':'対戦相手を探しています'}</h2>
+   {phase==='connecting'&&<p>サーバーの起動に1分ほどかかる場合があります。</p>}
+   {phase==='queue'&&<p>{state.code?'合言葉　'+state.code:'ランダム対戦'}</p>}
+  </section>}
+  {phase==='selection'&&<>
+   <h2>相手のパーティ</h2>
+   <div className="online-roster">{state.preview[1-state.side].map(id=><Mini key={id} id={id}/>)}</div>
+   <h2>自分のパーティ　{selected.length} / 3</h2>
+   <p>最初に選んだ1人が先発です。もう一度押すと解除できます。</p>
+   <div className="online-roster">{state.preview[state.side].map(id=>
+    <button key={id} aria-pressed={selected.includes(id)} disabled={busy||state.selected||selected.length===3&&!selected.includes(id)} onClick={()=>choose(id)}>
+     <Mini id={id}/>{selected.includes(id)&&<span className="online-order">{selected.indexOf(id)+1}</span>}
+    </button>)}</div>
+   <button className="primary online-confirm" disabled={busy||state.selected||selected.length!==3} onClick={()=>send('/select',{ids:selected})}>{state.selected?'相手の選出待ち':'選出確定'}</button>
+  </>}
+  {b&&<>
+   <div className="online-field"><strong>ターン {b.turn}</strong>
+    {b.psychicTerrain>0&&<span>サイコフィールド {b.psychicTerrain}T</span>}
+    {b.trickRoom>0&&<span>トリックルーム {b.trickRoom}T</span>}
+    {b.gravity>0&&<span>じゅうりょく {b.gravity}T</span>}
+    {[state.side,1-state.side].map(i=><React.Fragment key={i}>
+     {b.reflect?.[i]>0&&<span>{i===state.side?'自分':'相手'}のリフレクター {b.reflect[i]}T</span>}
+     {b.lightScreen?.[i]>0&&<span>{i===state.side?'自分':'相手'}のひかりのかべ {b.lightScreen[i]}T</span>}
+    </React.Fragment>)}
+    {b.stealthRock?.[state.side]&&<span>自陣に岩</span>}
+    {b.stealthRock?.[1-state.side]&&<span>相手側に岩</span>}
+   </div>
+   <div className="online-versus"><Fighter c={b.enemy}/><Fighter c={own} own/></div>
+   <BattleLog logs={b.logs} revision={state.revision}/>
+  </>}
+  {phase==='battle'&&<section>
+   <div className="online-controls">
+    <strong role="status">{state.waiting?'相手の行動待ち':!allowed.length?'相手の交代待ち':b.pending?'交代先を選択':'行動を選択'}</strong>
+    <button aria-pressed={!switchTab} onClick={()=>setTab('move')} disabled={b.pending}>技</button>
+    <button aria-pressed={!!switchTab} onClick={()=>setTab('switch')}>交代</button>
+   </div>
+   {switchTab?<div className="online-roster online-reserves">{b.own.map((c,index)=>
+    <button key={c.id} disabled={busy||!can('switch',index)} onClick={()=>act('switch',index)}><Mini id={c.id}/>{c.hp}/{c.maxHp} HP<br/>{ailments[c.status]}</button>)}
+   </div>:<div className="online-moves">{(can('move',-1)?[struggle]:own.moves).map((m,i)=>{
+    const index=m.struggle?-1:i;
+    return <button key={m.name} disabled={busy||!can('move',index)} onClick={()=>act('move',index)}>
+     <strong>{m.name}</strong><span><Types values={[m.type]}/>　PP {own.pp[index]??'—'}</span>
+     <small>{{physical:'物理',special:'特殊',status:'変化'}[m.category]}　威力 {m.power||'—'}　命中 {m.accuracy||'—'}</small>
+     <small>{m.description}</small>
+    </button>
+   })}</div>}
+   <details className="online-seen"><summary>相手のパーティと確認した技</summary>
+    {state.preview[1-state.side].map(id=><p key={id}>{character(id).short}　{b.enemySeen.find(c=>c.id===id)?.moves.join(' / ')||'—'}</p>)}
+   </details>
+  </section>}
+  {phase==='finished'&&<section className="online-wait"><h2>{state.result.winner===2?'引き分け':state.result.winner===state.side?'勝利！':'敗北…'}</h2><p>{state.result.reason}</p><button className="primary" disabled={busy} onClick={quit}>タイトルに戻る</button></section>}
+ </main>
+}

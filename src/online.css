@@ -1,0 +1,89 @@
+.battle-mode-dialog .credit-dialog-content{display:grid;gap:12px}
+.battle-mode-dialog .title-button{width:100%;min-height:52px;font-size:18px}
+main.online-screen{position:relative;top:auto;left:auto;transform:none;width:100%;height:100vh;height:100dvh;overflow-y:auto;max-width:780px;margin:auto;padding:0 16px max(24px,env(safe-area-inset-bottom));color:#f3f0fa}
+.online-screen header{position:sticky;top:0;z-index:2;padding:12px 0;gap:8px;background:#11111cf7}
+.online-screen header h1{font-size:22px;margin-right:auto;letter-spacing:.02em}
+.online-screen h2{font-size:19px;margin:15px 0 8px}
+.online-screen p,.online-screen label{color:#cec7e0;font-size:14px;line-height:1.6}
+.online-screen p[role=alert]{color:#ffbdc2;padding:10px 0}
+.online-screen button,.online-seen summary{min-height:44px;touch-action:manipulation}
+.online-screen button:focus-visible,.online-screen input:focus-visible{outline:3px solid #f3d280;outline-offset:1px}
+.online-screen button:not(:disabled):hover{filter:brightness(1.14);border-color:#c7a7ff}
+.online-screen .primary:disabled,.online-screen .online-reserves button:disabled{opacity:.67}
+.online-time{font-variant-numeric:tabular-nums;color:#d2c0ff;white-space:nowrap}
+.online-time.urgent{color:#ff96a5}
+.online-lobby{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+.online-lobby>*{display:flex;flex-direction:column;gap:10px;padding:20px;background:linear-gradient(140deg,#29223e,#201c30);border:1px solid #554964;border-radius:16px;min-width:0}
+.online-lobby h2,.online-wait h2{color:#f4d68d;margin:0}
+.online-lobby button{margin-top:auto}
+.online-lobby input{font:inherit;font-size:16px;letter-spacing:.08em;color:#fff;background:#171424;border:1px solid #726184;border-radius:8px;padding:10px;min-width:0;width:100%;text-transform:uppercase}
+.online-lobby input::placeholder{letter-spacing:0;color:#b1a7c6}
+.online-wait{display:grid;justify-items:center;gap:15px;text-align:center;padding:40px 0}
+.online-wait h2{font-size:23px}
+.online-roster{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:8px 0}
+.online-reserves{grid-template-columns:repeat(3,minmax(0,1fr))}
+.online-roster button,.online-controls button,.online-moves button{background:#262337;border:1px solid #5b5271;border-radius:10px;padding:8px 3px;min-width:0;position:relative;font-size:14px}
+.online-roster button[aria-pressed=true],.online-controls button[aria-pressed=true]{background:#423459;border-color:#c7a7ff;box-shadow:inset 0 0 0 1px #c7a7ff}
+.online-order{position:absolute;top:4px;right:4px;display:grid;place-items:center;border-radius:50%;width:24px;height:24px;background:#d2b6ff;color:#1a1428;font-weight:900}
+.online-mini{display:grid;justify-items:center;gap:4px;min-width:0;font-size:14px}
+.online-mini img{width:64px;height:64px;object-fit:contain}
+.online-types{display:inline-flex;gap:3px;flex-wrap:wrap;justify-content:center}
+.online-screen .type{font-size:11px;line-height:1.25;padding:2px 4px;text-shadow:0 1px 2px #0008}
+.online-roster .type{font-size:10px;padding:2px 3px}
+.online-confirm{width:100%;margin-top:4px}
+.online-field,.online-controls,.online-id{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.online-field{font-size:13px;color:#e8d9ff;margin:8px 0}
+.online-field strong,.online-controls strong{margin-right:auto}
+.online-versus{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.online-fighter{display:flex;align-items:center;gap:8px;background:linear-gradient(130deg,#342439,#242036);border:1px solid #795371;border-radius:12px;padding:8px}
+.online-own{background:linear-gradient(130deg,#292946,#242036);border-color:#6b6089;flex-direction:row-reverse;grid-row:1;grid-column:1}
+.online-fighter img{width:88px;height:88px;object-fit:contain}
+.online-fighter>div{flex:1;min-width:0}
+.online-fighter small{font-size:12px}
+.online-id{font-size:15px}
+.online-bar{width:100%;height:8px;background:#13111e;border-radius:6px;overflow:hidden;margin:6px 0 2px}
+.online-bar>div{height:100%;transition:width .25s}
+.online-hp{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.online-hp span{color:#f4d68d;font-size:12px}
+.online-log{background:#201c30;padding:8px 12px;border-radius:8px;height:108px;overflow:auto;font-size:14px;line-height:1.55;margin:8px 0}
+.online-controls{margin-bottom:8px}
+.online-controls strong{font-size:15px}
+.online-controls button{min-width:65px}
+.online-moves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.online-moves button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:10px 14px;line-height:1.35}
+.online-moves strong{font-size:17px}
+.online-moves small{color:#d4cfe3}
+.online-seen{margin-top:8px}
+.online-seen summary{padding:10px 0;color:#e7d7ff;font-size:14px;cursor:pointer}
+@media(max-width:680px){
+ main.online-screen{padding-inline:10px}
+ .online-screen header{padding:6px 0}
+ .online-screen header h1{font-size:17px}
+ .online-screen header .ghost{padding:5px 8px;font-size:14px}
+ .online-screen h2{font-size:16px;margin:10px 0 6px}
+ .online-screen p,.online-screen label,.online-time{font-size:13px}
+ .online-lobby,.online-versus{grid-template-columns:1fr;gap:6px}
+ .online-lobby{margin:12px 0}
+ .online-lobby>*{padding:12px;gap:8px}
+ .online-lobby h2{margin:0}
+ .online-roster{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .online-mini{font-size:13px;gap:2px}
+ .online-mini img{width:46px;height:46px}
+ .online-fighter{padding:5px 8px}
+ .online-fighter img{width:58px;height:58px}
+ .online-own{grid-row:auto;grid-column:auto}
+ .online-fighter small,.online-hp,.online-hp span{font-size:11px}
+ .online-id{font-size:14px;gap:4px}
+ .online-controls button{min-width:58px}
+ .online-log{height:78px;padding:6px 9px;font-size:13px;margin:6px 0}
+ .online-moves button{padding:6px;font-size:12px}
+ .online-moves small{font-size:11px}
+ .online-moves strong{font-size:14px}
+ .online-field{margin:5px 0}
+}
+@media(max-width:360px){
+ .online-screen header h1{font-size:15px}
+ .online-screen header{gap:4px}
+ .online-screen .type{font-size:10px;padding-inline:2px}
+ .online-mini .type{font-size:9px}
+}

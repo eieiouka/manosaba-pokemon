@@ -207,6 +207,12 @@ export function policyActions(s,side,actions=legalActions(s,side),hypotheses=[s]
  const candidates=safe.length?safe:actions;
  const guarded=candidates.filter(a=>a.kind!=='switch'||team[a.index]?.id!=='noa'||foe.id!=='anan'||hypotheses.every(h=>active(h,1-side).status==='sleep'&&active(h,1-side).sleepTurns>0));
  const allowed=guarded.length?guarded:candidates;
+ // Repeated double switches into Anan can create an endless mirror.
+ // In a prolonged mirror, stay in and make progress if a move is legal.
+ if(own.id==='anan'&&foe.id==='anan'&&s.turn>=12&&!own.drowsy&&!own.perishCount){
+  const moves=allowed.filter(a=>a.kind==='move');
+  if(moves.length)return moves;
+ }
  if(team.some(c=>c.id==='hiro')&&team.some(c=>c.id==='anan')&&team.some(c=>c.id==='nanoka')){const viable=allowed.filter(a=>a.kind!=='switch'||hypotheses.every(h=>{const d=active(h,1-side),q=structuredClone(h.teams[side][a.index]),f=structuredClone(d);if(q.id==='anan')f.stages[1]=Math.max(-6,f.stages[1]-1);const hit=bestHit(h,f,q);return hit<q.maxHp/2&&q.hp>2*hit;}));return viable.length?viable:allowed.filter(a=>a.kind==='move');}
  if(own.id==='nanoka'&&foe.id==='hanna'){const pivot=allowed.find(a=>a.kind==='move'&&own.moves[a.index]?.pivot);const shot=allowed.find(a=>a.kind==='move'&&own.moves[a.index]?.multiHit==='silver');if(pivot)return [pivot];if(shot)return [shot];}
  if(foe.id==='reia'&&own.id!=='noa'&&!isTrapped(s,side)){const entry=allowed.find(x=>x.kind==='switch'&&team[x.index]?.id==='noa');if(entry)return [entry];}
@@ -256,9 +262,9 @@ function equilibrium(payoff,iterations=48){
 export function createSearchContext({seed=1,beam=3,cacheEntries=50000,valueFn=evaluate}={}){
  return {seed:seed>>>0,beam,cacheEntries,valueFn,cache:new Map(),nodes:0,hits:0};
 }
-const dynamicKeys=['id','hp','maxHp','item','ability','stats','stages','pp','lockedMove','lastMove','encoreTurns','encoreMove','critRank','accuracyStage','evasionStage','status','sleepTurns','toxicCounter','drowsy','protectStreak','protectTurn','clairvoyanceTurn','lastClairvoyanceBlockedTurn','clairvoyant','subHp','substituteAttempts','confusion','taunted','trappedBy','gazeUntil','silenced','revivalUsed','fainted'];
+const dynamicKeys=['id','hp','maxHp','item','ability','stats','stages','pp','lockedMove','lastMove','encoreTurns','encoreMove','critRank','accuracyStage','evasionStage','status','sleepTurns','toxicCounter','drowsy','protectStreak','protectTurn','clairvoyanceTurn','lastClairvoyanceBlockedTurn','clairvoyant','subHp','substituteAttempts','confusion','taunted','trappedBy','gazeUntil','silenced','revivalUsed','fainted','reflect','lightScreen','perishCount'];
 function positionKey(s){
- return JSON.stringify([s.turn,s.active,s.winner,s.psychicTerrain,s.gravity,s.trickRoom,s.speedObservation??null,s.speedObservations??null,s.pendingSwitch??null,s.teams.map(t=>t.map(c=>dynamicKeys.map(k=>c[k])))]);
+ return JSON.stringify([s.turn,s.active,s.winner,s.psychicTerrain,s.gravity,s.trickRoom,s.stealthRock,s.speedObservation??null,s.speedObservations??null,s.pendingSwitch??null,s.teams.map(t=>t.map(c=>[c.moves.map(m=>m.name),...dynamicKeys.map(k=>c[k])]))]);
 }
 function positionSeed(key,seed){
  let h=(2166136261^seed)>>>0;for(let i=0;i<key.length;i++)h=Math.imul(h^key.charCodeAt(i),16777619);return h>>>0;
@@ -422,7 +428,7 @@ export function liveCpuAction(s,{budget=850,rng=Math.random,maxRounds=60}={}){
 export function chooseRoleSelection(opponents,available){
  const ids=available.map(c=>typeof c==='string'?c:c.id), foes=opponents.map(c=>typeof c==='string'?c:c.id);
  const triples=a=>a.flatMap((x,i)=>a.slice(i+1).flatMap((y,j)=>a.slice(i+j+2).map(z=>[x,y,z])));
- const us=makeTeam(ids,cpuCoreBuilds),them=makeTeam(foes),s={teams:[them,us],active:[0,0],turn:1,trickRoom:0};
+ const us=makeTeam(ids,Object.fromEntries(available.filter(c=>typeof c!=='string').map(c=>[c.id,c]).concat(ids.filter(id=>!available.some(c=>typeof c!=='string'&&c.id===id)).map(id=>[id,cpuCoreBuilds[id]??{}])))),them=makeTeam(foes),s={teams:[them,us],active:[0,0],turn:1,trickRoom:0};
  const pair=(u,v)=>{const out=bestHit(s,u,v),inc=roleWorst(s,v,u),first=rankedStat(u,5)>rankedStat(v,5),hits=Math.ceil(v.hp/Math.max(1,out)),recover=v.moves.some(m=>m.recover)&&out<=v.maxHp/2&&out<v.hp;
  const left=1-inc/u.hp*Math.max(0,hits-(first?1:0));return {duel:recover?-1:Math.max(-1,Math.min(1,left)),entry:recover?-1:Math.max(-1,Math.min(1,left-inc/u.hp)),pressure:out/v.hp};};
  const matrix=us.map(u=>them.map(v=>pair(u,v))), enemy=triples(foes.map((_,i)=>i));let best=null;

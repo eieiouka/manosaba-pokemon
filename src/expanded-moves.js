@@ -1,0 +1,110 @@
+// Expanded learnsets. Only effects implemented by battle.js are used.
+const rows = [
+['normal','physical','たいあたり:40','でんこうせっか:40:100:30:p','しんそく:80:100:5:P','のしかかり:85','メガトンパンチ:80:85','メガトンキック:120:75','ひっかく:40','きりさく:70:100:20:c','こんじょうアタック:70','たたきつける:80:75'],
+['normal','special','スピードスター:60:100:20:h','ハイパーボイス:90:100:10:s','スターキャノン:90:90:5','りんしょう:60:100:15:s','おとあらし:90:100:10:s','エコーショット:40:100:15:s'],
+['fire','physical','ほのおのパンチ:75:100:15:b','ほのおのキバ:65:95:15:b','かえんぐるま:60:100:20:b','ほのおのとっしん:50','ほのおのムチ:80','ひのこぎり:85:95:15:b'],
+['fire','special','ひのこ:40:100:25:b','かえんほうしゃ:90:100:15:b','だいもんじ:110:85:5:b','ねっぷう:95:90:10:b','マジカルフレイム:75:100:10:l','かえんバースト:100:90:5'],
+['water','physical','アクアジェット:40:100:20:p','アクアテール:90:90','たきのぼり:80:100:15:f','クイックターン:60:100:20:u','シェルブレード:75:95','クラブハンマー:100:90:10:c'],
+['water','special','みずでっぽう:40','みずのはどう:60','なみのり:90','ハイドロポンプ:110:80:5','ねっとう:80:100:15:B','バブルこうせん:65'],
+['grass','physical','リーフブレード:90:100:15:c','タネばくだん:80','ウッドホーン:75:100:10:d','つるのムチ:45','はっぱカッター:55:95:25:c','パワーウィップ:120:85:10'],
+['grass','special','エナジーボール:90','ギガドレイン:75:100:10:d','メガドレイン:40:100:15:d','マジカルリーフ:60:100:20:h','リーフバースト:100:90:5','くさのちかい:80'],
+['electric','physical','かみなりパンチ:75','スパーク:65','かみなりのキバ:65:95','ワイルドボルト:90:100:15:r','サンダーキック:100:90'],
+['electric','special','10まんボルト:90','かみなり:110:70:10','ほうでん:80','ボルトチェンジ:70:100:20:u','でんげきは:60:100:20:h','エレキショット:70'],
+['ice','physical','こおりのつぶて:40:100:30:p','アイスパンチ:75:100:15:i','つららおとし:85:90:10:f','こおりのキバ:65:95:15:i','アイススピナー:80'],
+['ice','special','れいとうビーム:90:100:10:i','ふぶき:110:70:5:i','こごえるかぜ:55:95','オーロラビーム:65','こなゆき:40:100:25:i','フリーズドライ:70:100:20:I'],
+['fighting','physical','マッハパンチ:40:100:30:p','ドレインパンチ:75:100:10:d','インファイト:120:100:5:x','かわらわり:75','ローキック:65','あしばらい:70','ばくれつパンチ:100:50','きあいストレート:100:85','ごうりきなげ:60','クロスチョップ:100:80:5:c'],
+['fighting','special','はどうだん:80:100:20:h','きあいだま:120:70:5','しんくうは:40:100:30:p'],
+['poison','physical','どくづき:80','クロスポイズン:70:100:20:c','ポイズンテール:50:100:25:c','ダストシュート:120:80:5'],
+['poison','special','ヘドロばくだん:90','ヘドロウェーブ:95','アシッドショット:40','ポイズンスモッグ:50','ようかいえき:40'],
+['ground','physical','じしん:100:100:10:n','じならし:60:100:20:n','ドリルライナー:80:95:10:c','10まんばりき:95:95','すなショット:50:85'],
+['ground','special','だいちのちから:90','マッドショット:55:95','どろかけ:20','ねっさのだいち:70:100:10:B'],
+['flying','physical','つばめがえし:60:100:20:h','ドリルくちばし:80','スカイアタック:90:95','エアステップ:80','ブレイブバード:120:100:15:r'],
+['flying','special','エアスラッシュ:75:95:15:f','ぼうふう:110:70','かぜおこし:40','エアカッター:60:95:25:c'],
+['psychic','physical','サイコカッター:70:100:20:c','しねんのずつき:80:90:15:f','サイコファング:85','サイコブレイド:80'],
+['psychic','special','サイコキネシス:90','サイコブラスト:80','サイケこうせん:65','ねんりき:50','アシストパワー:20:100:10:t','みらいのひかり:85'],
+['bug','physical','とんぼがえり:70:100:20:u','シザークロス:80','きゅうけつ:80:100:10:d','むしのやいば:40','とびかかる:80'],
+['bug','special','むしのさざめき:90:100:10:s','シグナルビーム:75','むしのはどう:50'],
+['rock','physical','いわなだれ:75:90:10:f','ストーンエッジ:100:80:5:c','ロックショット:75:90','がんせきふうじ:60:95','うちおとす:50'],
+['rock','special','パワージェム:80','げんしのちから:60'],
+['ghost','physical','シャドークロー:70:100:15:c','かげうち:40:100:30:p','ゴーストラッシュ:90','シャドーパンチ:60:100:20:h','ゴーストインパクト:110:90:5'],
+['ghost','special','シャドーボール:80','のろいのひかり:65','ナイトショット:60','あやしいかぜ:60'],
+['dragon','physical','ドラゴンクロー:80','ドラゴンスイング:60:90','ドラゴンダイブ:100:75'],
+['dragon','special','りゅうのはどう:85','りゅうのいぶき:60','ドラゴンバースト:100:90:5'],
+['dark','physical','つじぎり:70:100:15:c','かみくだく:80','かみつく:60:100:25:f','ふいうち:70:100:5:k','イカサマ:95:100:15:q','はたきおとす:65:100:20:o','じごくづき:80:100:15:z'],
+['dark','special','あくのはどう:80:100:15:f','バークアウト:55:95:15:ls','ダークバースト:75'],
+['steel','physical','アイアンヘッド:80:100:15:F','バレットパンチ:40:100:30:p','メタルクロー:50:95','アイアンテール:100:75','スマートホーン:70:100:10:h','コメットパンチ:90:90','ヘビープレス:85'],
+['steel','special','ラスターカノン:80','ミラーショット:65:85','メタルキャノン:100:90:5'],
+['fairy','physical','じゃれつく:90:90:10:a','フェアリーブレード:80','ようせいのつばさ:60'],
+['fairy','special','ムーンフォース:95:100:15:L','マジカルシャイン:80','ドレインキッス:50:100:10:D','チャームボイス:40:100:15:hs','ようせいのひかり:70']
+];
+const flags={p:{priority:1},P:{priority:2},c:{critStage:1},s:{soundMove:true},h:{alwaysHit:true},b:{burnChance:10},B:{burnChance:30},i:{freezeChance:10},I:{freezeChance:10,freezeDry:true},l:{lowerSpA:true},L:{lowerSpAChance:30},a:{lowerAtkChance:10},f:{flinchChance:20},F:{flinchChance:30},d:{drain:.5},D:{drain:.75},u:{pivot:true},x:{selfDefenseDown:true},r:{recoil:1/3},t:{storedPower:true},k:{sucker:true,priority:1},q:{foulPlay:true},o:{knockOff:true},z:{silence:true},n:{contact:false}};
+const descriptions={p:'優先度+1。',P:'優先度+2。',c:'急所に当たりやすい。',s:'音技。身代わりを貫通する。',h:'必中。',b:'10%でやけど。',B:'30%でやけど。',i:'10%でこおり。',I:'みずにも抜群、10%でこおり。',l:'相手の特攻を1段階下げる。',L:'30%で相手の特攻を1段階下げる。',a:'10%で相手の攻撃を1段階下げる。',f:'20%でひるみ。',F:'30%でひるみ。',d:'与えたダメージの半分を回復。',D:'与えたダメージの3/4を回復。',u:'攻撃後に交代。',x:'自分の防御・特防が1段階下がる。',r:'与えたダメージの1/3の反動。',t:'能力上昇に応じ威力が上がる。',k:'相手が攻撃する場合のみ先制。',q:'相手の攻撃を参照。',o:'持ち物を落とし、所持時は威力1.5倍。',z:'2ターン音技を封じる。',n:'非接触。'};
+export const expandedCatalog=rows.flatMap(([type,category,...entries])=>entries.map(entry=>{const [name,power,accuracy=100,pp=15,code='']=entry.split(':');return {name,type,category,power:+power,accuracy:+accuracy,pp:Math.floor(+pp*1.6),contact:category==='physical',...Object.assign({},...[...code].map(k=>flags[k])),description:[...code].map(k=>descriptions[k]).join('')||'攻撃技。このゲーム独自の威力・効果設定。'};}));
+const status=(name,type,pp,description,extra,accuracy=100)=>({name,type,category:'status',power:0,accuracy,pp:Math.floor(pp*1.6),contact:false,description,...extra});
+expandedCatalog.push(
+status('まもる','normal',10,'先制して相手の技を防ぐ。連続成功率は低下。',{protect:true,priority:4}),
+status('みがわり','normal',10,'最大HPの1/4で身代わりを作る。',{substitute:true}),
+status('ねむる','psychic',5,'全回復して2ターン眠る。',{rest:true}),
+status('つるぎのまい','normal',20,'攻撃を2段階上げる。',{swordsDance:true}),
+status('めいそう','psychic',20,'特攻・特防を1段階上げる。',{calmMind:true}),
+status('こうそくいどう','psychic',30,'素早さを2段階上げる。',{agility:true}),
+status('ドわすれ','psychic',20,'特防を2段階上げる。',{amnesia:true}),
+status('ちょうはつ','dark',20,'3ターン変化技を封じる。',{taunt:true}),
+status('アンコール','normal',5,'直前の技を3ターン固定。',{encore:true}),
+status('どくどく','poison',10,'相手を猛毒にする。',{toxic:true},90),
+status('あくび','normal',10,'次のターン終了時に眠らせる。',{yawn:true}),
+status('あやしいひかり','ghost',10,'相手を混乱させる。',{confuse:true}),
+status('さいみんじゅつ','psychic',10,'相手を眠らせる。',{sleep:true},60),
+status('ねむりごな','grass',15,'相手を眠らせる。',{sleep:true},75),
+status('じこさいせい','normal',5,'最大HPの半分回復。',{recover:true}),
+status('つきのひかり','fairy',5,'最大HPの半分回復。',{recover:true}),
+status('こうごうせい','grass',5,'最大HPの半分回復。',{recover:true}),
+status('はねやすめ','flying',5,'最大HPの半分回復。',{recover:true}),
+status('ステルスロック','rock',20,'交代時ダメージを与える岩を設置。',{stealthRock:true}),
+status('トリックルーム','psychic',5,'5ターン素早さ順を逆転。',{trickRoom:true,priority:-7}),
+status('じゅうりょく','psychic',5,'5ターン重力を強くする。',{gravity:true}),
+status('すてゼリフ','dark',20,'攻撃・特攻を下げて交代。',{parting:true,pivot:true,soundMove:true}),
+status('バトンタッチ','normal',40,'能力変化を引き継いで交代。',{baton:true})
+);
+// Character-specific secondary types, in thematic order. No new signature moves.
+const themes={ema:['fire','psychic','dark','ghost','water'],sherry:['normal','ground','rock','steel','fire'],hanna:['flying','bug','normal','ghost','poison'],hiro:['normal','steel','dark','ground','bug'],margo:['ghost','fairy','normal','poison','electric'],nanoka:['dark','normal','fighting','rock','electric'],anan:['psychic','dark','ghost','grass','normal'],miria:['psychic','fairy','ghost','water','grass'],noa:['ice','psychic','grass','normal','electric'],reia:['normal','dark','flying','rock','ground'],arisa:['normal','electric','dark','ground','flying'],coco:['ghost','normal','fairy','electric','poison'],meruru:['water','fairy','psychic','normal','ghost']};
+const utility={ema:'めいそう ちょうはつ あくび アンコール',sherry:'つるぎのまい ちょうはつ ステルスロック こうそくいどう',hanna:'つるぎのまい こうそくいどう ちょうはつ こうごうせい ねむりごな',hiro:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',margo:'トリックルーム すてゼリフ ちょうはつ さいみんじゅつ じゅうりょく めいそう あくび',nanoka:'つるぎのまい こうそくいどう ちょうはつ ステルスロック あやしいひかり',anan:'どくどく あくび ちょうはつ あやしいひかり ドわすれ さいみんじゅつ',miria:'めいそう ドわすれ こうそくいどう じこさいせい あくび',noa:'ドわすれ あくび めいそう ちょうはつ',reia:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',arisa:'つるぎのまい こうそくいどう バトンタッチ ちょうはつ',coco:'ちょうはつ あやしいひかり めいそう ドわすれ こうそくいどう',meruru:'めいそう ドわすれ こうそくいどう あやしいひかり'};
+export function expandLearnset(c,original){
+ const map=new Map(original.map(m=>[m.name,m]));
+ // Retired names are save-data aliases. Keep Extreme Speed exclusive
+ // to its original user rather than granting it to every normal pool.
+ const add=m=>{
+  if(!m||map.size>=50||map.has(m.name)||m.name==='しんそく')return;
+  if(c.id==='nanoka'&&m.name==='シャドークロー')return;
+  map.set(m.name,m);
+ };
+ const lookup=name=>expandedCatalog.find(m=>m.name===name);
+ for(const n of ('まもる みがわり ねむる '+utility[c.id]).split(' '))add(lookup(n));
+ // Reserve thematic utility and coverage before allocating generic slots.
+ const featured={
+  ema:'シャドーボール ねっとう イカサマ バークアウト',
+  sherry:'じしん ストーンエッジ コメットパンチ',
+  hanna:'どくづき シザークロス かげうち ブレイブバード',
+  hiro:'アイアンヘッド かみくだく ドリルライナー',
+  margo:'ムーンフォース シャドーボール ボルトチェンジ',
+  nanoka:'ドレインパンチ ストーンエッジ かみなりパンチ',
+  anan:'ギガドレイン バークアウト シャドーボール',
+  miria:'ねっとう ギガドレイン ドレインキッス',
+  noa:'フリーズドライ れいとうビーム ギガドレイン',
+  reia:'はたきおとす ふいうち つばめがえし じしん',
+  arisa:'ワイルドボルト はたきおとす ブレイブバード',
+  coco:'かげうち じゃれつく どくづき ワイルドボルト',
+  meruru:'シャドーボール ドレインキッス なみのり'
+ };
+ for(const name of featured[c.id].split(' '))add(lookup(name));
+ const attackType=c.base[1]>=c.base[3]?'physical':'special';
+ const types=[...new Set([...c.types,...themes[c.id]])];
+ for(const t of c.types)for(const m of expandedCatalog.filter(m=>m.type===t&&m.category!=='status'))add(m);
+ // Coverage is bounded per secondary type, with the stronger attacking stat first.
+ for(const t of types.filter(t=>!c.types.includes(t))) {
+  const group=expandedCatalog.filter(m=>m.type===t&&m.category!=='status').sort((a,b)=>Number(b.category===attackType)-Number(a.category===attackType)||b.power*b.accuracy-a.power*a.accuracy);
+  for(const m of group.slice(0,6))add(m);
+ }
+ for(const t of types)for(const m of expandedCatalog.filter(m=>m.type===t&&m.category!=='status'))add(m);
+ return [...map.values()];
+}

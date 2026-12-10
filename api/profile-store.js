@@ -7,13 +7,36 @@ const file='ladder/v1.json';
 const verifier='https://manosaba-pokemon-online.onrender.com/internal/prove';
 const digest=db=>createHash('sha256').update(JSON.stringify(db)).digest('hex');
 const sameTag=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.replace(/^"|"$/g,'')===b.replace(/^"|"$/g,'');
+async function readMetadata(){
+ try{return await head(file)}
+ catch(e){if(e?.name==='BlobNotFoundError'||e?.constructor?.name==='BlobNotFoundError')return null;throw e}
+}
+// The CDN response ETag can differ from the storage API's write ETag.
+// Bracket an uncached read with two storage metadata reads, using only the
+// authoritative storage ETag for conditional writes. On a mismatch between
+// CDN and metadata, confirm the bytes with another uncached read.
 async function readSnapshot(){
- const obj=await get(file,{access:'private',useCache:false});
- if(!obj)return {data:null,etag:null};
- const data=await new Response(obj.stream).json();
- const metadata=await head(file);
- if(!sameTag(metadata.etag,obj.blob.etag))throw Error('Snapshot changed during read');
- return {data,etag:metadata.etag};
+ for(let attempt=0;attempt<3;attempt++){
+  const before=await readMetadata();
+  const obj=await get(file,{access:'private',useCache:false});
+  if(!before&&!obj){
+   if(!await readMetadata())return {data:null,etag:null};
+   continue;
+  }
+  if(!before||!obj||!obj.stream||!before.etag)continue;
+  const data=await new Response(obj.stream).json();
+  const after=await readMetadata();
+  if(!after||!sameTag(before.etag,after.etag))continue;
+  if(!sameTag(after.etag,obj.blob?.etag)){
+   const again=await get(file,{access:'private',useCache:false});
+   if(!again?.stream)continue;
+   const confirmed=await new Response(again.stream).json();
+   const last=await readMetadata();
+   if(!last||!sameTag(after.etag,last.etag)||digest(data)!==digest(confirmed))continue;
+  }
+  return {data,etag:after.etag};
+ }
+ throw Error('Snapshot changed during verified read');
 }
 export default async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store');
@@ -39,7 +62,8 @@ export default async function handler(req,res){
   const current=await readSnapshot();
   if(current.data!==null&&digest(current.data)===digest(db))return res.status(200).json({etag:current.etag});
   const matchesBase=typeof baseDigest==='string'&&/^[a-f0-9]{64}$/.test(baseDigest)&&digest(current.data)===baseDigest;
-  if(!(matchesBase||etag===null&&current.etag===null||sameTag(etag,current.etag)))return res.status(409).json({error:'snapshot_conflict'});
+  const baseSupplied=typeof baseDigest==='string';
+  if(!(baseSupplied?matchesBase:etag===null&&current.etag===null||sameTag(etag,current.etag)))return res.status(409).json({error:'snapshot_conflict'});
   const result=await put(file,JSON.stringify(db),{access:'private',addRandomSuffix:false,contentType:'application/json',
    ...(current.etag?{allowOverwrite:true,ifMatch:current.etag}:{allowOverwrite:false}),cacheControlMaxAge:60});
   return res.status(200).json({etag:result.etag});

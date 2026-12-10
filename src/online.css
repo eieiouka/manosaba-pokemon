@@ -131,3 +131,6 @@ main.online-screen{position:relative;top:auto;left:auto;transform:none;width:100
 .online-shared-moves .move-meta .type{font-size:14px}
 .online-controls .opponent-party-button{white-space:nowrap;color:#f9df69;font-weight:700;padding:6px 12px;font-size:13px}
 @media(max-width:680px){.online-shared-moves .move-button{padding:8px 9px;row-gap:7px}.online-shared-moves .move-meta .type{font-size:13px}.online-controls .opponent-party-button{padding:6px 7px;font-size:12px}}
+
+/* Desktop: keep portraits on the outer edges and HP/status toward the center. Preserve the stacked mobile layout. */
+@media(min-width:681px){.online-versus .online-own{flex-direction:row}.online-versus .online-fighter:not(.online-own){flex-direction:row-reverse}}

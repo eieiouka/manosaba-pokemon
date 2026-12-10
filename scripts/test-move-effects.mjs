@@ -114,3 +114,17 @@ test('Anan is Poison/Bug and Earthquake is neutral even with Huge Power',()=>{
  assert.equal(damage({...a,stages:[0,0,0,0,0,0]},d,m,85),66);
  assert.equal(damage({...a,stages:[0,0,0,0,0,0]},d,m,100),78);
 });
+
+test('Sherry Rock Tomb is super effective against Poison/Bug Anan and lowers speed',()=>{
+ const m=get('sherry','がんせきふうじ');
+ const s=startSequence(['sherry'],['anan'],null,{playerBuilds:{sherry:{item:null,moves:[m]}},cpuBuilds:{anan:{item:null,moves:[wait]}}}).at(-1).state;
+ const a=s.teams[0][0],d=s.teams[1][0];
+ assert.equal(m.power,60);assert.equal(m.lowerSpeedChance,100);
+ assert.equal(damage(a,d,m,85),54);assert.equal(damage(a,d,m,100),64);
+ assert.equal(damage({...a,item:'band'},d,m,85),78);
+ assert.equal(damage({...a,item:'band'},d,m,100),94);
+ assert.equal(damage({...a,stages:[0,0,0,0,0,0]},d,m,85),78);
+ assert.equal(damage({...a,stages:[0,0,0,0,0,0]},d,m,100),94);
+ const end=resolveSequence(s,move(0),()=>.5,{pvp:true,opponentAction:move(0)}).at(-1).state;
+ assert.equal(end.teams[1][0].stages[5],-1);
+});

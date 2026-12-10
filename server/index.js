@@ -112,13 +112,22 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    state:null,result:null,revision:0,deadline:clock()+selectionMs};
   matches.set(m.id,m);waiting.match=m;p.match=m;
  };
+ const startSelectedBattle=m=>{
+  if(m.state||m.result||!m.selections.every(Boolean))return;
+  m.state=startSequence(m.selections[0],m.selections[1],m.players.map(p=>p.party.ids),{playerBuilds:m.players[0].party.builds,cpuBuilds:m.players[1].party.builds,pvp:true}).at(-1).state;
+  m.revision++;m.deadline=clock()+turnMs;
+ };
  const settle=async m=>{
   if(m.result)return;
   if(m.pendingResult)return finish(m,m.pendingResult.winner,m.pendingResult.reason);
   const now=clock(),gone=m.players.map(p=>now-p.last>=disconnectMs);
   if(gone.some(Boolean))return finish(m,gone.every(Boolean)?2:gone[0]?1:0,'切断');
   if(now<m.deadline)return;
-  const missing=m.state?requiredSides(m.state.pendingSwitch).filter(i=>!m.actions[i]):[0,1].filter(i=>!m.selections[i]);
+  if(!m.state){
+   for(const i of [0,1])if(!m.selections[i])m.selections[i]=m.players[i].party.ids.slice(0,3);
+   startSelectedBattle(m);return;
+  }
+  const missing=requiredSides(m.state.pendingSwitch).filter(i=>!m.actions[i]);
   return finish(m,missing.length===1?1-missing[0]:2,'時間切れ');
  };
  const ensureAvailable=profile=>{
@@ -223,10 +232,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     const ids=body.ids;
     if(!Array.isArray(ids)||ids.length!==3||new Set(ids).size!==3||ids.some(id=>!p.party.ids.includes(id)))return json(400,{error:'3人を選択してください'});
     m.selections[i]=[...ids];
-    if(m.selections.every(Boolean)){
-     m.state=startSequence(m.selections[0],m.selections[1],m.players.map(p=>p.party.ids),{playerBuilds:m.players[0].party.builds,cpuBuilds:m.players[1].party.builds,pvp:true}).at(-1).state;
-     m.revision++;m.deadline=clock()+turnMs;
-    }
+    startSelectedBattle(m);
     return json(200,view(m,i,clock()));
    }
    if(path==='/action'&&req.method==='POST'&&m.state){

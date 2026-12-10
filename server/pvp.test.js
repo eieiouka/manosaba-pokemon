@@ -98,11 +98,15 @@ test('server clock enforces selection, late heartbeats, expired queues and disco
  const A=await find();await call('/state',old,undefined,401);
  assert.equal((await call('/state',A)).phase,'queue');
  const B=await find();
- const state=await call('/select',A,{revision:0,ids:a.slice(0,3)});
+ const state=await call('/select',A,{revision:0,ids:a.slice(1,4)});
  assert.equal(state.serverNow,now);assert.equal(state.deadline,now+50);
  now+=51;
  await call('/select',B,{revision:0,ids:a.slice(0,3)},409);
- assert.deepEqual((await call('/state',A)).result,{winner:0,reason:'時間切れ'});
+ const autoA=await call('/state',A),autoB=await call('/state',B);
+ assert.equal(autoA.phase,'battle');assert.equal(autoB.phase,'battle');
+ assert.deepEqual(autoA.selection,a.slice(1,4));assert.deepEqual(autoB.selection,a.slice(0,3));
+ assert.equal(autoA.result,null);assert.equal(autoA.revision,1);
+ assert.equal(autoA.battle.turn,1);assert.equal(autoA.deadline,now+90000);
  const C=await find(),D=await find();
  now+=101;
  assert.deepEqual((await call('/state',D)).result,{winner:2,reason:'切断'});
@@ -301,4 +305,20 @@ test('champion and first division see each other in one ranked queue',async t=>{
  }
  await call('/leave',B,{});
  assert.equal((await call('/state',A)).ratingChange,32);
+});
+
+test('both unfinished selections default to the first three in each saved party; action timeout still forfeits',async t=>{
+ let now=1000;
+ const call=await api(t,{clock:()=>now,selectionMs:100,turnMs:100,disconnectMs:1000});
+ const A=(await call('/queue',null,{party:{ids:a}})).token;
+ const B=(await call('/queue',null,{party:{ids:b}})).token;
+ now+=100;
+ const aa=await call('/state',A),bb=await call('/state',B);
+ assert.equal(aa.phase,'battle');assert.equal(bb.phase,'battle');
+ assert.deepEqual(aa.selection,a.slice(0,3));assert.deepEqual(bb.selection,b.slice(0,3));
+ assert.deepEqual(aa.battle.own.map(c=>c.id),a.slice(0,3));
+ assert.deepEqual(bb.battle.own.map(c=>c.id),b.slice(0,3));
+ await call('/action',A,{revision:aa.revision,action:{kind:'move',index:0}});
+ now+=100;
+ assert.deepEqual((await call('/state',A)).result,{winner:0,reason:'時間切れ'});
 });

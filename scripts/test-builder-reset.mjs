@@ -1,11 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {roster} from '../src/data.js';
-import {normalizeLoadout,configuredMoves,normalizeTeamLoadouts} from '../src/build-loadout.js';
+import {normalizeLoadout,configuredMoves,normalizeTeamLoadouts,learnableMoves} from '../src/build-loadout.js';
 import {normalizeTraining} from '../src/training.js';
 import {makeTeam} from '../src/battle.js';
 import {normalizeParty} from '../server/index.js';
-import {BUILD_STORAGE_KEY,createEmptyParty,readSavedParty,resetSavedParty,isPartyReady} from '../src/build-storage.js';
+import {BUILD_STORAGE_KEY,createEmptyParty,readSavedParty,resetSavedParty,isPartyReady,saveParty} from '../src/build-storage.js';
 
 const ids=roster.slice(0,6).map(c=>c.id);
 const character=id=>roster.find(c=>c.id===id);
@@ -174,4 +174,42 @@ test('reset and builder edits do not mutate the roster or CPU default battle mov
   assert.equal(c.item,expected.item);
   assert.deepEqual(c.points,expected.points);
  }
+});
+
+test('each character preserves legal slots and blanks only removed or invalid moves after an update',()=>{
+ for(const c of roster){
+  const [a,b,d]=learnableMoves(c).filter(m=>!m.ohko).slice(0,3).map(m=>m.name);
+  const names=[a,'削除された技（旧版）',b,d];
+  const custom={moves:names,item:'sash',ability:c.ability};
+  const loaded=normalizeLoadout(c,custom);
+  assert.deepEqual(loaded.moves,[a,null,b,d],c.id);
+  assert.equal(loaded.item,'sash');
+  assert.deepEqual(configuredMoves(c,loaded).map(m=>m?.name??null),loaded.moves);
+  assert.deepEqual(normalizeLoadout(c,{moves:[a,b]}).moves,[a,b,null,null]);
+  assert.deepEqual(normalizeLoadout(c,{moves:[a,b,a,d]}).moves,[a,b,null,d]);
+ }
+});
+test('updates preserve party order, training, items and legal move names without rewriting storage',()=>{
+ const saved=completeParty();saved.ids.reverse();
+ saved.loadouts.ema={ability:character('ema').ability,item:'specs',moves:['ムーンフォース','おとあらし','みがわり','ねむる']};
+ saved.training.ema={points:[32,0,0,32,2,0],nature:[100,90,100,110,100,100]};
+ const storage=memoryStorage(saved),raw=storage.getItem(BUILD_STORAGE_KEY);
+ const loaded=readSavedParty(storage);
+ assert.deepEqual(loaded.ids,saved.ids);
+ assert.deepEqual(loaded.training.ema,saved.training.ema);
+ assert.equal(loaded.loadouts.ema.item,'specs');
+ assert.deepEqual(loaded.loadouts.ema.moves,['ムーンフォース',null,'みがわり','ねむる']);
+ assert.equal(configuredMoves(character('ema'),loaded.loadouts.ema)[0].lowerSpAChance,30);
+ assert.equal(storage.getItem(BUILD_STORAGE_KEY),raw);
+ assert.equal(isPartyReady(loaded),false);
+ assert.deepEqual(readSavedParty(storage).loadouts.ema.moves,loaded.loadouts.ema.moves);
+ loaded.loadouts.ema.moves[1]='まもる';
+ loaded.loadouts.coco={item:'leftovers',ability:character('coco').ability,moves:['せんりがん','でんじは','まもる','みがわり']};
+ loaded.training.coco={points:[32,0,0,0,2,32],nature:[100,90,100,100,100,110]};
+ saveParty(loaded,storage);
+ const restored=readSavedParty(storage);
+ assert.deepEqual(restored.ids,saved.ids);
+ assert.deepEqual(restored.loadouts.coco,loaded.loadouts.coco);
+ assert.deepEqual(restored.training.coco,loaded.training.coco);
+ assert(isPartyReady(restored));
 });

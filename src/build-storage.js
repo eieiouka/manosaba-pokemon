@@ -41,3 +41,16 @@ export function isPartyReady(party){
   return moves.every(name=>typeof name==='string'&&pool.some(move=>move.name===name));
  });
 }
+
+ // Explicit saves retain training and loadouts for every character, not only
+ // the current six. Keep the existing key/schema across balance updates.
+export function saveParty(party,storage){
+ const ids=party.ids;
+ if(!isPartyReady(party))throw Error('Incomplete party');
+ const training=Object.fromEntries(roster.map(c=>[c.id,normalizeTraining(c,party.training?.[c.id]??{points:Array(6).fill(0),nature:Array(6).fill(100)})]));
+ const loadouts=Object.fromEntries(roster.map(c=>[c.id,normalizeLoadout(c,party.loadouts?.[c.id]??{moves:Array(4).fill(null),item:null})]));
+ Object.assign(loadouts,normalizeTeamLoadouts(ids,loadouts));
+ const saved={ids:[...ids],training,loadouts};
+ (storage??globalThis.localStorage).setItem(BUILD_STORAGE_KEY,JSON.stringify(saved));
+ return saved;
+}

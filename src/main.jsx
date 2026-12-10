@@ -16,8 +16,8 @@ import {opponentPartyEntries} from './opponent-party.js';
 import {MAX_STAT_POINTS,TOTAL_TRAINING_POINTS,trainingTotal,normalizeTraining,calculateTrainingStats,changeTrainingPoint,changeTrainingNature} from './training.js';
 import {learnableMoves,abilityOptions,itemOptions,normalizeLoadout,normalizeTeamLoadouts,heldItemOwners,configuredMoves} from './build-loadout.js';
 import {moveTypeOrder,sortMoveOptions} from './move-order.js';
-import {BUILD_STORAGE_KEY,readSavedParty,resetSavedParty,isPartyReady} from './build-storage.js';
-import {unlockAttackAudio,playAttackSound} from './sounds.js';
+import {readSavedParty,resetSavedParty,isPartyReady,saveParty} from './build-storage.js';
+import {unlockAttackAudio,playAttackSound,installButtonSounds} from './sounds.js';
 function Type({type}){return <span className="type" style={{background:colors[type]}}>{types[type]}</span>}
 function Portrait({c,fainted=false,onInspect}){
  const [loadedId,setLoadedId]=useState(null);
@@ -334,7 +334,7 @@ function TeamBuilder({onTitle}){
  const closeInfo=useCallback(()=>setInfo(null),[]);
  const toggle=id=>{setNotice('');const next=selected.includes(id)?selected.filter(x=>x!==id):selected.length<6?[...selected,id]:selected;setSelected(next);setLoadoutById(old=>({...old,...normalizeTeamLoadouts(next,old)}))};
  const canSave=isPartyReady({ids:selected,loadouts:loadoutById});
- const save=()=>{if(!canSave)return;try{const training=Object.fromEntries(selected.map(id=>[id,normalizeTraining(roster.find(c=>c.id===id),trainingById[id])]));const loadouts=normalizeTeamLoadouts(selected,loadoutById);localStorage.setItem(BUILD_STORAGE_KEY,JSON.stringify({ids:selected,training,loadouts}));setNotice('構築を保存しました')}catch{setNotice('この端末では保存できませんでした')}};
+ const save=()=>{if(!canSave)return;try{saveParty({ids:selected,training:trainingById,loadouts:loadoutById});setNotice('構築を保存しました')}catch{setNotice('この端末では保存できませんでした')}};
  const resetBuild=()=>{
   try{
    const empty=resetSavedParty();
@@ -366,4 +366,5 @@ function App(){
  if(screen==='builder')return <TeamBuilder onTitle={title}/>;
  return <TitleScreen onBuild={()=>setScreen('builder')} onBattle={enterCpu} onOnline={()=>setScreen(isPartyReady(readSavedParty())?'online':'builder')}/>;
 }
+installButtonSounds();
 createRoot(document.getElementById('root')).render(<App/>);

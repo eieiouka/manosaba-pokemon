@@ -1,5 +1,5 @@
 import {roster,items} from './data.js';
-import {expandLearnset,emaRemovedMoves,retiredMoves,sherryRemovedMoves,nanokaRemovedMoves,arisaRemovedMoves,cocoRemovedMoves,noaRemovedMoves} from './expanded-moves.js';
+import {expandLearnset} from './expanded-moves.js';
 
 // 人間とCPUの構築で同じ技データを参照する。
 const existing=name=>roster.flatMap(c=>c.moves).find(m=>m.name===name);
@@ -28,29 +28,26 @@ export function itemOptions(){
  return [{id:null,name:'持ち物なし',description:'持ち物を持っていません。'},...Object.entries(items).map(([id,item])=>({id,...item}))];
 }
 export function normalizeLoadout(character,custom){
- const pool=learnableMoves(character);let names=custom?.moves;
- if(Array.isArray(names))names=names.map(n=>n==='くろいきり'||n==='黒い霧'?null:n);
- if(character.id==='reia'&&Array.isArray(names)&&names.includes('アンコール')){const replacement=['たいあたり','まもる','みがわり','ねむる'].find(n=>!names.includes(n)&&pool.some(m=>m.name===n));names=names.map(n=>n==='アンコール'?replacement:n);}
- if(Array.isArray(names))names=names.map(n=>character.id==='anan'&&n==='つきのひかり'&&pool.some(m=>m.name==='なまける')?'なまける':character.id==='nanoka'&&n==='シャドークロー'&&pool.some(m=>m.name==='かげぬい')?'かげぬい':n);
- if(Array.isArray(names)){
-  names=names.map(n=>n==='こんじょうアタック'?'からげんき':retiredMoves.has(n)?null:n);
-  if(character.id==='ema')names=names.map(n=>emaRemovedMoves.has(n)?null:n);
-  if(character.id==='sherry')names=names.map(n=>sherryRemovedMoves.has(n)?null:n);
-  if(character.id==='nanoka')names=names.map(n=>nanokaRemovedMoves.has(n)?null:n);
-  if(character.id==='arisa')names=names.map(n=>arisaRemovedMoves.has(n)?null:n);
-  if(character.id==='coco')names=names.map(n=>cocoRemovedMoves.has(n)?null:n);
-  if(character.id==='noa')names=names.map(n=>noaRemovedMoves.has(n)?null:n);
-  // Anan's new Bug type changes the automatically generated coverage list.
-  // Keep the legal slots of any previously saved build.
-  if(character.id==='anan'||character.id==='hiro')names=names.map(n=>n!==null&&!pool.some(m=>m.name===n)?null:n);
-  // A legacy renamed slot may already coexist with the new move name.
-  const seen=new Set();names=names.map(n=>{if(n===null)return null;if(seen.has(n))return null;seen.add(n);return n});
- }
+ const pool=learnableMoves(character),allowed=new Set(pool.map(m=>m.name));
+ // Saved move names are stable identifiers, not positions in the learnset.
+ // Never replace an entire set because one move has disappeared.
+ // Only these historical explicit renames have compatibility aliases.
+ const rename=n=>n==='こんじょうアタック'?'からげんき':
+  character.id==='anan'&&n==='つきのひかり'?'なまける':
+  character.id==='nanoka'&&n==='シャドークロー'?'かげぬい':n;
+ const saved=Array.isArray(custom?.moves)?custom.moves:
+  custom?.moves!==undefined?[]:character.moves.map(m=>m.name);
+ const seen=new Set();
+ const moves=Array.from({length:4},(_,index)=>{
+  const raw=saved[index];
+  // Preserve any currently legal name, even if it was previously retired.
+  const name=allowed.has(raw)?raw:rename(raw);
+  if(typeof name!=='string'||!allowed.has(name)||seen.has(name))return null;
+  seen.add(name);return name;
+ });
  const ability=abilityOptions(character).find(a=>a.name===custom?.ability)?.name??character.ability;
- const chosen=Array.isArray(names)?names.filter(n=>n!==null):[];
- const moves=Array.isArray(names)&&names.length===4&&new Set(chosen).size===chosen.length&&names.every(n=>n===null||pool.some(m=>m.name===n))?names:character.moves.map(m=>m.name);
  const item=Object.hasOwn(items,custom?.item)?custom.item:null;
- return {ability,moves:[...moves],item};
+ return {ability,moves,item};
 }
 // The first holder in the team keeps an item; subsequent duplicate holders are cleared.
 export function normalizeTeamLoadouts(ids,custom={}){

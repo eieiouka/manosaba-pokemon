@@ -16,7 +16,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run test:pvp
-      - run: node --test scripts/test-move-effects.mjs
+      - run: node --test scripts/test-move-effects.mjs scripts/test-builder-reset.mjs scripts/test-button-sounds.mjs
       - run: node scripts/test-expanded-moves.mjs
       - name: Check out production before the 50-move release
         uses: actions/checkout@v4

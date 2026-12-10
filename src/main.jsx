@@ -357,14 +357,21 @@ function TeamBuilder({onTitle}){
   {info?.resetBuild?<ResetBuildModal onConfirm={resetBuild} onClose={closeInfo}/>:info&&<InfoModal builder character={info.character} item={info.item} itemPicker={info.itemPicker} occupiedItems={occupiedItems} onClose={closeInfo} inBattle={false} training={training} onTrainingChange={changeTraining} loadout={loadout} onLoadoutChange={changeLoadout}/>}
  </main>
 }
+function BuildRequiredModal({onConfirm,onClose}){
+ const ok=useRef(null);
+ useEffect(()=>{const previous=document.activeElement;ok.current?.focus();const key=e=>{if(e.key==='Escape')onClose()};window.addEventListener('keydown',key);return()=>{window.removeEventListener('keydown',key);previous?.focus?.()}},[onClose]);
+ return createPortal(<div className="info-backdrop"><section role="alertdialog" aria-modal="true" aria-labelledby="build-required-message" className="info-dialog"><p id="build-required-message">対戦前に構築を組んでください</p><div className="surrender-actions"><button ref={ok} type="button" className="primary" onClick={onConfirm}>OK</button></div></section></div>,document.body);
+}
 function App(){
- const [screen,setScreen]=useState('title'),[cpuParty,setCpuParty]=useState(null);
+ const [screen,setScreen]=useState('title'),[cpuParty,setCpuParty]=useState(null),[buildRequired,setBuildRequired]=useState(false);
  const title=()=>setScreen('title');
- const enterCpu=()=>{const saved=readSavedParty();if(!isPartyReady(saved)){setScreen('builder');return}setCpuParty(saved);setScreen('battle')};
+ const closeBuildRequired=useCallback(()=>setBuildRequired(false),[]);
+ const enterBattle=mode=>{const saved=readSavedParty();if(!isPartyReady(saved)){setBuildRequired(true);return}if(mode==='battle')setCpuParty(saved);setScreen(mode)};
+ const enterBuilder=()=>{setBuildRequired(false);setScreen('builder')};
  if(screen==='battle'&&isPartyReady(cpuParty))return <BattleApp onTitle={title} saved={cpuParty}/>;
  if(screen==='online')return <OnlineBattle saved={readSavedParty()} onTitle={title} onBuild={()=>setScreen('builder')}/>;
  if(screen==='builder')return <TeamBuilder onTitle={title}/>;
- return <TitleScreen onBuild={()=>setScreen('builder')} onBattle={enterCpu} onOnline={()=>setScreen(isPartyReady(readSavedParty())?'online':'builder')}/>;
+ return <><TitleScreen onBuild={enterBuilder} onBattle={()=>enterBattle('battle')} onOnline={()=>enterBattle('online')}/>{buildRequired&&<BuildRequiredModal onClose={closeBuildRequired} onConfirm={enterBuilder}/>}</>;
 }
 installButtonSounds();
 createRoot(document.getElementById('root')).render(<App/>);

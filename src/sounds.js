@@ -38,7 +38,7 @@ export function playAttackSound(name){
 // Playback starts synchronously in the click gesture, including on iOS.
 export function installButtonSounds(root=document){
  let audio=null;
- try{audio=new Audio('/sounds/ui/button-click.mp3');audio.preload='auto';audio.volume=.7;}catch{}
+ try{audio=new Audio('/sounds/ui/button-click-v2.mp3');audio.preload='auto';audio.volume=.7;}catch{}
  const click=event=>{
   const button=event.target?.closest?.('button,[role="button"],input[type="button"],input[type="submit"],input[type="reset"]');
   if(!button||button.disabled||button.getAttribute('aria-disabled')==='true'||!audio)return;

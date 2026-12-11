@@ -18,7 +18,7 @@ const additions={
  hanna:[existing('とんぼがえり')],
  margo:[extra('ほろびのうた','normal','status',0,100,5,'場にいる双方は3ターン後にひんしになる。交代すると解除される。',{soundMove:true,perishSong:true}),extra('リフレクター','psychic','status',0,100,20,'5ターンの間、味方が受ける物理技のダメージを半減する。',{reflect:true}),extra('ひかりのかべ','psychic','status',0,100,30,'5ターンの間、味方が受ける特殊技のダメージを半減する。',{lightScreen:true})],
  miria:[extra('ちからをすいとる','grass','status',0,100,10,'相手の攻撃実数値に応じてHPを回復し、相手の攻撃を1段階下げる。',{strengthSap:true})],
- arisa:[existing('インファイト'),extra('フレアドライブ','fire','physical',120,100,15,'与えたダメージの1/3の反動を受ける。10%の確率で相手をやけどにする。',{recoil:1/3,burnChance:10})],
+ arisa:[extra('ねこだまし','normal','physical',40,100,10,'優先度+3。場に出た最初のターンだけ成功し、命中すると相手をひるませる。',{priority:3,fakeOut:true,flinchChance:100}),existing('インファイト'),extra('フレアドライブ','fire','physical',120,100,15,'与えたダメージの1/3の反動を受ける。10%の確率で相手をやけどにする。',{recoil:1/3,burnChance:10})],
 };
 export function learnableMoves(character){
  return expandLearnset(character,[...new Map([...character.moves,...common.map(existing),...(additions[character.id]??[]),...(coreMoveOptions[character.id]??[])].filter(m=>m&&m.name!=='くろいきり'&&m.name!=='黒い霧'&&!m.haze).map(m=>[m.name,m])).values()]).map(m=>selfThawMoves.has(m.name)?{...m,description:(m.description??'')+' 自分がこおり状態でも使用でき、氷を解かす。'}:m);

@@ -52,6 +52,29 @@ export function normalizeLoadout(character,custom){
  const item=Object.hasOwn(items,custom?.item)?custom.item:null;
  return {ability,moves,item};
 }
+// Preserve each original move slot; only retired names become empty.
+export function removeRetiredMoves(party){
+ if(!party||Array.isArray(party)||!Array.isArray(party.ids))return {party,removed:[]};
+ const removed=[],loadouts={...party.loadouts},updateRemovedSlots={...party.updateRemovedSlots};
+ for(const id of party.ids){
+  const c=roster.find(x=>x.id===id),l=loadouts[id];
+  if(!c||!Array.isArray(l?.moves))continue;
+  const moves=[...l.moves],slots=new Set(Array.isArray(updateRemovedSlots[id])?updateRemovedSlots[id].filter(i=>Number.isInteger(i)&&i>=0&&i<4&&moves[i]===null):[]);
+  for(let i=0;i<Math.min(4,moves.length);i++){
+   const name=moves[i];
+   if(typeof name==='string'&&name.length&&normalizeLoadout(c,{moves:[name]}).moves[0]===null){
+    removed.push({id,character:c.name,move:name,slot:i});moves[i]=null;slots.add(i);
+   }
+  }
+  if(slots.size)updateRemovedSlots[id]=[...slots];else delete updateRemovedSlots[id];
+  loadouts[id]={...l,moves};
+ }
+ return {party:removed.length?{...party,loadouts,updateRemovedSlots}:party,removed};
+}
+export function isUpdateRemovedSlot(party,id,index){
+ const slots=party?.updateRemovedSlots?.[id];
+ return Array.isArray(slots)&&slots.includes(index);
+}
 // Detect retired characters, moves and items before normalization erases them.
 // Empty slots and historical aliases are not update errors.
 export function hasUnavailableSelection(party){

@@ -1,0 +1,13 @@
+import {rankOf} from '../src/ladder.js';
+export const MIN_WIN_RATE_MATCHES=21;
+const PAGE_SIZE=50;
+export function publicLeaderboard(players,order='rating',offset=0){
+ const rows=Object.values(players).map(p=>{
+  const matches=p.wins+p.losses+p.draws;
+  return {nickname:p.nickname,rank:rankOf(p.rating),rating:p.rating,wins:p.wins,losses:p.losses,draws:p.draws,matches,winRate:matches?Math.round(p.wins/matches*1000)/10:null};
+ }).filter(p=>p.matches>0&&(order!=='winRate'||p.matches>=MIN_WIN_RATE_MATCHES));
+ const rateCompare=(a,b)=>b.wins*a.matches-a.wins*b.matches;
+ rows.sort((a,b)=>(order==='winRate'?rateCompare(a,b):b.rating-a.rating)||b.rating-a.rating||b.matches-a.matches||a.nickname.localeCompare(b.nickname,'ja'));
+ const page=rows.slice(offset,offset+PAGE_SIZE).map((row,i)=>({...row,position:offset+i+1}));
+ return {order,offset,total:rows.length,pageSize:PAGE_SIZE,minWinRateMatches:MIN_WIN_RATE_MATCHES,players:page};
+}

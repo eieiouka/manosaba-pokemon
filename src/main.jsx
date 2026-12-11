@@ -7,6 +7,7 @@ import {startSequence,resolveSequence,makeTeam,canUseMove,damageRange,isTrapped}
 import './style.css';
 import {OnlineBattle} from './online.jsx';
 import {UsagePage} from './usage.jsx';
+import {Leaderboard} from './leaderboard.jsx';
 import {canPrepareCpu} from './cpu-request.js';
 import {draftTeam} from './cpu-draft.js';
 import {strongParty} from './strong-party.js';
@@ -236,7 +237,7 @@ function BattleApp({onTitle,saved,onCpuActive}){
  {info?.surrender?<SurrenderModal onConfirm={surrender} onClose={closeInfo}/>:info?.enemyParty&&battle?<OpponentPartyModal battle={battle} party={parties[1]} onClose={closeInfo}/>:info&&<InfoModal item={info.item} move={info.move} character={battle&&info.character?(battle.teams[info.opponent?1:0].find(c=>c.id===info.character.id)??info.character):info.character} onClose={closeInfo} inBattle={!!battle} opponent={info.opponent}/>}
  </main>
 }
-function TitleScreen({onBuild,onBattle,onOnline,onUsage,openingBuild=false}){
+function TitleScreen({onBuild,onBattle,onOnline,onUsage,onRanking,openingBuild=false}){
  const creditDialog=useRef(null),modeDialog=useRef(null);
  const measure=()=>{
   const width=window.innerWidth,height=window.innerHeight,portrait=width<=680&&width<height;
@@ -258,7 +259,7 @@ function TitleScreen({onBuild,onBattle,onOnline,onUsage,openingBuild=false}){
    <div className="title-art" aria-hidden="true"><img src="/characters/nanoka.png" alt=""/></div>
   </div>
   <div className="title-credits"><div>計画性のないナノカちゃん作</div><small>イラスト：緑地モロヘイヤ</small><button type="button" className="credit-button" onClick={()=>creditDialog.current?.showModal()}>クレジット</button></div>
-  {createPortal(<dialog className="credit-dialog battle-mode-dialog" ref={modeDialog} aria-labelledby="battle-mode-title" onClick={e=>{if(e.target===e.currentTarget)modeDialog.current?.close()}}><div className="credit-dialog-content"><h2 id="battle-mode-title">対戦モードを選択</h2><button type="button" className="title-button title-button-primary" onClick={()=>{modeDialog.current?.close();onOnline()}}>オンライン対戦<span>›</span></button><button type="button" className="title-button" onClick={()=>{modeDialog.current?.close();onBattle()}}>CPU戦<span>›</span></button><button type="button" className="title-button" onClick={()=>{modeDialog.current?.close();onUsage()}}>強いポケモンを見る<span>›</span></button><button type="button" className="credit-close" onClick={()=>modeDialog.current?.close()}>戻る</button></div></dialog>,document.body)}
+  {createPortal(<dialog className="credit-dialog battle-mode-dialog" ref={modeDialog} aria-labelledby="battle-mode-title" onClick={e=>{if(e.target===e.currentTarget)modeDialog.current?.close()}}><div className="credit-dialog-content"><h2 id="battle-mode-title">対戦モードを選択</h2><button type="button" className="title-button title-button-primary" onClick={()=>{modeDialog.current?.close();onOnline()}}>オンライン対戦<span>›</span></button><button type="button" className="title-button" onClick={()=>{modeDialog.current?.close();onBattle()}}>CPU戦<span>›</span></button><button type="button" className="title-button" onClick={()=>{modeDialog.current?.close();onRanking()}}>ランキング<span>›</span></button><button type="button" className="title-button" onClick={()=>{modeDialog.current?.close();onUsage()}}>強いポケモンを見る<span>›</span></button><button type="button" className="credit-close" onClick={()=>modeDialog.current?.close()}>戻る</button></div></dialog>,document.body)}
   {createPortal(<dialog className="credit-dialog" ref={creditDialog} aria-labelledby="credit-dialog-title" onClick={e=>{if(e.target===e.currentTarget)creditDialog.current?.close()}}>
    <div className="credit-dialog-content">
     <h2 id="credit-dialog-title">クレジット</h2>
@@ -389,7 +390,7 @@ function App(){
   openingBuildRef.current=true;setOpeningBuild(true);
   try{await prepare(enterBuilder)}finally{openingBuildRef.current=false;setOpeningBuild(false)}
  };
- usePresence(screen==='battle'?(cpuActive?'cpu':'cpu-screen'):screen==='usage'?'title':screen);
+ usePresence(screen==='battle'?(cpuActive?'cpu':'cpu-screen'):['usage','ranking'].includes(screen)?'title':screen);
  const title=()=>setScreen('title');
  const closeBuildRequired=useCallback(()=>setBuildRequired(false),[]);
  // Enter using the locally saved party; a background cloud request must never
@@ -400,8 +401,9 @@ function App(){
  if(screen==='battle'&&isPartyReady(cpuParty))return <BattleApp onTitle={title} saved={cpuParty} onCpuActive={setCpuActive}/>;
  if(screen==='online')return <OnlineBattle saved={readSavedParty()} onTitle={title} onBuild={()=>setScreen('builder')}/>;
  if(screen==='builder')return <><TeamBuilder key={cloudSync.epoch} onTitle={title}/>{syncStatus}</>;
+ if(screen==='ranking')return <Leaderboard onTitle={title}/>;
  if(screen==='usage')return <><UsagePage onTitle={title}/>{syncStatus}</>;
- return <><TitleScreen onBuild={openBuild} openingBuild={openingBuild} onBattle={()=>enterBattle('battle')} onOnline={()=>enterBattle('online')} onUsage={()=>setScreen('usage')}/>{syncStatus}{removedNotice&&<RemovedMovesModal removed={removedNotice.removed} onClose={()=>{const mode=removedNotice.mode;setRemovedNotice(null);if(mode==='builder')enterBuilder();else enterBattle(mode)}}/>}{updateRequired&&<UpdateRequiredModal onClose={()=>setUpdateRequired(false)}/>}{buildRequired&&<BuildRequiredModal onClose={closeBuildRequired} onConfirm={enterBuilder}/>}</>;
+ return <><TitleScreen onBuild={openBuild} openingBuild={openingBuild} onBattle={()=>enterBattle('battle')} onOnline={()=>enterBattle('online')} onUsage={()=>setScreen('usage')} onRanking={()=>setScreen('ranking')}/>{syncStatus}{removedNotice&&<RemovedMovesModal removed={removedNotice.removed} onClose={()=>{const mode=removedNotice.mode;setRemovedNotice(null);if(mode==='builder')enterBuilder();else enterBattle(mode)}}/>}{updateRequired&&<UpdateRequiredModal onClose={()=>setUpdateRequired(false)}/>}{buildRequired&&<BuildRequiredModal onClose={closeBuildRequired} onConfirm={enterBuilder}/>}</>;
 }
 installButtonSounds();
 function UpdateNotice(){

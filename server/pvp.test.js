@@ -225,7 +225,8 @@ test('nickname validation, uniqueness, protected updates, recovery from saved sn
 });
 test('ranked random match exposes public cards only, rejects overlap, settles once and isolates old results',async t=>{
  const saves=[];
- const call=await api(t,{profiles:createProfiles(null,db=>saves.push(db))});
+ // This fixture tests result isolation across immediate repeats, not the queue delay.
+ const call=await api(t,{profiles:createProfiles(null,db=>saves.push(db)),repeatOpponentDelayMs:0});
  const find=(profileKey,status)=>call('/queue',null,{profileKey,party:{ids:a},rating:2000},status);
  await find(keyA,404);
  await call('/profile',null,{profileKey:keyA,nickname:'花'});
@@ -256,7 +257,7 @@ test('ranked random match exposes public cards only, rejects overlap, settles on
 });
 test('coded and legacy guest matches do not update profiles, cutoff and draw processed exactly once',async t=>{
  let now=100;
- const call=await api(t,{disconnectMs:100,selectionMs:200,clock:()=>now});
+ const call=await api(t,{disconnectMs:100,selectionMs:200,clock:()=>now,repeatOpponentDelayMs:0});
  const find=async(profileKey,code)=>(await call('/queue',null,{profileKey,code,party:{ids:a}})).token;
  await call('/profile',null,{profileKey:keyA,nickname:'月'});
  await call('/profile',null,{profileKey:keyB,nickname:'星'});

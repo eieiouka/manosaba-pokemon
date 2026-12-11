@@ -81,12 +81,14 @@ export function view(m,i,serverNow=Date.now()){
  };
 }
 const defaultOrigins=['http://localhost:5173','http://127.0.0.1:5173','https://manosaba-pokemon.vercel.app'];
-export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=90000,disconnectMs=45000,clock=Date.now,profiles=createProfiles(),handlePersistence,flush,adminPassword=process.env.ADMIN_PASSWORD||''}={}){
+export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=90000,disconnectMs=45000,repeatOpponentDelayMs=30000,clock=Date.now,profiles=createProfiles(),handlePersistence,flush,adminPassword=process.env.ADMIN_PASSWORD||''}={}){
+ if(!Number.isFinite(repeatOpponentDelayMs)||repeatOpponentDelayMs<0)throw Error('Invalid repeat opponent delay');
  const sessions=new Map(),matches=new Map(),playing=new Map();
  const transfers=createTransfers(clock);
  // Named players share a single ranked queue at every rank. Legacy guests
  // only play other guests randomly, but any pair may share a private code.
- const queue=new Map();
+ // Keep every waiter so a previous opponent cannot block a new arrival.
+ const queue=new Map(),recentOpponents=new WeakMap();
  const presence=createPresence(clock);
  const live=()=>{
   const now=clock(),activeMatches=[...matches.values()].filter(m=>!m.result&&!m.pendingResult);
@@ -101,7 +103,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
  const queueKey=p=>p.code||(p.profile?'@ranked':'@guest');
  const release=p=>{if(p.profile&&playing.get(p.profile)===p)playing.delete(p.profile)};
  const remove=p=>{
-  if(queue.get(queueKey(p))===p)queue.delete(queueKey(p));
+  if(queue.get(p.token)===p)queue.delete(p.token);
   release(p);
   sessions.delete(p.token);
  };
@@ -117,17 +119,29 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    if(flush&&!m.recordExcluded&&!await flush())throw new ProfileError('対戦記録を保存できませんでした。時間をおいて再度お試しください。',503);
    // Keep the result stable even if another game finishes before the player reloads.
    m.finalProfiles=m.players.map(p=>profileView(p.profile));
+   const [left,right]=m.players;
+   // Record exclusions affect statistics only, not random matchmaking.
+   // Do not replace the last random opponent with a private-room opponent,
+   // and do not advance this memory until result persistence succeeds.
+   if(!left.code&&left.profile&&right.profile){
+    recentOpponents.set(left.profile,{opponent:right.profile,searchSince:null});
+    recentOpponents.set(right.profile,{opponent:left.profile,searchSince:null});
+   }
    m.players.forEach(release);
    m.result={winner:completion.winner,reason:completion.reason};m.revision++;m.deadline=null;m.finished=completion.finishedAt;
    delete m.pendingResult;
   })().finally(()=>{m.finalizing=null});
   return m.finalizing;
  };
- const match=p=>{
-  const key=queueKey(p),waiting=queue.get(key);
-  if(waiting&&clock()-waiting.last>=disconnectMs)remove(waiting);
-  if(!queue.has(key)){queue.set(key,p);return}
-  queue.delete(key);
+ const repeatedPair=(left,right)=>!left.code&&left.profile&&right.profile&&(
+  recentOpponents.get(left.profile)?.opponent===right.profile||recentOpponents.get(right.profile)?.opponent===left.profile
+ );
+ const repeatReadyAt=(left,right)=>Math.max(
+  recentOpponents.get(left.profile)?.searchSince??left.queuedAt,
+  recentOpponents.get(right.profile)?.searchSince??right.queuedAt
+ )+repeatOpponentDelayMs;
+ const startMatch=(waiting,p)=>{
+  queue.delete(waiting.token);queue.delete(p.token);
   const profileCards=[waiting,p].map(player=>profileView(player.profile));
   const recordExcluded=excludedMatch(profileCards);
   const rated=!recordExcluded&&!p.code&&!!waiting.profile&&!!p.profile&&p.profile!==waiting.profile;
@@ -136,6 +150,41 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   // Start the disconnect grace at matchmaking, not the last queue poll.
   waiting.last=p.last=clock();
   matches.set(m.id,m);waiting.match=m;p.match=m;
+ };
+ const matchQueued=()=>{
+  const now=clock(),pools=new Map();
+  for(const p of queue.values()){
+   if(now-p.last>=disconnectMs){remove(p);continue}
+   const key=queueKey(p),pool=pools.get(key)??[];
+   pool.push(p);pools.set(key,pool);
+  }
+  for(let pending of pools.values())while(pending.length>1){
+   let pair;
+   // Prefer the oldest compatible nonrepeat pair throughout the pool before
+   // using the timeout fallback, even when the oldest two are a repeat pair.
+   for(let i=0;i<pending.length-1&&!pair;i++)for(let j=i+1;j<pending.length;j++){
+    if(!repeatedPair(pending[i],pending[j])){pair=[pending[i],pending[j]];break}
+   }
+   if(!pair)for(let i=0;i<pending.length-1&&!pair;i++)for(let j=i+1;j<pending.length;j++){
+    if(now>=repeatReadyAt(pending[i],pending[j])){pair=[pending[i],pending[j]];break}
+   }
+   if(!pair)break;
+   startMatch(...pair);pending=pending.filter(p=>!pair.includes(p));
+  }
+ };
+ const repeatWaitUntil=p=>{
+  if(p.code||!p.profile)return null;
+  const deadlines=[...queue.values()].filter(other=>other!==p&&queueKey(other)===queueKey(p)&&repeatedPair(p,other))
+   .map(other=>repeatReadyAt(p,other)).filter(deadline=>deadline>clock());
+  return deadlines.length?Math.min(...deadlines):null;
+ };
+ const enqueue=p=>{
+  const previous=!p.code&&p.profile&&recentOpponents.get(p.profile);
+  // This fixed deadline survives cancellation, token changes and renaming.
+  // Both players get 30 seconds from their first random requeue after the
+  // previous completed match; repeated clicks neither skip nor restart it.
+  if(previous&&previous.searchSince===null)previous.searchSince=p.queuedAt;
+  queue.set(p.token,p);matchQueued();
  };
  const startSelectedBattle=m=>{
   if(m.state||m.result||!m.selections.every(Boolean))return;
@@ -173,8 +222,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   ensureAvailable(profile);
  };
  const tick=setInterval(()=>{
-  const now=clock();transfers.prune();
-  for(const p of queue.values())if(now-p.last>=disconnectMs)remove(p);
+  const now=clock();transfers.prune();matchQueued();
   for(const m of matches.values()){
    void settle(m).catch(()=>{/* Keep the terminal outcome and retry on the next tick. */});
    if(m.result&&now-m.finished>600000){matches.delete(m.id);m.players.forEach(remove)}
@@ -195,7 +243,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    try{if(await handlePersistence(req,res))return}
    catch{return json(503,{error:'戦績の保存先に接続できません。時間をおいて再度お試しください。'})}
   }
-  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,releaseId:RELEASES[0].id,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2','party-bundle-transfer','pvp-usage','party-sync','public-leaderboard']});
+  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,releaseId:RELEASES[0].id,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2','party-bundle-transfer','pvp-usage','party-sync','public-leaderboard','avoid-repeat-opponents']});
   try{
    if(path==='/leaderboard'&&req.method==='GET'){
     const params=new URL(req.url,'http://localhost').searchParams,order=params.get('order')??'rating',offset=Number(params.get('offset')??0);
@@ -283,24 +331,30 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
      await checkAvailable(profile);
      ensureAvailable(profile);
     }
-    const p={token:randomUUID(),party,profile,code:rawCode.toUpperCase(),last:clock(),match:null};
+    const p={token:randomUUID(),party,profile,code:rawCode.toUpperCase(),last:clock(),queuedAt:clock(),match:null};
     if(profile)playing.set(profile,p);
-    sessions.set(p.token,p);match(p);return json(200,{token:p.token,code:p.code,serverNow:clock(),removedMoves:repaired.removed});
+    sessions.set(p.token,p);enqueue(p);return json(200,{token:p.token,code:p.code,serverNow:clock(),removedMoves:repaired.removed});
    }
    const token=req.headers.authorization?.replace(/^Bearer /,'');
    const p=sessions.get(token);
    if(p&&!p.match&&clock()-p.last>=disconnectMs)remove(p);
    if(!sessions.has(token))return json(401,{error:'接続が切れました'});
+   // A queue poll is a live heartbeat. Match before capturing m so both
+   // existing waiters can advance when their repeat grace expires.
+   if(!p.match&&path==='/state'&&req.method==='GET'){p.last=clock();matchQueued()}
    const m=p.match,i=m?.players.indexOf(p);
    // Decide expiry before accepting a late heartbeat, move or resignation.
    if(m)await settle(m);
    p.last=clock();
    if(path==='/leave'&&req.method==='POST'){
     if(m)await finish(m,1-i,'降参');
-    remove(p);return json(200,{ok:true,...(m?{result:m.result,...ratingView(m,i)}:{profile:profileView(p.profile),ratingChange:null,rated:false})});
+    remove(p);matchQueued();return json(200,{ok:true,...(m?{result:m.result,...ratingView(m,i)}:{profile:profileView(p.profile),ratingChange:null,rated:false})});
    }
    if(path==='/state'&&req.method==='GET'){
-    if(!m)return json(200,{phase:'queue',waiting:1,code:p.code,serverNow:clock(),profile:profileView(p.profile)});
+    if(!m){
+     const repeatOpponentWaitUntil=repeatWaitUntil(p);
+     return json(200,{phase:'queue',waiting:1,code:p.code,serverNow:clock(),profile:profileView(p.profile),...(repeatOpponentWaitUntil===null?{}:{repeatOpponentWaitUntil})});
+    }
     if(m.pendingResult)await settle(m);
     return json(200,view(m,i,clock()));
    }

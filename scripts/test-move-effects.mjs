@@ -273,21 +273,21 @@ test('Hiro Hika Kibou thaws the user before attacking, even on a failed natural 
  assert(end.logs.some(log=>log.includes('ひかきぼうの効果で、氷が解けた！')));
 });
 
-test('Coco Clairvoyance raises evasion and speed without protection or a target status',()=>{
+test('Coco Clairvoyance raises only speed without protection or a target status',()=>{
  const s=position('coco','せんりがん'),a=s.teams[0][0],d=s.teams[1][0];
  assert.deepEqual(roster.find(c=>c.id==='coco').base,[73,81,64,48,69,91]);
  assert.equal(a.moves[0].priority??0,0);assert.equal(a.moves[0].pp,8);
  a.ability=null;a.stats[5]=200;d.stats[5]=50;
  d.moves=[get('ema','ハイパーボイス')];d.pp=[16];
  const end=turn(s),c=end.teams[0][0],foe=end.teams[1][0];
- assert.equal(c.evasionStage,1);assert.equal(c.stages[5],1);
+ assert.equal(c.evasionStage,0);assert.equal(c.stages[5],1);
  assert(c.hp<a.hp,'attack still hits on a successful accuracy roll');
  assert.equal(c.protectTurn,0);assert.equal(foe.clairvoyant,undefined);
- assert(end.logs.some(log=>log.includes('回避率が上がった')));
+ assert(!end.logs.some(log=>log.includes('回避率が上がった')));
  const stored=get('coco','つけあがる');
- assert.equal(damage(c,d,stored),damage(c,d,{...stored,storedPower:false,power:60}));
- const capped=structuredClone(s);capped.teams[0][0].evasionStage=6;capped.teams[0][0].stages[5]=6;
- const capEnd=turn(capped);assert.equal(capEnd.teams[0][0].evasionStage,6);assert.equal(capEnd.teams[0][0].stages[5],6);
+ assert.equal(damage(c,d,stored),damage(c,d,{...stored,storedPower:false,power:40}));
+ const capped=structuredClone(s);capped.teams[0][0].evasionStage=0;capped.teams[0][0].stages[5]=6;
+ const capEnd=turn(capped);assert.equal(capEnd.teams[0][0].evasionStage,0);assert.equal(capEnd.teams[0][0].stages[5],6);
  assert(capEnd.logs.some(log=>log.includes('しかし上手く決まらなかった')));
  const swapEnd=turn(end,swap(1));assert.equal(swapEnd.teams[0][0].evasionStage,0);assert.equal(swapEnd.teams[0][0].stages[5],0);
 });

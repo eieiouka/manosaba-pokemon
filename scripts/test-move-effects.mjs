@@ -259,6 +259,75 @@ test('Life Orb recoil does not award a win if the opponent has a reserve',()=>{
  assert.equal(end.winner,1);
 });
 
+function flareRecoilPosition(side,{pvp=false,item=null,attackerReserve=false,defenderReserve=false}={}){
+ const attacker=['arisa',...(attackerReserve?['hanna']:[])];
+ const defender=['ema',...(defenderReserve?['sherry']:[])];
+ const teams=side===0?[attacker,defender]:[defender,attacker];
+ const builds={arisa:{item,moves:[get('arisa','フレアドライブ')]},ema:{item:null,moves:[wait]}};
+ const s=startSequence(...teams,null,{playerBuilds:builds,cpuBuilds:builds,pvp}).at(-1).state;
+ s.teams[side][0].hp=1;s.teams[side][0].stats[5]=200;
+ s.teams[1-side][0].hp=1;s.teams[1-side][0].stats[5]=50;
+ return s;
+}
+test('Flare Blitz final double KO credits either attacker in CPU and PvP battles, including Life Orb',()=>{
+ for(const pvp of [false,true])for(const side of [0,1])for(const item of [null,'orb']){
+  const s=flareRecoilPosition(side,{pvp,item});
+  const steps=resolveSequence(s,move(0),()=>.5,{pvp,opponentAction:move(0),exactActions:true}),end=steps.at(-1).state;
+  assert.equal(end.teams[side][0].hp,0);
+  assert.equal(end.teams[1-side][0].hp,0);
+  assert.equal(end.winner,side,`pvp=${pvp}, side=${side}, item=${item}`);
+  assert.equal(end.turn,s.turn+1);
+  assert(!end.pendingSwitch);
+  assert(end.logs.some(log=>log.includes('反動でHPが減った')));
+  if(!pvp)assert.equal(steps.at(-1).sound,side===0?'victory':'defeat');
+ }
+});
+test('Flare Blitz recoil followed by fatal Life Orb recoil still credits the final KO',()=>{
+ for(const pvp of [false,true])for(const side of [0,1]){
+  const s=flareRecoilPosition(side,{pvp,item:'orb'});s.teams[side][0].hp=2;
+  const end=resolveSequence(s,move(0),()=>.5,{pvp,opponentAction:move(0),exactActions:true}).at(-1).state;
+  assert.equal(end.teams[side][0].hp,0);assert.equal(end.teams[1-side][0].hp,0);
+  assert(end.logs.some(log=>log.includes('反動でHPが減った')));
+  assert(end.logs.some(log=>log.includes('いのちのたまでHPが減った')));
+  assert.equal(end.winner,side);
+ }
+});
+test('Flare Blitz self-only recoil KO loses when the opposing character survives',()=>{
+ for(const pvp of [false,true])for(const side of [0,1]){
+  const s=flareRecoilPosition(side,{pvp});s.teams[1-side][0].hp=s.teams[1-side][0].maxHp=1000;
+  const end=resolveSequence(s,move(0),()=>.5,{pvp,opponentAction:move(0),exactActions:true}).at(-1).state;
+  assert.equal(end.teams[side][0].hp,0);assert(end.teams[1-side][0].hp>0);
+  assert.equal(end.winner,1-side);
+ }
+});
+test('Flare Blitz double KO respects surviving reserves on either side',()=>{
+ for(const pvp of [false,true])for(const side of [0,1])for(const attackerReserve of [false,true]){
+  const s=flareRecoilPosition(side,{pvp,attackerReserve,defenderReserve:!attackerReserve});
+  const end=resolveSequence(s,move(0),()=>.5,{pvp,opponentAction:move(0),exactActions:true}).at(-1).state;
+  assert.equal(end.teams[side][0].hp,0);assert.equal(end.teams[1-side][0].hp,0);
+  assert.equal(end.winner,attackerReserve?side:1-side);
+ }
+});
+test('Flare Blitz double KO continues with replacements when both players have reserves',()=>{
+ for(const side of [0,1]){
+  const s=flareRecoilPosition(side,{pvp:true,attackerReserve:true,defenderReserve:true});
+  const end=resolveSequence(s,move(0),()=>.5,{pvp:true,opponentAction:move(0),exactActions:true}).at(-1).state;
+  assert.equal(end.winner,null);
+  assert.deepEqual(end.pendingSwitch,{reason:'replacement',sides:[0,1]});
+  const next=resolveSequence(end,swap(1),()=>.5,{pvp:true,replacements:{0:1,1:1}}).at(-1).state;
+  assert.equal(next.winner,null);assert.equal(next.pendingSwitch,null);assert.deepEqual(next.active,[1,1]);
+ }
+});
+test('Flare Blitz final KO caused by Rocky Helmet before move recoil is not treated as a recoil win',()=>{
+ for(const side of [0,1]){
+  const s=flareRecoilPosition(side,{pvp:true});s.teams[1-side][0].item='helmet';
+  const end=resolveSequence(s,move(0),()=>.5,{pvp:true,opponentAction:move(0),exactActions:true}).at(-1).state;
+  assert.equal(end.teams[side][0].hp,0);assert.equal(end.teams[1-side][0].hp,0);
+  assert(!end.logs.some(log=>log.includes('反動でHPが減った')));
+  assert.equal(end.winner,2);
+ }
+});
+
 test('Hiro Hika Kibou thaws the user before attacking, even on a failed natural thaw roll',()=>{
  const s=position('hiro','ひかきぼう'),a=s.teams[0][0],d=s.teams[1][0];
  a.status='freeze';a.freezeBlocks=0;a.stats[5]=200;d.stats[5]=50;

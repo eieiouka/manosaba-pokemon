@@ -46,7 +46,7 @@ function estimate(id,seen){
  return c;
 }
 const visibleFields=['revealedAbility','revivalUsed','fainted','status','stages',
- 'toxicCounter','drowsy','protectStreak','protectTurn','clairvoyanceTurn',
+ 'toxicCounter','freezeBlocks','drowsy','protectStreak','protectTurn','clairvoyanceTurn',
  'lastClairvoyanceBlockedTurn','clairvoyant','substituteAttempts','critRank',
  'accuracyStage','evasionStage','taunted','trappedBy','gazeUntil','encoreTurns',
  'silenced','reflect','lightScreen','perishCount'];

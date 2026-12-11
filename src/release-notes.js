@@ -2,6 +2,9 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:5,date:'2026-12-11',title:'アップデート時の案内改善',changes:[
+  '旧バージョンや廃止された技・持ち物・キャラクターを使おうとしたとき、リログを案内するポップアップを表示。'
+ ]},
  {id:4,date:'2026-12-11',title:'沢渡ココの技調整・対人戦の表示改善',changes:[
   '沢渡ココが「ねこだまし」を習得。',
   'せんりがん：自分のマイナスの能力ランクをランダムに1種類選んで相手に移す技に変更。',

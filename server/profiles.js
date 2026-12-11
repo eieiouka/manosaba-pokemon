@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {rankOf,nextRating,START_RATING} from '../src/ladder.js';
 import {HISTORY_LIMIT,excludedMatch,historyRecord,historyView,validHistory,trimHistories} from './history.js';
+import {validateUsage,recordUsage,usageView} from './usage.js';
 
 export class ProfileError extends Error{
  constructor(message,status=400){super(message);this.status=status}
@@ -39,6 +40,7 @@ export function ratingDelta(a,b,winner){
 export function createProfiles(data=null,save=()=>{}){
  const db=data??{version:1,players:{}};
  if(db.version!==1||!db.players||typeof db.players!=='object'||Array.isArray(db.players))throw Error('Invalid profile database');
+ validateUsage(db.usage);
  const names=new Map();
  for(const [hash,p] of Object.entries(db.players)){
   if(!validKey(hash)||!p||normalizeName(p.nickname)!==p.nickname||names.has(nameKey(p.nickname))||
@@ -92,6 +94,7 @@ export function createProfiles(data=null,save=()=>{}){
   const delta=match.rated?ratingDelta(players[0].rating,players[1].rating,winner):null;
   const before=players.map(p=>p?{...p}:null);
   let changed=false;
+  const previousUsage=db.usage;
   try{
    players.forEach((p,i)=>{
     if(!p)return;
@@ -108,8 +111,11 @@ export function createProfiles(data=null,save=()=>{}){
      p.history=[record,...(p.history??[])].slice(0,HISTORY_LIMIT);changed=true;
     }
    });
+   const nextUsage=recordUsage(previousUsage,match,completion.finishedAt);
+   if(nextUsage!==previousUsage){db.usage=nextUsage;changed=true}
    if(changed)commit();
   }catch(e){
+   if(previousUsage===undefined)delete db.usage;else db.usage=previousUsage;
    players.forEach((p,i)=>{if(p){for(const key of Object.keys(p))if(!Object.hasOwn(before[i],key))delete p[key];Object.assign(p,before[i])}});
    throw e;
   }
@@ -135,5 +141,5 @@ export function createProfiles(data=null,save=()=>{}){
   const records=[...unique.values()].sort((a,b)=>b.finishedAt-a.finishedAt);
   return {total:records.length,offset,records:records.slice(offset,offset+50)};
  };
- return {get,register,settle,history,adminUsers,adminHistory};
+ return {get,register,settle,history,adminUsers,adminHistory,usage:()=>usageView(db.usage)};
 }

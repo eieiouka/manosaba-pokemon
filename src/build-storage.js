@@ -109,3 +109,39 @@ export function saveParty(party,storage,slot=readActivePartySlot(storage)){
  (storage??globalThis.localStorage).setItem(partyStorageKey(slot),JSON.stringify(saved));
  return saved;
 }
+
+// Transfer every saved slot, including empty slots, drafts and custom names.
+// Explicit slot arguments prevent restoring into whichever slot was active
+// on the receiving device.
+export function exportPartyBundle(storage){
+ const store=storage??globalThis.localStorage;
+ return {version:1,activeSlot:readActivePartySlot(store),slots:Array.from({length:PARTY_SLOT_COUNT},(_,i)=>{
+  const slot=i+1;
+  return {slot,name:readPartyName(slot,store),party:readSavedParty(store,slot)};
+ })};
+}
+export function normalizePartyBundle(bundle){
+ if(bundle?.version!==1||!validSlot(bundle.activeSlot)||!Array.isArray(bundle.slots)||bundle.slots.length!==PARTY_SLOT_COUNT)throw Error('Invalid party bundle');
+ const slots=Array.from({length:PARTY_SLOT_COUNT},(_,i)=>{
+  const slot=i+1,entries=bundle.slots.filter(entry=>entry?.slot===slot);
+  if(entries.length!==1)throw Error('Invalid party slot');
+  const entry=entries[0];
+  return {slot,name:normalizePartyName(entry.name,slot),party:saveParty(entry.party,{setItem(){}},slot)};
+ });
+ return {version:1,activeSlot:bundle.activeSlot,slots};
+}
+export function partyBundleKeys(){
+ return [ACTIVE_PARTY_SLOT_KEY,...Array.from({length:PARTY_SLOT_COUNT},(_,i)=>[partyStorageKey(i+1),partyNameKey(i+1)]).flat()];
+}
+export function importPartyBundle(bundle,storage){
+ const normalized=normalizePartyBundle(bundle),store=storage??globalThis.localStorage;
+ const keys=partyBundleKeys(),previous=keys.map(key=>store.getItem(key));
+ try{
+  for(const {slot,name,party} of normalized.slots){saveParty(party,store,slot);savePartyName(slot,name,store)}
+  setActivePartySlot(normalized.activeSlot,store);
+ }catch(e){
+  for(let i=0;i<keys.length;i++)try{if(previous[i]===null)store.removeItem(keys[i]);else store.setItem(keys[i],previous[i])}catch{}
+  throw e;
+ }
+ return normalized;
+}

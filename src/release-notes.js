@@ -2,6 +2,10 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:7,date:'2026-12-11',title:'対人戦の使用率ランキング・引き継ぎ改善',changes:[
+  '対戦モードに「強いポケモンを見る」を追加。ランダム対戦の選出率・構築採用率・技使用率を表示。',
+  'データ引き継ぎで全9構築枠・構築名・使用中の枠も引き継ぎ。旧コードは再発行してください。'
+ ]},
  {id:6,date:'2026-12-11',title:'廃止技の自動整理',changes:[
   'アップデートで使えなくなった技だけを構築から削除し、削除した技とキャラクター名を通知。空いた技枠を埋めなくても対戦可能。'
  ]},

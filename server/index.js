@@ -195,14 +195,18 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    try{if(await handlePersistence(req,res))return}
    catch{return json(503,{error:'戦績の保存先に接続できません。時間をおいて再度お試しください。'})}
   }
-  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,releaseId:RELEASES[0].id,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2']});
+  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,releaseId:RELEASES[0].id,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2','party-bundle-transfer','pvp-usage']});
   try{
+   if(path==='/usage'&&req.method==='GET'){
+    if(flush&&!await flush())return json(503,{error:'集計データの保存を確認中です。再度お試しください。'});
+    return json(200,profiles.usage());
+   }
    let body={};
    if(req.method==='POST'){
     const chunks=[];let length=0;
     for await(const chunk of req){
      length+=chunk.length;
-     if(length>20000)return json(413,{error:'データが大きすぎます'});
+     if(length>(path==='/transfer/create'?131072:20000))return json(413,{error:'データが大きすぎます'});
      chunks.push(chunk);
     }
     body=JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');
@@ -227,7 +231,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     if(!profile)return json(404,{error:'プロフィールを登録してから引き継いでください。'});
     await checkAvailable(profile);
     if(flush&&!await flush())return json(503,{error:'戦績を保存してから再度お試しください。'});
-    try{return json(200,transfers.issue(body.profileKey.toLowerCase(),body.party))}
+    try{return json(200,transfers.issue(body.profileKey.toLowerCase(),body.party,body.partyBundle))}
     catch{return json(400,{error:'構築を確認してから引き継ぎコードを発行してください。'})}
    }
    if(path==='/transfer/redeem'&&req.method==='POST'){
@@ -239,7 +243,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     if(flush&&!await flush())return json(503,{error:'戦績を保存してから再度お試しください。'});
     const entry=transfers.consume(found.id,found.entry);
     if(!entry)return json(404,{error:'引き継ぎコードが無効か、使用済みです。'});
-    return json(200,{profileKey:entry.profileKey,profile:profileView(profile),party:entry.party});
+    return json(200,{profileKey:entry.profileKey,profile:profileView(profile),party:entry.party,...(entry.partyBundle?{partyBundle:entry.partyBundle}:{})});
    }
    if(path==='/history'&&req.method==='POST'){
     // Capture before the await: a different game can enqueue a new snapshot

@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {START_RATING,STEP,ranks} from './ladder.js';
 import {MatchHistory} from './match-history.jsx';
-import {BUILD_STORAGE_KEY,readSavedParty,saveParty} from './build-storage.js';
+import {exportPartyBundle,importPartyBundle,partyBundleKeys} from './build-storage.js';
 import './profile.css';
 
 const api=(import.meta.env.VITE_PVP_URL||(import.meta.env.DEV?'/pvp-api':'https://manosaba-pokemon-online.onrender.com')).replace(/\/$/,'');
@@ -135,7 +135,9 @@ export function PlayerProfile({onChange}){
   try{
    const key=profileKey();
    if(!key||!profile)throw Error('先にプロフィールを登録してください。');
-   const data=await request('/transfer/create',null,{profileKey:key,party:readSavedParty()},30000);
+   const health=await request('/health',null,undefined,30000);
+   if(!health.features?.includes('party-bundle-transfer'))throw Error('引き継ぎサーバーを更新中です。更新後にコードを発行してください。');
+   const data=await request('/transfer/create',null,{profileKey:key,partyBundle:exportPartyBundle()},30000);
    if(seq!==generation.current)return;
    if(!/^[a-f0-9]{20}$/.test(data.code??''))throw Error('コードを発行できませんでした。');
    setTransferCode(data.code.toUpperCase().match(/.{1,4}/g).join('-'));
@@ -151,14 +153,17 @@ export function PlayerProfile({onChange}){
    if(sessionStorage.getItem('manosaba-pvp-token'))throw Error('先にオンライン対戦を終了してください。');
    const code=incomingCode.replace(/[\s-]/g,'').toLowerCase();
    if(!/^[a-f0-9]{20}$/.test(code))throw Error('20桁の引き継ぎコードを入力してください。');
-   const storage=localStorage,keys=[BUILD_STORAGE_KEY,credential,cache],previous=keys.map(k=>storage.getItem(k));
+   const storage=localStorage,keys=[...partyBundleKeys(),credential,cache],previous=keys.map(k=>storage.getItem(k));
    // Check local persistence before consuming the one-use code.
    storage.setItem('manosaba-transfer-check','1');storage.removeItem('manosaba-transfer-check');
+   const health=await request('/health',null,undefined,30000);
+   if(!health.features?.includes('party-bundle-transfer'))throw Error('引き継ぎサーバーを更新中です。更新後にお試しください。');
    const data=await request('/transfer/redeem',null,{code},30000);
    if(seq!==generation.current)return;
-   if(!/^[a-f0-9]{64}$/.test(data.profileKey??'')||!data.profile||!data.party)throw Error('引き継ぎ情報を確認できませんでした。');
+   if(!/^[a-f0-9]{64}$/.test(data.profileKey??'')||!data.profile)throw Error('引き継ぎ情報を確認できませんでした。');
+   if(!data.partyBundle)throw Error('旧形式のコードです。引き継ぎ元を再読み込みして新しいコードを発行してください。');
    try{
-    saveParty(data.party,storage);
+    importPartyBundle(data.partyBundle,storage);
     storage.setItem(credential,data.profileKey);
     storage.setItem(cache,JSON.stringify(data.profile));
    }catch{
@@ -194,7 +199,7 @@ export function PlayerProfile({onChange}){
     <button type="button" className="ghost" disabled={saving} onClick={()=>{setPane('profile');setError('');setTransferCode('');setIncomingCode('')}}>← プロフィール</button>
     <div className="transfer-section">
      <h3>この端末から引き継ぐ</h3>
-     <p>現在のプロフィール・レート・戦績と保存済みの構築を、別の端末で利用できます。</p>
+     <p>現在のプロフィール・レート・戦績と保存済みの構築9枠（構築名・使用中の枠を含む）を、別の端末で利用できます。</p>
      <button type="button" className="primary" disabled={!!pending||!profile} onClick={issueTransfer}>引き継ぎコードを発行</button>
      {transferCode&&<><label htmlFor="transfer-code-out">引き継ぎコード</label><input id="transfer-code-out" className="transfer-code" readOnly value={transferCode} onFocus={e=>e.target.select()}/><button type="button" className="ghost" onClick={async()=>{try{await navigator.clipboard.writeText(transferCode);setTransferNotice('コードをコピーしました。10分以内に引き継いでください。')}catch{setTransferNotice('コード欄を選択してコピーしてください。')}}}>コピー</button><p>コードを他の人に教えないでください。</p></>}
      {transferNotice&&<p role="status">{transferNotice}</p>}
@@ -203,10 +208,10 @@ export function PlayerProfile({onChange}){
      <h3>別の端末から引き継ぐ</h3>
      <label htmlFor="transfer-code-in">引き継ぎコード</label>
      <input id="transfer-code-in" className="transfer-code" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" value={incomingCode} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={40} disabled={saving} onChange={e=>setIncomingCode(e.target.value.toUpperCase())}/>
-     <label className="transfer-confirm"><input type="checkbox" checked={replaceConfirmed} disabled={saving} onChange={e=>setReplaceConfirmed(e.target.checked)}/> この端末のプロフィールと構築を引き継ぎ元に置き換える</label>
+     <label className="transfer-confirm"><input type="checkbox" checked={replaceConfirmed} disabled={saving} onChange={e=>setReplaceConfirmed(e.target.checked)}/> この端末のプロフィールと構築9枠を引き継ぎ元に置き換える</label>
      {profile&&<p>この端末の元のプロフィールに戻すには、元の端末または別の引き継ぎ手段が必要です。</p>}
      <button type="button" className="primary" disabled={!!pending||!replaceConfirmed||!(/^[0-9A-F]{20}$/.test(incomingCode.replace(/[\s-]/g,'')))} onClick={redeemTransfer}>引き継ぐ</button>
-     <p>元の端末でも引き続き遊べます。戦績は共通ですが、構築は引き継いだ時点のコピーです。</p>
+     <p>元の端末でも引き続き遊べます。戦績は共通ですが、構築9枠はコード発行時点のコピーです。</p>
     </div>
     {pending&&<p role="status">{pending}</p>}
     {error&&<p role="alert">{error}</p>}

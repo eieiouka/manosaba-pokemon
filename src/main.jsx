@@ -324,12 +324,11 @@ function TeamBuilder({onTitle}){
  useLayoutEffect(()=>{const resize=()=>setLayout(measure());resize();window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize)},[]);
  const closeInfo=useCallback(()=>setInfo(null),[]);
  const toggle=id=>{setNotice('');const next=selected.includes(id)?selected.filter(x=>x!==id):selected.length<6?[...selected,id]:selected;setSelected(next);setLoadoutById(old=>({...old,...normalizeTeamLoadouts(next,old)}))};
- const readyToBattle=isPartyReady({ids:selected,loadouts:loadoutById});
- const currentParty=()=>({ids:selected,training:trainingById,loadouts:loadoutById});
+ const currentParty=()=>({ids:selected,training:trainingById,loadouts:loadoutById,...(savedSnapshot.current.updateRemovedSlots?{updateRemovedSlots:savedSnapshot.current.updateRemovedSlots}:{})});
+ const readyToBattle=isPartyReady(currentParty());
  const persistCurrent=()=>{
   const party=currentParty();
-  saveParty(party,undefined,slot);
-  savedSnapshot.current=party;
+  savedSnapshot.current=saveParty(party,undefined,slot);
  };
  const save=()=>{try{persistCurrent();setNotice(`「${partyName}」を保存しました`)}catch{setNotice('この端末では保存できませんでした')}};
  const switchSlot=next=>{
@@ -378,11 +377,11 @@ function App(){
  const title=()=>setScreen('title');
  const closeBuildRequired=useCallback(()=>setBuildRequired(false),[]);
  const enterBattle=mode=>{const {party:saved,removed}=repairSavedParty();if(removed.length){setRemovedNotice({removed,mode});return}if(savedPartyNeedsUpdate()){setUpdateRequired(true);return}if(!isPartyReady(saved)){setBuildRequired(true);return}if(mode==='battle')setCpuParty(saved);setScreen(mode)};
- const enterBuilder=()=>{setBuildRequired(false);setScreen('builder')};
+ const enterBuilder=()=>{setBuildRequired(false);const {removed}=repairSavedParty();if(removed.length){setRemovedNotice({removed,mode:'builder'});return}setScreen('builder')};
  if(screen==='battle'&&isPartyReady(cpuParty))return <BattleApp onTitle={title} saved={cpuParty} onCpuActive={setCpuActive}/>;
  if(screen==='online')return <OnlineBattle saved={readSavedParty()} onTitle={title} onBuild={()=>setScreen('builder')}/>;
  if(screen==='builder')return <TeamBuilder onTitle={title}/>;
- return <><TitleScreen onBuild={enterBuilder} onBattle={()=>enterBattle('battle')} onOnline={()=>enterBattle('online')}/>{removedNotice&&<RemovedMovesModal removed={removedNotice.removed} onClose={()=>{const mode=removedNotice.mode;setRemovedNotice(null);enterBattle(mode)}}/>}{updateRequired&&<UpdateRequiredModal onClose={()=>setUpdateRequired(false)}/>}{buildRequired&&<BuildRequiredModal onClose={closeBuildRequired} onConfirm={enterBuilder}/>}</>;
+ return <><TitleScreen onBuild={enterBuilder} onBattle={()=>enterBattle('battle')} onOnline={()=>enterBattle('online')}/>{removedNotice&&<RemovedMovesModal removed={removedNotice.removed} onClose={()=>{const mode=removedNotice.mode;setRemovedNotice(null);if(mode==='builder')enterBuilder();else enterBattle(mode)}}/>}{updateRequired&&<UpdateRequiredModal onClose={()=>setUpdateRequired(false)}/>}{buildRequired&&<BuildRequiredModal onClose={closeBuildRequired} onConfirm={enterBuilder}/>}</>;
 }
 installButtonSounds();
 function UpdateNotice(){

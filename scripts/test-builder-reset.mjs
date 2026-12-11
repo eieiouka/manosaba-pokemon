@@ -5,7 +5,7 @@ import {normalizeLoadout,configuredMoves,normalizeTeamLoadouts,learnableMoves} f
 import {normalizeTraining} from '../src/training.js';
 import {makeTeam} from '../src/battle.js';
 import {normalizeParty} from '../server/index.js';
-import {BUILD_STORAGE_KEY,createEmptyParty,readSavedParty,resetSavedParty,isPartyReady,saveParty,readActivePartySlot,setActivePartySlot,PARTY_SLOT_COUNT} from '../src/build-storage.js';
+import {BUILD_STORAGE_KEY,createEmptyParty,readSavedParty,resetSavedParty,isPartyReady,saveParty,readActivePartySlot,setActivePartySlot,PARTY_SLOT_COUNT,readPartyName,savePartyName,PARTY_NAME_MAX_LENGTH} from '../src/build-storage.js';
 
 const ids=roster.slice(0,6).map(c=>c.id);
 const character=id=>roster.find(c=>c.id===id);
@@ -276,4 +276,24 @@ test('nine independent party slots keep legacy slot one and restore active selec
  setActivePartySlot(2,storage);
  assert.throws(()=>setActivePartySlot(10,storage));
  assert.equal(readActivePartySlot(storage),2);
+});
+
+test('party names default to numbered slots, persist independently and do not alter builds',()=>{
+ const storage=memoryStorage(completeParty());
+ const legacy=storage.getItem(BUILD_STORAGE_KEY);
+ for(let n=1;n<=9;n++)assert.equal(readPartyName(n,storage),`構築${n}`);
+ assert.equal(savePartyName(1,'  ナノカ軸  ',storage),'ナノカ軸');
+ savePartyName(9,'雨パ',storage);
+ assert.equal(readPartyName(1,storage),'ナノカ軸');
+ assert.equal(readPartyName(9,storage),'雨パ');
+ assert.equal(readPartyName(2,storage),'構築2');
+ assert.equal(storage.getItem(BUILD_STORAGE_KEY),legacy);
+ setActivePartySlot(9,storage);
+ saveParty(createEmptyParty(),storage);
+ resetSavedParty(storage);
+ assert.equal(readPartyName(9,storage),'雨パ');
+ assert.equal(savePartyName(9,'  ',storage),'構築9');
+ assert.equal(Array.from(savePartyName(3,'あ'.repeat(30),storage)).length,PARTY_NAME_MAX_LENGTH);
+ assert.throws(()=>savePartyName(10,'invalid',storage));
+ assert.equal(readPartyName(1,storage),'ナノカ軸');
 });

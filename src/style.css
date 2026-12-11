@@ -369,7 +369,7 @@ main.title-screen.title-portrait{width:390px;height:700px;padding:20px 14px 20px
 .title-portrait .title-art{order:2;width:225px;margin:8px 0 2px}
 .title-portrait .title-menu{order:3;width:340px;max-width:none;margin-top:6px;gap:10px}
 .title-portrait .title-button{min-height:58px;font-size:20px;padding:14px 20px}
-.title-portrait .title-credits{font-size:28px;letter-spacing:.015em;padding-top:10px;margin-bottom:34px;white-space:nowrap}
+.title-portrait .title-credits{font-size:26px;letter-spacing:.015em;padding-top:10px;margin-bottom:34px;white-space:nowrap}
 .title-portrait .title-credits small{font-size:22px}
 .title-portrait .credit-button{font-size:16px;min-height:40px}
 .result-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}

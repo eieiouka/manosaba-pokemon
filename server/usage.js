@@ -29,7 +29,7 @@ export function recordUsage(previous,match,finishedAt){
  if(preview.length!==2||!preview.every(t=>validTeam(t,6))||match.selections.length!==2||!match.selections.every((t,i)=>validTeam(t,3)&&t.every(id=>preview[i].includes(id))))return previous;
  if(!match.state.teams.every((team,i)=>validTeam(team.map(c=>c.id),3)&&team.every(c=>match.selections[i].includes(c.id))))return previous;
  const next=structuredClone(previous??empty());
- next.matches++;next.since??=finishedAt;next.updatedAt=finishedAt;
+ next.matches++;next.since=next.since==null?finishedAt:Math.min(next.since,finishedAt);next.updatedAt=next.updatedAt==null?finishedAt:Math.max(next.updatedAt,finishedAt);
  const row=id=>next.characters[id]??(next.characters[id]={included:0,selected:0,moves:{}});
  for(let side=0;side<2;side++){
   for(const id of preview[side])row(id).included++;
@@ -58,39 +58,77 @@ export function recordUsage(previous,match,finishedAt){
 const percent=(numerator,denominator)=>denominator?Math.round(numerator/denominator*1000)/10:null;
 export function usageView(value){
  const data=value??empty(),samples=data.matches*2;
- return {matches:data.matches,samples,since:data.since,updatedAt:data.updatedAt,historicalMatches:data.historicalMatches??0,characters:roster.map(c=>{
+ return {matches:data.matches,samples,since:data.since,updatedAt:data.updatedAt,historicalMatches:data.historicalMatches??0,excludedHistoricalMatches:data.excludedHistoricalMatches??0,characters:roster.map(c=>{
   const row=data.characters[c.id]??{included:0,selected:0,moves:{}};
   return {id:c.id,included:row.included,selected:row.selected,inclusionRate:percent(row.included,samples),selectionRate:percent(row.selected,samples),
    itemSamples:row.itemSamples??0,
    items:Object.entries(row.items??{}).map(([id,n])=>({id:id===noItem?null:id,name:id===noItem?'持ち物なし':items[id]?.name??id,count:n,rate:percent(n,row.itemSamples??0)})).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'ja')),
+   legacyMoveSamples:data.unreconciledUsage?null:Math.max(0,row.selected-(row.moveSamples??0)),
+   legacyMoves:Object.entries(data.unreconciledUsage?.characters?.[c.id]?.moves??row.moves).map(([name,n])=>({name,count:n,rate:data.unreconciledUsage?null:percent(n,Math.max(n,row.selected-(row.moveSamples??0)))})).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'ja')),
    moveSamples:row.moveSamples??0,
    moves:Object.entries(row.adoptedMoves??{}).map(([name,n])=>({name,count:n,rate:percent(n,row.moveSamples??0)})).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'ja'))};
  }).sort((a,b)=>b.selected-a.selected||b.included-a.included||a.id.localeCompare(b.id))};
 }
 
-// The administrative history stores both players' own six and selected three,
-// but not historical move loadouts or items. Backfill only complete pairs
-// before the original aggregate cutoff, once, without double counting.
-export function backfillUsage(previous,players){
- if(previous?.historyBackfilled)return previous;
- const next=structuredClone(previous??empty()),cutoff=next.since??Infinity;
+// Reconstruct only records with both sides' genuine submitted loadouts.
+function historicalPairs(players){
  const pairs=new Map();
  for(const player of Object.values(players))for(const row of player.history??[]){
-  if(row.mode!=='ranked'||row.finishedAt>=cutoff||row.turns<1||!validTeam(row.ownTeam,6)||!validTeam(row.ownSelection,3)||!row.ownSelection.every(id=>row.ownTeam.includes(id)))continue;
+  if(row.mode!=='ranked'||row.turns<1||!validTeam(row.ownTeam,6)||!validTeam(row.ownSelection,3)||!row.ownSelection.every(id=>row.ownTeam.includes(id)))continue;
   const pair=pairs.get(row.id)??[];pair.push(row);pairs.set(row.id,pair);
  }
- let historical=0;
- const row=id=>next.characters[id]??(next.characters[id]={included:0,selected:0,moves:{}});
- for(const pair of pairs.values()){
-  if(pair.length!==2)continue;
-  const [a,b]=pair;
-  if(a.finishedAt!==b.finishedAt||a.ownTeam.join(',')!==b.opponentTeam.join(',')||b.ownTeam.join(',')!==a.opponentTeam.join(','))continue;
-  historical++;next.matches++;
-  next.since=next.since===null?a.finishedAt:Math.min(next.since,a.finishedAt);
-  next.updatedAt=next.updatedAt===null?a.finishedAt:Math.max(next.updatedAt,a.finishedAt);
-  for(const entry of pair){for(const id of entry.ownTeam)row(id).included++;for(const id of entry.ownSelection)row(id).selected++}
+ return [...pairs.values()].filter(pair=>pair.length===2&&pair[0].finishedAt===pair[1].finishedAt&&pair[0].ownTeam.join(',')===pair[1].opponentTeam.join(',')&&pair[1].ownTeam.join(',')===pair[0].opponentTeam.join(',')).sort((a,b)=>a[0].finishedAt-b[0].finishedAt||a[0].id.localeCompare(b[0].id));
+}
+function archiveMatch(pair){
+ if(!pair.every(r=>Array.isArray(r.ownBuilds)&&r.ownBuilds.length===6&&r.ownBuilds.every((b,i)=>b.id===r.ownTeam[i]&&Array.isArray(b.moves)&&b.moves.length<=4&&b.moves.every(n=>typeof n==='string')&&(b.item===null||Object.hasOwn(items,b.item)))))return null;
+ return {id:pair[0].id,rated:true,players:pair.map(r=>({party:{ids:r.ownTeam,builds:Object.fromEntries(r.ownBuilds.map(b=>[b.id,{moves:b.moves.map(name=>({name})),item:b.item}]))}})),selections:pair.map(r=>r.ownSelection),state:{teams:pair.map(r=>r.ownSelection.map(id=>({id,initialItem:r.ownBuilds.find(b=>b.id===id).item,moves:r.ownBuilds.find(b=>b.id===id).moves.map(name=>({name}))})))}};
+}
+function sameTotals(data,pairs){
+ if(pairs.length!==data.matches)return false;
+ const included={},selected={};
+ for(const pair of pairs)for(const side of pair){
+  for(const id of side.ownTeam)included[id]=(included[id]??0)+1;
+  for(const id of side.ownSelection)selected[id]=(selected[id]??0)+1;
  }
- next.historicalMatches=(next.historicalMatches??0)+historical;
- next.historyBackfilled=true;
+ return roster.every(c=>(included[c.id]??0)===(data.characters[c.id]?.included??0)&&(selected[c.id]??0)===(data.characters[c.id]?.selected??0));
+}
+export function backfillUsage(previous,players){
+ if(previous?.recoveryFiltered)return previous;
+ let next=structuredClone(previous??empty());
+ const pairs=historicalPairs(players);
+ const historical=next.historicalMatches??0;
+ let excluded=0,recovered=0;
+ if(historical>0){
+  // An older release mixed selection-only history into its total. Undo that
+  // contribution only when the entire original cohort can be reconciled.
+  const cohort=pairs.filter(pair=>pair[0].finishedAt>=next.since&&pair[0].finishedAt<=next.updatedAt);
+  if(sameTotals(next,cohort)&&(historical===cohort.length||cohort[historical-1][0].finishedAt<cohort[historical][0].finishedAt)){
+   const old=cohort.slice(0,historical);
+   for(const pair of old)for(const side of pair){
+    for(const id of side.ownTeam)next.characters[id].included--;
+    for(const id of side.ownSelection)next.characters[id].selected--;
+   }
+   next.matches-=historical;
+   next.since=cohort[historical]?.[0].finishedAt??null;
+   next.updatedAt=next.matches?cohort.at(-1)[0].finishedAt:null;
+   for(const pair of old){const match=archiveMatch(pair);if(match){next=recordUsage(next,match,pair[0].finishedAt);recovered++}else excluded++}
+  }else{
+   // History retention can make exact subtraction impossible. Retain the
+   // original aggregate privately; don't invent percentages or mix cohorts.
+   const archived=next;next=empty();next.unreconciledUsage=archived;
+   for(const pair of pairs){const match=archiveMatch(pair);if(match){next=recordUsage(next,match,pair[0].finishedAt);recovered++}}
+   excluded=Math.max(0,archived.matches-recovered);
+  }
+ }else if(!next.historyBackfilled){
+  const cutoff=next.since??Infinity;
+  for(const pair of pairs){
+   if(pair[0].finishedAt>=cutoff)continue;
+   const match=archiveMatch(pair);
+   if(match){next=recordUsage(next,match,pair[0].finishedAt);recovered++}else excluded++;
+  }
+ }
+ next.historicalMatches=recovered;
+ next.excludedHistoricalMatches=(next.excludedHistoricalMatches??0)+excluded;
+ next.historyBackfilled=true;next.recoveryFiltered=true;
  return next;
 }

@@ -42,3 +42,9 @@ export function OpponentPartyModal({battle,party,publicEntries,onClose}){
   </div>)}</div>
  </section></div>,document.body);
 }
+
+export function StageMarks({stage=0}){
+ const count=Math.min(6,Math.abs(Math.trunc(stage)||0));
+ if(!count)return <span className="stage-neutral" aria-label="変化なし">－</span>;
+ return <span className={'stage-marks '+(stage>0?'stage-up':'stage-down')} aria-label={`${stage>0?'上昇':'下降'}${count}段階`}>{Array.from({length:count},(_,i)=><span key={i}>{stage>0?'▲':'▼'}</span>)}</span>
+}

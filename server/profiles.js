@@ -114,5 +114,24 @@ export function createProfiles(data=null,save=()=>{}){
   if(match.rated)match.changes=[delta,-delta||0];
   match.settled=true;
  };
- return {get,register,settle,history};
+ const adminUsers=({q='',offset=0}={})=>{
+  const needle=nameKey(q);
+  const users=Object.values(db.players).filter(p=>nameKey(p.nickname).includes(needle)).sort((a,b)=>b.rating-a.rating||a.nickname.localeCompare(b.nickname,'ja'));
+  return {total:users.length,offset,users:users.slice(offset,offset+50).map(p=>({...profileView(p),historyCount:(p.history??[]).length}))};
+ };
+ const adminHistory=({nickname='',offset=0}={})=>{
+  if(nickname){
+   const player=names.get(nameKey(nickname));
+   if(!player)throw new ProfileError('ユーザーが見つかりません',404);
+   const records=player.history??[];
+   return {player:profileView(player),total:records.length,offset,records:records.slice(offset,offset+50).map(record=>({player:player.nickname,...historyView(record)}))};
+  }
+  const unique=new Map();
+  for(const p of Object.values(db.players))for(const record of p.history??[]){
+   if(!unique.has(record.id))unique.set(record.id,{player:p.nickname,...historyView(record)});
+  }
+  const records=[...unique.values()].sort((a,b)=>b.finishedAt-a.finishedAt);
+  return {total:records.length,offset,records:records.slice(offset,offset+50)};
+ };
+ return {get,register,settle,history,adminUsers,adminHistory};
 }

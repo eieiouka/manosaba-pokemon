@@ -3,7 +3,7 @@ import {learnableMoves,normalizeLoadout,normalizeTeamLoadouts} from './build-loa
 import {normalizeTraining} from './training.js';
 
 export const BUILD_STORAGE_KEY='manosaba-pokemon-party-v1';
-export const PARTY_SLOT_COUNT=3;
+export const PARTY_SLOT_COUNT=9;
 export const ACTIVE_PARTY_SLOT_KEY='manosaba-pokemon-active-party-slot-v1';
 
 function validSlot(slot){return Number.isInteger(slot)&&slot>=1&&slot<=PARTY_SLOT_COUNT}

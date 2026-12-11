@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {roster} from '../src/data.js';
+import {learnableMoves} from '../src/build-loadout.js';
+import {startSequence,resolveSequence} from '../src/battle.js';
+const get=(id,n)=>learnableMoves(roster.find(c=>c.id===id)).find(m=>m.name===n);
+const fixture=(id,moves)=>({[id]:{moves:moves.map(n=>get(id,n)),item:null}});
+const start=(id,moves)=>startSequence(['meruru'],[id],null,{playerBuilds:fixture('meruru',['ひょうけつ','まもる','みがわり','ぜったいれいど']),cpuBuilds:fixture(id,moves),pvp:true}).at(-1).state;
+const step=(s,x,y,r=.99)=>resolveSequence(s,{kind:'move',index:x},()=>r,{pvp:true,exactActions:true,opponentAction:{kind:'move',index:y}}).at(-1).state;
+test('ひょうけつ is Meruru-exclusive, accuracy 100 and PP 8',()=>{const m=get('meruru','ひょうけつ');assert.equal(m.accuracy,100);assert.equal(m.pp,8);assert(m.freezeStatus);assert(roster.every(c=>c.id==='meruru'||!get(c.id,'ひょうけつ')))});
+test('freeze stops at most two attempted actions; natural thaw works immediately',()=>{let s=start('noa',['ドわすれ','ねっとう','まもる','ねむる']);s=step(s,0,0);assert.equal(s.teams[1][0].freezeBlocks,1);s=step(s,1,0);assert.equal(s.teams[1][0].freezeBlocks,2);s=step(s,2,0);assert.equal(s.teams[1][0].status,null);assert(s.logs.some(x=>x.includes('凍ってしまって動かない')));let a=start('noa',['ドわすれ','ねっとう','まもる','ねむる']);a=step(a,0,0,.01);assert.equal(a.teams[1][0].status,null);assert(a.logs.some(x=>x.includes('氷が解けた')))});
+test('self-thaw announces move before thaw and ignores natural freeze roll',()=>{for(const [id,move] of [['hiro','フレアドライブ'],['noa','ねっとう']]){let s=start(id,[move,'まもる','ねむる','みがわり']);s=step(s,0,0);assert.equal(s.teams[1][0].status,null);const a=s.logs.findIndex(x=>x.includes('の'+move+'！')),b=s.logs.findIndex(x=>x.includes(move+'の効果で、氷が解けた！'));assert(a>=0&&b>a)}});
+test('protect, substitute, existing status and ice typing block freezing',()=>{let s=start('noa',['まもる','ねっとう','ドわすれ','ねむる']);assert.equal(step(s,0,0).teams[1][0].status,null);s=start('noa',['ドわすれ','ねっとう','まもる','ねむる']);s.teams[1][0].subHp=40;assert.equal(step(s,0,0).teams[1][0].status,null);s=start('noa',['ドわすれ','ねっとう','まもる','ねむる']);s.teams[1][0].status='poison';assert.equal(step(s,0,0).teams[1][0].status,'poison');s=start('meruru',['まもる','れいとうビーム','みがわり','ねむる']);assert.notEqual(step(s,0,1).teams[1][0].status,'freeze')});
+test('sleep logs blocked action and waking without changing duration',()=>{let s=start('noa',['ドわすれ','ねっとう','まもる','ねむる']);s.teams[1][0].status='sleep';s.teams[1][0].sleepTurns=1;s=step(s,1,0);assert(s.logs.some(x=>x.includes('眠っていて動かない')));assert.equal(s.teams[1][0].sleepTurns,0);s=step(s,2,0);assert.equal(s.teams[1][0].status,null);assert(s.logs.some(x=>x.includes('目を覚ました')))});

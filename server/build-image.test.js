@@ -20,6 +20,6 @@ test('image exports the current unsaved draft and all training and nature values
  assert.deepEqual(entries[0].nature,[100,90,100,100,100,110]);
  assert.deepEqual(entries[1].moves,[null,null,null,null]);
  assert.equal(entries[2],null);assert.deepEqual(party,before);
- assert.deepEqual(buildImageSize(true),{width:1600,height:900});
- assert.deepEqual(buildImageSize(false),{width:1500,height:1000});
+ assert.deepEqual(buildImageSize(true),{width:3200,height:1800});
+ assert.deepEqual(buildImageSize(false),{width:3000,height:2000});
 });

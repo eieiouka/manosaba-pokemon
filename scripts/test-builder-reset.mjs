@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {pendingReleases,markReleaseSeen} from '../src/release-notes.js';
 import assert from 'node:assert/strict';
 import {roster} from '../src/data.js';
 import {normalizeLoadout,configuredMoves,normalizeTeamLoadouts,learnableMoves} from '../src/build-loadout.js';
@@ -296,4 +297,19 @@ test('party names default to numbered slots, persist independently and do not al
  assert.equal(Array.from(savePartyName(3,'あ'.repeat(30),storage)).length,PARTY_NAME_MAX_LENGTH);
  assert.throws(()=>savePartyName(10,'invalid',storage));
  assert.equal(readPartyName(1,storage),'ナノカ軸');
+});
+
+test('update notice is shown once per release and preserves saved builds',()=>{
+ const releases=[{id:3},{id:2},{id:1}],storage=memoryStorage(completeParty());
+ const before=storage.getItem(BUILD_STORAGE_KEY);
+ assert.deepEqual(pendingReleases(storage,releases).map(r=>r.id),[3]);
+ assert.equal(markReleaseSeen(storage,3),true);
+ assert.deepEqual(pendingReleases(storage,releases),[]);
+ assert.deepEqual(pendingReleases(storage,[{id:5},{id:4},...releases]).map(r=>r.id),[5,4]);
+ markReleaseSeen(storage,2);
+ assert.deepEqual(pendingReleases(storage,releases),[]);
+ assert.equal(storage.getItem(BUILD_STORAGE_KEY),before);
+ const blocked={getItem(){throw Error('blocked')},setItem(){throw Error('blocked')}};
+ assert.deepEqual(pendingReleases(blocked,releases).map(r=>r.id),[3]);
+ assert.equal(markReleaseSeen(blocked,3),false);
 });

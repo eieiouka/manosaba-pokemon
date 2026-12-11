@@ -16,7 +16,7 @@ import {Type,Portrait,MoveButton,OpponentPartyModal} from './battle-ui.jsx';
 import {MAX_STAT_POINTS,TOTAL_TRAINING_POINTS,trainingTotal,normalizeTraining,calculateTrainingStats,changeTrainingPoint,changeTrainingNature} from './training.js';
 import {learnableMoves,abilityOptions,itemOptions,normalizeLoadout,normalizeTeamLoadouts,heldItemOwners,configuredMoves} from './build-loadout.js';
 import {moveTypeOrder,sortMoveOptions} from './move-order.js';
-import {readSavedParty,resetSavedParty,isPartyReady,saveParty} from './build-storage.js';
+import {readSavedParty,resetSavedParty,isPartyReady,saveParty,PARTY_SLOT_COUNT,readActivePartySlot,setActivePartySlot} from './build-storage.js';
 import {unlockAttackAudio,playAttackSound,installButtonSounds} from './sounds.js';
 const statLabels=['HP','攻撃','防御','特攻','特防','素早さ'];
 const stageLabels=['攻撃','防御','特攻','特防','素早さ','命中率','回避率','急所ランク'];
@@ -127,7 +127,7 @@ function InfoModal({character,move:initialMove,item:initialItem,itemPicker=false
  {builder&&<div className="loadout-hint">技は{learnableMoves(character).length}種類から4つ選択。空欄はタップ、変更は長押し</div>}
  <div className="stat-tabs" role="group" aria-label="能力表示">{(builder?[['base','種族値'],['actual','実数値（育成）']]:[['base','種族値'],['actual','実数値'],['stage','能力変化']]).map(([id,label])=><button key={id} type="button" aria-pressed={statTab===id} className={statTab===id?'active':''} onClick={()=>setStatTab(id)}>{label}</button>)}</div>
  {builder&&statTab==='actual'&&training?<TrainingEditor character={character} training={training} onChange={onTrainingChange}/>:<dl className={'stats-list '+(statTab==='stage'?'stage-list':'')}>{(statTab==='stage'?stageLabels:statLabels).map((label,i)=><div key={label}><dt>{label}</dt><dd style={statTab==='actual'?{color:'#f48bbd',...(opponent?{whiteSpace:'nowrap'}:{})}:undefined}>{statTab==='base'?character.base[i]:statTab==='actual'?(opponent?statRange(character.base[i],i,character.stages?.[i]??0):stageAdjusted((character.stats??makeTeam([character.id])[0].stats)[i],i,character.stages?.[i]??0)):<StageMarks stage={stageValues(character)[i]??0}/>}</dd></div>)}</dl>}</>:<>
- {builder?<><h3>構築</h3><p>13人から6人を選び、構築を保存します。選んだキャラを長押しすると構築から外せます。</p><h3>育成・ステータスの確認</h3><p>選んだキャラをタップすると育成画面が開きます。「実数値（育成）」では各能力の育成ポイントを最大32、合計66まで割り振れます。▲▼で性格補正を選び、選択済みのボタンを再度押すと補正なしになります。</p><h3>技・特性の変更</h3><p>空の技枠をタップすると、覚える技を選べます。習得済みの技や特性はタップで効果を確認し、長押しで変更できます。構築は途中でも保存できます。対戦には6人全員の技を4つ選んだ構築が必要です。</p><h3>持ち物の変更</h3><p>持ち物なしの枠をタップすると持ち物を選べます。持ち物がある場合はタップで効果を確認し、長押しで変更できます。同じ持ち物はチーム内で重複できません。</p><h3>構築リセット</h3><p>確認画面で「はい」を押すと、選んだメンバー・全員の持ち物・技・育成設定と保存済みの構築をすべて消します。</p></>:<>{inBattle?<><h3>毎ターンの行動</h3><p>技を選ぶか、控えの魔法少女に交代します。基本的に素早さの高い側から行動しますが、先制技や交代は優先されます。</p>
+ {builder?<><h3>構築</h3><p>13人から6人を選び、構築1〜3にそれぞれ保存できます。切り替え時には編集中の変更を自動保存し、対戦では最後に選択した保存済みの構築を使います。選んだキャラを長押しすると構築から外せます。</p><h3>育成・ステータスの確認</h3><p>選んだキャラをタップすると育成画面が開きます。「実数値（育成）」では各能力の育成ポイントを最大32、合計66まで割り振れます。▲▼で性格補正を選び、選択済みのボタンを再度押すと補正なしになります。</p><h3>技・特性の変更</h3><p>空の技枠をタップすると、覚える技を選べます。習得済みの技や特性はタップで効果を確認し、長押しで変更できます。構築は途中でも保存できます。対戦には6人全員の技を4つ選んだ構築が必要です。</p><h3>持ち物の変更</h3><p>持ち物なしの枠をタップすると持ち物を選べます。持ち物がある場合はタップで効果を確認し、長押しで変更できます。同じ持ち物はチーム内で重複できません。</p><h3>構築リセット</h3><p>確認画面で「はい」を押すと、現在の構築だけをリセットします。他の構築は残ります。</p></>:<>{inBattle?<><h3>毎ターンの行動</h3><p>技を選ぶか、控えの魔法少女に交代します。基本的に素早さの高い側から行動しますが、先制技や交代は優先されます。</p>
  <h3>勝利条件</h3><p>魔法少女のHPが0になると倒れ、控えと交代します。相手の3人を全員倒すと勝利です。</p><h3>技の確認</h3><p>技ボタンを長押しすると、威力・命中・効果を確認できます。</p></>:<><h3>選出</h3><p>6人の魔法少女から、バトルに参加させる3人を選びます。1人目に選んだ魔法少女が最初に場に出ます。</p></>}
  {!inBattle&&<><h3>持ち物の確認</h3><p>持ち物名を長押しすると、効果を確認できます。</p></>}<h3>ステータスの確認</h3><p>{inBattle?'立ち絵を長押しすると、魔法少女の種族値・実数値・能力変化を確認できます。':'キャラの選出カードを長押しすると、魔法少女の種族値・実数値・能力変化を確認できます。'}</p></>}
  </>}
@@ -276,7 +276,7 @@ function BuilderPressButton({children,onClick,onHold,holdOnRelease=false,...prop
  const release=()=>{const held=armed.current;cancel();if(held)onHold?.()};
  return <button type="button" {...props} onPointerDown={start} onPointerMove={e=>{if(origin.current&&Math.hypot(e.clientX-origin.current[0],e.clientY-origin.current[1])>10)cancel()}} onPointerUp={release} onPointerCancel={cancel} onPointerLeave={cancel} onContextMenu={e=>e.preventDefault()} onClick={e=>{if(pressed.current&&e.detail!==0){pressed.current=false;e.preventDefault();return}onClick?.()}}>{children}</button>;
 }
-function ResetBuildModal({onConfirm,onClose}){
+function ResetBuildModal({onConfirm,onClose,slot}){
  const dialogRef=useRef(null),cancelRef=useRef(null);
  useEffect(()=>{
   const dialog=dialogRef.current,previous=document.activeElement;
@@ -285,12 +285,14 @@ function ResetBuildModal({onConfirm,onClose}){
  },[]);
  return createPortal(<dialog ref={dialogRef} role="alertdialog" aria-labelledby="reset-build-title" aria-describedby="reset-build-description" className="info-dialog builder-reset-dialog" onCancel={onClose}>
   <div className="info-heading"><h2 id="reset-build-title">本当にリセットしますか？</h2></div>
-  <p id="reset-build-description">選んだメンバー・全員の持ち物・覚えている技・育成設定をすべて消し、保存済みの構築もまっさらにします。</p>
+  <p id="reset-build-description">構築{slot}のメンバー・持ち物・技・育成設定をすべて消します。他の構築は変更されません。</p>
   <div className="builder-reset-actions"><button ref={cancelRef} type="button" className="ghost" onClick={onClose}>いいえ</button><button type="button" className="builder-reset-confirm" onClick={onConfirm}>はい</button></div>
  </dialog>,document.body);
 }
 function TeamBuilder({onTitle}){
- const [saved]=useState(readSavedParty);
+ const [slot,setSlot]=useState(readActivePartySlot);
+ const [saved]=useState(()=>readSavedParty(undefined,slot));
+ const savedSnapshot=useRef(saved);
  const [selected,setSelected]=useState(saved.ids),[notice,setNotice]=useState(''),[info,setInfo]=useState(null),[trainingById,setTrainingById]=useState(saved.training),[loadoutById,setLoadoutById]=useState(saved.loadouts);
  const measure=()=>{const width=window.innerWidth,height=window.innerHeight,portrait=width<=680&&width<height;return {portrait,scale:Math.min(1,width/(portrait?390:920),height/(portrait?700:640))}};
  const [layout,setLayout]=useState(measure);
@@ -298,12 +300,30 @@ function TeamBuilder({onTitle}){
  const closeInfo=useCallback(()=>setInfo(null),[]);
  const toggle=id=>{setNotice('');const next=selected.includes(id)?selected.filter(x=>x!==id):selected.length<6?[...selected,id]:selected;setSelected(next);setLoadoutById(old=>({...old,...normalizeTeamLoadouts(next,old)}))};
  const readyToBattle=isPartyReady({ids:selected,loadouts:loadoutById});
- const save=()=>{try{saveParty({ids:selected,training:trainingById,loadouts:loadoutById});setNotice('構築を保存しました')}catch{setNotice('この端末では保存できませんでした')}};
+ const currentParty=()=>({ids:selected,training:trainingById,loadouts:loadoutById});
+ const persistCurrent=()=>{
+  const party=currentParty();
+  saveParty(party,undefined,slot);
+  savedSnapshot.current=party;
+ };
+ const save=()=>{try{persistCurrent();setNotice(`構築${slot}を保存しました`)}catch{setNotice('この端末では保存できませんでした')}};
+ const switchSlot=next=>{
+  if(next===slot)return;
+  try{
+   if(JSON.stringify(currentParty())!==JSON.stringify(savedSnapshot.current))persistCurrent();
+   const party=readSavedParty(undefined,next);
+   setActivePartySlot(next);
+   savedSnapshot.current=party;
+   setSlot(next);setSelected(party.ids);setTrainingById(party.training);setLoadoutById(party.loadouts);
+   setInfo(null);setNotice('');
+  }catch{setNotice('構築を切り替えられませんでした。保存を確認してください')}
+ };
  const resetBuild=()=>{
   try{
-   const empty=resetSavedParty();
+   const empty=resetSavedParty(undefined,slot);
+   savedSnapshot.current=empty;
    setSelected(empty.ids);setTrainingById(empty.training);setLoadoutById(empty.loadouts);
-   setNotice('構築をすべてリセットしました');
+   setNotice(`構築${slot}をリセットしました`);
   }catch{setNotice('構築をリセットできませんでした。もう一度お試しください');}
   setInfo(null);
  };
@@ -314,11 +334,12 @@ function TeamBuilder({onTitle}){
  const changeLoadout=next=>{if(!info?.character)return;setNotice('');setLoadoutById(old=>{if(next.item!==null&&heldItemOwners(selected,old,info.character.id).has(next.item))return old;return {...old,[info.character.id]:next}})};
  return <main className={'builder-screen'+(layout.portrait?' builder-portrait':'')} style={{'--builder-scale':layout.scale}}>
   <header className="builder-header"><div><div className="eyebrow">TEAM BUILDING</div><h1>構築を組む</h1></div><div className="builder-header-actions"><button className="badge help-button" onClick={()=>setInfo({})}>How to play</button><button className="ghost" onClick={onTitle}>タイトルに戻る</button></div></header>
+  <div className="builder-party-tabs" role="group" aria-label="使用する構築">{Array.from({length:PARTY_SLOT_COUNT},(_,i)=>i+1).map(n=><button key={n} type="button" className={n===slot?'on':''} aria-pressed={n===slot} onClick={()=>switchSlot(n)}>構築{n}</button>)}</div>
   <div className="builder-intro"><span>6人を選択・技を長押しで変更</span><strong>{selected.length} / 6</strong></div>
   <div className="builder-slots">{Array.from({length:6},(_,i)=>{const c=roster.find(x=>x.id===selected[i]);const held=c?itemOptions().find(item=>item.id===normalizeLoadout(c,loadoutById[c.id]).item):null;return c?<div className="builder-slot filled" key={c.id}><BuilderPressButton className="builder-slot-character" onClick={()=>setInfo({character:c})} onHold={()=>toggle(c.id)} holdOnRelease aria-label={`${c.name}の能力確認（長押しで解除）`}><img src={`/characters/${c.id}.png`} alt=""/><div className="builder-slot-meta"><strong>{c.name}</strong><div className="type-list">{c.types.map(t=><Type key={t} type={t}/>)}</div></div><span className="builder-slot-index">{i+1}</span></BuilderPressButton><BuilderPressButton className={'builder-item'+(held.id===null?' empty':'')} onClick={()=>held.id===null?setInfo({character:c,itemPicker:true}):setInfo({item:held})} onHold={()=>setInfo({character:c,itemPicker:true})}>{held.name}</BuilderPressButton></div>:<div className="builder-slot" key={`empty-${i}`}>{i+1}</div>})}</div>
   <div className="builder-grid">{roster.map(c=>{const i=selected.indexOf(c.id);return <BuilderPressButton className={'builder-character'+(i>=0?' chosen':'')} key={c.id} aria-label={c.name} aria-pressed={i>=0} disabled={i<0&&selected.length===6} onClick={()=>i>=0?setInfo({character:c}):toggle(c.id)} onHold={i>=0?()=>toggle(c.id):undefined} holdOnRelease><img src={`/characters/${c.id}.png`} alt=""/><strong>{c.short}</strong></BuilderPressButton>})}</div>
   <div className="builder-save"><div className="builder-save-actions"><button type="button" className="ghost" onClick={()=>setInfo({resetBuild:true})}>構築リセット</button><button className="primary" onClick={save}>構築を保存</button></div><span role="status">{notice||(selected.length===6&&!readyToBattle?'6人全員の技を4つ選んでください':'')}</span></div>
-  {info?.resetBuild?<ResetBuildModal onConfirm={resetBuild} onClose={closeInfo}/>:info&&<InfoModal builder character={info.character} item={info.item} itemPicker={info.itemPicker} occupiedItems={occupiedItems} onClose={closeInfo} inBattle={false} training={training} onTrainingChange={changeTraining} loadout={loadout} onLoadoutChange={changeLoadout}/>}
+  {info?.resetBuild?<ResetBuildModal onConfirm={resetBuild} onClose={closeInfo} slot={slot}/>:info&&<InfoModal builder character={info.character} item={info.item} itemPicker={info.itemPicker} occupiedItems={occupiedItems} onClose={closeInfo} inBattle={false} training={training} onTrainingChange={changeTraining} loadout={loadout} onLoadoutChange={changeLoadout}/>}
  </main>
 }
 function BuildRequiredModal({onConfirm,onClose}){

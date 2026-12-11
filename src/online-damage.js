@@ -6,6 +6,7 @@ export function onlineDamageRange(state,m){
  const b=state?.battle,a=b?.own?.[b.ownActive],p=b?.enemy;
  const unknown={label:'',min:null,max:null};
  if(!a||!p||!m)return unknown;
+ if(m.freezeStatus&&(p.status||p.types?.includes('ice')||p.substitute))return {label:'失敗',min:0,max:0};
  if(m.category==='status')return {label:'変化',min:null,max:null};
  const species=roster.find(c=>c.id===p.id);
  if(!species)return unknown;

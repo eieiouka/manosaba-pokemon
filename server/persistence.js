@@ -1,5 +1,6 @@
 import {createHash,randomBytes} from 'node:crypto';
 import {createProfiles} from './profiles.js';
+import {applyRecoilDrawCorrections} from './match-corrections.js';
 const vault='https://manosaba-pokemon.vercel.app/api/profile-store';
 const digest=s=>createHash('sha256').update(s).digest('hex');
 export function openPersistence(send=fetch){
@@ -17,6 +18,16 @@ export function openPersistence(send=fetch){
  async function restore(){
   const snapshot=await request({action:'load'});
   if(snapshot.data!==null&&!snapshot.data?.players)throw Error('Invalid snapshot');
+  const corrected=applyRecoilDrawCorrections(snapshot.data);
+  if(corrected!==snapshot.data){
+   // Validate before the write, without allowing legacy usage backfills to
+   // modify the exact correction snapshot. Expose no profiles until durable.
+   const restored=createProfiles(structuredClone(corrected),save);
+   const saved=await request({action:'save',etag:snapshot.etag,baseDigest:digest(JSON.stringify(snapshot.data)),db:corrected});
+   if(!saved.etag)throw Error('Missing ETag');
+   etag=saved.etag;previous=JSON.stringify(corrected);
+   Object.assign(profiles,restored);ready=true;return;
+  }
   etag=snapshot.etag;previous=JSON.stringify(snapshot.data);
   Object.assign(profiles,createProfiles(snapshot.data,save));ready=true;
  }

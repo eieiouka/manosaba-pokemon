@@ -2,6 +2,9 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:6,date:'2026-12-11',title:'廃止技の自動整理',changes:[
+  'アップデートで使えなくなった技だけを構築から削除し、削除した技とキャラクター名を通知。空いた技枠を埋めなくても対戦可能。'
+ ]},
  {id:5,date:'2026-12-11',title:'アップデート時の案内改善',changes:[
   '旧バージョンや廃止された技・持ち物・キャラクターを使おうとしたとき、リログを案内するポップアップを表示。'
  ]},

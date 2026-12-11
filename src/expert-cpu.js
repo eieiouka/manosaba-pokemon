@@ -1,7 +1,7 @@
 // Compare all legal commands against plausible opponent builds and responses.
 // Randomness is private to the search. Never pass it the live battle RNG.
 import {publicPosition} from './public-position.js';
-import {roster,items,struggle,effectiveness} from './data.js';
+import {roster,items,struggle,effectiveness,selfThawMoves} from './data.js';
 import {cpuVariants} from './cpu-core.js';
 import {damage,hitLimit,expectedHits,rankedStat,canUseMove,makeTeam,resolveSequence,publicSpeedOrder} from './battle.js';
 import {seededRandom,legalActions,rankActions,chooseReserve} from './ai.js';
@@ -105,7 +105,7 @@ function predict(s,side){
    if(m.category==='status')continue;
    const speed=(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1);
    const ratio=hit(s,a,d,m)/Math.max(1,d.hp);
-   row.score=Math.min(1.04,ratio)+(ratio>=1&&m.priority>0&&speed<=0?.53:0)+(ratio>=1&&m.accuracy===100?.1:0)+(m.drain&&a.hp<a.maxHp?.10:0);
+   row.score=(a.status==='freeze'&&selfThawMoves.has(m.name)?0.9:0)+Math.min(1.04,ratio)+(ratio>=1&&m.priority>0&&speed<=0?.53:0)+(ratio>=1&&m.accuracy===100?.1:0)+(m.drain&&a.hp<a.maxHp?.10:0);
   }
  }
  return ranked.sort((x,y)=>y.score-x.score);

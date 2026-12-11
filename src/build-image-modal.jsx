@@ -28,7 +28,7 @@ export function BuildImageModal({name,party,onClose}){
   try{await navigator.share({files:[shareFile]});setMessage('共有メニューを開きました')}
   catch(e){if(e.name!=='AbortError')setMessage('共有できませんでした。画像の保存をお試しください。')}
  };
- return createPortal(<dialog ref={dialog} className="info-dialog build-image-dialog" aria-labelledby="build-image-title" onCancel={onClose}>
+ return createPortal(<dialog ref={dialog} className={'info-dialog build-image-dialog'+(mobile.current?' build-image-mobile':'')+(preview?' build-image-ready':'')} aria-labelledby="build-image-title" onCancel={onClose}>
   <div className="info-heading"><h2 id="build-image-title">構築画像</h2><button ref={close} type="button" className="ghost" onClick={onClose}>閉じる</button></div>
   {!preview&&!error&&<p role="status">画像を作成中…</p>}
   {error&&<><p role="alert">{error}</p><button className="ghost" type="button" onClick={()=>setAttempt(n=>n+1)}>再試行</button></>}

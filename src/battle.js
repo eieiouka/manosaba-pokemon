@@ -118,7 +118,8 @@ export function startSequence(ids,enemy=roster.map(c=>c.id).sort(()=>Math.random
 export function start(ids){return startSequence(ids).at(-1).state}
 export const hitLimit=(s,m)=>m.multiHit==='fainted'?s.teams.flat().filter(c=>c.hp<=0).length:m.multiHit==='silver'?6:m.multiHit==='rock'?5:m.multiHit==='double'?2:1;
 export const minimumHits=(s,a,m)=>m.multiHit==='silver'&&a.item!=='dice'?1:m.multiHit==='rock'?(a.item==='dice'?5:2):hitLimit(s,m);
-export const expectedHits=(s,a,m)=>m.multiHit==='silver'?(a.item==='dice'?6:3.5):m.multiHit==='rock'?(a.item==='dice'?5:3):hitLimit(s,m);
+// Expected successful hits conditional on the first hit connecting.
+export const expectedHits=(s,a,m,d=null)=>m.multiHit==='silver'?Array.from({length:6},(_,i)=>(a.item==='dice'?1:(6-i)/6)*Math.pow((d?accuracyChance(m,a,d,s):m.accuracy)/100,i)).reduce((x,y)=>x+y,0):m.multiHit==='rock'?(a.item==='dice'?5:3):hitLimit(s,m);
 export const isTrapped=(s,side)=>{const c=s.teams[side][s.active[side]],other=s.teams[1-side][s.active[1-side]];return c.hp>0&&(c.airborneMove!=null||other.hp>0&&((other.ability==='しせんゆうどう'&&other.gazeUntil>=s.turn)||!!c.trappedBy&&!c.types.includes('ghost')&&c.trappedBy===other.id))};
 // Estimate damage against the possible level-50 HP and relevant defense spreads.
 export const canSwapStatus=(a,d)=>!!a.status&&(!d.status||a.status==='toxic'&&d.status==='poison');
@@ -142,7 +143,7 @@ export const canUseMove=(c,i)=>c.airborneMove!=null?i===c.airborneMove&&!!c.move
 const moveScore=(s,a,d,m)=>{
  if(m.bounce&&s.gravity||terrainBlocked(s,m,d)||m.category==='status'||m.soundMove&&a.silenced>0||!accuracyChance(m,a,d,s))return 0;
  if(m.sucker&&!d.moves.some((other,i)=>other.category!=='status'&&canUseMove(d,i))&&!canUseMove(d,-1))return 0;
- return damage(a,d,m,100,criticalChance(m,a)===1,rankedStat(a,5)<rankedStat(d,5),s)*(m.multiHit==='rock'?expectedHits(s,a,m):hitLimit(s,m))*(m.ohko?accuracyChance(m,a,d,s)/100:1)*(m.bounce&&a.airborneMove==null?.5:1);
+ return damage(a,d,m,100,criticalChance(m,a)===1,rankedStat(a,5)<rankedStat(d,5),s)*(['rock','silver'].includes(m.multiHit)?expectedHits(s,a,m,d):hitLimit(s,m))*((m.ohko||m.multiHit==='silver')?accuracyChance(m,a,d,s)/100:1)*(m.bounce&&a.airborneMove==null?.5:1);
 };
 const movePriority=m=>m?.priority??(m?.name==='かげうち'?1:0);
 // A move which affects the user or field can still resolve if the opposing
@@ -513,7 +514,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     const powerItem=!m.struggle&&!m.ohko&&!m.fixedDamage&&(a.item==='band'&&atkIndex===1||a.item==='specs'&&atkIndex===3||a.item==='neverMeltIce'&&m.type==='ice')?a.item:null;
     let hits=0,totalDamage=0,subDamage=0,bodyHits=0;
     for(let i=0;i<limit&&d.hp>0&&a.hp>0;i++){
-      if((!['silver','double','rock'].includes(m.multiHit)||i===0)&&!pct(accuracyChance(m,a,d,n))){if(!hits)emit('しかし外れてしまった！');break}
+      if((!['double','rock'].includes(m.multiHit)||i===0)&&!pct(accuracyChance(m,a,d,n))){if(!hits||m.multiHit==='silver')emit('しかし外れてしまった！');break}
       if(i===0&&m.contact&&d.ability==='げんし'&&coin(.2)){d.revealedAbility=true;emit(`${name(d,1-side)}のげんし！`,950,'activate',{side:1-side,name:d.name,ability:d.ability});emit(`${name(d,1-side)}は攻撃をかわした！`);break}
       if(i===0&&powerItem&&a.revealedItem!==powerItem)activateItem(a,side,powerItem,`${items[powerItem].name}の効果で威力が増した！`);
       if(i===0&&!m.ohko&&!m.fixedDamage&&m.category==='special'&&d.item==='vest'&&d.revealedItem!=='vest')activateItem(d,1-side,'vest','とつげきチョッキの効果でダメージが抑えられた！');

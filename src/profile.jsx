@@ -220,7 +220,7 @@ export function PlayerProfile({onChange}){
     {nameLength>12&&<p role="alert">12文字以内で入力してください。</p>}
     {pending&&<p role="status">{pending} 初回の接続には1分ほどかかることがあります。</p>}
     {error&&<p role="alert">{error}</p>}
-    <p>名前とランクは対戦相手に表示されます。レート・戦績・対戦記録は自分だけが確認できます。</p>
+    <p>名前とランクは対戦相手に表示されます。レート・戦績・対戦記録は本人と認証済みの運営のみ確認できます。運営は接続数などの匿名集計も確認できます。</p>
    </form>
    {profile?<Record profile={profile}/>:<div className="profile-start"><b>{ranks[0]}</b>　初期レート {START_RATING}</div>}
    {profile&&<button type="button" ref={historyButton} className="profile-history-open" disabled={!!pending} onClick={()=>{setPane('history');loadHistory()}}>対戦記録を見る<span aria-hidden="true">›</span></button>}

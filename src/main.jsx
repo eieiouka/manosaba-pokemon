@@ -20,6 +20,7 @@ import {learnableMoves,abilityOptions,itemOptions,normalizeLoadout,normalizeTeam
 import {moveTypeOrder,sortMoveOptions} from './move-order.js';
 import {readSavedParty,resetSavedParty,isPartyReady,saveParty,PARTY_SLOT_COUNT,readActivePartySlot,setActivePartySlot,readPartyName,savePartyName,PARTY_NAME_MAX_LENGTH} from './build-storage.js';
 import {unlockAttackAudio,playAttackSound,installButtonSounds} from './sounds.js';
+import {pendingReleases,markReleaseSeen} from './release-notes.js';
 const statLabels=['HP','攻撃','防御','特攻','特防','素早さ'];
 const stageLabels=['攻撃','防御','特攻','特防','素早さ','命中率','回避率','急所ランク'];
 const stageValues=c=>[...(c.stages??[0,0,0,0,0,0]).slice(1,6),c.accuracyStage??0,c.evasionStage??0,c.critRank??0];
@@ -389,4 +390,25 @@ function App(){
  return <><TitleScreen onBuild={enterBuilder} onBattle={()=>enterBattle('battle')} onOnline={()=>enterBattle('online')}/>{buildRequired&&<BuildRequiredModal onClose={closeBuildRequired} onConfirm={enterBuilder}/>}</>;
 }
 installButtonSounds();
-createRoot(document.getElementById('root')).render(<App/>);
+function UpdateNotice(){
+ const [releases,setReleases]=useState(()=>{try{return pendingReleases(window.localStorage)}catch{return pendingReleases(null)}});
+ const dialogRef=useRef(null),okRef=useRef(null);
+ const latest=releases[0];
+ useEffect(()=>{
+  if(!latest)return;
+  const dialog=dialogRef.current,previous=document.activeElement;
+  dialog.showModal();okRef.current?.focus();
+  // Once displayed, this version is seen even if the user reloads without pressing OK.
+  try{markReleaseSeen(window.localStorage,latest.id)}catch{}
+  return()=>{if(dialog.open)dialog.close();previous?.focus?.()};
+ },[latest]);
+ const dismiss=()=>setReleases([]);
+ if(!latest)return null;
+ return createPortal(<dialog ref={dialogRef} className="info-dialog update-notice-dialog" aria-labelledby="update-notice-title" onCancel={e=>{e.preventDefault();dismiss()}}>
+  <div className="eyebrow">UPDATE</div>
+  <div className="info-heading"><h2 id="update-notice-title">アップデートのお知らせ</h2></div>
+  <div className="update-notice-releases">{releases.map(r=><section key={r.id} className="update-notice-release"><div className="update-notice-date">{r.date}</div><h3>{r.title}</h3><ul>{r.changes.map((change,i)=><li key={i}>{change}</li>)}</ul></section>)}</div>
+  <button ref={okRef} type="button" className="primary update-notice-ok" onClick={dismiss}>OK</button>
+ </dialog>,document.body);
+}
+createRoot(document.getElementById('root')).render(<><App/><UpdateNotice/></>);

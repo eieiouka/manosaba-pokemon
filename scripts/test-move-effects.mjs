@@ -391,3 +391,28 @@ test('Status orbs activate at end of turn, respect immunities and do not replace
  }
  const s=position('arisa','まもる');s.teams[0][0].item='flameOrb';assert.equal(turn(s).teams[0][0].status,null);
 });
+
+test('Arisa Fake Out flinches on entry, fails on later turns and resets after switching',()=>{
+ let s=position('arisa','ねこだまし');
+ const m=s.teams[0][0].moves[0];
+ assert.equal(m.priority,3);assert.equal(m.power,40);assert.equal(m.flinchChance,100);
+ const hp=s.teams[1][0].hp;
+ s=turn(s);
+ assert(s.teams[1][0].hp<hp);
+ assert.equal(s.teams[1][0].stages[3],0);
+ assert(s.logs.some(l=>l.includes('ひるんで動けなかった')));
+ const after=s.teams[1][0].hp,pp=s.teams[0][0].pp[0];
+ s=turn(s);
+ assert.equal(s.teams[1][0].hp,after);
+ assert.equal(s.teams[0][0].pp[0],pp-1);
+ assert.equal(s.teams[1][0].stages[3],1);
+ s=turn(s,swap(1));s=turn(s,swap(0));
+ const before=s.teams[1][0].hp,stage=s.teams[1][0].stages[3];
+ s=turn(s);assert(s.teams[1][0].hp<before);assert.equal(s.teams[1][0].stages[3],stage);
+});
+test('Fake Out fails after a first turn spent unable to act',()=>{
+ let s=position('arisa','ねこだまし');
+ s.teams[0][0].status='sleep';s.teams[0][0].sleepTurns=1;
+ s=turn(s);assert.equal(s.teams[0][0].firstTurn,false);
+ const hp=s.teams[1][0].hp;s=turn(s);assert.equal(s.teams[1][0].hp,hp);
+});

@@ -45,7 +45,7 @@ function estimate(id,seen){
  for(const field of visibleFields)if(seen[field]!==undefined)c[field]=seen[field];
  return c;
 }
-const visibleFields=['revealedAbility','revivalUsed','fainted','status','stages',
+const visibleFields=['firstTurn','revealedAbility','revivalUsed','fainted','status','stages',
  'toxicCounter','freezeBlocks','drowsy','protectStreak','protectTurn','clairvoyanceTurn',
  'lastClairvoyanceBlockedTurn','clairvoyant','substituteAttempts','critRank',
  'accuracyStage','evasionStage','taunted','trappedBy','gazeUntil','encoreTurns',

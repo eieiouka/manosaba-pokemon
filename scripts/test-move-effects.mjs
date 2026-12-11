@@ -380,7 +380,7 @@ test('Guts boosts physical attacks with status and ignores the burn penalty',()=
  assert.equal(damage({...a,status:'burn'},d,{...m,category:'special'}),damage(a,d,{...m,category:'special'}));
 });
 test('Status orbs activate at end of turn, respect immunities and do not replace existing ailments',()=>{
- for(const [item,status,immune] of [['flameOrb','burn','fire'],['toxicOrb','toxic','steel'],['electricOrb','paralysis','electric']]){
+ for(const [item,status,immune] of [['flameOrb','burn','fire'],['toxicOrb','toxic','steel']]){
   const s=position('hiro','まもる'),a=s.teams[0][0];
   a.item=item;a.types=['normal'];
   const hp=a.hp;

@@ -341,3 +341,12 @@ test('Bright Powder affects ordinary status moves but not guaranteed-hit moves',
  const hit=resolveSequence(s,move(0),()=>.85,{pvp:true,opponentAction:move(0)}).at(-1).state;
  assert.equal(hit.teams[1][0].status,'paralysis');
 });
+
+test('Coco can learn Slack Off and restore half of maximum HP',()=>{
+ const s=position('coco','なまける'),a=s.teams[0][0];
+ a.ability=null;a.hp=1;
+ assert.equal(a.moves[0].recover,true);
+ assert.equal(a.moves[0].pp,8);
+ const end=turn(s);
+ assert.equal(end.teams[0][0].hp,1+Math.floor(a.maxHp/2));
+});

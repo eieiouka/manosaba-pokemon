@@ -51,6 +51,15 @@ function Players({state}){
   </div>
  })}</div>
 }
+function resultReason(result,side){
+ const won=result.winner===side,draw=result.winner===2;
+ switch(result.reason){
+  case '降参':return draw?'対戦が終了しました':won?'相手が降参しました':'降参しました';
+  case '切断':return draw?'両者の接続が切れました':won?'相手の接続が切れました':'接続が切れました';
+  case '時間切れ':return draw?'両者が時間切れになりました':won?'相手が時間切れになりました':'時間切れになりました';
+  default:return '対戦が終了しました';
+ }
+}
 function RatingResult({state}){
  const p=state.profile,delta=state.ratingChange;
  if(state.recordExcluded)return <p>この対戦は記録対象外です。対戦記録・勝敗数・レートには反映されません。</p>;
@@ -295,7 +304,11 @@ export function OnlineBattle({saved,onTitle,onBuild}){
     return <MoveButton key={m.name} m={m} pp={own.pp[index]??0} range={range} disabled={busy||animating} locked={!can('move',index)} onUse={()=>act('move',index)} onInspect={setInspectMove}/>;
    })}</div>}
   </section>}
-  {phase==='finished'&&<section className="online-wait"><h2>{state.result.winner===2?'引き分け':state.result.winner===state.side?'勝利！':'敗北…'}</h2><p>{state.result.reason}</p><RatingResult state={state}/><button type="button" className="primary" disabled={busy} onClick={rematch}>{busy?'再戦準備中…':'再戦'}</button><button className="ghost" disabled={busy} onClick={quit}>タイトルに戻る</button>{state.preview&&<button type="button" className="ghost" onClick={()=>setOpponentOpen(true)}>相手の構築</button>}</section>}
+  {phase==='finished'&&<section className="online-wait online-result">
+   <div className="online-result-heading"><h2>{state.result.winner===2?'引き分け':state.result.winner===state.side?'勝利！':'敗北…'}</h2><p>{resultReason(state.result,state.side)}</p></div>
+   <RatingResult state={state}/>
+   <div className="online-result-actions"><button type="button" className="primary" disabled={busy} onClick={rematch}>{busy?'再戦準備中…':'再戦'}</button><button type="button" className="ghost" disabled={busy} onClick={quit}>タイトルに戻る</button></div>
+  </section>}
   {opponentOpen&&state.preview&&<OpponentPartyModal publicEntries={onlineOpponentPartyEntries(state.preview[1-state.side],b?.enemySeen,roster)} onClose={closeOpponent}/>}
   {inspectMove&&createPortal(<div className="info-backdrop" onClick={()=>setInspectMove(null)}><section className="info-dialog" role="dialog" aria-modal="true" aria-label={inspectMove.name} onClick={e=>e.stopPropagation()}><div className="info-heading"><h2>{inspectMove.name}</h2><button className="ghost" onClick={()=>setInspectMove(null)}>閉じる</button></div><Types values={[inspectMove.type]}/><p>{{physical:'物理',special:'特殊',status:'変化'}[inspectMove.category]}　威力 {inspectMove.fixedDamage?'固定'+inspectMove.fixedDamage:inspectMove.power||'—'}　命中 {inspectMove.accuracy||'—'}</p><p>{inspectMove.description}</p></section></div>,document.body)}
   {exitPrompt&&createPortal(<div className="info-backdrop" onClick={()=>setExitPrompt(null)}><section role="alertdialog" aria-modal="true" aria-label={exitPrompt==='surrender'?'降参の確認':'退出の確認'} className="info-dialog surrender-dialog online-exit-dialog" onClick={e=>e.stopPropagation()}><div className="info-heading"><h2>{exitPrompt==='surrender'?'降参しますか？':'サーバーに接続できません'}</h2></div><p>{exitPrompt==='surrender'?'降参すると、この対戦は敗北になります。':'退出が届かない場合は切断扱いになります。タイトルに戻りますか？'}</p><div className="surrender-actions"><button type="button" className="ghost" onClick={()=>setExitPrompt(null)}>キャンセル</button><button type="button" className="surrender-confirm" onClick={()=>leave(exitPrompt==='retry')}>{exitPrompt==='surrender'?'降参する':'タイトルに戻る'}</button></div></section></div>,document.body)}

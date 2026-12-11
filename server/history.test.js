@@ -137,7 +137,7 @@ test('private matches retain their results but do not change rating or ranked co
 
 test('timeouts and disconnect draws are finalized once with the original reason and completion time',async t=>{
  let now=100;
- const profiles=createProfiles(),call=await api(t,{profiles,clock:()=>now,selectionMs:50,turnMs:30,disconnectMs:100});
+ const profiles=createProfiles(),call=await api(t,{profiles,clock:()=>now,selectionMs:50,turnMs:30,disconnectMs:100,repeatOpponentDelayMs:0});
  const [A,B]=await pair(call);
  await call('/select',A,{revision:0,ids:idsA.slice(0,3)});
  now=151;

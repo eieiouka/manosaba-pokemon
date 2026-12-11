@@ -15,7 +15,12 @@ export function buildImageEntries(party){
    points:training.points,nature:training.nature};
  });
 }
-export const buildImageSize=mobile=>mobile?{width:1600,height:900}:{width:1500,height:1000};
+const OUTPUT_SCALE=2;
+const buildLayoutSize=mobile=>mobile?{width:1600,height:900}:{width:1500,height:1000};
+export const buildImageSize=mobile=>{
+ const {width,height}=buildLayoutSize(mobile);
+ return {width:width*OUTPUT_SCALE,height:height*OUTPUT_SCALE};
+};
 const fontFamily='"Hiragino Sans","Yu Gothic","Meiryo","Noto Sans JP",sans-serif';
 function rect(ctx,x,y,w,h,r){
  r=Math.min(r,w/2,h/2);ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
@@ -89,9 +94,12 @@ export async function renderBuildImage({name,party,mobile=false}){
  const entries=buildImageEntries(party);
  const images=await Promise.all(entries.map(e=>e?loadPortrait(e.id):null));
  if(document.fonts?.ready)await document.fonts.ready;
- const {width,height}=buildImageSize(mobile);
- const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+ const {width,height}=buildLayoutSize(mobile);
+ const output=buildImageSize(mobile);
+ const canvas=document.createElement('canvas');canvas.width=output.width;canvas.height=output.height;
  const ctx=canvas.getContext('2d');if(!ctx)throw Error('画像を作成できませんでした');
+ ctx.scale(OUTPUT_SCALE,OUTPUT_SCALE);
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
  const bg=ctx.createLinearGradient(0,0,width,height);bg.addColorStop(0,'#28203b');bg.addColorStop(.52,'#14111f');bg.addColorStop(1,'#21192d');ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
  ctx.fillStyle='#ffffff0a';for(let x=10;x<width;x+=18)for(let y=10;y<height;y+=18)ctx.fillRect(x,y,2,2);
  const pad=28,gap=14,top=82,bottom=42;

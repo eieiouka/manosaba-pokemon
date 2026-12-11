@@ -9,7 +9,7 @@ export function usePresence(mode){
    const state=document.visibilityState==='hidden'?'hidden':mode;
    void request('/presence',null,{id,mode:state,seq:++seq},12000).catch(()=>{});
   };
-  ping();const timer=setInterval(ping,15000);
+  ping();const timer=setInterval(()=>{if(document.visibilityState!=='hidden')ping()},15000);
   document.addEventListener('visibilitychange',ping);
   return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',ping)};
  },[mode]);

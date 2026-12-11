@@ -14,11 +14,11 @@ import {expertReserve} from './expert-cpu.js';
 import {PlayerProfile} from './profile.jsx';
 import {usePresence} from './presence.js';
 import {BuildImageModal} from './build-image-modal.jsx';
-import {Type,Portrait,MoveButton,OpponentPartyModal,AilmentEffect,StageMarks,UpdateRequiredModal} from './battle-ui.jsx';
+import {Type,Portrait,MoveButton,OpponentPartyModal,AilmentEffect,StageMarks,UpdateRequiredModal,RemovedMovesModal} from './battle-ui.jsx';
 import {MAX_STAT_POINTS,TOTAL_TRAINING_POINTS,trainingTotal,normalizeTraining,calculateTrainingStats,changeTrainingPoint,changeTrainingNature} from './training.js';
 import {learnableMoves,abilityOptions,itemOptions,normalizeLoadout,normalizeTeamLoadouts,heldItemOwners,configuredMoves} from './build-loadout.js';
 import {moveTypeOrder,sortMoveOptions} from './move-order.js';
-import {readSavedParty,resetSavedParty,isPartyReady,savedPartyNeedsUpdate,saveParty,PARTY_SLOT_COUNT,readActivePartySlot,setActivePartySlot,readPartyName,savePartyName,PARTY_NAME_MAX_LENGTH} from './build-storage.js';
+import {readSavedParty,resetSavedParty,isPartyReady,savedPartyNeedsUpdate,repairSavedParty,saveParty,PARTY_SLOT_COUNT,readActivePartySlot,setActivePartySlot,readPartyName,savePartyName,PARTY_NAME_MAX_LENGTH} from './build-storage.js';
 import {unlockAttackAudio,playAttackSound,installButtonSounds} from './sounds.js';
 import {pendingReleases,markReleaseSeen} from './release-notes.js';
 const statLabels=['HP','攻撃','防御','特攻','特防','素早さ'];
@@ -163,7 +163,7 @@ function SurrenderModal({onConfirm,onClose}){
 function playerParty(saved){
  return saved.ids.map(id=>{
   const c=roster.find(c=>c.id===id),training=saved.training[id],loadout=saved.loadouts[id];
-  return {...c,...training,stats:calculateTrainingStats(c,training),ability:loadout.ability,item:loadout.item,moves:configuredMoves(c,loadout)};
+  return {...c,...training,stats:calculateTrainingStats(c,training),ability:loadout.ability,item:loadout.item,moves:configuredMoves(c,loadout).filter(Boolean)};
  });
 }
 function BattleApp({onTitle,saved,onCpuActive}){
@@ -372,17 +372,17 @@ function BuildRequiredModal({onConfirm,onClose}){
  return createPortal(<div className="info-backdrop"><section role="alertdialog" aria-modal="true" aria-labelledby="build-required-message" className="info-dialog build-required-dialog"><p id="build-required-message">対戦前に構築を組んでください</p><div className="surrender-actions"><button ref={ok} type="button" className="primary" onClick={onConfirm}>OK</button></div></section></div>,document.body);
 }
 function App(){
- const [screen,setScreen]=useState('title'),[cpuParty,setCpuParty]=useState(null),[buildRequired,setBuildRequired]=useState(false),[updateRequired,setUpdateRequired]=useState(false);
+ const [screen,setScreen]=useState('title'),[cpuParty,setCpuParty]=useState(null),[buildRequired,setBuildRequired]=useState(false),[updateRequired,setUpdateRequired]=useState(false),[removedNotice,setRemovedNotice]=useState(null);
  const [cpuActive,setCpuActive]=useState(false);
  usePresence(screen==='battle'?(cpuActive?'cpu':'cpu-screen'):screen);
  const title=()=>setScreen('title');
  const closeBuildRequired=useCallback(()=>setBuildRequired(false),[]);
- const enterBattle=mode=>{if(savedPartyNeedsUpdate()){setUpdateRequired(true);return}const saved=readSavedParty();if(!isPartyReady(saved)){setBuildRequired(true);return}if(mode==='battle')setCpuParty(saved);setScreen(mode)};
+ const enterBattle=mode=>{const {party:saved,removed}=repairSavedParty();if(removed.length){setRemovedNotice({removed,mode});return}if(savedPartyNeedsUpdate()){setUpdateRequired(true);return}if(!isPartyReady(saved)){setBuildRequired(true);return}if(mode==='battle')setCpuParty(saved);setScreen(mode)};
  const enterBuilder=()=>{setBuildRequired(false);setScreen('builder')};
  if(screen==='battle'&&isPartyReady(cpuParty))return <BattleApp onTitle={title} saved={cpuParty} onCpuActive={setCpuActive}/>;
  if(screen==='online')return <OnlineBattle saved={readSavedParty()} onTitle={title} onBuild={()=>setScreen('builder')}/>;
  if(screen==='builder')return <TeamBuilder onTitle={title}/>;
- return <><TitleScreen onBuild={enterBuilder} onBattle={()=>enterBattle('battle')} onOnline={()=>enterBattle('online')}/>{updateRequired&&<UpdateRequiredModal onClose={()=>setUpdateRequired(false)}/>}{buildRequired&&<BuildRequiredModal onClose={closeBuildRequired} onConfirm={enterBuilder}/>}</>;
+ return <><TitleScreen onBuild={enterBuilder} onBattle={()=>enterBattle('battle')} onOnline={()=>enterBattle('online')}/>{removedNotice&&<RemovedMovesModal removed={removedNotice.removed} onClose={()=>{const mode=removedNotice.mode;setRemovedNotice(null);enterBattle(mode)}}/>}{updateRequired&&<UpdateRequiredModal onClose={()=>setUpdateRequired(false)}/>}{buildRequired&&<BuildRequiredModal onClose={closeBuildRequired} onConfirm={enterBuilder}/>}</>;
 }
 installButtonSounds();
 function UpdateNotice(){

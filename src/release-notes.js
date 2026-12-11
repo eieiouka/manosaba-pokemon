@@ -1,0 +1,32 @@
+// Add a new entry at the top for every player-facing release. IDs must
+// strictly increase; deploys without gameplay changes need no new entry.
+export const RELEASES=[
+ {id:1,date:'2026-12-11',title:'バランス調整・新しい技と持ち物',changes:[
+  'ヒロ：ひかきぼうで自己解凍できるようになり、げきりんを習得。',
+  'アリサ：特性を「こんじょう」に変更。保存済み構築にも適用。',
+  'ココ：種族値を強化。せんりがんは回避率・素早さを1段階ずつ上げる技に変更し、旧千里眼状態を廃止。なまけるを習得。',
+  'ナノカ：シルバーバレットは1発ごとに命中判定し、外れた時点で終了。',
+  '持ち物：ひかりのこな・かえんだま・どくどくだまを追加。',
+  'メルル：専用技ひょうけつを追加。こおり・ねむりの表示と処理を改善。'
+ ]}
+];
+export const UPDATE_SEEN_KEY='manosaba-pokemon-update-seen-v1';
+
+function storedVersion(storage){
+ try{
+  const n=Number(storage.getItem(UPDATE_SEEN_KEY));
+  return Number.isSafeInteger(n)&&n>=0?n:0;
+ }catch{return 0}
+}
+export function pendingReleases(storage,releases=RELEASES){
+ const seen=storedVersion(storage);
+ // On a first visit, show the current release, not the entire archive.
+ return seen===0?releases.slice(0,1):releases.filter(r=>r.id>seen);
+}
+export function markReleaseSeen(storage,id){
+ if(!Number.isSafeInteger(id)||id<=0)return false;
+ try{
+  storage.setItem(UPDATE_SEEN_KEY,String(Math.max(id,storedVersion(storage))));
+  return true;
+ }catch{return false}
+}

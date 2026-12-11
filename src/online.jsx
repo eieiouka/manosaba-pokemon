@@ -1,5 +1,5 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
-import {MoveButton,OpponentPartyModal,AilmentEffect,StageMarks,UpdateRequiredModal} from './battle-ui.jsx';
+import {MoveButton,OpponentPartyModal,AilmentEffect,StageMarks,UpdateRequiredModal,RemovedMovesModal} from './battle-ui.jsx';
 import {onlineOpponentPartyEntries} from './opponent-party.js';
 import {createPortal} from 'react-dom';
 import {onlineDamageRange} from './online-damage.js';
@@ -85,7 +85,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
  const playback=useRef({key:null,timer:null,running:false});
  const stopPlayback=()=>{clearTimeout(playback.current.timer);playback.current.running=false;setFrame(null)};
  const [state,setState]=useState({phase:getToken()?'restoring':isPartyReady(saved)?'lobby':'no-party'});
- const [selected,setSelected]=useState([]),[code,setCode]=useState(''),[error,setError]=useState(''),[updateRequired,setUpdateRequired]=useState(false),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now()),[tab,setTab]=useState('move');
+ const [selected,setSelected]=useState([]),[code,setCode]=useState(''),[error,setError]=useState(''),[updateRequired,setUpdateRequired]=useState(false),[removedMoves,setRemovedMoves]=useState([]),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now()),[tab,setTab]=useState('move');
  const token=useRef(getToken()),alive=useRef(false),inFlight=useRef(false),latest=useRef(null),leaving=useRef(false),offset=useRef(0);
  const accept=data=>{
   if(!alive.current||leaving.current)return;
@@ -158,7 +158,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
    if(!matchCode&&(!health.profiles||!identity))throw Error('プロフィールを確認してから再度お試しください。');
    const data=await request('/queue',null,{party:saved,releaseId:RELEASES[0].id,code:matchCode||undefined,profileKey:identity||undefined},30000);
    if(leaving.current||!alive.current){request('/leave',data.token,{}).catch(()=>{});return}
-   token.current=data.token;remember(data.token);accept({phase:'queue',code:matchCode});
+   token.current=data.token;remember(data.token);accept({phase:'queue',code:matchCode});if(data.removedMoves?.length)setRemovedMoves(data.removedMoves);
   }catch(e){
    if(alive.current&&!leaving.current){setState({phase:'lobby'});fail(e)}
   }finally{inFlight.current=false}
@@ -240,6 +240,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
    {seconds!==null&&<strong className={'online-time'+(seconds<=10?' urgent':'')}>残り {seconds} 秒</strong>}
    <button type="button" className="ghost online-exit" onClick={quit} disabled={leaving.current}>{['battle','selection'].includes(phase)?'降参':['queue','connecting'].includes(phase)?'キャンセル':'戻る'}</button>
   </header>
+  {removedMoves.length>0&&<RemovedMovesModal removed={removedMoves} onClose={()=>setRemovedMoves([])}/>}
   {updateRequired&&<UpdateRequiredModal onClose={()=>setUpdateRequired(false)}/>}
   {error&&<p role="alert">{error}{token.current&&' 自動で再接続します。'}</p>}
   {['selection','battle','finished'].includes(phase)&&state.players&&<Players state={state}/>}

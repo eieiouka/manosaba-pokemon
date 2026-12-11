@@ -1,4 +1,5 @@
 import {roster,items} from '../src/data.js';
+import {copyTraining,trainingKey,trainingFromKey} from './training-usage.js';
 
 const ids=new Set(roster.map(c=>c.id));
 const empty=()=>({version:1,matches:0,since:null,updatedAt:null,characters:{}});
@@ -19,6 +20,11 @@ export function validateUsage(value){
   if(row.itemSamples!==undefined||row.items!==undefined){
    if(!count(row.itemSamples)||row.itemSamples>row.selected||!row.items||typeof row.items!=='object'||Array.isArray(row.items)||Object.entries(row.items).some(([id,n])=>!itemIdValid(id)||!count(n))||Object.values(row.items).reduce((a,b)=>a+b,0)!==row.itemSamples)throw Error('Invalid item usage');
   }
+  if(row.trainingSamples!==undefined||row.trainingSpreads!==undefined){
+   if(!count(row.trainingSamples)||row.trainingSamples>row.selected||!row.trainingSpreads||typeof row.trainingSpreads!=='object'||Array.isArray(row.trainingSpreads)||
+      Object.entries(row.trainingSpreads).some(([key,n])=>!trainingFromKey(key)||!count(n)||n===0||n>row.trainingSamples)||
+      Object.values(row.trainingSpreads).reduce((sum,n)=>sum+n,0)!==row.trainingSamples)throw Error('Invalid training usage');
+  }
  }
 }
 export function recordUsage(previous,match,finishedAt){
@@ -37,6 +43,15 @@ export function recordUsage(previous,match,finishedAt){
    const entry=row(c.id);entry.selected++;
    // Count the starting held item even when consumed, knocked off, or never revealed.
    const build=match.players[side].party?.builds?.[c.id];
+   // Prefer the submitted, normalized training. Battle stages and calculated
+   // stats are deliberately ignored. Only a missing submitted value may use
+   // the original points/nature retained in a live battle character.
+   const training=build?.points!==undefined||build?.nature!==undefined?copyTraining(build):copyTraining(c);
+   if(training){
+    const key=trainingKey(training);
+    entry.trainingSamples=(entry.trainingSamples??0)+1;entry.trainingSpreads??={};
+    entry.trainingSpreads[key]=(Object.hasOwn(entry.trainingSpreads,key)?entry.trainingSpreads[key]:0)+1;
+   }
    const initial=Object.hasOwn(c,'initialItem')?c.initialItem:build?.item;
    if(initial===null||(typeof initial==='string'&&Object.hasOwn(items,initial))){
     const id=initial??noItem;
@@ -70,6 +85,25 @@ export function usageView(value){
  }).sort((a,b)=>b.selected-a.selected||b.included-a.included||a.id.localeCompare(b.id))};
 }
 
+// Administrative statistics stay out of the public /usage response entirely.
+export function adminUsageView(value){
+ const view=usageView(value);
+ view.characters=view.characters.map(character=>{
+  const row=value?.characters?.[character.id],trainingSamples=row?.trainingSamples??0;
+  const spreadEntries=Object.entries(row?.trainingSpreads??{}).sort(([a,n],[b,m])=>m-n||(a<b?-1:a>b?1:0));
+  const trainingSpreads=spreadEntries.map(([key,n])=>({...trainingFromKey(key),count:n,rate:percent(n,trainingSamples)}));
+  const totals=Array(6).fill(0),natures=new Map();
+  for(const spread of trainingSpreads){
+   spread.points.forEach((n,i)=>{totals[i]+=n*spread.count});
+   const key=spread.nature.join(',');
+   natures.set(key,(natures.get(key)??0)+spread.count);
+  }
+  const natureCounts=[...natures].sort(([a,n],[b,m])=>m-n||(a<b?-1:a>b?1:0)).map(([key,n])=>({nature:key.split(',').map(Number),count:n,rate:percent(n,trainingSamples)}));
+  return {...character,trainingSamples,trainingSpreads,averagePoints:trainingSamples?totals.map(n=>Math.round(n/trainingSamples*100)/100):null,natureCounts};
+ });
+ return view;
+}
+
 // Reconstruct only records with both sides' genuine submitted loadouts.
 function historicalPairs(players){
  const pairs=new Map();
@@ -81,7 +115,7 @@ function historicalPairs(players){
 }
 function archiveMatch(pair){
  if(!pair.every(r=>Array.isArray(r.ownBuilds)&&r.ownBuilds.length===6&&r.ownBuilds.every((b,i)=>b.id===r.ownTeam[i]&&Array.isArray(b.moves)&&b.moves.length<=4&&b.moves.every(n=>typeof n==='string')&&(b.item===null||Object.hasOwn(items,b.item)))))return null;
- return {id:pair[0].id,rated:true,players:pair.map(r=>({party:{ids:r.ownTeam,builds:Object.fromEntries(r.ownBuilds.map(b=>[b.id,{moves:b.moves.map(name=>({name})),item:b.item}]))}})),selections:pair.map(r=>r.ownSelection),state:{teams:pair.map(r=>r.ownSelection.map(id=>({id,initialItem:r.ownBuilds.find(b=>b.id===id).item,moves:r.ownBuilds.find(b=>b.id===id).moves.map(name=>({name}))})))}};
+ return {id:pair[0].id,rated:true,players:pair.map(r=>({party:{ids:r.ownTeam,builds:Object.fromEntries(r.ownBuilds.map(b=>[b.id,{moves:b.moves.map(name=>({name})),item:b.item,...copyTraining(b)}]))}})),selections:pair.map(r=>r.ownSelection),state:{teams:pair.map(r=>r.ownSelection.map(id=>({id,initialItem:r.ownBuilds.find(b=>b.id===id).item,moves:r.ownBuilds.find(b=>b.id===id).moves.map(name=>({name}))})))}};
 }
 function sameTotals(data,pairs){
  if(pairs.length!==data.matches)return false;

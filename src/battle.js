@@ -130,7 +130,7 @@ export function damageRange(s,a,d,m){
  const e=terrainBlocked(s,m,visible)?0:matchup(m,visible,s,a);
  const hits=hitLimit(s,m);
  if(m.ignite&&terrainBlocked(s,m,visible))return {label:'無効',min:0,max:0};
- if(m.category==='status')return (m.soundMove&&a.silenced>0||a.taunted>0||m.sleep&&!!d.status||m.freezeStatus&&(!!d.status||d.types.includes('ice')||d.subHp>0)||m.paralyze&&(!!d.status||d.types.includes('electric')||!e)||m.toxic&&(!!d.status||d.types.includes('poison')||d.types.includes('steel'))||m.yawn&&(!!d.status||d.drowsy>0)||(m.recover||m.rest)&&a.hp>=a.maxHp||m.amnesia&&a.stages[4]>=6||m.swapStages&&!canBeneficialSwap(a,d)||m.substitute&&a.hp<=Math.floor(a.maxHp/4)||m.baton&&!s.teams.some(t=>t.includes(a)&&t.some(c=>c!==a&&c.hp>0))||m.visionBoost&&a.evasionStage>=6&&a.stages[5]>=6||m.agility&&a.stages[5]>=6||m.calmMind&&a.stages[3]>=6&&a.stages[4]>=6||m.encore&&(d.lastMove==null||d.lastMove<0||d.encoreTurns>0||!d.moves[d.lastMove]||d.moves[d.lastMove].encore||!(d.pp[d.lastMove]>0))||m.parting&&(!s.teams.some(t=>t.includes(a)&&t.some(c=>c!==a&&c.hp>0))||d.stages[1]<=-6&&d.stages[3]<=-6)||m.stealthRock&&s.stealthRock?.[1-s.teams.findIndex(t=>t.includes(a))]||m.gravity&&s.gravity>0||m.swordsDance&&a.stages[1]>=6||m.dragonDance&&a.stages[1]>=6&&a.stages[5]>=6||m.dance&&a.stages[1]>=6&&a.critRank>=3)?{label:'失敗',min:0,max:0}:{label:'変化',min:null,max:null};
+ if(m.category==='status')return (m.soundMove&&a.silenced>0||a.taunted>0||m.sleep&&!!d.status||m.freezeStatus&&(!!d.status||d.types.includes('ice')||d.subHp>0)||m.paralyze&&(!!d.status||d.types.includes('electric')||!e)||m.toxic&&(!!d.status||d.types.includes('poison')||d.types.includes('steel'))||m.yawn&&(!!d.status||d.drowsy>0)||(m.recover||m.rest)&&a.hp>=a.maxHp||m.amnesia&&a.stages[4]>=6||m.swapStages&&!canBeneficialSwap(a,d)||m.substitute&&a.hp<=Math.floor(a.maxHp/4)||m.baton&&!s.teams.some(t=>t.includes(a)&&t.some(c=>c!==a&&c.hp>0))||m.visionBoost&&a.stages[5]>=6||m.agility&&a.stages[5]>=6||m.calmMind&&a.stages[3]>=6&&a.stages[4]>=6||m.encore&&(d.lastMove==null||d.lastMove<0||d.encoreTurns>0||!d.moves[d.lastMove]||d.moves[d.lastMove].encore||!(d.pp[d.lastMove]>0))||m.parting&&(!s.teams.some(t=>t.includes(a)&&t.some(c=>c!==a&&c.hp>0))||d.stages[1]<=-6&&d.stages[3]<=-6)||m.stealthRock&&s.stealthRock?.[1-s.teams.findIndex(t=>t.includes(a))]||m.gravity&&s.gravity>0||m.swordsDance&&a.stages[1]>=6||m.dragonDance&&a.stages[1]>=6&&a.stages[5]>=6||m.dance&&a.stages[1]>=6&&a.critRank>=3)?{label:'失敗',min:0,max:0}:{label:'変化',min:null,max:null};
  const label=e===0?'無効':e>=4?'かなり抜群':e>1?'抜群':e<=.25?'かなり半減':e<1?'半減':'';
  if(!hits||(m.soundMove&&a.silenced>0))return {label:'失敗',min:0,max:0};
  if(!e)return {label:'無効',min:0,max:0};
@@ -379,8 +379,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     }
     if(m.stealthRock){if(n.stealthRock[1-side])emit('しかし上手く決まらなかった！');else{n.stealthRock[1-side]=true;emit(`${name(d,1-side)}の場にとがった岩が浮かんだ！`,850,'hit')}continue}
     if(m.visionBoost){
-      if(a.evasionStage>=6&&a.stages[5]>=6){emit('しかし上手く決まらなかった！');continue}
-      if(a.evasionStage<6){a.evasionStage++;emit(`${name(a,side)}の回避率が上がった！`,850,'up',null,null,{side,stat:'回避率',delta:1})}
+      if(a.stages[5]>=6){emit('しかし上手く決まらなかった！');continue}
       if(a.stages[5]<6){a.stages[5]++;emit(`${name(a,side)}の素早さが上がった！`,850,'up',null,null,{side,stat:'素早さ',delta:1})}
       continue;
     }

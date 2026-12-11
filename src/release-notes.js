@@ -1,6 +1,9 @@
 // Add a new entry at the top for every player-facing release. IDs must
 // strictly increase; deploys without gameplay changes need no new entry.
 export const RELEASES=[
+ {id:3,date:'2026-12-11',title:'アリサの習得技追加',changes:[
+  'アリサが「ねこだまし」を習得。場に出た最初のターンだけ成功する優先度+3の物理技。'
+ ]},
  {id:2,date:'2026-12-11',title:'ココのバランス調整',changes:[
   'せんりがんの回避率上昇を廃止。素早さ1段階上昇は維持。',
   '種族値・なまける・きまぐれは変更なし。'

@@ -6,6 +6,9 @@ export const BUILD_STORAGE_KEY='manosaba-pokemon-party-v1';
 export const PARTY_SLOT_COUNT=9;
 export const ACTIVE_PARTY_SLOT_KEY='manosaba-pokemon-active-party-slot-v1';
 
+function notifyPartyChange(storage){
+ if(storage===undefined&&typeof window!=='undefined')window.dispatchEvent(new Event('manosaba-party-change'));
+}
 function validSlot(slot){return Number.isInteger(slot)&&slot>=1&&slot<=PARTY_SLOT_COUNT}
 function partyStorageKey(slot){
  if(!validSlot(slot))throw Error('Invalid party slot');
@@ -26,6 +29,7 @@ export function savePartyName(slot,name,storage){
  if(!validSlot(slot))throw Error('Invalid party slot');
  const normalized=normalizePartyName(name,slot);
  (storage??globalThis.localStorage).setItem(partyNameKey(slot),normalized);
+ notifyPartyChange(storage);
  return normalized;
 }
 export function readActivePartySlot(storage){
@@ -37,6 +41,7 @@ export function readActivePartySlot(storage){
 export function setActivePartySlot(slot,storage){
  if(!validSlot(slot))throw Error('Invalid party slot');
  (storage??globalThis.localStorage).setItem(ACTIVE_PARTY_SLOT_KEY,String(slot));
+ notifyPartyChange(storage);
  return slot;
 }
 
@@ -78,6 +83,7 @@ export function readSavedParty(storage,slot=readActivePartySlot(storage)){
 
 export function resetSavedParty(storage,slot=readActivePartySlot(storage)){
  (storage??globalThis.localStorage).removeItem(partyStorageKey(slot));
+ notifyPartyChange(storage);
  return createEmptyParty();
 }
 
@@ -107,6 +113,7 @@ export function saveParty(party,storage,slot=readActivePartySlot(storage)){
  const updateRemovedSlots=Object.fromEntries(ids.map(id=>[id,[0,1,2,3].filter(i=>loadouts[id].moves[i]===null&&isUpdateRemovedSlot(party,id,i))]).filter(([,slots])=>slots.length));
  if(Object.keys(updateRemovedSlots).length)saved.updateRemovedSlots=updateRemovedSlots;
  (storage??globalThis.localStorage).setItem(partyStorageKey(slot),JSON.stringify(saved));
+ notifyPartyChange(storage);
  return saved;
 }
 

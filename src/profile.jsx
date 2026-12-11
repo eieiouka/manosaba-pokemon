@@ -77,7 +77,7 @@ export function PlayerProfile({onChange}){
   setHistory({records:null,limit:50,pending:false,error:''});
  };
  const update=p=>{
-  cacheProfile(p);setProfile(p);setNickname(p?.nickname??'');onChange?.(p);
+  cacheProfile(p);setProfile(p);setNickname(p?.nickname??'');onChange?.(p);window.dispatchEvent(new Event('manosaba-profile-change'));
  };
  useEffect(()=>{
   const listener=e=>{if(e.key===cache||e.key===credential||e.key===null){
@@ -211,7 +211,7 @@ export function PlayerProfile({onChange}){
      <label className="transfer-confirm"><input type="checkbox" checked={replaceConfirmed} disabled={saving} onChange={e=>setReplaceConfirmed(e.target.checked)}/> この端末のプロフィールと構築9枠を引き継ぎ元に置き換える</label>
      {profile&&<p>この端末の元のプロフィールに戻すには、元の端末または別の引き継ぎ手段が必要です。</p>}
      <button type="button" className="primary" disabled={!!pending||!replaceConfirmed||!(/^[0-9A-F]{20}$/.test(incomingCode.replace(/[\s-]/g,'')))} onClick={redeemTransfer}>引き継ぐ</button>
-     <p>元の端末でも引き続き遊べます。戦績は共通ですが、構築9枠はコード発行時点のコピーです。</p>
+     <p>元の端末でも引き続き遊べます。同じプロフィールの構築9枠と戦績は自動同期されます。</p>
     </div>
     {pending&&<p role="status">{pending}</p>}
     {error&&<p role="alert">{error}</p>}

@@ -14,6 +14,7 @@ import {chooseForBattle} from './expert-request.js';
 import {expertReserve} from './expert-cpu.js';
 import {PlayerProfile} from './profile.jsx';
 import {usePresence} from './presence.js';
+import {usePartySync,PartySyncStatus} from './party-sync.jsx';
 import {BuildImageModal} from './build-image-modal.jsx';
 import {Type,Portrait,MoveButton,OpponentPartyModal,AilmentEffect,StageMarks,UpdateRequiredModal,RemovedMovesModal} from './battle-ui.jsx';
 import {MAX_STAT_POINTS,TOTAL_TRAINING_POINTS,trainingTotal,normalizeTraining,calculateTrainingStats,changeTrainingPoint,changeTrainingNature} from './training.js';
@@ -327,6 +328,8 @@ function TeamBuilder({onTitle}){
  const toggle=id=>{setNotice('');const next=selected.includes(id)?selected.filter(x=>x!==id):selected.length<6?[...selected,id]:selected;setSelected(next);setLoadoutById(old=>({...old,...normalizeTeamLoadouts(next,old)}))};
  const currentParty=()=>({ids:selected,training:trainingById,loadouts:loadoutById,...(savedSnapshot.current.updateRemovedSlots?{updateRemovedSlots:savedSnapshot.current.updateRemovedSlots}:{})});
  const readyToBattle=isPartyReady(currentParty());
+ // Every edit is saved locally, then the shared-profile sync uploads it.
+ useEffect(()=>{try{if(JSON.stringify(currentParty())!==JSON.stringify(savedSnapshot.current))savedSnapshot.current=saveParty(currentParty(),undefined,slot)}catch{setNotice('この端末では保存できませんでした')}},[selected,trainingById,loadoutById,slot]);
  const persistCurrent=()=>{
   const party=currentParty();
   savedSnapshot.current=saveParty(party,undefined,slot);
@@ -374,6 +377,9 @@ function BuildRequiredModal({onConfirm,onClose}){
 function App(){
  const [screen,setScreen]=useState('title'),[cpuParty,setCpuParty]=useState(null),[buildRequired,setBuildRequired]=useState(false),[updateRequired,setUpdateRequired]=useState(false),[removedNotice,setRemovedNotice]=useState(null);
  const [cpuActive,setCpuActive]=useState(false);
+ const cloudSync=usePartySync(screen);
+ const syncStatus=<PartySyncStatus sync={cloudSync} screen={screen}/>;
+ const prepare=async fn=>{await cloudSync.run();fn()};
  usePresence(screen==='battle'?(cpuActive?'cpu':'cpu-screen'):screen==='usage'?'title':screen);
  const title=()=>setScreen('title');
  const closeBuildRequired=useCallback(()=>setBuildRequired(false),[]);
@@ -381,9 +387,9 @@ function App(){
  const enterBuilder=()=>{setBuildRequired(false);const {removed}=repairSavedParty();if(removed.length){setRemovedNotice({removed,mode:'builder'});return}setScreen('builder')};
  if(screen==='battle'&&isPartyReady(cpuParty))return <BattleApp onTitle={title} saved={cpuParty} onCpuActive={setCpuActive}/>;
  if(screen==='online')return <OnlineBattle saved={readSavedParty()} onTitle={title} onBuild={()=>setScreen('builder')}/>;
- if(screen==='builder')return <TeamBuilder onTitle={title}/>;
- if(screen==='usage')return <UsagePage onTitle={title}/>;
- return <><TitleScreen onBuild={enterBuilder} onBattle={()=>enterBattle('battle')} onOnline={()=>enterBattle('online')} onUsage={()=>setScreen('usage')}/>{removedNotice&&<RemovedMovesModal removed={removedNotice.removed} onClose={()=>{const mode=removedNotice.mode;setRemovedNotice(null);if(mode==='builder')enterBuilder();else enterBattle(mode)}}/>}{updateRequired&&<UpdateRequiredModal onClose={()=>setUpdateRequired(false)}/>}{buildRequired&&<BuildRequiredModal onClose={closeBuildRequired} onConfirm={enterBuilder}/>}</>;
+ if(screen==='builder')return <><TeamBuilder key={cloudSync.epoch} onTitle={title}/>{syncStatus}</>;
+ if(screen==='usage')return <><UsagePage onTitle={title}/>{syncStatus}</>;
+ return <><TitleScreen onBuild={()=>prepare(enterBuilder)} onBattle={()=>prepare(()=>enterBattle('battle'))} onOnline={()=>prepare(()=>enterBattle('online'))} onUsage={()=>setScreen('usage')}/>{syncStatus}{removedNotice&&<RemovedMovesModal removed={removedNotice.removed} onClose={()=>{const mode=removedNotice.mode;setRemovedNotice(null);if(mode==='builder')enterBuilder();else enterBattle(mode)}}/>}{updateRequired&&<UpdateRequiredModal onClose={()=>setUpdateRequired(false)}/>}{buildRequired&&<BuildRequiredModal onClose={closeBuildRequired} onConfirm={enterBuilder}/>}</>;
 }
 installButtonSounds();
 function UpdateNotice(){

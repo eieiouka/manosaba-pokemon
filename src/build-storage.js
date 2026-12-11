@@ -11,6 +11,23 @@ function partyStorageKey(slot){
  if(!validSlot(slot))throw Error('Invalid party slot');
  return slot===1?BUILD_STORAGE_KEY:BUILD_STORAGE_KEY+'-slot-'+slot;
 }
+export const PARTY_NAME_MAX_LENGTH=20;
+function partyNameKey(slot){return partyStorageKey(slot)+'-name'}
+function normalizePartyName(name,slot){
+ const clean=typeof name==='string'?name.trim().replace(/[\r\n\t]+/g,' '):'';
+ return Array.from(clean).slice(0,PARTY_NAME_MAX_LENGTH).join('')||`構築${slot}`;
+}
+export function readPartyName(slot,storage){
+ if(!validSlot(slot))throw Error('Invalid party slot');
+ try{return normalizePartyName((storage??globalThis.localStorage).getItem(partyNameKey(slot)),slot)}
+ catch{return `構築${slot}`}
+}
+export function savePartyName(slot,name,storage){
+ if(!validSlot(slot))throw Error('Invalid party slot');
+ const normalized=normalizePartyName(name,slot);
+ (storage??globalThis.localStorage).setItem(partyNameKey(slot),normalized);
+ return normalized;
+}
 export function readActivePartySlot(storage){
  try{
   const slot=Number((storage??globalThis.localStorage).getItem(ACTIVE_PARTY_SLOT_KEY));

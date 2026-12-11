@@ -1,7 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {request} from './profile.jsx';
 import './leaderboard.css';
-const pct=row=>row.matches>=21&&row.winRate!==null?row.winRate.toFixed(1)+'%':'—';
+const pct=row=>Number.isFinite(row.winRate)?row.winRate.toFixed(1)+'%':'—';
 export function Leaderboard({onTitle}){
  const [order,setOrder]=useState('rating'),[offset,setOffset]=useState(0),[reload,setReload]=useState(0),[data,setData]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState('');
  useEffect(()=>{
@@ -22,8 +22,8 @@ export function Leaderboard({onTitle}){
   <p className="leaderboard-note">ランダム対戦の戦績を集計。勝率は勝利数 ÷ 全試合数（引き分けを含む）。20戦以下は勝率ランキング対象外です。</p>
   <div className="leaderboard-toolbar"><span>{data?data.total+' 人':'—'}</span><button type="button" className="ghost" disabled={loading} onClick={()=>setReload(n=>n+1)}>更新</button></div>
   {loading&&<p role="status">🌸ちょっと待って！</p>}{error&&<p role="alert">{error}</p>}
-  {data&&<>{data.players.length?<div className="leaderboard-table-wrap"><table className="leaderboard-table"><thead><tr><th>順位</th><th>名前・ランク</th><th>レート</th><th>勝率</th><th>対戦数</th></tr></thead>
-  <tbody>{data.players.map(row=><tr key={row.nickname}><td className={'leaderboard-position position-'+row.position}>{row.position}</td><td><strong>{row.nickname}</strong><small>{row.rank}</small></td><td className={order==='rating'?'ranking-metric':''}>{row.rating}</td><td className={order==='winRate'?'ranking-metric':''}>{pct(row)}</td><td>{row.matches}<small>{row.wins}勝 {row.losses}敗 {row.draws}分</small></td></tr>)}</tbody></table></div>:<p>{order==='winRate'?'21戦以上のプレイヤーはまだいません。':'ランキング対象のプレイヤーはまだいません。'}</p>}
+  {data&&<>{data.players.length?<div className="leaderboard-table-wrap"><table className="leaderboard-table"><thead><tr><th>順位</th><th>名前・ランク</th><th>レート</th><th>勝率</th></tr></thead>
+  <tbody>{data.players.map(row=><tr key={row.nickname}><td className={'leaderboard-position position-'+row.position}>{row.position}</td><td><strong>{row.nickname}</strong><small>{row.rank}</small></td><td className={order==='rating'?'ranking-metric':''}>{row.rating}</td><td className={order==='winRate'?'ranking-metric':''}>{pct(row)}</td></tr>)}</tbody></table></div>:<p>{order==='winRate'?'21戦以上のプレイヤーはまだいません。':'ランキング対象のプレイヤーはまだいません。'}</p>}
   <div className="leaderboard-pagination"><button type="button" className="ghost" disabled={offset===0||loading} onClick={()=>setOffset(n=>Math.max(0,n-data.pageSize))}>前へ</button><span>{data.total?offset+1:'0'}–{Math.min(offset+data.pageSize,data.total)} / {data.total}</span><button type="button" className="ghost" disabled={offset+data.pageSize>=data.total||loading} onClick={()=>setOffset(n=>n+data.pageSize)}>次へ</button></div></>}
  </main>;
 }

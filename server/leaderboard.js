@@ -8,6 +8,6 @@ export function publicLeaderboard(players,order='rating',offset=0){
  }).filter(p=>p.matches>0&&(order!=='winRate'||p.matches>=MIN_WIN_RATE_MATCHES));
  const rateCompare=(a,b)=>b.wins*a.matches-a.wins*b.matches;
  rows.sort((a,b)=>(order==='winRate'?rateCompare(a,b):b.rating-a.rating)||b.rating-a.rating||b.matches-a.matches||a.nickname.localeCompare(b.nickname,'ja'));
- const page=rows.slice(offset,offset+PAGE_SIZE).map((row,i)=>({...row,position:offset+i+1}));
+ const page=rows.slice(offset,offset+PAGE_SIZE).map((row,i)=>({nickname:row.nickname,rank:row.rank,rating:row.rating,winRate:row.matches>=MIN_WIN_RATE_MATCHES?row.winRate:null,position:offset+i+1}));
  return {order,offset,total:rows.length,pageSize:PAGE_SIZE,minWinRateMatches:MIN_WIN_RATE_MATCHES,players:page};
 }

@@ -392,13 +392,16 @@ function App(){
  usePresence(screen==='battle'?(cpuActive?'cpu':'cpu-screen'):screen==='usage'?'title':screen);
  const title=()=>setScreen('title');
  const closeBuildRequired=useCallback(()=>setBuildRequired(false),[]);
+ // Enter using the locally saved party; a background cloud request must never
+ // swallow the battle-mode click or delay the lobby. In-flight sync cannot
+ // replace the party after battle navigation.
  const enterBattle=mode=>{const {party:saved,removed}=repairSavedParty();if(removed.length){setRemovedNotice({removed,mode});return}if(savedPartyNeedsUpdate()){setUpdateRequired(true);return}if(!isPartyReady(saved)){setBuildRequired(true);return}if(mode==='battle')setCpuParty(saved);setScreen(mode)};
  const enterBuilder=()=>{setBuildRequired(false);const {removed}=repairSavedParty();if(removed.length){setRemovedNotice({removed,mode:'builder'});return}setScreen('builder')};
  if(screen==='battle'&&isPartyReady(cpuParty))return <BattleApp onTitle={title} saved={cpuParty} onCpuActive={setCpuActive}/>;
  if(screen==='online')return <OnlineBattle saved={readSavedParty()} onTitle={title} onBuild={()=>setScreen('builder')}/>;
  if(screen==='builder')return <><TeamBuilder key={cloudSync.epoch} onTitle={title}/>{syncStatus}</>;
  if(screen==='usage')return <><UsagePage onTitle={title}/>{syncStatus}</>;
- return <><TitleScreen onBuild={openBuild} openingBuild={openingBuild} onBattle={()=>prepare(()=>enterBattle('battle'))} onOnline={()=>prepare(()=>enterBattle('online'))} onUsage={()=>setScreen('usage')}/>{syncStatus}{removedNotice&&<RemovedMovesModal removed={removedNotice.removed} onClose={()=>{const mode=removedNotice.mode;setRemovedNotice(null);if(mode==='builder')enterBuilder();else enterBattle(mode)}}/>}{updateRequired&&<UpdateRequiredModal onClose={()=>setUpdateRequired(false)}/>}{buildRequired&&<BuildRequiredModal onClose={closeBuildRequired} onConfirm={enterBuilder}/>}</>;
+ return <><TitleScreen onBuild={openBuild} openingBuild={openingBuild} onBattle={()=>enterBattle('battle')} onOnline={()=>enterBattle('online')} onUsage={()=>setScreen('usage')}/>{syncStatus}{removedNotice&&<RemovedMovesModal removed={removedNotice.removed} onClose={()=>{const mode=removedNotice.mode;setRemovedNotice(null);if(mode==='builder')enterBuilder();else enterBattle(mode)}}/>}{updateRequired&&<UpdateRequiredModal onClose={()=>setUpdateRequired(false)}/>}{buildRequired&&<BuildRequiredModal onClose={closeBuildRequired} onConfirm={enterBuilder}/>}</>;
 }
 installButtonSounds();
 function UpdateNotice(){

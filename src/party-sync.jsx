@@ -44,9 +44,12 @@ export function usePartySync(screen){
      setEpoch(n=>n+1);
     }else if(action==='push'){
      const saved=await request('/party-sync/save',null,{profileKey:key,revision:remote.revision,bundle:local},18000);
-     if(!valid())return false;
+     // The upload may finish after the user opens a battle. Acknowledge our
+     // committed version without applying a remote bundle to a live battle.
+     if(!mounted.current||profileKey()!==key)return false;
      const accepted=normalizePartyBundle(saved.bundle);
      remember(key,accepted,saved.revision);
+     if(!allowed())return true;
      if(serialize(snapshot())!==localText){queued.current=true;return false}
      if(serialize(accepted)!==localText){importPartyBundle(accepted,localStorage);setEpoch(n=>n+1)}
     }else remember(key,cloud,remote.revision);

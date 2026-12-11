@@ -296,3 +296,21 @@ test('Former Clairvoyance cannot bypass an opposing substitute',()=>{
  a.ability=null;d.clairvoyant=true;d.subHp=1000;d.hp=d.maxHp=1000;
  const end=turn(s);assert.equal(end.teams[1][0].hp,1000);assert(end.teams[1][0].subHp<1000);
 });
+
+test('Silver Bullet rolls each shot and stops immediately at the first miss, even with Loaded Dice',()=>{
+ for(const item of ['dice',null]){
+  for(const count of [0,1,3,6]){
+   const s=position('nanoka','シルバーバレット'),a=s.teams[0][0],d=s.teams[1][0];
+   a.item=item;a.stats[5]=200;d.stats[5]=50;d.hp=d.maxHp=1000;
+   const rolls=item==='dice'?[]:[.99]; // select six attempted shots without dice
+   for(let i=0;i<count;i++)rolls.push(.5,.5,.5); // accuracy, critical, damage roll
+   if(count<6)rolls.push(.99);
+   const perHit=damage(a,d,a.moves[0],93,false,false,s);
+   const end=resolveSequence(s,move(0),()=>rolls.shift()??.5,{pvp:true,opponentAction:move(0)}).at(-1).state;
+   assert.equal(end.teams[1][0].hp,1000-count*perHit,item+' '+count);
+   assert.equal(end.teams[0][0].pp[0],a.pp[0]-1);
+   if(count>0)assert(end.logs.some(log=>log.includes(count+'回当たった')));
+   if(count<6)assert(end.logs.some(log=>log.includes('しかし外れてしまった')));
+  }
+ }
+});

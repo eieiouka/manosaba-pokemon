@@ -26,7 +26,9 @@ export function profileView(p){
 }
 export function ratingDelta(a,b,winner){
  const score=winner===2?.5:winner===0?1:0;
- const expected=1/(1+10**((b-a)/400));
+ // A player with an 800-point lead gains 7 for a win and loses 25.
+ // Four wins and one loss against a starting-rating opponent still gain 3.
+ const expected=1/(1+10**((b-a)/1400));
  const raw=32*(score-expected);
  const rounded=Math.sign(raw)*Math.round(Math.abs(raw));
  return winner===2?(rounded||0):(winner===0?1:-1)*Math.max(1,Math.abs(rounded));

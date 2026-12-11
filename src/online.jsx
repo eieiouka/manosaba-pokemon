@@ -119,9 +119,12 @@ export function OnlineBattle({saved,onTitle,onBuild}){
   const poll=async()=>{
    if(!cancelled&&token.current&&!inFlight.current&&!leaving.current&&latest.current?.phase!=='finished'){
     try{
-     const data=await request('/state',token.current);
-     if(!cancelled&&token.current&&!inFlight.current){accept(data);setError('')}
-    }catch(e){if(!cancelled&&token.current&&!inFlight.current)fail(e)}
+     const pollingToken=token.current;
+     try{
+      const data=await request('/state',pollingToken);
+      if(!cancelled&&token.current===pollingToken&&!inFlight.current&&!leaving.current){accept(data);setError('')}
+     }catch(e){if(!cancelled&&token.current===pollingToken&&!inFlight.current&&!leaving.current)fail(e)}
+    }catch(e){if(!cancelled&&!leaving.current&&!inFlight.current)fail(e)}
    }
    if(!cancelled)timer=setTimeout(poll,1000);
   };
@@ -152,7 +155,29 @@ export function OnlineBattle({saved,onTitle,onBuild}){
   catch(e){fail(e)}
   finally{inFlight.current=false;if(alive.current)setBusy(false)}
  };
+ const rematch=async()=>{
+  if(inFlight.current||leaving.current||playback.current.running||state.phase!=='finished')return;
+  const matchCode=state.code??'';
+  inFlight.current=true;setBusy(true);setError('');
+  try{
+   if(token.current){
+    try{
+     const result=await request('/leave',token.current,{},15000);
+     if(result.profile){cacheProfile(result.profile);if(alive.current)setProfile(result.profile)}
+    }catch(e){if(e.status!==401)throw e}
+   }
+   if(!alive.current||leaving.current)return;
+   token.current=null;remember(null);latest.current=null;
+   stopPlayback();playback.current.key=null;resultSound.current=null;
+   setSelected([]);setTab('move');setOpponentOpen(false);setInspectMove(null);setCode(matchCode);
+  }catch(e){
+   if(alive.current)setError('再戦の準備に失敗しました。もう一度お試しください。');
+   return;
+  }finally{inFlight.current=false;if(alive.current)setBusy(false)}
+  if(alive.current&&!leaving.current)void join(matchCode);
+ };
  const quit=()=>{
+  if(inFlight.current&&state.phase==='finished')return;
   if(leaving.current)return;
   if(['battle','selection','restoring'].includes(state.phase)){setExitPrompt('surrender');return}
   leave();
@@ -270,7 +295,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
     return <MoveButton key={m.name} m={m} pp={own.pp[index]??0} range={range} disabled={busy||animating} locked={!can('move',index)} onUse={()=>act('move',index)} onInspect={setInspectMove}/>;
    })}</div>}
   </section>}
-  {phase==='finished'&&<section className="online-wait"><h2>{state.result.winner===2?'引き分け':state.result.winner===state.side?'勝利！':'敗北…'}</h2><p>{state.result.reason}</p><RatingResult state={state}/><button className="primary" disabled={busy} onClick={quit}>タイトルに戻る</button>{state.preview&&<button type="button" className="ghost" onClick={()=>setOpponentOpen(true)}>相手の構築</button>}</section>}
+  {phase==='finished'&&<section className="online-wait"><h2>{state.result.winner===2?'引き分け':state.result.winner===state.side?'勝利！':'敗北…'}</h2><p>{state.result.reason}</p><RatingResult state={state}/><button type="button" className="primary" disabled={busy} onClick={rematch}>{busy?'再戦準備中…':'再戦'}</button><button className="ghost" disabled={busy} onClick={quit}>タイトルに戻る</button>{state.preview&&<button type="button" className="ghost" onClick={()=>setOpponentOpen(true)}>相手の構築</button>}</section>}
   {opponentOpen&&state.preview&&<OpponentPartyModal publicEntries={onlineOpponentPartyEntries(state.preview[1-state.side],b?.enemySeen,roster)} onClose={closeOpponent}/>}
   {inspectMove&&createPortal(<div className="info-backdrop" onClick={()=>setInspectMove(null)}><section className="info-dialog" role="dialog" aria-modal="true" aria-label={inspectMove.name} onClick={e=>e.stopPropagation()}><div className="info-heading"><h2>{inspectMove.name}</h2><button className="ghost" onClick={()=>setInspectMove(null)}>閉じる</button></div><Types values={[inspectMove.type]}/><p>{{physical:'物理',special:'特殊',status:'変化'}[inspectMove.category]}　威力 {inspectMove.fixedDamage?'固定'+inspectMove.fixedDamage:inspectMove.power||'—'}　命中 {inspectMove.accuracy||'—'}</p><p>{inspectMove.description}</p></section></div>,document.body)}
   {exitPrompt&&createPortal(<div className="info-backdrop" onClick={()=>setExitPrompt(null)}><section role="alertdialog" aria-modal="true" aria-label={exitPrompt==='surrender'?'降参の確認':'退出の確認'} className="info-dialog surrender-dialog online-exit-dialog" onClick={e=>e.stopPropagation()}><div className="info-heading"><h2>{exitPrompt==='surrender'?'降参しますか？':'サーバーに接続できません'}</h2></div><p>{exitPrompt==='surrender'?'降参すると、この対戦は敗北になります。':'退出が届かない場合は切断扱いになります。タイトルに戻りますか？'}</p><div className="surrender-actions"><button type="button" className="ghost" onClick={()=>setExitPrompt(null)}>キャンセル</button><button type="button" className="surrender-confirm" onClick={()=>leave(exitPrompt==='retry')}>{exitPrompt==='surrender'?'降参する':'タイトルに戻る'}</button></div></section></div>,document.body)}

@@ -347,14 +347,18 @@ test('PvP playback contains ordered public frames and never exposes an opponent 
  assert.equal(result.animation.frames.at(-1).battle.turn,result.battle.turn);
 });
 
-test('queue returns explicit update-required error for outdated client or retired move',async()=>{
- const server=createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));
- const url='http://127.0.0.1:'+server.address().port;
- try{
-  const health=await (await fetch(url+'/health')).json();assert(Number.isInteger(health.releaseId));
-  for(const body of [{party:{ids:a},releaseId:health.releaseId-1},{party:{ids:a,loadouts:{ema:{moves:['廃止された技']}}},releaseId:health.releaseId}]){
-   const res=await fetch(url+'/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-   assert.equal(res.status,409);assert.equal((await res.json()).code,'UPDATE_REQUIRED');
-  }
- }finally{await new Promise(r=>server.close(r))}
+test('queue requires a current client but accepts retired moves after removing only those slots',async t=>{
+ const call=await api(t);
+ const health=await call('/health');assert(Number.isInteger(health.releaseId));
+ const outdated=await call('/queue',null,{party:{ids:a},releaseId:health.releaseId-1},409);
+ assert.equal(outdated.code,'UPDATE_REQUIRED');
+ const party={ids:a,loadouts:{ema:{moves:['廃止された技','マジカルフレイム','ハイパーボイス','ムーンフォース']}}};
+ const repaired=await call('/queue',null,{party,releaseId:health.releaseId});
+ assert.equal(repaired.removedMoves.length,1);assert.equal(repaired.removedMoves[0].move,'廃止された技');
+ const A=repaired.token,B=(await call('/queue',null,{party:{ids:b}})).token;
+ await call('/select',A,{revision:0,ids:a.slice(0,3)});
+ await call('/select',B,{revision:0,ids:b.slice(0,3)});
+ const state=await call('/state',A);
+ assert.deepEqual(state.battle.own[0].moves.map(m=>m.name),party.loadouts.ema.moves.slice(1));
+ assert.equal(state.battle.own[0].pp.length,3);
 });

@@ -3,7 +3,8 @@ import {randomUUID,randomInt} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {roster} from '../src/data.js';
 import {normalizeTraining} from '../src/training.js';
-import {normalizeTeamLoadouts,configuredMoves} from '../src/build-loadout.js';
+import {normalizeTeamLoadouts,configuredMoves,hasUnavailableSelection} from '../src/build-loadout.js';
+import {RELEASES} from '../src/release-notes.js';
 import {startSequence,resolveSequence,canUseMove,isTrapped} from '../src/battle.js';
 import {createProfiles,ProfileError,profileView} from './profiles.js';
 import {excludedMatch} from './history.js';
@@ -193,7 +194,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    try{if(await handlePersistence(req,res))return}
    catch{return json(503,{error:'戦績の保存先に接続できません。時間をおいて再度お試しください。'})}
   }
-  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2']});
+  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,releaseId:RELEASES[0].id,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2']});
   try{
    let body={};
    if(req.method==='POST'){
@@ -250,6 +251,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     if(sessions.size>=1000)return json(503,{error:'混雑しています'});
     const rawCode=body.code??'';
     if(typeof rawCode!=='string'||(rawCode!==''&&!/^[a-zA-Z0-9]{4,8}$/.test(rawCode)))return json(400,{error:'合言葉は半角英数字4〜8文字で入力してください'});
+    if(Number.isInteger(body.releaseId)&&body.releaseId<RELEASES[0].id||hasUnavailableSelection(body.party))return json(409,{code:'UPDATE_REQUIRED',error:'アップデートにより現在の構築を使用できません。一度リログ（ページの再読み込み）して、構築をご確認ください。'});
     let party;
     try{party=normalizeParty(body.party)}catch{return json(400,{error:'6人の構築と持ち物を確認してください'})}
     let profile=null;

@@ -52,6 +52,20 @@ export function normalizeLoadout(character,custom){
  const item=Object.hasOwn(items,custom?.item)?custom.item:null;
  return {ability,moves,item};
 }
+// Detect retired characters, moves and items before normalization erases them.
+// Empty slots and historical aliases are not update errors.
+export function hasUnavailableSelection(party){
+ const ids=Array.isArray(party)?party:party?.ids;
+ if(!Array.isArray(ids))return false;
+ return ids.some(id=>{
+  const c=roster.find(x=>x.id===id);
+  if(!c)return typeof id==='string';
+  const loadout=party?.loadouts?.[id];
+  if(!loadout)return false;
+  return typeof loadout.item==='string'&&!Object.hasOwn(items,loadout.item)||
+   (Array.isArray(loadout.moves)&&loadout.moves.some(name=>typeof name==='string'&&name.length>0&&normalizeLoadout(c,{moves:[name]}).moves[0]===null));
+ });
+}
 // The first holder in the team keeps an item; subsequent duplicate holders are cleared.
 export function normalizeTeamLoadouts(ids,custom={}){
  const seen=new Set();

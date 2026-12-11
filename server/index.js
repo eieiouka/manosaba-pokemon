@@ -8,6 +8,7 @@ import {startSequence,resolveSequence,canUseMove,isTrapped} from '../src/battle.
 import {createProfiles,ProfileError,profileView} from './profiles.js';
 import {excludedMatch} from './history.js';
 import {createTransfers} from './transfer.js';
+import {createAdmin,createPresence} from './admin.js';
 
 export function normalizeParty(raw){
  const ids=raw?.ids;
@@ -78,12 +79,23 @@ export function view(m,i,serverNow=Date.now()){
  };
 }
 const defaultOrigins=['http://localhost:5173','http://127.0.0.1:5173','https://manosaba-pokemon.vercel.app'];
-export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=90000,disconnectMs=45000,clock=Date.now,profiles=createProfiles(),handlePersistence,flush}={}){
+export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=90000,disconnectMs=45000,clock=Date.now,profiles=createProfiles(),handlePersistence,flush,adminPassword=process.env.ADMIN_PASSWORD||''}={}){
  const sessions=new Map(),matches=new Map(),playing=new Map();
  const transfers=createTransfers(clock);
  // Named players share a single ranked queue at every rank. Legacy guests
  // only play other guests randomly, but any pair may share a private code.
  const queue=new Map();
+ const presence=createPresence(clock);
+ const live=()=>{
+  const now=clock(),activeMatches=[...matches.values()].filter(m=>!m.result&&!m.pendingResult);
+  const waiting=[...queue.values()].filter(p=>now-p.last<disconnectMs);
+  return {...presence.counts(),waiting:waiting.length,rankedWaiting:waiting.filter(p=>!p.code&&p.profile).length,
+   privateWaiting:waiting.filter(p=>p.code).length,guestWaiting:waiting.filter(p=>!p.code&&!p.profile).length,
+   activeMatches:activeMatches.length,selectingMatches:activeMatches.filter(m=>!m.state).length,
+   battlingMatches:activeMatches.filter(m=>m.state).length,onlinePlayers:activeMatches.reduce((n,m)=>n+m.players.filter(p=>now-p.last<disconnectMs).length,0),
+   now};
+ };
+ const admin=createAdmin({password:adminPassword,profiles,handlePersistence,flush,live});
  const queueKey=p=>p.code||(p.profile?'@ranked':'@guest');
  const release=p=>{if(p.profile&&playing.get(p.profile)===p)playing.delete(p.profile)};
  const remove=p=>{
@@ -167,6 +179,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   }
  },1000);tick.unref();
  const server=http.createServer(async(req,res)=>{
+  if(await admin(req,res))return;
   const origin=req.headers.origin;
   if(origin&&origins.includes(origin))res.setHeader('Access-Control-Allow-Origin',origin);
   res.setHeader('Vary','Origin');res.setHeader('Cache-Control','no-store');
@@ -180,7 +193,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    try{if(await handlePersistence(req,res))return}
    catch{return json(503,{error:'戦績の保存先に接続できません。時間をおいて再度お試しください。'})}
   }
-  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer']});
+  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence']});
   try{
    let body={};
    if(req.method==='POST'){
@@ -192,6 +205,10 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     }
     body=JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');
     if(!body||typeof body!=='object'||Array.isArray(body))return json(400,{error:'不正なデータです'});
+   }
+   if(path==='/presence'&&req.method==='POST'){
+    if(!presence.update(body))return json(400,{error:'不正な接続情報'});
+    return json(200,{ok:true});
    }
    if(path==='/profile'&&req.method==='POST'){
     let profile=profiles.get(body.profileKey);

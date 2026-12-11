@@ -8,7 +8,7 @@ const typeRank=new Map(moveTypeOrder.map((type,index)=>[type,index]));
 const signatureMoves=new Set([
  'まじょごろし','ゴリラパンチ','かぜのやいば','しっとのまい','ひかきぼう',
  'げんわくのこえ','シルバーバレット','あやつりにんぎょう','いれかわり',
- 'えきたいそうさ','きりさくレイピア','すばやいはっか','せんりがん'
+ 'えきたいそうさ','きりさくレイピア','すばやいはっか','せんりがん','ひょうけつ'
 ]);
 
 // In-game type-sort screenshots show physical before special, stronger

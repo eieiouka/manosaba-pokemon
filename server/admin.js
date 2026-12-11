@@ -1,5 +1,6 @@
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import {roster} from '../src/data.js';
 const html=readFileSync(new URL('./admin.html',import.meta.url));
 const script=readFileSync(new URL('./admin-client.js',import.meta.url));
 const hash=s=>createHash('sha256').update(s).digest();
@@ -10,7 +11,7 @@ export function createPresence(clock=Date.now,{ttl=45000,max=10000}={}){
  return {
   update(body){
    const {id,mode,seq}=body??{};
-   if(typeof id!=='string'||!/^[a-f0-9-]{36}$/i.test(id)||!modes.has(mode)||!Number.isSafeInteger(seq)||seq<1)return false;
+   if(typeof id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id)||!modes.has(mode)||!Number.isSafeInteger(seq)||seq<1)return false;
    prune();const old=entries.get(id);
    if(old&&seq<=old.seq)return true;
    if(!old&&entries.size>=max)return false;
@@ -51,7 +52,7 @@ export function createAdmin({password='',profiles,handlePersistence,flush,live})
    return json(401,{error:'パスワードが違います'});
   }
   failures.delete(ip);
-  if(url.pathname==='/admin/live')return json(200,live());
+  if(url.pathname==='/admin/live')return json(200,{...live(),characters:Object.fromEntries(roster.map(c=>[c.id,c.short]))});
   if(!['/admin/users','/admin/history'].includes(url.pathname))return json(404,{error:'not found'});
   try{
    if(handlePersistence&&await handlePersistence(req,res))return true;

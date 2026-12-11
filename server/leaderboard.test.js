@@ -8,7 +8,7 @@ test('leaderboards rank by rating or exact win ratio and exclude 20 or fewer gam
  const rating=publicLeaderboard(players),win=publicLeaderboard(players,'winRate');
  assert.deepEqual(rating.players.map(p=>p.nickname),['レート上位','20戦','21戦']);
  assert.deepEqual(win.players.map(p=>p.nickname),['21戦','レート上位']);
- assert.equal(win.players[0].winRate,95.2);assert.equal(win.players[0].matches,21);
+ assert.equal(win.players[0].winRate,95.2);assert.equal(rating.players.find(p=>p.nickname==='20戦').winRate,null);
  assert.equal(win.players[1].winRate,75);
  assert.equal(win.minWinRateMatches,21);
  assert.deepEqual(publicLeaderboard(players,'rating',1).players.map(p=>p.position),[2,3]);
@@ -22,7 +22,7 @@ test('public leaderboard exposes only public rankings, excludes unplayed profile
  const base='http://127.0.0.1:'+server.address().port;
  const res=await fetch(base+'/leaderboard?order=winRate');assert.equal(res.status,200);
  const data=await res.json();assert.equal(data.total,1);assert.equal(data.players[0].nickname,'公開プレイヤー');
- assert.deepEqual(Object.keys(data.players[0]).sort(),['nickname','rank','rating','wins','losses','draws','matches','winRate','position'].sort());
+ assert.deepEqual(Object.keys(data.players[0]).sort(),['nickname','rank','rating','winRate','position'].sort());
  assert(!JSON.stringify(data).includes(key));assert(!JSON.stringify(data).includes('partySync'));
  assert.equal((await fetch(base+'/leaderboard?order=bad')).status,400);
  assert.equal((await fetch(base+'/leaderboard?offset=-1')).status,400);

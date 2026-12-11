@@ -44,19 +44,44 @@ test('legacy move statistics survive item collection; item rates use only observ
  }
  const ema=db.usage().characters.find(c=>c.id==='ema');
  assert.equal(ema.selected,6);assert.equal(ema.itemSamples,3);
- assert.equal(ema.moveSamples,3);assert.equal(saved.usage.characters.ema.moves['ムーンフォース'],2);assert(ema.moves.every(m=>m.count===3&&m.rate===100));
+ assert.equal(ema.moveSamples,3);assert.equal(saved.usage.characters.ema.moves['ムーンフォース'],2);assert.deepEqual(ema.legacyMoves,[{name:'ムーンフォース',count:2,rate:66.7}]);assert.equal(ema.legacyMoveSamples,3);assert(ema.moves.every(m=>m.count===3&&m.rate===100));
  assert.deepEqual(ema.items,[{id:'sash',name:'きあいのタスキ',count:2,rate:66.7},{id:null,name:'持ち物なし',count:1,rate:33.3}]);
  assert.deepEqual(createProfiles(saved).usage(),db.usage());
 });
 
-test('historical admin records backfill paired ranked selections only once and never guess moves',()=>{
+test('historical admin records without loadouts are excluded from match totals',()=>{
  let saved;const original=createProfiles(null,db=>saved=db);
  const players=[original.register('a'.repeat(64),'過去A'),original.register('b'.repeat(64),'過去B')];
  const state=startSequence(a.slice(0,3),b.slice(0,3)).at(-1).state;
  original.settle({id:'old-ranked',rated:true,players:players.map((profile,i)=>({profile,party:{ids:i?b:a}})),selections:[a.slice(0,3),b.slice(0,3)],state},0,{finishedAt:10,reason:'対戦終了'});
  const legacy=structuredClone(saved);delete legacy.usage;
  const restored=createProfiles(legacy);const data=restored.usage();
- assert.equal(data.matches,1);assert.equal(data.historicalMatches,1);assert.equal(data.characters.find(c=>c.id==='ema').selectionRate,50);
+ assert.equal(data.matches,0);assert.equal(data.historicalMatches,0);assert.equal(data.excludedHistoricalMatches,1);assert.equal(data.characters.find(c=>c.id==='ema').selectionRate,null);
  assert.equal(data.characters.find(c=>c.id==='ema').moveSamples,0);assert.deepEqual(data.characters.find(c=>c.id==='ema').moves,[]);
+ assert.deepEqual(createProfiles(legacy).usage(),data);
+});
+
+test('legacy usage remains visible with the original denominator while adoption samples are separate',()=>{
+ const stored={version:1,players:{},usage:{version:1,matches:5,since:1,updatedAt:5,characters:{ema:{included:5,selected:3,moves:{'ムーンフォース':2}}}}};
+ const row=createProfiles(stored).usage().characters.find(c=>c.id==='ema');
+ assert.equal(row.moveSamples,0);assert.deepEqual(row.moves,[]);
+ assert.deepEqual(row.legacyMoves,[{name:'ムーンフォース',count:2,rate:66.7}]);
+ assert.equal(row.legacyMoveSamples,3);
+});
+test('previous selection-only backfill is removed without discarding original usage counts',()=>{
+ let saved;const original=createProfiles(null,db=>saved=db);
+ const players=[original.register('a'.repeat(64),'旧A'),original.register('b'.repeat(64),'旧B')];
+ for(const i of [0,1]){
+  const state=startSequence(a.slice(0,3),b.slice(0,3)).at(-1).state;
+  original.settle({id:'old-'+i,rated:true,players:players.map((profile,j)=>({profile,party:{ids:j?b:a}})),selections:[a.slice(0,3),b.slice(0,3)],state},0,{finishedAt:10+i,reason:'対戦終了'});
+ }
+ const legacy=structuredClone(saved);
+ delete legacy.usage.recoveryFiltered;
+ legacy.usage.historyBackfilled=true;legacy.usage.historicalMatches=1;
+ for(const row of Object.values(legacy.usage.characters)){delete row.moveSamples;delete row.adoptedMoves;delete row.itemSamples;delete row.items}
+ legacy.usage.characters.ema.moves={'ムーンフォース':1};
+ const data=createProfiles(legacy).usage(),ema=data.characters.find(c=>c.id==='ema');
+ assert.equal(data.matches,1);assert.equal(data.excludedHistoricalMatches,1);
+ assert.equal(ema.selected,1);assert.equal(ema.included,1);assert.deepEqual(ema.legacyMoves,[{name:'ムーンフォース',count:1,rate:100}]);
  assert.deepEqual(createProfiles(legacy).usage(),data);
 });

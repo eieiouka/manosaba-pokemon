@@ -530,3 +530,15 @@ main.title-screen.title-portrait{width:390px;height:700px;padding:20px 14px 20px
 @keyframes ice-appear{from{opacity:0;transform:scale(1.08)}to{opacity:1;transform:scale(1)}}
 @keyframes sleep-drift{0%,100%{opacity:.55;transform:translateY(2px)}50%{opacity:1;transform:translateY(-4px)}}
 @media(prefers-reduced-motion:reduce){.ailment-overlay,.ailment-sleep span{animation:none}}
+
+/* Player-facing release notice, also usable on small mobile screens. */
+.update-notice-dialog{width:min(440px,calc(100% - 24px));max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px);margin:auto;padding:20px;border:1px solid #666080;border-radius:16px}
+.update-notice-dialog::backdrop{background:#090811cc}
+.update-notice-dialog .info-heading{margin-bottom:12px}
+.update-notice-date{font-size:12px;color:#b9b2ce;font-variant-numeric:tabular-nums}
+.update-notice-release+.update-notice-release{border-top:1px solid #524b68;padding-top:14px;margin-top:14px}
+.update-notice-release h3{margin:6px 0 10px;line-height:1.5}
+.update-notice-release ul{margin:0;padding-left:1.3em;color:#f0edf7;font-size:14px;line-height:1.65}
+.update-notice-release li+li{margin-top:8px}
+.update-notice-ok{display:block;width:100%;margin-top:20px}
+@media(max-width:480px){.update-notice-dialog{padding:16px}.update-notice-release ul{font-size:13px}}

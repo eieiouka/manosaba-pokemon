@@ -27,3 +27,12 @@ test('admin protects user records, does not expose account keys and has a read-o
  const history=await (await fetch(root+'/admin/history?nickname='+encodeURIComponent('試験ユーザー'),{headers:auth})).json();assert.deepEqual(history.records,[]);
  assert.equal((await fetch(root+'/admin/live',{headers:auth})).status,200);
 });
+
+test('admin endpoints remain disabled without a configured password',async t=>{
+ const server=createServer({adminPassword:''});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>new Promise(resolve=>server.close(resolve)));
+ const root='http://127.0.0.1:'+server.address().port;
+ assert.equal((await fetch(root+'/admin')).status,200);
+ assert.equal((await fetch(root+'/admin/live',{headers:{Authorization:'Bearer any-password'}})).status,503);
+ assert.equal((await fetch(root+'/admin/users')).status,503);
+});

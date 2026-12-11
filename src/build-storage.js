@@ -1,5 +1,5 @@
 import {roster} from './data.js';
-import {learnableMoves,normalizeLoadout,normalizeTeamLoadouts} from './build-loadout.js';
+import {learnableMoves,normalizeLoadout,normalizeTeamLoadouts,hasUnavailableSelection} from './build-loadout.js';
 import {normalizeTraining} from './training.js';
 
 export const BUILD_STORAGE_KEY='manosaba-pokemon-party-v1';
@@ -48,6 +48,10 @@ export function createEmptyParty(){
  };
 }
 
+export function savedPartyNeedsUpdate(storage,slot=readActivePartySlot(storage)){
+ try{return hasUnavailableSelection(JSON.parse((storage??globalThis.localStorage).getItem(partyStorageKey(slot))??'null'))}
+ catch{return false}
+}
 export function readSavedParty(storage,slot=readActivePartySlot(storage)){
  const empty=createEmptyParty();
  try{

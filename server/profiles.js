@@ -26,10 +26,7 @@ export function profileView(p){
 }
 export function ratingDelta(a,b,winner){
  const score=winner===2?.5:winner===0?1:0;
- // Keep the 1800 champion threshold reachable at 75% wins against
- // an initial-rating opponent. At an 800-point lead the rounded
- // changes are +9/-23, so three wins and a loss still gain four.
- const expected=1/(1+10**((b-a)/2000));
+ const expected=1/(1+10**((b-a)/400));
  const raw=32*(score-expected);
  const rounded=Math.sign(raw)*Math.round(Math.abs(raw));
  return winner===2?(rounded||0):(winner===0?1:-1)*Math.max(1,Math.abs(rounded));

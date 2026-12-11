@@ -5,7 +5,7 @@ import {normalizeLoadout,configuredMoves,normalizeTeamLoadouts,learnableMoves} f
 import {normalizeTraining} from '../src/training.js';
 import {makeTeam} from '../src/battle.js';
 import {normalizeParty} from '../server/index.js';
-import {BUILD_STORAGE_KEY,createEmptyParty,readSavedParty,resetSavedParty,isPartyReady,saveParty} from '../src/build-storage.js';
+import {BUILD_STORAGE_KEY,createEmptyParty,readSavedParty,resetSavedParty,isPartyReady,saveParty,readActivePartySlot,setActivePartySlot,PARTY_SLOT_COUNT} from '../src/build-storage.js';
 
 const ids=roster.slice(0,6).map(c=>c.id);
 const character=id=>roster.find(c=>c.id===id);
@@ -236,4 +236,36 @@ test('save and restore incomplete teams without permitting battle entry',()=>{
  assert.equal(storage.getItem(BUILD_STORAGE_KEY),before);
  saveParty(completeParty(),storage);
  assert.equal(isPartyReady(readSavedParty(storage)),true);
+});
+
+test('three independent party slots keep legacy slot one and restore active selection',()=>{
+ const storage=memoryStorage(completeParty());
+ const legacy=storage.getItem(BUILD_STORAGE_KEY);
+ assert.equal(PARTY_SLOT_COUNT,3);
+ assert.equal(readActivePartySlot(storage),1);
+ assert.equal(isPartyReady(readSavedParty(storage)),true);
+ setActivePartySlot(2,storage);
+ assert.deepEqual(readSavedParty(storage).ids,[]);
+ const two=createEmptyParty();
+ two.ids=['ema'];
+ two.training.ema.points[0]=32;
+ two.loadouts.ema.item='sash';
+ two.loadouts.ema.moves[0]=learnableMoves(character('ema'))[0].name;
+ saveParty(two,storage);
+ setActivePartySlot(3,storage);
+ const three=createEmptyParty();three.ids=['sherry'];saveParty(three,storage);
+ assert.equal(storage.getItem(BUILD_STORAGE_KEY),legacy);
+ assert.deepEqual(readSavedParty(storage).ids,['sherry']);
+ assert.deepEqual(readSavedParty(storage,2),saveParty(two,storage,2));
+ assert.equal(readActivePartySlot(storage),3);
+ setActivePartySlot(2,storage);
+ assert.deepEqual(readSavedParty(storage).ids,['ema']);
+ assert.equal(readSavedParty(storage).training.ema.points[0],32);
+ assert.equal(readSavedParty(storage).loadouts.ema.item,'sash');
+ resetSavedParty(storage);
+ assert.deepEqual(readSavedParty(storage).ids,[]);
+ assert.equal(isPartyReady(readSavedParty(storage,1)),true);
+ assert.deepEqual(readSavedParty(storage,3).ids,['sherry']);
+ assert.throws(()=>setActivePartySlot(4,storage));
+ assert.equal(readActivePartySlot(storage),2);
 });

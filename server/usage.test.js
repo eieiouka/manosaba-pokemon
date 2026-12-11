@@ -9,11 +9,16 @@ test('ranked usage is persistent, deduplicated, excludes test matches and counts
  const players=[profiles.register('a'.repeat(64),'集計A'),profiles.register('b'.repeat(64),'集計B')];
  const state=startSequence(a.slice(0,3),b.slice(0,3)).at(-1).state;
  const c=state.teams[0][0],name=c.moves[0].name;c.revealedMoves=[0,0,1];
+ c.initialItem='sash';c.item=null;
+ state.teams[0][1].initialItem=null;state.teams[0][1].item=null;
  const match={id:'usage-one',rated:true,players:players.map((profile,i)=>({profile,party:{ids:i?b:a}})),selections:[a.slice(0,3),b.slice(0,3)],state};
  profiles.settle(match,0,{finishedAt:100,reason:'対戦終了'});profiles.settle(match,0,{finishedAt:101,reason:'対戦終了'});
  const usage=profiles.usage(),ema=usage.characters.find(c=>c.id==='ema'),hiro=usage.characters.find(c=>c.id==='hiro');
  assert.equal(usage.matches,1);assert.equal(usage.samples,2);assert.equal(ema.selectionRate,50);assert.equal(hiro.selectionRate,0);assert.equal(hiro.inclusionRate,50);
  assert.equal(ema.moves.find(m=>m.name===name).count,1);assert.equal(ema.moves.find(m=>m.name===name).rate,100);
+ assert.equal(ema.itemSamples,1);assert.deepEqual(ema.items,[{id:'sash',name:'きあいのタスキ',count:1,rate:100}]);
+ assert.deepEqual(usage.characters.find(c=>c.id==='sherry').items,[{id:null,name:'持ち物なし',count:1,rate:100}]);
+ assert.equal(hiro.itemSamples,0);
  assert.deepEqual(createProfiles(saved).usage(),usage);
  profiles.settle({...match,id:'usage-excluded',settled:false,changes:null,recordExcluded:true},0);assert.equal(profiles.usage().matches,1);
  profiles.settle({...match,id:'usage-private',settled:false,changes:null,rated:false},0);assert.equal(profiles.usage().matches,1);
@@ -24,4 +29,22 @@ test('usage endpoint contains aggregate counts only and no profile identity',asy
  const res=await fetch('http://127.0.0.1:'+server.address().port+'/usage');assert.equal(res.status,200);
  const data=await res.json();assert.equal(data.matches,0);assert.equal(data.characters.length,13);assert(data.characters.every(c=>c.selectionRate===null&&c.moves.length===0));
  assert(!JSON.stringify(data).includes('profileKey'));
+});
+
+test('legacy move statistics survive item collection; item rates use only observed starting items',()=>{
+ const previous={version:1,matches:5,since:1,updatedAt:5,characters:{ema:{included:5,selected:3,moves:{'ムーンフォース':2}}}};
+ const profiles=createProfiles({version:1,players:{},usage:previous});
+ assert.equal(profiles.usage().characters.find(c=>c.id==='ema').itemSamples,0);
+ let saved;const db=createProfiles({version:1,players:{},usage:previous},v=>saved=v);
+ const players=[db.register('c'.repeat(64),'持物A'),db.register('d'.repeat(64),'持物B')];
+ for(const [i,item] of ['sash',null,'sash'].entries()){
+  const state=startSequence(a.slice(0,3),b.slice(0,3)).at(-1).state;
+  state.teams[0][0].initialItem=item;state.teams[0][0].item=null;
+  db.settle({id:'item-'+i,rated:true,players:players.map((profile,j)=>({profile,party:{ids:j?b:a}})),selections:[a.slice(0,3),b.slice(0,3)],state},0,{finishedAt:10+i,reason:'対戦終了'});
+ }
+ const ema=db.usage().characters.find(c=>c.id==='ema');
+ assert.equal(ema.selected,6);assert.equal(ema.itemSamples,3);
+ assert.equal(ema.moves.find(m=>m.name==='ムーンフォース').count,2);
+ assert.deepEqual(ema.items,[{id:'sash',name:'きあいのタスキ',count:2,rate:66.7},{id:null,name:'持ち物なし',count:1,rate:33.3}]);
+ assert.deepEqual(createProfiles(saved).usage(),db.usage());
 });

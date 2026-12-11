@@ -3,7 +3,7 @@ import {randomUUID,randomInt} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {roster} from '../src/data.js';
 import {normalizeTraining} from '../src/training.js';
-import {normalizeTeamLoadouts,configuredMoves,hasUnavailableSelection} from '../src/build-loadout.js';
+import {normalizeTeamLoadouts,configuredMoves,hasUnavailableSelection,removeRetiredMoves,isUpdateRemovedSlot} from '../src/build-loadout.js';
 import {RELEASES} from '../src/release-notes.js';
 import {startSequence,resolveSequence,canUseMove,isTrapped} from '../src/battle.js';
 import {createProfiles,ProfileError,profileView} from './profiles.js';
@@ -12,6 +12,7 @@ import {createTransfers} from './transfer.js';
 import {createAdmin,createPresence} from './admin.js';
 
 export function normalizeParty(raw){
+ raw=removeRetiredMoves(raw).party;
  const ids=raw?.ids;
  if(!Array.isArray(ids)||ids.length!==6||new Set(ids).size!==6||ids.some(id=>!roster.some(c=>c.id===id)))throw Error('6人の構築を保存してください');
  for(const id of ids){
@@ -19,10 +20,10 @@ export function normalizeParty(raw){
   if(item!=null&&typeof item!=='string')throw Error('持ち物を確認してください');
  }
  const loadouts=normalizeTeamLoadouts(ids,raw.loadouts??{});
- if(ids.some(id=>loadouts[id].moves.some(name=>name===null)))throw Error('6人全員の技を4つ選んで構築を保存してください');
+ if(ids.some(id=>loadouts[id].moves.some((name,i)=>name===null&&!isUpdateRemovedSlot(raw,id,i))))throw Error('6人全員の技を4つ選んで構築を保存してください');
  const builds=Object.fromEntries(ids.map(id=>{
   const c=roster.find(x=>x.id===id),l=loadouts[id];
-  return [id,{...normalizeTraining(c,raw.training?.[id]),ability:l.ability,item:l.item,moves:configuredMoves(c,l)}];
+  return [id,{...normalizeTraining(c,raw.training?.[id]),ability:l.ability,item:l.item,moves:configuredMoves(c,l).filter(Boolean)}];
  }));
  return {ids:[...ids],builds};
 }
@@ -251,9 +252,10 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     if(sessions.size>=1000)return json(503,{error:'混雑しています'});
     const rawCode=body.code??'';
     if(typeof rawCode!=='string'||(rawCode!==''&&!/^[a-zA-Z0-9]{4,8}$/.test(rawCode)))return json(400,{error:'合言葉は半角英数字4〜8文字で入力してください'});
-    if(Number.isInteger(body.releaseId)&&body.releaseId<RELEASES[0].id||hasUnavailableSelection(body.party))return json(409,{code:'UPDATE_REQUIRED',error:'アップデートにより現在の構築を使用できません。一度リログ（ページの再読み込み）して、構築をご確認ください。'});
+    const repaired=removeRetiredMoves(body.party);
+    if(Number.isInteger(body.releaseId)&&body.releaseId<RELEASES[0].id||hasUnavailableSelection(repaired.party))return json(409,{code:'UPDATE_REQUIRED',error:'アップデートにより現在の構築を使用できません。一度リログ（ページの再読み込み）して、構築をご確認ください。'});
     let party;
-    try{party=normalizeParty(body.party)}catch{return json(400,{error:'6人の構築と持ち物を確認してください'})}
+    try{party=normalizeParty(repaired.party)}catch(e){return json(400,{error:e.message||'6人の構築を確認してください'})}
     let profile=null;
     if(Object.hasOwn(body,'profileKey')){
      profile=profiles.get(body.profileKey);
@@ -263,7 +265,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     }
     const p={token:randomUUID(),party,profile,code:rawCode.toUpperCase(),last:clock(),match:null};
     if(profile)playing.set(profile,p);
-    sessions.set(p.token,p);match(p);return json(200,{token:p.token,code:p.code,serverNow:clock()});
+    sessions.set(p.token,p);match(p);return json(200,{token:p.token,code:p.code,serverNow:clock(),removedMoves:repaired.removed});
    }
    const token=req.headers.authorization?.replace(/^Bearer /,'');
    const p=sessions.get(token);

@@ -1,4 +1,4 @@
-import {roster} from '../src/data.js';
+import {roster,items} from '../src/data.js';
 
 export const HISTORY_LIMIT=50;
 // Leave room for the request envelope and keep UTF-8 below the storage API's
@@ -23,6 +23,24 @@ export function historyView(record){
   opponent:{nickname:record.opponent.nickname,rank:record.opponent.rank}});
 }
 
+// Only the server-normalized submitted build is recorded. No secrets or
+// mutable battle state enter the administrative archive.
+function validBuilds(builds,teamIds){
+ return Array.isArray(builds)&&builds.length===teamIds.length&&builds.every((b,i)=>b&&b.id===teamIds[i]&&
+  Array.isArray(b.moves)&&b.moves.length<=4&&new Set(b.moves).size===b.moves.length&&b.moves.every(n=>typeof n==='string'&&n.length>0&&n.length<=80)&&
+  (b.item===null||typeof b.item==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(b.item)));
+}
+export function historyBuilds(party){
+ const ids=party?.ids,builds=party?.builds;
+ if(!Array.isArray(ids)||!builds||ids.some(id=>!Object.hasOwn(builds,id)))return undefined;
+ const result=ids.map(id=>{const b=builds[id];return {id,moves:(b.moves??[]).map(m=>m?.name).filter(n=>typeof n==='string'),item:b.item??null}});
+ return validBuilds(result,ids)?result:undefined;
+}
+export function adminHistoryView(record){
+ const safe=historyView(record);
+ if(record.ownBuilds)safe.ownBuilds=record.ownBuilds.map(b=>({id:b.id,moves:[...b.moves],item:b.item,itemName:b.item===null?'持ち物なし':items[b.item]?.name??b.item}));
+ return safe;
+}
 export function validHistory(records){
  if(!Array.isArray(records)||records.length>HISTORY_LIMIT||new Set(records.map(r=>r?.id)).size!==records.length)return false;
  return records.every(r=>r&&typeof r.id==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(r.id)&&
@@ -32,19 +50,21 @@ export function validHistory(records){
   team(r.ownTeam,6)&&team(r.opponentTeam,6)&&team(r.ownSelection,3)&&team(r.opponentSelection,3)&&
   r.ownSelection.every(id=>r.ownTeam.includes(id))&&r.opponentSelection.every(id=>r.opponentTeam.includes(id))&&
   integer(r.turns)&&r.turns>=0&&integer(r.ratingBefore)&&integer(r.ratingAfter)&&
-  (r.ratingChange===null||integer(r.ratingChange)));
+  (r.ratingChange===null||integer(r.ratingChange))&&(r.ownBuilds===undefined||validBuilds(r.ownBuilds,r.ownTeam)));
 }
 
 // Explicit fields only: never persist a session token, room code, profile key,
-// unrevealed opponent build, queued move, or the live battle state.
+// queued move or live battle state. The private own-build archive is omitted
+// by historyView and is only visible via the authenticated admin endpoint.
 export function historyRecord(match,side,winner,{finishedAt,reason},before,after){
- const opponent=match.profileCards[1-side];
+ const opponent=match.profileCards[1-side],ownBuilds=historyBuilds(match.players[side].party);
  return {
   id:match.id,finishedAt,
   mode:match.players.some(p=>p.code)?'private':match.rated?'ranked':'guest',
   outcome:winner===2?'draw':winner===side?'win':'loss',reason,
   opponent:{nickname:opponent?.nickname??'ゲスト',rank:opponent?.rank??null},
   ownTeam:[...(match.players[side].party?.ids??[])],
+  ...(ownBuilds?{ownBuilds}:{}),
   opponentTeam:[...(match.players[1-side].party?.ids??[])],
   ownSelection:[...(match.selections?.[side]??[])],
   opponentSelection:(match.state?.teams[1-side]??[]).filter(c=>c.seen).map(c=>c.id),

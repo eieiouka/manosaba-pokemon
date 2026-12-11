@@ -32,12 +32,19 @@ const dateFormat=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',dateStyl
 const outcome={win:'勝利',loss:'敗北',draw:'引き分け'},mode={ranked:'ランダム',private:'合言葉',guest:'ゲスト'};
 let characters={};
 const team=ids=>(ids??[]).map(id=>characters[id]||id).join('、')||'—';
+function appendBuilds(details,r){
+ const section=el('div');section.className='archived-builds';
+ section.append(el('strong',r.player+' の登録構築・技・持ち物'));
+ if(!r.ownBuilds?.length){section.append(el('p','この対戦は技・持ち物の記録がありません。'));details.append(section);return}
+ for(const b of r.ownBuilds)section.append(el('p',(characters[b.id]||b.id)+(r.ownSelection.includes(b.id)?'（選出）':'')+' ｜ '+b.itemName+' ｜ '+(b.moves.join(' / ')||'技なし')));
+ details.append(section);
+}
 async function loadHistory(){
  const seq=++historySeq;const data=await api('history',{nickname,offset:historyOffset});if(seq!==historySeq)return;
  $('historyTitle').textContent=nickname?nickname+' の対戦記録':'最近の対戦記録';
  $('records').replaceChildren(...(data.records.length?data.records.map(r=>{
   const details=el('details'),summary=el('summary');summary.append(el('strong',outcome[r.outcome]||r.outcome),document.createTextNode(' '+r.player+' vs '+r.opponent.nickname+' ｜ '+dateFormat.format(r.finishedAt)+' ｜ '+(mode[r.mode]||r.mode)+' ｜ '+r.reason));details.append(summary);
-  for(const value of ['ターン：'+r.turns,'レート：'+r.ratingBefore+' → '+r.ratingAfter,'使用構築：'+team(r.ownTeam),'自分の選出：'+team(r.ownSelection),'相手の構築：'+team(r.opponentTeam),'相手の確認できた選出：'+team(r.opponentSelection)])details.append(el('p',value));return details;
+  for(const value of ['ターン：'+r.turns,'レート：'+r.ratingBefore+' → '+r.ratingAfter,'使用構築：'+team(r.ownTeam),'自分の選出：'+team(r.ownSelection),'相手の構築：'+team(r.opponentTeam),'相手の確認できた選出：'+team(r.opponentSelection)])details.append(el('p',value));for(const side of r.participants??[r])appendBuilds(details,side);return details;
  }):[el('p','対戦記録はありません。')]));pager('history',data.offset,data.total);
 }
 function logout(){generation++;clearInterval(interval);interval=null;password='';$('dashboard').hidden=true;$('login').hidden=false;$('password').value='';$('users').replaceChildren();$('records').replaceChildren();$('metrics').replaceChildren();status('ログアウトしました')}

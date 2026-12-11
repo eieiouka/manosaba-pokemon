@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {rankOf,nextRating,START_RATING} from '../src/ladder.js';
-import {HISTORY_LIMIT,excludedMatch,historyRecord,historyView,validHistory,trimHistories} from './history.js';
+import {HISTORY_LIMIT,excludedMatch,historyRecord,historyView,adminHistoryView,validHistory,trimHistories} from './history.js';
 import {validateUsage,recordUsage,usageView,backfillUsage} from './usage.js';
 
 export class ProfileError extends Error{
@@ -133,11 +133,13 @@ export function createProfiles(data=null,save=()=>{}){
    const player=names.get(nameKey(nickname));
    if(!player)throw new ProfileError('ユーザーが見つかりません',404);
    const records=player.history??[];
-   return {player:profileView(player),total:records.length,offset,records:records.slice(offset,offset+50).map(record=>({player:player.nickname,...historyView(record)}))};
+   return {player:profileView(player),total:records.length,offset,records:records.slice(offset,offset+50).map(record=>({player:player.nickname,...adminHistoryView(record)}))};
   }
   const unique=new Map();
   for(const p of Object.values(db.players))for(const record of p.history??[]){
-   if(!unique.has(record.id))unique.set(record.id,{player:p.nickname,...historyView(record)});
+   const side={player:p.nickname,...adminHistoryView(record)};
+   if(!unique.has(record.id))unique.set(record.id,{...side,participants:[side]});
+   else unique.get(record.id).participants.push(side);
   }
   const records=[...unique.values()].sort((a,b)=>b.finishedAt-a.finishedAt);
   return {total:records.length,offset,records:records.slice(offset,offset+50)};

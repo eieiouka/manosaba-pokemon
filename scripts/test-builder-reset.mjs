@@ -6,7 +6,7 @@ import {normalizeLoadout,configuredMoves,normalizeTeamLoadouts,learnableMoves} f
 import {normalizeTraining} from '../src/training.js';
 import {makeTeam} from '../src/battle.js';
 import {normalizeParty} from '../server/index.js';
-import {BUILD_STORAGE_KEY,createEmptyParty,readSavedParty,resetSavedParty,isPartyReady,saveParty,readActivePartySlot,setActivePartySlot,PARTY_SLOT_COUNT,readPartyName,savePartyName,PARTY_NAME_MAX_LENGTH} from '../src/build-storage.js';
+import {BUILD_STORAGE_KEY,createEmptyParty,readSavedParty,resetSavedParty,isPartyReady,savedPartyNeedsUpdate,saveParty,readActivePartySlot,setActivePartySlot,PARTY_SLOT_COUNT,readPartyName,savePartyName,PARTY_NAME_MAX_LENGTH} from '../src/build-storage.js';
 
 const ids=roster.slice(0,6).map(c=>c.id);
 const character=id=>roster.find(c=>c.id===id);
@@ -312,4 +312,18 @@ test('update notice is shown once per release and preserves saved builds',()=>{
  const blocked={getItem(){throw Error('blocked')},setItem(){throw Error('blocked')}};
  assert.deepEqual(pendingReleases(blocked,releases).map(r=>r.id),[3]);
  assert.equal(markReleaseSeen(blocked,3),false);
+});
+
+test('update prompt detects removed saved selections without changing storage',()=>{
+ const party=completeParty(),id=party.ids[0],storage=memoryStorage(party);
+ assert.equal(savedPartyNeedsUpdate(storage),false);
+ party.loadouts[id].moves[0]=null;storage.setItem(BUILD_STORAGE_KEY,JSON.stringify(party));
+ assert.equal(savedPartyNeedsUpdate(storage),false);
+ party.loadouts[id].moves[0]='廃止された技';storage.setItem(BUILD_STORAGE_KEY,JSON.stringify(party));
+ const before=storage.getItem(BUILD_STORAGE_KEY);
+ assert.equal(savedPartyNeedsUpdate(storage),true);
+ assert.equal(storage.getItem(BUILD_STORAGE_KEY),before);
+ assert.equal(readSavedParty(storage).loadouts[id].moves[0],null);
+ party.ids[0]='removed-character';storage.setItem(BUILD_STORAGE_KEY,JSON.stringify(party));
+ assert.equal(savedPartyNeedsUpdate(storage),true);
 });

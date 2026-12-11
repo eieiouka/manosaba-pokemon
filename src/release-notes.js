@@ -2,6 +2,10 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:11,date:'2026-12-11',title:'端末間の構築自動同期',changes:[
+  '同じプロフィールのPC・スマホで全9構築枠、構築名、選択中の枠を共有。変更を自動保存して同期します。',
+  '両端末で構築が異なる場合は、共通化する構築を選択できます。'
+ ]},
  {id:10,date:'2026-12-11',title:'過去の技集計の表示修正',changes:[
   '技採用率と従来の技使用率を分けて表示。復元できない過去の試合は集計試合数と母数から除外。'
  ]},

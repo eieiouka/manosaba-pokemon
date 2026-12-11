@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {encodePartyBundle,decodePartyBundle} from './party-sync.js';
 import {rankOf,nextRating,START_RATING} from '../src/ladder.js';
 import {HISTORY_LIMIT,excludedMatch,historyRecord,historyView,adminHistoryView,validHistory,trimHistories} from './history.js';
 import {validateUsage,recordUsage,usageView,backfillUsage} from './usage.js';
@@ -47,6 +48,7 @@ export function createProfiles(data=null,save=()=>{}){
      !Number.isSafeInteger(p.rating)||![p.wins,p.losses,p.draws].every(n=>Number.isSafeInteger(n)&&n>=0)||
      (p.history!==undefined&&!validHistory(p.history)))
    throw Error('Invalid profile record');
+  if(p.partySync!==undefined)decodePartyBundle(p.partySync);
   names.set(nameKey(p.nickname),p);
  }
  db.usage=backfillUsage(db.usage,db.players);
@@ -57,6 +59,26 @@ export function createProfiles(data=null,save=()=>{}){
   // Do not prune the live database until the save callback accepts the whole
   // immutable snapshot. Never share the saved snapshot's mutable arrays.
   for(const hash of trimmed)db.players[hash].history=structuredClone(snapshot.players[hash].history);
+ };
+ const getPartySync=key=>{
+  const player=get(key);
+  if(!player)throw new ProfileError('先にプロフィールを登録してください',404);
+  const record=player.partySync;
+  return record?{revision:record.revision,bundle:decodePartyBundle(record)}:{revision:0,bundle:null};
+ };
+ const savePartySync=(key,revision,raw)=>{
+  const player=get(key);
+  if(!player)throw new ProfileError('先にプロフィールを登録してください',404);
+  if(!Number.isSafeInteger(revision)||revision<0)throw new ProfileError('構築の更新番号が不正です');
+  let incoming;
+  try{incoming=encodePartyBundle(raw)}catch{throw new ProfileError('構築データを確認してください')}
+  const current=getPartySync(key);
+  if(current.bundle&&JSON.stringify(current.bundle)===JSON.stringify(incoming.bundle))return current;
+  if(current.revision!==revision)throw new ProfileError('別の端末で構築が更新されました',409);
+  const previous=player.partySync;
+  player.partySync={revision:revision+1,packed:incoming.packed};
+  try{commit()}catch(e){if(previous===undefined)delete player.partySync;else player.partySync=previous;throw e}
+  return {revision:revision+1,bundle:incoming.bundle};
  };
  const history=key=>{
   const player=get(key);
@@ -144,5 +166,5 @@ export function createProfiles(data=null,save=()=>{}){
   const records=[...unique.values()].sort((a,b)=>b.finishedAt-a.finishedAt);
   return {total:records.length,offset,records:records.slice(offset,offset+50)};
  };
- return {get,register,settle,history,adminUsers,adminHistory,usage:()=>usageView(db.usage)};
+ return {get,register,settle,history,adminUsers,adminHistory,getPartySync,savePartySync,usage:()=>usageView(db.usage)};
 }

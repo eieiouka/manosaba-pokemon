@@ -195,7 +195,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    try{if(await handlePersistence(req,res))return}
    catch{return json(503,{error:'戦績の保存先に接続できません。時間をおいて再度お試しください。'})}
   }
-  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,releaseId:RELEASES[0].id,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2','party-bundle-transfer','pvp-usage']});
+  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,releaseId:RELEASES[0].id,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2','party-bundle-transfer','pvp-usage','party-sync']});
   try{
    if(path==='/usage'&&req.method==='GET'){
     if(flush&&!await flush())return json(503,{error:'集計データの保存を確認中です。再度お試しください。'});
@@ -206,7 +206,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     const chunks=[];let length=0;
     for await(const chunk of req){
      length+=chunk.length;
-     if(length>(path==='/transfer/create'?131072:20000))return json(413,{error:'データが大きすぎます'});
+     if(length>(path==='/transfer/create'||path==='/party-sync/save'?131072:20000))return json(413,{error:'データが大きすぎます'});
      chunks.push(chunk);
     }
     body=JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');
@@ -225,6 +225,16 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
      if(flush&&!await flush())return json(503,{error:'プロフィールを保存できませんでした。時間をおいて再度お試しください。'});
     }
     return json(200,{profile:profileView(profile)});
+   }
+   if(path==='/party-sync/load'&&req.method==='POST'){
+    const data=profiles.getPartySync(body.profileKey);
+    if(flush&&!await flush())return json(503,{error:'共通構築の保存を確認中です'});
+    return json(200,data);
+   }
+   if(path==='/party-sync/save'&&req.method==='POST'){
+    const data=profiles.savePartySync(body.profileKey,body.revision,body.bundle);
+    if(flush&&!await flush())return json(503,{error:'共通構築を保存できませんでした。端末内の構築は保持してください。'});
+    return json(200,data);
    }
    if(path==='/transfer/create'&&req.method==='POST'){
     const profile=profiles.get(body.profileKey);

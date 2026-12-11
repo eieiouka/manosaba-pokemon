@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {rankOf,nextRating,START_RATING} from '../src/ladder.js';
 import {HISTORY_LIMIT,excludedMatch,historyRecord,historyView,validHistory,trimHistories} from './history.js';
-import {validateUsage,recordUsage,usageView} from './usage.js';
+import {validateUsage,recordUsage,usageView,backfillUsage} from './usage.js';
 
 export class ProfileError extends Error{
  constructor(message,status=400){super(message);this.status=status}
@@ -49,6 +49,7 @@ export function createProfiles(data=null,save=()=>{}){
    throw Error('Invalid profile record');
   names.set(nameKey(p.nickname),p);
  }
+ db.usage=backfillUsage(db.usage,db.players);
  const get=key=>db.players[digest(key)]??null;
  const commit=()=>{
   const snapshot=structuredClone(db),trimmed=trimHistories(snapshot);

@@ -237,3 +237,24 @@ test('Silver Bullet shows HP at or below half before Sitrus activation and heali
  assert.equal(healed.state.teams[1][0].item,null);
  assert.equal(steps.filter(x=>x.sound==='activate'&&x.itemNotice?.item==='オボンのみ').length,1);
 });
+
+// Life Orb recoil after a final KO awards the attacking side the win.
+test('Life Orb final double KO credits the attacker in CPU and PvP battles',()=>{
+ const earthquake=get('sherry','じしん');
+ for(const pvp of [false,true])for(const side of [0,1]){
+  const ids=side===0?['sherry','nanoka']:['nanoka','sherry'];
+  const builds={sherry:{item:'orb',moves:[earthquake]},nanoka:{item:null,moves:[wait]}};
+  const s=startSequence([ids[0]],[ids[1]],null,{playerBuilds:builds,cpuBuilds:builds,pvp}).at(-1).state;
+  s.teams[side][0].hp=1;s.teams[1-side][0].hp=1;
+  const end=resolveSequence(s,move(0),()=>.5,{pvp,opponentAction:move(0),exactActions:true}).at(-1).state;
+  assert.equal(end.teams[side][0].hp,0);
+  assert.equal(end.teams[1-side][0].hp,0);
+  assert.equal(end.winner,side);
+ }
+});
+test('Life Orb recoil does not award a win if the opponent has a reserve',()=>{
+ const s=startSequence(['sherry'],['nanoka','ema'],null,{playerBuilds:{sherry:{item:'orb',moves:[get('sherry','じしん')]}},cpuBuilds:{nanoka:{item:null,moves:[wait]}}}).at(-1).state;
+ s.teams[0][0].hp=1;s.teams[1][0].hp=1;
+ const end=resolveSequence(s,move(0),()=>.5,{pvp:true,opponentAction:move(0),exactActions:true}).at(-1).state;
+ assert.equal(end.winner,1);
+});

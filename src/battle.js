@@ -602,6 +602,11 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       a.hp=Math.max(0,a.hp-Math.max(1,Math.floor(a.maxHp/10)));
       emit(`${name(a,side)}はいのちのたまでHPが減った！`,850,null,null,notice);
       faint(a,side);
+      // A final direct KO takes precedence over the attacker's Life Orb recoil.
+      if(!alive(1-side)&&!alive(side)){
+        n.winner=side;n.turn++;
+        emit(null,0,options.pvp?undefined:side===0?'victory':'defeat');return steps;
+      }
     }
     if(m.pivot&&a.hp>0&&reserves(side).length&&alive(1-side)){
       if(!options.pvp&&(side===1||options.chooseSwitch))switchTo(side,pickReserve(side,pos>0||!d.hp));

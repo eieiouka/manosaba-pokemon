@@ -5,8 +5,10 @@ function status(message,error=false){$('status').textContent=message;$('status')
 function el(tag,value){const node=document.createElement(tag);if(value!==undefined)node.textContent=String(value);return node}
 async function api(path,params={}){
  const current=generation,token=password;
- const response=await fetch('/admin/'+path+'?'+new URLSearchParams(params),{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(30000)});
- const data=await response.json();
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+ let response,data;
+ try{response=await fetch('/admin/'+path+'?'+new URLSearchParams(params),{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:controller.signal});data=await response.json()}
+ finally{clearTimeout(timer)}
  if(current!==generation)throw new Error('stale');
  if(!response.ok){if(response.status===401)logout();throw Error(data.error||'取得に失敗しました')}
  return data;
@@ -14,7 +16,7 @@ async function api(path,params={}){
 function fail(e){if(e.message!=='stale')status(e.message,true)}
 const metrics=[['connected','同時接続（概算）'],['cpuActive','CPU対戦中'],['cpuScreen','CPU戦画面'],['waiting','待機人数'],['rankedWaiting','ランク待機'],['privateWaiting','合言葉待機'],['guestWaiting','ゲスト待機'],['activeMatches','対人対戦組数'],['selectingMatches','選出中の組数'],['battlingMatches','対戦中の組数'],['onlinePlayers','対戦接続人数'],['building','構築中'],['title','タイトル画面']];
 async function loadLive(){
- const data=await api('live');
+ const data=await api('live');characters=data.characters??{};
  $('metrics').replaceChildren(...metrics.map(([key,label])=>{const node=el('div',label);node.className='metric';node.append(el('b',data[key]??'—'));return node}));
  $('updated').textContent='更新 '+new Date(data.now).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo'});
 }
@@ -28,7 +30,7 @@ async function loadUsers(){
 }
 const dateFormat=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',dateStyle:'medium',timeStyle:'short'});
 const outcome={win:'勝利',loss:'敗北',draw:'引き分け'},mode={ranked:'ランダム',private:'合言葉',guest:'ゲスト'};
-const characters={ema:'エマ',sherry:'シェリー',hanna:'ハンナ',hiro:'ヒロ',margo:'マーゴ',nanoka:'ナノカ',coco:'ココ',meruru:'メルル',noa:'ノア',leia:'レイア',miria:'ミリア',alicia:'アリサ',anan:'アンアン'};
+let characters={};
 const team=ids=>(ids??[]).map(id=>characters[id]||id).join('、')||'—';
 async function loadHistory(){
  const seq=++historySeq;const data=await api('history',{nickname,offset:historyOffset});if(seq!==historySeq)return;

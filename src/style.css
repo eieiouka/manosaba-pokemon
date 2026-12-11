@@ -351,7 +351,7 @@ main.title-screen{position:absolute;top:50%;left:50%;width:920px;height:640px;mi
 .title-art::before{content:'';position:absolute;inset:3%;border-radius:50%;background:radial-gradient(circle,#9a78cd34 0%,#6a4e9a40 58%,transparent 72%);border:1px solid #d4b97965;box-shadow:0 0 0 9px #d4b97913,inset 0 0 0 14px #b6a0ef16,0 0 40px #a56de145;z-index:-1}
 .title-art img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 14px 18px #0007)}
 .title-credits{text-align:center;color:#f3d280;font-size:36px;font-weight:700;line-height:1.45;letter-spacing:.05em;padding:8px 0 0;margin:0 0 34px;font-family:"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif;text-shadow:0 1px 0 #624919,0 2px 12px #dcb34a40}
-.title-credits small{display:block;font-size:26px;color:#e6bd69;font-weight:600;letter-spacing:.045em}
+.title-credits small{display:block;font-size:26px;color:#a8d99a;font-weight:600;letter-spacing:.045em}
 .credit-button{display:block;margin:10px auto 0;padding:5px 23px;min-height:35px;border:1px solid #c9a35e;border-radius:7px;background:#23182be0;color:#fff;font-family:system-ui,"Noto Sans JP",sans-serif;font-size:15px;font-weight:700;letter-spacing:.07em;text-shadow:none}
 .credit-button:hover,.credit-button:focus-visible{background:#47332c;border-color:#f3d280}
 .credit-dialog{position:fixed;inset:0;margin:auto;width:min(90vw,520px);max-height:85vh;overflow:auto;padding:0;border:1px solid #bc9b60;border-radius:15px;background:linear-gradient(145deg,#292039,#1a1526);color:#f3f0fa;box-shadow:0 18px 70px #000a;font-family:system-ui,"Noto Sans JP",sans-serif}
@@ -370,7 +370,7 @@ main.title-screen.title-portrait{width:390px;height:700px;padding:20px 14px 20px
 .title-portrait .title-menu{order:3;width:340px;max-width:none;margin-top:6px;gap:10px}
 .title-portrait .title-button{min-height:58px;font-size:20px;padding:14px 20px}
 .title-portrait .title-credits{font-size:26px;letter-spacing:.015em;padding-top:10px;margin-bottom:34px;white-space:nowrap}
-.title-portrait .title-credits small{font-size:21px;color:#d8c7f5}
+.title-portrait .title-credits small{font-size:21px}
 .title-portrait .credit-button{font-size:16px;min-height:40px}
 .result-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
 .result-actions button{min-width:140px;padding:12px 18px;font-weight:800}

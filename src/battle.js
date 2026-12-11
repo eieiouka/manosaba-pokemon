@@ -77,7 +77,7 @@ export function damage(a,d,m,roll=100,critical=false,second=false,s=null){
  if(a.item==='orb')value=roundHalfDown(value,5324,4096);
  return Math.max(1,value);
 }
-const accuracyChance=(m,a,d,s)=>{if(m.alwaysHit)return 100;if(m.ohko)return a.types.includes('ice')?30:20;const stage=Math.max(-6,Math.min(6,(d.ability==='てんねん'?0:a.accuracyStage??0)-(a.ability==='てんねん'?0:d.evasionStage??0)));return Math.min(100,m.accuracy*(stage>=0?3+stage:3)/(stage>=0?3:3-stage)*(s?.gravity?5/3:1))};
+export const accuracyChance=(m,a,d,s)=>{if(m.alwaysHit||m.struggle)return 100;if(m.ohko)return a.types.includes('ice')?30:20;const stage=Math.max(-6,Math.min(6,(d.ability==='てんねん'?0:a.accuracyStage??0)-(a.ability==='てんねん'?0:d.evasionStage??0)));return Math.min(100,m.accuracy*(stage>=0?3+stage:3)/(stage>=0?3:3-stage)*(s?.gravity?5/3:1)*(d.item==='brightPowder'?.9:1))};
 const criticalChance=(m,a)=>[1/24,1/8,1/2,1][Math.max(0,Math.min(3,(a.critRank??0)+(m.critStage??(m.name==='サイコカッター'?1:0))))];
 export function startSequence(ids,enemy=roster.map(c=>c.id).sort(()=>Math.random()-.5).slice(0,3),preview=null,{cpuBuilds={},playerBuilds={},pvp=false}={}){
  const label=side=>pvp?(side===0?'A：':'B：'):side===1?'相手の':'';
@@ -143,7 +143,7 @@ export const canUseMove=(c,i)=>c.airborneMove!=null?i===c.airborneMove&&!!c.move
 const moveScore=(s,a,d,m)=>{
  if(m.bounce&&s.gravity||terrainBlocked(s,m,d)||m.category==='status'||m.soundMove&&a.silenced>0||!accuracyChance(m,a,d,s))return 0;
  if(m.sucker&&!d.moves.some((other,i)=>other.category!=='status'&&canUseMove(d,i))&&!canUseMove(d,-1))return 0;
- return damage(a,d,m,100,criticalChance(m,a)===1,rankedStat(a,5)<rankedStat(d,5),s)*(['rock','silver'].includes(m.multiHit)?expectedHits(s,a,m,d):hitLimit(s,m))*((m.ohko||m.multiHit==='silver')?accuracyChance(m,a,d,s)/100:1)*(m.bounce&&a.airborneMove==null?.5:1);
+ return damage(a,d,m,100,criticalChance(m,a)===1,rankedStat(a,5)<rankedStat(d,5),s)*(['rock','silver'].includes(m.multiHit)?expectedHits(s,a,m,d):hitLimit(s,m))*((m.ohko||m.multiHit==='silver'||d.item==='brightPowder')?accuracyChance(m,a,d,s)/100:1)*(m.bounce&&a.airborneMove==null?.5:1);
 };
 const movePriority=m=>m?.priority??(m?.name==='かげうち'?1:0);
 // A move which affects the user or field can still resolve if the opposing

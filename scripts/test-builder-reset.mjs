@@ -238,10 +238,10 @@ test('save and restore incomplete teams without permitting battle entry',()=>{
  assert.equal(isPartyReady(readSavedParty(storage)),true);
 });
 
-test('three independent party slots keep legacy slot one and restore active selection',()=>{
+test('nine independent party slots keep legacy slot one and restore active selection',()=>{
  const storage=memoryStorage(completeParty());
  const legacy=storage.getItem(BUILD_STORAGE_KEY);
- assert.equal(PARTY_SLOT_COUNT,3);
+ assert.equal(PARTY_SLOT_COUNT,9);
  assert.equal(readActivePartySlot(storage),1);
  assert.equal(isPartyReady(readSavedParty(storage)),true);
  setActivePartySlot(2,storage);
@@ -266,6 +266,14 @@ test('three independent party slots keep legacy slot one and restore active sele
  assert.deepEqual(readSavedParty(storage).ids,[]);
  assert.equal(isPartyReady(readSavedParty(storage,1)),true);
  assert.deepEqual(readSavedParty(storage,3).ids,['sherry']);
- assert.throws(()=>setActivePartySlot(4,storage));
+ for(let slot=4;slot<=9;slot++){
+  setActivePartySlot(slot,storage);
+  assert.deepEqual(readSavedParty(storage).ids,[]);
+  const draft=createEmptyParty();draft.ids=[roster[slot-1].id];
+  saveParty(draft,storage);
+ }
+ for(let slot=4;slot<=9;slot++)assert.deepEqual(readSavedParty(storage,slot).ids,[roster[slot-1].id]);
+ setActivePartySlot(2,storage);
+ assert.throws(()=>setActivePartySlot(10,storage));
  assert.equal(readActivePartySlot(storage),2);
 });

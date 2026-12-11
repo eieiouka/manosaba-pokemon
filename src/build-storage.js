@@ -1,5 +1,5 @@
 import {roster} from './data.js';
-import {learnableMoves,normalizeLoadout,normalizeTeamLoadouts,hasUnavailableSelection} from './build-loadout.js';
+import {learnableMoves,normalizeLoadout,normalizeTeamLoadouts,hasUnavailableSelection,removeRetiredMoves,isUpdateRemovedSlot} from './build-loadout.js';
 import {normalizeTraining} from './training.js';
 
 export const BUILD_STORAGE_KEY='manosaba-pokemon-party-v1';
@@ -48,6 +48,16 @@ export function createEmptyParty(){
  };
 }
 
+export function repairSavedParty(storage,slot=readActivePartySlot(storage)){
+ const store=storage??globalThis.localStorage;
+ const key=partyStorageKey(slot);
+ try{
+  const raw=JSON.parse(store.getItem(key)??'null');
+  const {party,removed}=removeRetiredMoves(raw);
+  if(removed.length)store.setItem(key,JSON.stringify(party));
+  return {party:readSavedParty(store,slot),removed};
+ }catch{return {party:readSavedParty(store,slot),removed:[],failed:true}}
+}
 export function savedPartyNeedsUpdate(storage,slot=readActivePartySlot(storage)){
  try{return hasUnavailableSelection(JSON.parse((storage??globalThis.localStorage).getItem(partyStorageKey(slot))??'null'))}
  catch{return false}
@@ -62,7 +72,7 @@ export function readSavedParty(storage,slot=readActivePartySlot(storage)){
   // Keep legacy saved teams playable, while new characters start with blank builds.
   const training=Object.fromEntries(roster.map(c=>[c.id,normalizeTraining(c,saved?.training?.[c.id]??(selected.has(c.id)?undefined:empty.training[c.id]))]));
   const loadouts=Object.fromEntries(roster.map(c=>[c.id,normalizeLoadout(c,saved?.loadouts?.[c.id]??(selected.has(c.id)?undefined:empty.loadouts[c.id]))]));
-  return {ids,training,loadouts:{...loadouts,...normalizeTeamLoadouts(ids,loadouts)}};
+  return {ids,training,loadouts:{...loadouts,...normalizeTeamLoadouts(ids,loadouts)},...(saved?.updateRemovedSlots?{updateRemovedSlots:saved.updateRemovedSlots}:{})};
  }catch{return empty;}
 }
 
@@ -76,9 +86,10 @@ export function isPartyReady(party){
  return Array.isArray(ids)&&ids.length===6&&new Set(ids).size===6&&ids.every(id=>{
   const character=roster.find(c=>c.id===id);
   const moves=party.loadouts?.[id]?.moves;
-  if(!character||!Array.isArray(moves)||moves.length!==4||new Set(moves).size!==4)return false;
+  if(!character||!Array.isArray(moves)||moves.length!==4)return false;
+  const nonempty=moves.filter(m=>m!==null);if(new Set(nonempty).size!==nonempty.length)return false;
   const pool=learnableMoves(character);
-  return moves.every(name=>typeof name==='string'&&pool.some(move=>move.name===name));
+  return moves.every((name,i)=>name===null?isUpdateRemovedSlot(party,id,i):typeof name==='string'&&pool.some(move=>move.name===name));
  });
 }
 
@@ -92,6 +103,9 @@ export function saveParty(party,storage,slot=readActivePartySlot(storage)){
  const loadouts=Object.fromEntries(roster.map(c=>[c.id,normalizeLoadout(c,party.loadouts?.[c.id]??{moves:Array(4).fill(null),item:null})]));
  Object.assign(loadouts,normalizeTeamLoadouts(ids,loadouts));
  const saved={ids:[...ids],training,loadouts};
+ // Keep only still-empty slots explicitly created by a balance update.
+ const updateRemovedSlots=Object.fromEntries(ids.map(id=>[id,[0,1,2,3].filter(i=>loadouts[id].moves[i]===null&&isUpdateRemovedSlot(party,id,i))]).filter(([,slots])=>slots.length));
+ if(Object.keys(updateRemovedSlots).length)saved.updateRemovedSlots=updateRemovedSlots;
  (storage??globalThis.localStorage).setItem(partyStorageKey(slot),JSON.stringify(saved));
  return saved;
 }

@@ -1,5 +1,5 @@
 import {roster,effectiveness,items,struggle,selfThawMoves} from './data.js';
-export const makeTeam=(ids,builds={})=>ids.map(id=>{const c={...roster.find(x=>x.id===id),...builds[id]};const stats=c.base.map((v,i)=>Math.floor((Math.floor((2*v+(c.ivs?.[i]??31))*.5)+(i===0?60:5)+(c.points?.[i]??0))*(c.nature?.[i]??100)/100));return {...c,stats,stages:[0,0,0,0,0,0],hp:stats[0],maxHp:stats[0],lockedMove:null,airborneMove:null,lastMove:null,encoreTurns:0,encoreMove:null,pp:c.moves.map(m=>m.pp),critRank:0,accuracyStage:0,evasionStage:0,initialItem:c.item??null,revealedItem:null,revealedAbility:false,revealedMoves:[],revivalUsed:false,status:null,sleepTurns:0,freezeBlocks:0,toxicCounter:0,drowsy:0,protectStreak:0,protectTurn:0,subHp:0,substituteAttempts:0,confusion:0,taunted:0,trappedBy:null}});
+export const makeTeam=(ids,builds={})=>ids.map(id=>{const c={...roster.find(x=>x.id===id),...builds[id]};const stats=c.base.map((v,i)=>Math.floor((Math.floor((2*v+(c.ivs?.[i]??31))*.5)+(i===0?60:5)+(c.points?.[i]??0))*(c.nature?.[i]??100)/100));return {...c,stats,stages:[0,0,0,0,0,0],hp:stats[0],maxHp:stats[0],lockedMove:null,airborneMove:null,rampageMove:null,rampageTurns:0,lastMove:null,encoreTurns:0,encoreMove:null,pp:c.moves.map(m=>m.pp),critRank:0,accuracyStage:0,evasionStage:0,initialItem:c.item??null,revealedItem:null,revealedAbility:false,revealedMoves:[],revivalUsed:false,status:null,sleepTurns:0,freezeBlocks:0,toxicCounter:0,drowsy:0,protectStreak:0,protectTurn:0,subHp:0,substituteAttempts:0,confusion:0,taunted:0,trappedBy:null}});
 // Level 50 damage calculation, with integer rounding at each stage.
 export function rankedStat(c,index,ignore=false){
  const stage=ignore?0:Math.max(-6,Math.min(6,Math.trunc(c.stages?.[index]??0)));
@@ -60,7 +60,8 @@ export function damage(a,d,m,roll=100,critical=false,second=false,s=null){
  if(m.fixedDamage)return m.fixedDamage;
  const i=m.category==='physical'?1:3;
  const attacker=m.foulPlay?{...d,item:a.item,ability:a.ability}:a;
- const attack=m.puppet?Math.max(...[1,3].map(k=>rankedStat({...d,item:a.item,ability:a.ability},k,critical&&(d.stages?.[k]??0)<0))):rankedStat(attacker,i,(d.ability==='てんねん'&&!m.foulPlay)||(a.ability==='てんねん'&&m.foulPlay)||critical&&(attacker.stages?.[i]??0)<0);
+ let attack=m.puppet?Math.max(...[1,3].map(k=>rankedStat({...d,item:a.item,ability:a.ability},k,critical&&(d.stages?.[k]??0)<0))):rankedStat(attacker,i,(d.ability==='てんねん'&&!m.foulPlay)||(a.ability==='てんねん'&&m.foulPlay)||critical&&(attacker.stages?.[i]??0)<0);
+ if(i===1&&a.ability==='こんじょう'&&a.status)attack=Math.floor(attack*1.5);
  const defense=rankedStat(d,i+1,a.ability==='てんねん'||critical&&(d.stages?.[i+1]??0)>0);
  const basePower=m.storedPower?20+20*(a.stages.slice(1).reduce((sum,v)=>sum+Math.max(0,v),0)+Math.max(0,a.accuracyStage??0)+Math.max(0,a.evasionStage??0)):m.power;
  const boostedPower=m.facade&&['burn','poison','toxic','paralysis'].includes(a.status)?basePower*2:m.liquidControl&&d.status?basePower*2:m.knockOff&&d.item?Math.floor(basePower*1.5):basePower;
@@ -72,7 +73,7 @@ export function damage(a,d,m,roll=100,critical=false,second=false,s=null){
  value=Math.floor(value*roll/100);
  if(!m.struggle&&a.types.includes(m.type))value=roundHalfDown(value,3,2);
  value=Math.floor(value*e);
- if(a.status==='burn'&&m.category==='physical'&&!m.facade)value=roundHalfDown(value,1,2);
+ if(a.status==='burn'&&m.category==='physical'&&!m.facade&&a.ability!=='こんじょう')value=roundHalfDown(value,1,2);
  if(!critical&&(i===1?d.reflect:d.lightScreen)>0)value=roundHalfDown(value,1,2);
  if(a.item==='orb')value=roundHalfDown(value,5324,4096);
  return Math.max(1,value);
@@ -120,7 +121,7 @@ export const hitLimit=(s,m)=>m.multiHit==='fainted'?s.teams.flat().filter(c=>c.h
 export const minimumHits=(s,a,m)=>m.multiHit==='silver'&&a.item!=='dice'?1:m.multiHit==='rock'?(a.item==='dice'?5:2):hitLimit(s,m);
 // Expected successful hits conditional on the first hit connecting.
 export const expectedHits=(s,a,m,d=null)=>m.multiHit==='silver'?Array.from({length:6},(_,i)=>(a.item==='dice'?1:(6-i)/6)*Math.pow((d?accuracyChance(m,a,d,s):m.accuracy)/100,i)).reduce((x,y)=>x+y,0):m.multiHit==='rock'?(a.item==='dice'?5:3):hitLimit(s,m);
-export const isTrapped=(s,side)=>{const c=s.teams[side][s.active[side]],other=s.teams[1-side][s.active[1-side]];return c.hp>0&&(c.airborneMove!=null||other.hp>0&&((other.ability==='しせんゆうどう'&&other.gazeUntil>=s.turn)||!!c.trappedBy&&!c.types.includes('ghost')&&c.trappedBy===other.id))};
+export const isTrapped=(s,side)=>{const c=s.teams[side][s.active[side]],other=s.teams[1-side][s.active[1-side]];return c.hp>0&&(c.airborneMove!=null||c.rampageMove!=null||other.hp>0&&((other.ability==='しせんゆうどう'&&other.gazeUntil>=s.turn)||!!c.trappedBy&&!c.types.includes('ghost')&&c.trappedBy===other.id))};
 // Estimate damage against the possible level-50 HP and relevant defense spreads.
 export const canSwapStatus=(a,d)=>!!a.status&&(!d.status||a.status==='toxic'&&d.status==='poison');
 const canBeneficialSwap=(a,d)=>a.stages.some((v,i)=>i>0&&v<d.stages[i])||['accuracyStage','evasionStage','critRank'].some(key=>(a[key]??0)<(d[key]??0))||canSwapStatus(a,d)||['confusion','drowsy','taunted','silenced'].some(key=>(a[key]??0)>(d[key]??0));
@@ -139,7 +140,7 @@ export function damageRange(s,a,d,m){
  const low=target(true),high=target(false);
  return {label,min:Math.floor(damage(a,low,m,85,criticalChance(m,a)===1,false,s)*(m.multiHit==='rock'?minimumHits(s,a,m):1)*100/low.stats[0]),max:Math.floor(damage(a,high,m,100,criticalChance(m,a)===1,false,s)*(m.multiHit==='rock'?5:1)*100/high.stats[0])};
 }
-export const canUseMove=(c,i)=>c.airborneMove!=null?i===c.airborneMove&&!!c.moves[i]:i===-1?!c.moves.some((m,k)=>canUseMove(c,k)):!!c.moves[i]&&(c.pp?.[i]??c.moves[i].pp)>0&&!((c.item==='vest'||c.taunted>0)&&c.moves[i].category==='status')&&(!items[c.item]?.choice||c.lockedMove==null||c.lockedMove===i)&&(!(c.encoreTurns>0)||c.encoreMove===i);
+export const canUseMove=(c,i)=>c.rampageMove!=null?i===c.rampageMove&&!!c.moves[i]:c.airborneMove!=null?i===c.airborneMove&&!!c.moves[i]:i===-1?!c.moves.some((m,k)=>canUseMove(c,k)):!!c.moves[i]&&(c.pp?.[i]??c.moves[i].pp)>0&&!((c.item==='vest'||c.taunted>0)&&c.moves[i].category==='status')&&(!items[c.item]?.choice||c.lockedMove==null||c.lockedMove===i)&&(!(c.encoreTurns>0)||c.encoreMove===i);
 const moveScore=(s,a,d,m)=>{
  if(m.bounce&&s.gravity||terrainBlocked(s,m,d)||m.category==='status'||m.soundMove&&a.silenced>0||!accuracyChance(m,a,d,s))return 0;
  if(m.sucker&&!d.moves.some((other,i)=>other.category!=='status'&&canUseMove(d,i))&&!canUseMove(d,-1))return 0;
@@ -208,6 +209,7 @@ export function cocoEntrySafe(s,side,index,{freeEntry=false}={}){
 }
 export function chooseCpu(s){
  const a=s.teams[1][s.active[1]],d=s.teams[0][s.active[0]];
+ if(a.rampageMove!=null)return {kind:'move',index:a.rampageMove};
  if(a.airborneMove!=null)return {kind:'move',index:a.airborneMove};
  const preferPriority=needsPriority(s,a,d);
  const best=a.moves.map((m,i)=>({i,score:moveScore(s,a,d,m),ko:guaranteedKO(s,a,d,m),priority:movePriority(m)})).filter(({i})=>canUseMove(a,i)).sort((x,y)=>(preferPriority?(y.ko?y.priority:0)-(x.ko?x.priority:0):0)||y.score-x.score||y.priority-x.priority)[0];
@@ -285,12 +287,13 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   };
   const heal=(c,side,amount,item)=>{if(c.hp<=0||c.hp>=c.maxHp)return;const notice=activateItem(c,side,item);if(item==='sitrus')c.item=null;c.hp=Math.min(c.maxHp,c.hp+Math.max(1,amount));emit(`${name(c,side)}は${items[item].name}でHPを回復した！`,850,'heal',null,notice)};
   const berry=(c,side)=>{if(c.item==='sitrus'&&c.hp>0&&c.hp*2<=c.maxHp)heal(c,side,Math.floor(c.maxHp/4),'sitrus')};
-  const resetStages=c=>{c.stages=[0,0,0,0,0,0];c.lockedMove=null;c.airborneMove=null;c.lastMove=null;c.encoreTurns=0;c.encoreMove=null;c.silenced=0;c.critRank=0;c.accuracyStage=0;c.evasionStage=0;c.confusion=0;c.drowsy=0;c.protectStreak=0;c.protectTurn=0;c.subHp=0;c.substituteAttempts=0;c.toxicCounter=0;c.taunted=0;c.perishCount=0;c.trappedBy=null};
+  const resetStages=c=>{c.stages=[0,0,0,0,0,0];c.lockedMove=null;c.airborneMove=null;c.rampageMove=null;c.rampageTurns=0;c.lastMove=null;c.encoreTurns=0;c.encoreMove=null;c.silenced=0;c.critRank=0;c.accuracyStage=0;c.evasionStage=0;c.confusion=0;c.drowsy=0;c.protectStreak=0;c.protectTurn=0;c.subHp=0;c.substituteAttempts=0;c.toxicCounter=0;c.taunted=0;c.perishCount=0;c.trappedBy=null};
   const reserves=side=>n.teams[side].map((c,i)=>i).filter(i=>i!==n.active[side]&&n.teams[side][i].hp>0);
   const pickReserve=(side,freeEntry=false)=>{const list=reserves(side);if(!options.exactActions&&!options.pvp&&side===1&&freeEntry&&current(side).id==='nanoka'&&current(0).id==='hanna'&&current(0).hp>0){const foe=current(0);const j=list.find(i=>{const q=n.teams[side][i];return q.id==='noa'&&q.moves.some((m,k)=>m.name==='アクアジェット'&&canUseMove(q,k)&&guaranteedKO(n,q,foe,m));});if(j!==undefined)return j;}const chosen=(side===1?options.cpuChooseSwitch??options.chooseSwitch:options.chooseSwitch)?.(n,side,list,{freeEntry});return list.includes(chosen)?chosen:list[0]};
   const clearSpeedObservation=()=>{n.speedObservation=null};
   const switchTo=(side,index,baton=false)=>{const old=current(side);emit(null,300);clearSpeedObservation();const pass=baton?{stages:[...old.stages],accuracyStage:old.accuracyStage,evasionStage:old.evasionStage,critRank:old.critRank,subHp:old.subHp}:null;if(current(1-side).trappedBy===old.id)current(1-side).trappedBy=null;resetStages(old);n.active[side]=index;if(pass)Object.assign(current(side),pass);emit(`${name(old,side)}を戻した！ ${name(current(side),side)}を繰り出した！`,1150,'switch');onEntry(side)};
   const revive=side=>{const c=current(side);if(c.hp!==0||c.ability!=='しにもどり'||c.revivalUsed||!reserves(side).length)return false;c.revivalUsed=true;c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};emit(`${name(c,side)}のしにもどり！`,950,'activate',ability);c.hp=1;c.fainted=false;c.status=null;c.sleepTurns=0;c.freezeBlocks=0;resetStages(c);emit(`${name(c,side)}はHP1で復活した！`,850,'heal',ability);return true};
+  const stopRampage=c=>{c.rampageMove=null;c.rampageTurns=0};
   const pending=n.pendingSwitch;
   if(options.pvp&&pending?.reason==='replacement'){
     const replacements=options.replacements??{};
@@ -320,6 +323,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   const actions=pending?.actions??[action,options.opponentAction??chooseCpu(n)];
   if(!options.exactActions&&!options.pvp&&!pending&&current(1).id==='sherry'){const a=current(1),d=current(0),choices=a.moves.map((m,i)=>({m,i})).filter(({m,i})=>canUseMove(a,i)&&m.category!=='status');const late=guaranteedFaster(n,d,a),incoming=Math.max(0,...d.moves.map((m,i)=>canUseMove(d,i)&&m.category!=='status'?damage(d,a,m,100,false,true,n)*hitLimit(n,m):0));const drain=choices.find(({m})=>m.latePower&&!d.subHp&&damage(a,d,m,85,false,late,n)>=d.hp&&(guaranteedFaster(n,a,d)||incoming<a.hp));const finisher=choices.find(({m})=>movePriority(m)>0&&guaranteedKO(n,a,d,m));const normal=choices.filter(({m})=>movePriority(m)===0&&m.accuracy===100&&!d.subHp&&incoming<a.hp&&damage(a,d,m,85,false,late,n)*hitLimit(n,m)>=d.hp).sort((x,y)=>damage(a,d,y.m,93,false,late,n)-damage(a,d,x.m,93,false,late,n))[0];const best=finisher??drain??normal??(actions[1].kind==='move'?drain:null)??(d.id==='sherry'&&actions[1].kind==='move'?choices.sort((x,y)=>damage(a,d,y.m,93,false,late,n)*y.m.accuracy-damage(a,d,x.m,93,false,late,n)*x.m.accuracy)[0]:null);if(best)actions[1]={kind:'move',index:best.i};}
   if(!options.exactActions&&!options.pvp&&!pending&&current(0).id==='hanna'){const a=current(1),d=current(0);const find=f=>a.moves.findIndex((m,i)=>f(m)&&canUseMove(a,i));let i=-1;if(a.id==='nanoka'){i=find(m=>m.pivot);if(i<0)i=find(m=>m.multiHit==='silver');}else if(a.id==='anan'){i=find(m=>m.name==='ヘドロばくだん');}else if(a.id==='noa'){const jet=find(m=>m.name==='アクアジェット');if(jet>=0&&guaranteedKO(n,a,d,a.moves[jet]))i=jet;else i=find(m=>m.liquidControl);if(i<0)i=jet;}if(i>=0)actions[1]={kind:'move',index:i};}
+  if(!pending)for(const side of [0,1]){const c=current(side);if(c.rampageMove!=null)actions[side]={kind:'move',index:c.rampageMove}}
   if(!pending&&options.opponentAction){const x=actions[1];if(x.kind==='switch'&&(isTrapped(n,1)||!reserves(1).includes(x.index))||x.kind==='move'&&!canUseMove(current(1),x.index))return []}
   if(!pending)n.switchStreak=actions.map((act,side)=>act.kind==='switch'?(s.switchStreak?.[side]??0)+1:0);
   const priority=side=>actions[side].kind==='switch'?6:movePriority(current(side).moves[actions[side].index]);
@@ -342,6 +346,9 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       continue;
     }
     if(plannedLanding[side]!=null&&a.airborneMove==null){emit('しかし上手く決まらなかった！');continue;}
+    const rampaging=a.rampageMove!=null;
+    let rampageCompleted=false;
+    try{
     const landing=a.airborneMove!=null;
     if(landing){act={kind:'move',index:a.airborneMove};actions[side]=act;a.airborneMove=null;}
     if(flinched.has(side)){emit(`${name(a,side)}はひるんで動けなかった！`);continue}
@@ -352,10 +359,10 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     }
     if(a.status==='sleep'){if(a.sleepTurns>0){a.sleepTurns--;emit(`${name(a,side)}は眠っていて動かない！`,850,'sleep');continue}a.status=null;emit(`${name(a,side)}は目を覚ました！`)}
     if(a.confusion>0){a.confusion--;if(a.confusion===0)emit(`${name(a,side)}の混乱が解けた！`);else{emit(`${name(a,side)}は混乱している！`);if(coin(1/3)){const selfDamage=damage({...a,item:null},a,{type:'normal',category:'physical',power:40,struggle:true},100);a.hp=Math.max(0,a.hp-selfDamage);emit(`${name(a,side)}はわけもわからず自分を攻撃した！`,850,'hit');faint(a,side);continue}}}
-    if(!landing&&a.encoreTurns>0&&act.kind==='move'&&(act.index!==a.encoreMove||!canUseMove(a,act.index))){act={kind:'move',index:canUseMove(a,a.encoreMove)?a.encoreMove:-1};actions[side]=act}
+    if(!landing&&!rampaging&&a.encoreTurns>0&&act.kind==='move'&&(act.index!==a.encoreMove||!canUseMove(a,act.index))){act={kind:'move',index:canUseMove(a,a.encoreMove)?a.encoreMove:-1};actions[side]=act}
     const m=act.index===-1?struggle:a.moves[act.index];if(m?.category==='status'&&a.taunted>0){emit(`${name(a,side)}はちょうはつされて、${m.name}が出せない！`);continue}if(!m||!landing&&!canUseMove(a,act.index))continue;
     if(d.hp<=0&&!noTargetNeeded(m)){emit('相手がいないため技を出せなかった！',850);continue}
-    if(act.index!==-1&&!landing){a.pp[act.index]--;if(items[a.item]?.choice)a.lockedMove=act.index;}
+    if(act.index!==-1&&!landing&&!rampaging){a.pp[act.index]--;if(items[a.item]?.choice)a.lockedMove=act.index;}
     a.lastMove=act.index;
     if(m.substitute)a.substituteAttempts=(a.substituteAttempts??0)+1;
     if(act.index!==-1&&!a.revealedMoves.includes(act.index))a.revealedMoves.push(act.index);
@@ -556,6 +563,11 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(bodyHits&&d.hp>0&&d.airborneMove!=null&&m.name==='うちおとす'){d.airborneMove=null;emit(`${name(d,1-side)}は地面に落とされた！`,850)}
     if(m.ohko&&bodyHits&&d.hp<=0)emit('一撃必殺！');
     if(m.multiHit)emit(`${hits}回当たった！`);
+    if(m.rampage&&a.hp>0){
+      if(!rampaging){a.rampageMove=act.index;a.rampageTurns=1+integer(2)}
+      else if(--a.rampageTurns<=0){stopRampage(a);if(!a.confusion){a.confusion=2+integer(4);emit(`${name(a,side)}は疲れ果てて混乱した！`,850)}}
+      rampageCompleted=true;
+    }
     if(m.ignite&&a.hp>0){
       if(bodyHits&&d.hp>0&&!d.status&&!d.types.includes('fire')){emit(null,650);d.status='burn';d.drowsy=0;emit(`${name(d,1-side)}はやけどを負った！`,850,'burn')}
       if(a.stages[1]<6){emit(null,650);a.stages[1]++;emit(`${name(a,side)}の攻撃が上がった！`,850,'up',null,null,{side,stat:'攻撃',delta:1})}
@@ -621,6 +633,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       if(!options.pvp&&(side===1||options.chooseSwitch))switchTo(side,pickReserve(side,pos>0||!d.hp));
       else{n.pendingSwitch={reason:'pivot',side,actions,order,next:pos+1,flinched:[...flinched]};emit('交代する魔法少女を選択！',0);return steps}
     }
+    }finally{if(rampaging&&!rampageCompleted)stopRampage(a)}
   }
   // End-of-turn effects use current Speed, never move priority.
   const endSpeed=rankedStat(current(0),5)-rankedStat(current(1),5);
@@ -668,6 +681,13 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};emit(null,650);emit(`${name(c,side)}のきまぐれ！`,950,'activate',ability);
     if(u!==null){const delta=Math.min(2,6-c.stages[u]);c.stages[u]+=delta;emit(`${name(c,side)}の${labels[u]}が${delta===2?'ぐーんと':''}上がった！`,850,'up',ability,null,{side,stat:labels[u],delta})}
     if(v!==null){c.stages[v]--;emit(`${name(c,side)}の${labels[v]}が下がった！`,850,'down',ability,null,{side,stat:labels[v],delta:-1})}
+  }
+  for(const side of endOrder){
+    const c=current(side),ailment=items[c.item]?.ailment;
+    if(c.hp<=0||c.status||!ailment||!alive(1-side))continue;
+    if(ailment==='burn'&&c.types.includes('fire')||ailment==='toxic'&&(c.types.includes('poison')||c.types.includes('steel'))||ailment==='paralysis'&&c.types.includes('electric'))continue;
+    const notice=activateItem(c,side,c.item);c.status=ailment;c.drowsy=0;c.toxicCounter=0;
+    emit(`${name(c,side)}は${ailment==='burn'?'やけどを負った':ailment==='toxic'?'もうどくになった':'まひした'}！`,850,ailment==='burn'?'burn':ailment==='toxic'?'poison':null,null,notice);
   }
   const playerRevived=revive(0),cpuRevived=revive(1);
   for(const side of [0,1]){const c=current(side);if(c.ability==='しせんゆうどう'&&c.gazeUntil===n.turn){c.gazeUntil=null;if(c.hp>0)emit(`${name(c,side)}のしせんゆうどうが解けた！`,850);}}

@@ -125,12 +125,15 @@ export const isTrapped=(s,side)=>{const c=s.teams[side][s.active[side]],other=s.
 // Estimate damage against the possible level-50 HP and relevant defense spreads.
 export const canSwapStatus=(a,d)=>!!a.status&&(!d.status||a.status==='toxic'&&d.status==='poison');
 const canBeneficialSwap=(a,d)=>a.stages.some((v,i)=>i>0&&v<d.stages[i])||['accuracyStage','evasionStage','critRank'].some(key=>(a[key]??0)<(d[key]??0))||canSwapStatus(a,d)||['confusion','drowsy','taunted','silenced'].some(key=>(a[key]??0)>(d[key]??0));
+export function negativeStages(a){
+ return [...a.stages.slice(1).map((value,i)=>({key:'stages',index:i+1,value,label:['攻撃','防御','特攻','特防','素早さ'][i]})),...['accuracyStage','evasionStage'].map((key,i)=>({key,index:null,value:a[key]??0,label:['命中率','回避率'][i]}))].filter(x=>x.value<0);
+}
 export function damageRange(s,a,d,m){
  const visible=d.revealedAbility?d:{...d,ability:null};
  const e=terrainBlocked(s,m,visible)?0:matchup(m,visible,s,a);
  const hits=hitLimit(s,m);
  if(m.ignite&&terrainBlocked(s,m,visible))return {label:'無効',min:0,max:0};
- if(m.category==='status')return (m.soundMove&&a.silenced>0||a.taunted>0||m.sleep&&!!d.status||m.freezeStatus&&(!!d.status||d.types.includes('ice')||d.subHp>0)||m.paralyze&&(!!d.status||d.types.includes('electric')||!e)||m.toxic&&(!!d.status||d.types.includes('poison')||d.types.includes('steel'))||m.yawn&&(!!d.status||d.drowsy>0)||(m.recover||m.rest)&&a.hp>=a.maxHp||m.amnesia&&a.stages[4]>=6||m.swapStages&&!canBeneficialSwap(a,d)||m.substitute&&a.hp<=Math.floor(a.maxHp/4)||m.baton&&!s.teams.some(t=>t.includes(a)&&t.some(c=>c!==a&&c.hp>0))||m.visionBoost&&a.stages[5]>=6||m.agility&&a.stages[5]>=6||m.calmMind&&a.stages[3]>=6&&a.stages[4]>=6||m.encore&&(d.lastMove==null||d.lastMove<0||d.encoreTurns>0||!d.moves[d.lastMove]||d.moves[d.lastMove].encore||!(d.pp[d.lastMove]>0))||m.parting&&(!s.teams.some(t=>t.includes(a)&&t.some(c=>c!==a&&c.hp>0))||d.stages[1]<=-6&&d.stages[3]<=-6)||m.stealthRock&&s.stealthRock?.[1-s.teams.findIndex(t=>t.includes(a))]||m.gravity&&s.gravity>0||m.swordsDance&&a.stages[1]>=6||m.dragonDance&&a.stages[1]>=6&&a.stages[5]>=6||m.dance&&a.stages[1]>=6&&a.critRank>=3)?{label:'失敗',min:0,max:0}:{label:'変化',min:null,max:null};
+ if(m.category==='status')return (m.soundMove&&a.silenced>0||a.taunted>0||m.sleep&&!!d.status||m.freezeStatus&&(!!d.status||d.types.includes('ice')||d.subHp>0)||m.paralyze&&(!!d.status||d.types.includes('electric')||!e)||m.toxic&&(!!d.status||d.types.includes('poison')||d.types.includes('steel'))||m.yawn&&(!!d.status||d.drowsy>0)||(m.recover||m.rest)&&a.hp>=a.maxHp||m.amnesia&&a.stages[4]>=6||m.swapStages&&!canBeneficialSwap(a,d)||m.substitute&&a.hp<=Math.floor(a.maxHp/4)||m.baton&&!s.teams.some(t=>t.includes(a)&&t.some(c=>c!==a&&c.hp>0))||m.visionTransfer&&(!negativeStages(a).length||d.subHp>0)||m.agility&&a.stages[5]>=6||m.calmMind&&a.stages[3]>=6&&a.stages[4]>=6||m.encore&&(d.lastMove==null||d.lastMove<0||d.encoreTurns>0||!d.moves[d.lastMove]||d.moves[d.lastMove].encore||!(d.pp[d.lastMove]>0))||m.parting&&(!s.teams.some(t=>t.includes(a)&&t.some(c=>c!==a&&c.hp>0))||d.stages[1]<=-6&&d.stages[3]<=-6)||m.stealthRock&&s.stealthRock?.[1-s.teams.findIndex(t=>t.includes(a))]||m.gravity&&s.gravity>0||m.swordsDance&&a.stages[1]>=6||m.dragonDance&&a.stages[1]>=6&&a.stages[5]>=6||m.dance&&a.stages[1]>=6&&a.critRank>=3)?{label:'失敗',min:0,max:0}:{label:'変化',min:null,max:null};
  const label=e===0?'無効':e>=4?'かなり抜群':e>1?'抜群':e<=.25?'かなり半減':e<1?'半減':'';
  if(m.fakeOut&&a.firstTurn===false)return {label:'失敗',min:0,max:0};
  if(!hits||(m.soundMove&&a.silenced>0))return {label:'失敗',min:0,max:0};
@@ -150,7 +153,7 @@ const moveScore=(s,a,d,m)=>{
 const movePriority=m=>m?.priority??(m?.name==='かげうち'?1:0);
 // A move which affects the user or field can still resolve if the opposing
 // active character fainted earlier in this turn (e.g. Rocky Helmet recoil).
-const noTargetNeeded=m=>m.category==='status'&&!!(m.recover||m.rest||m.substitute||m.swordsDance||m.dragonDance||m.dance||m.calmMind||m.amnesia||m.agility||m.protect||m.visionBoost||m.gravity||m.trickRoom||m.baton||m.stealthRock||m.reflect||m.lightScreen||m.perishSong);
+const noTargetNeeded=m=>m.category==='status'&&!!(m.recover||m.rest||m.substitute||m.swordsDance||m.dragonDance||m.dance||m.calmMind||m.amnesia||m.agility||m.protect||m.gravity||m.trickRoom||m.baton||m.stealthRock||m.reflect||m.lightScreen||m.perishSong);
 // Priority is insurance against a faster foe or its own priority attack.
 // Check the public roster rather than the hidden opponent loadout.
 export function needsPriority(s,a,d){
@@ -377,15 +380,10 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       if(n.gravity>0){emit('重力が強くて飛び上がれなかった！');continue}
       if(!landing){a.airborneMove=act.index;emit(`${name(a,side)}は空中へ飛び上がった！`,850);continue;}
     }
-    if(d.airborneMove!=null&&!n.gravity&&!hitsAirborne(m)&&(m.category!=='status'||m.toxic||m.yawn||m.sleep||m.freezeStatus||m.paralyze||m.confuse||m.taunt||m.swapStages||m.ignite||m.parting||m.encore||m.strengthSap)){
+    if(d.airborneMove!=null&&!n.gravity&&!hitsAirborne(m)&&(m.category!=='status'||m.toxic||m.yawn||m.sleep||m.freezeStatus||m.paralyze||m.confuse||m.taunt||m.swapStages||m.visionTransfer||m.ignite||m.parting||m.encore||m.strengthSap)){
       emit(`${name(d,1-side)}は空中にいる！`,850);continue;
     }
     if(m.stealthRock){if(n.stealthRock[1-side])emit('しかし上手く決まらなかった！');else{n.stealthRock[1-side]=true;emit(`${name(d,1-side)}の場にとがった岩が浮かんだ！`,850,'hit')}continue}
-    if(m.visionBoost){
-      if(a.stages[5]>=6){emit('しかし上手く決まらなかった！');continue}
-      if(a.stages[5]<6){a.stages[5]++;emit(`${name(a,side)}の素早さが上がった！`,850,'up',null,null,{side,stat:'素早さ',delta:1})}
-      continue;
-    }
     if(m.dragonDance){
       if(a.stages[1]>=6&&a.stages[5]>=6){emit('しかし上手く決まらなかった！');continue}
       for(const [index,stat] of [[1,'攻撃'],[5,'素早さ']])if(a.stages[index]<6){a.stages[index]++;emit(`${name(a,side)}の${stat}が上がった！`,850,'up',null,null,{side,stat,delta:1})}
@@ -402,8 +400,21 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       a.protectStreak=streak+1;a.protectTurn=n.turn;
       emit(`${name(a,side)}は守りの体勢に入った！`,850,'protect');continue;
     }
-    if(d.protectTurn===n.turn&&(m.category!=='status'||m.toxic||m.yawn||m.sleep||m.freezeStatus||m.paralyze||m.confuse||m.taunt||m.swapStages||m.ignite||m.parting||m.encore||m.strengthSap)){
+    if(d.protectTurn===n.turn&&(m.category!=='status'||m.toxic||m.yawn||m.sleep||m.freezeStatus||m.paralyze||m.confuse||m.taunt||m.swapStages||m.visionTransfer||m.ignite||m.parting||m.encore||m.strengthSap)){
       emit(`${name(d,1-side)}は攻撃から身を守った！`,850);continue;
+    }
+    if(m.visionTransfer){
+      const choices=negativeStages(a);
+      if(!choices.length||d.subHp>0){emit('しかし上手く決まらなかった！');continue}
+      if(!pct(accuracyChance(m,a,d,n))){emit('しかし外れてしまった！');continue}
+      const {key,index,value,label}=choices[integer(choices.length)];
+      const old=index===null?(d[key]??0):d[key][index];
+      const next=Math.max(-6,old+value);
+      if(next===old){emit('しかし上手く決まらなかった！');continue}
+      if(index===null){a[key]=0;d[key]=next}else{a[key][index]=0;d[key][index]=next}
+      emit(`${name(a,side)}は${label}の低下を${name(d,1-side)}に押し付けた！`,950,'up',null,null,{side,stat:label,delta:-value});
+      emit(null,450,'down',null,null,{side:1-side,stat:label,delta:next-old});
+      continue;
     }
     if(m.substitute){
       const cost=Math.max(1,Math.floor(a.maxHp/4));

@@ -1,5 +1,5 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
-import {MoveButton,OpponentPartyModal,AilmentEffect,StageMarks} from './battle-ui.jsx';
+import {MoveButton,OpponentPartyModal,AilmentEffect,StageMarks,UpdateRequiredModal} from './battle-ui.jsx';
 import {onlineOpponentPartyEntries} from './opponent-party.js';
 import {createPortal} from 'react-dom';
 import {onlineDamageRange} from './online-damage.js';
@@ -7,6 +7,7 @@ import {unlockAttackAudio,playAttackSound} from './sounds.js';
 import {roster,types,colors,items,struggle} from './data.js';
 import {PlayerProfile,profileKey,readProfile,cacheProfile,request} from './profile.jsx';
 import {isPartyReady} from './build-storage.js';
+import {RELEASES} from './release-notes.js';
 import './online.css';
 
 const key='manosaba-pvp-token';
@@ -84,7 +85,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
  const playback=useRef({key:null,timer:null,running:false});
  const stopPlayback=()=>{clearTimeout(playback.current.timer);playback.current.running=false;setFrame(null)};
  const [state,setState]=useState({phase:getToken()?'restoring':isPartyReady(saved)?'lobby':'no-party'});
- const [selected,setSelected]=useState([]),[code,setCode]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now()),[tab,setTab]=useState('move');
+ const [selected,setSelected]=useState([]),[code,setCode]=useState(''),[error,setError]=useState(''),[updateRequired,setUpdateRequired]=useState(false),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now()),[tab,setTab]=useState('move');
  const token=useRef(getToken()),alive=useRef(false),inFlight=useRef(false),latest=useRef(null),leaving=useRef(false),offset=useRef(0);
  const accept=data=>{
   if(!alive.current||leaving.current)return;
@@ -123,6 +124,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
   if(e.status===401){
    token.current=null;remember(null);stopPlayback();setState({phase:'expired'});
   }
+  if(e.code==='UPDATE_REQUIRED'){setError('');setUpdateRequired(true);return}
   setError(e.message);
  };
  useEffect(()=>{
@@ -151,9 +153,10 @@ export function OnlineBattle({saved,onTitle,onBuild}){
    const health=await request('/health',null,undefined,90000);
    if(leaving.current||!alive.current)return;
    if(!health.ok||!health.codes||!(health.version>=2))throw Error('対戦サーバーを更新中です。少し待ってから再度お試しください。');
+   if(Number.isInteger(health.releaseId)&&health.releaseId>RELEASES[0].id)throw Object.assign(Error('アップデートが必要です。'),{code:'UPDATE_REQUIRED'});
    const identity=profile&&profileKey();
    if(!matchCode&&(!health.profiles||!identity))throw Error('プロフィールを確認してから再度お試しください。');
-   const data=await request('/queue',null,{party:saved,code:matchCode||undefined,profileKey:identity||undefined},30000);
+   const data=await request('/queue',null,{party:saved,releaseId:RELEASES[0].id,code:matchCode||undefined,profileKey:identity||undefined},30000);
    if(leaving.current||!alive.current){request('/leave',data.token,{}).catch(()=>{});return}
    token.current=data.token;remember(data.token);accept({phase:'queue',code:matchCode});
   }catch(e){
@@ -237,6 +240,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
    {seconds!==null&&<strong className={'online-time'+(seconds<=10?' urgent':'')}>残り {seconds} 秒</strong>}
    <button type="button" className="ghost online-exit" onClick={quit} disabled={leaving.current}>{['battle','selection'].includes(phase)?'降参':['queue','connecting'].includes(phase)?'キャンセル':'戻る'}</button>
   </header>
+  {updateRequired&&<UpdateRequiredModal onClose={()=>setUpdateRequired(false)}/>}
   {error&&<p role="alert">{error}{token.current&&' 自動で再接続します。'}</p>}
   {['selection','battle','finished'].includes(phase)&&state.players&&<Players state={state}/>}
   {phase==='no-party'&&<section className="online-wait"><p>6人全員の技を4つ選び、構築を保存してください。</p><button className="primary" onClick={onBuild}>構築を組む</button></section>}

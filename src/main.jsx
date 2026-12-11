@@ -251,7 +251,7 @@ function TitleScreen({onBuild,onBattle,onOnline,onUsage,openingBuild=false}){
     <h1>まのさばポケモン</h1>
     <div className="title-profile"><PlayerProfile/></div>
     <nav className="title-menu" aria-label="メインメニュー">
-     <button type="button" className="title-button" onClick={onBuild} disabled={openingBuild} aria-busy={openingBuild}>{openingBuild?'構築を組む（ちょっと待って！）':'構築を組む'}<span aria-hidden="true">›</span></button>
+     <button type="button" className="title-button" onClick={onBuild} disabled={openingBuild} aria-busy={openingBuild}>{openingBuild?'🌸ちょっと待って！':'構築を組む'}<span aria-hidden="true">›</span></button>
      <button type="button" className="title-button title-button-primary" onClick={()=>modeDialog.current?.showModal()}>対戦する<span aria-hidden="true">›</span></button>
     </nav>
    </div>

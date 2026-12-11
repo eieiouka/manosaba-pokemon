@@ -193,7 +193,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    try{if(await handlePersistence(req,res))return}
    catch{return json(503,{error:'戦績の保存先に接続できません。時間をおいて再度お試しください。'})}
   }
-  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence']});
+  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2']});
   try{
    let body={};
    if(req.method==='POST'){

@@ -1,4 +1,5 @@
 import {roster,items} from '../src/data.js';
+import {validTraining,copyTraining} from './training-usage.js';
 
 export const HISTORY_LIMIT=50;
 // Leave room for the request envelope and keep UTF-8 below the storage API's
@@ -28,17 +29,18 @@ export function historyView(record){
 function validBuilds(builds,teamIds){
  return Array.isArray(builds)&&builds.length===teamIds.length&&builds.every((b,i)=>b&&b.id===teamIds[i]&&
   Array.isArray(b.moves)&&b.moves.length<=4&&new Set(b.moves).size===b.moves.length&&b.moves.every(n=>typeof n==='string'&&n.length>0&&n.length<=80)&&
-  (b.item===null||typeof b.item==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(b.item)));
+  (b.item===null||typeof b.item==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(b.item))&&
+  (b.points===undefined&&b.nature===undefined||validTraining(b)));
 }
 export function historyBuilds(party){
  const ids=party?.ids,builds=party?.builds;
  if(!Array.isArray(ids)||!builds||ids.some(id=>!Object.hasOwn(builds,id)))return undefined;
- const result=ids.map(id=>{const b=builds[id];return {id,moves:(b.moves??[]).map(m=>m?.name).filter(n=>typeof n==='string'),item:b.item??null}});
+ const result=ids.map(id=>{const b=builds[id];return {id,moves:(b.moves??[]).map(m=>m?.name).filter(n=>typeof n==='string'),item:b.item??null,...copyTraining(b)}});
  return validBuilds(result,ids)?result:undefined;
 }
 export function adminHistoryView(record){
  const safe=historyView(record);
- if(record.ownBuilds)safe.ownBuilds=record.ownBuilds.map(b=>({id:b.id,moves:[...b.moves],item:b.item,itemName:b.item===null?'持ち物なし':items[b.item]?.name??b.item}));
+ if(record.ownBuilds)safe.ownBuilds=record.ownBuilds.map(b=>({id:b.id,moves:[...b.moves],item:b.item,itemName:b.item===null?'持ち物なし':items[b.item]?.name??b.item,...copyTraining(b)}));
  return safe;
 }
 export function validHistory(records){

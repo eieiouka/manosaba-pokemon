@@ -53,10 +53,11 @@ export function createAdmin({password='',profiles,handlePersistence,flush,live})
   }
   failures.delete(ip);
   if(url.pathname==='/admin/live')return json(200,{...live(),characters:Object.fromEntries(roster.map(c=>[c.id,c.short]))});
-  if(!['/admin/users','/admin/history'].includes(url.pathname))return json(404,{error:'not found'});
+  if(!['/admin/users','/admin/history','/admin/usage'].includes(url.pathname))return json(404,{error:'not found'});
   try{
    if(handlePersistence&&await handlePersistence(req,res))return true;
    if(flush&&!await flush())return json(503,{error:'戦績保存先に接続できません'});
+   if(url.pathname==='/admin/usage')return json(200,profiles.adminUsage());
    const offset=Math.max(0,Math.min(500000,Math.trunc(Number(url.searchParams.get('offset'))||0)));
    const q=(url.searchParams.get('q')||'').slice(0,100);
    const nickname=(url.searchParams.get('nickname')||'').slice(0,100);

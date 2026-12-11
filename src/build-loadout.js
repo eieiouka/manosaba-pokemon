@@ -12,6 +12,7 @@ export const coreMoveOptions={
 };
 const common=['まもる','みがわり','ねむる'];
 const additions={
+ hiro:[extra('げきりん','dragon','physical',120,100,10,'2～3ターン連続で攻撃する。その間は技変更や交代ができず、攻撃終了後に混乱する。',{rampage:true})],
  coco:[existing('なまける')],
  ema:[extra('ムーンフォース','fairy','special',95,100,15,'30%の確率で相手の特攻を1段階下げる。',{lowerSpAChance:30})],
  hanna:[existing('とんぼがえり')],

@@ -6,7 +6,7 @@ import {request} from './profile.jsx';
 import './usage.css';
 
 const percent=v=>v==null?'—':Number(v).toFixed(1)+'%';
-const emptyRow=id=>({id,included:0,selected:0,inclusionRate:null,selectionRate:null,moves:[],itemSamples:0,items:[]});
+const emptyRow=id=>({id,included:0,selected:0,inclusionRate:null,selectionRate:null,moves:[],moveSamples:0,itemSamples:0,items:[]});
 export function completeUsageRows(data){
  const rows=new Map((data?.characters??[]).map(row=>[row.id,row]));
  return roster.map(c=>rows.get(c.id)??emptyRow(c.id)).sort((a,b)=>b.selected-a.selected||b.included-a.included||roster.findIndex(c=>c.id===a.id)-roster.findIndex(c=>c.id===b.id));
@@ -22,8 +22,8 @@ function MoveUsageDialog({species,row,onClose}){
  <div className="usage-detail-title"><Portrait c={species}/><div><Rate label="選出率" value={row.selectionRate}/><Rate label="構築採用率" value={row.inclusionRate}/><p className="usage-note">選出 {row.selected} 回</p></div></div>
  <h3>よく使われる持ち物</h3><p className="usage-note">選出時に持っていた持ち物の割合（集計対象 {row.itemSamples??0} 回）。対戦中に消費したものも含みます。</p>
  {(row.items??[]).length?row.items.map((item,i)=><div className="usage-move" key={item.id??'none'}><span>{i+1}. {item.name}</span><strong>{percent(item.rate)}</strong><div className="usage-track"><div style={{width:item.rate+'%'}}/></div><small>{item.count} / {row.itemSamples} 対戦</small></div>):<p className="usage-note">持ち物の集計データがまだありません。</p>}
- <h3>よく使われる技</h3><p className="usage-note">選出した対戦で、その技を1回以上使用した割合。</p>
- {row.moves.length?row.moves.map((move,i)=><div className="usage-move" key={move.name}><span>{i+1}. {move.name}</span><strong>{percent(move.rate)}</strong><div className="usage-track"><div style={{width:move.rate+'%'}}/></div><small>{move.count} / {row.selected} 対戦</small></div>):<p className="usage-note">技の使用データがまだありません。</p>}
+ <h3>技の採用率</h3><p className="usage-note">選出したキャラが覚えていた技の割合。使わなかった技も含みます（集計対象 {row.moveSamples??0} 回）。</p>
+ {row.moveSamples>0&&row.moves.length?row.moves.map((move,i)=><div className="usage-move" key={move.name}><span>{i+1}. {move.name}</span><strong>{percent(move.rate)}</strong><div className="usage-track"><div style={{width:move.rate+'%'}}/></div><small>{move.count} / {row.moveSamples} 対戦</small></div>):<p className="usage-note">技の採用データがまだありません。</p>}
  </dialog>,document.body);
 }
 export function UsagePage({onTitle}){
@@ -42,7 +42,8 @@ export function UsagePage({onTitle}){
   <div className="usage-summary"><div><strong>{data?.matches??'—'}</strong> 対戦集計 ／ 全{roster.length}人</div><button className="ghost" type="button" disabled={loading} onClick={()=>setReload(n=>n+1)}>更新</button></div>
   {loading&&<p role="status" className="usage-note">使用率を読み込み中…</p>}
   {error&&<p role="alert">{error}</p>}
-  <p className="usage-note">ランダム対戦の選出率順。キャラを押すと技使用率・持ち物採用率を確認できます。{data?.matches===0?'（まだ集計データはありません）':''}</p>
+  <p className="usage-note">ランダム対戦の選出率順。キャラを押すと技採用率・持ち物採用率を確認できます。{data?.matches===0?'（まだ集計データはありません）':''}</p>
+  {!!data?.historicalMatches&&<p className="usage-note">過去の戦績 {data.historicalMatches} 対戦を選出率・構築採用率に反映。技・持ち物の記録がない過去の対戦は各採用率の母数に含めません。</p>}
   <div className="usage-grid" aria-label="全キャラクターの使用率">
   {rows.map((row,i)=>{const c=roster.find(x=>x.id===row.id);return <button key={c.id} type="button" className="usage-character" aria-haspopup="dialog" onClick={()=>setActive(c.id)}>
    <span className="usage-rank">{data?.matches?i+1:'—'}</span><Portrait c={c}/><strong className="usage-char-name">{c.name}</strong>

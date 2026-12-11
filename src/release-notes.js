@@ -2,6 +2,10 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:9,date:'2026-12-11',title:'技の採用率と過去の戦績集計',changes:[
+  '技の集計を、実際に使った技から選出時に覚えていた技の採用率へ変更。',
+  '運営の保存済み戦績から復元可能な過去の選出・構築採用データも集計。'
+ ]},
  {id:8,date:'2026-12-11',title:'持ち物の採用率ランキング',changes:[
   '「強いポケモンを見る」で全13人の持ち物採用率も確認可能。選出時の持ち物を集計します。'
  ]},

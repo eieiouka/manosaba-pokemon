@@ -1,7 +1,7 @@
 // Simultaneous-action search for offline analysis and live CPU battles.
 import {roster,struggle,effectiveness,selfThawMoves} from './data.js';
 import {cpuCoreBuilds,isCocoCoreTeam,isAntiCocoNanoka,isWallCoreTeam} from './cpu-core.js';
-import {makeTeam,resolveSequence,canUseMove,isTrapped,damage,hitLimit,expectedHits,rankedStat,chooseCpu,startSequence,canSwapStatus,guaranteedKO,cocoEntrySafe,guaranteedFaster,needsPriority} from './battle.js';
+import {makeTeam,resolveSequence,canUseMove,isTrapped,damage,hitLimit,expectedHits,rankedStat,chooseCpu,startSequence,canSwapStatus,guaranteedKO,cocoEntrySafe,guaranteedFaster,needsPriority,negativeStages} from './battle.js';
 export function seededRandom(seed=1){let x=seed>>>0;return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296}}
 const active=(s,i)=>s.teams[i][s.active[i]];
 const priority=m=>m?.priority??(m?.name==='かげうち'?1:0);
@@ -15,7 +15,7 @@ export function legalActions(s,side){
  return out;
 }
 function attackValue(s,a,d,m){
- if(!m||m.category==='status'||m.soundMove&&a.silenced>0||s.psychicTerrain&&priority(m)>0&&ground(d,s))return 0;
+ if(!m||m.fakeOut&&a.firstTurn===false||m.category==='status'||m.soundMove&&a.silenced>0||s.psychicTerrain&&priority(m)>0&&ground(d,s))return 0;
  const hits=expectedHits(s,a,m);
  let value=damage(a,d,m,93,crit(a,m),(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)<0,s)*hits;
  const stage=Math.max(-6,Math.min(6,(a.accuracyStage??0)-(d.evasionStage??0)));value*=m.ohko?(a.types.includes('ice')?.3:.2):Math.min(1,m.accuracy/100*(stage>=0?(3+stage)/3:3/(3-stage))*(s.gravity?5/3:1));if(m.contact&&d.ability==='げんし')value*=.8;
@@ -110,6 +110,7 @@ export function rankActions(s,side){
     if((m.dance||m.swordsDance||m.dragonDance)&&a.stages[1]<4&&best<d.hp&&(incoming<a.hp*.55||(a.item==='sash'&&a.hp===a.maxHp)))v=.7+Math.min(best/d.hp,.4);
     if(m.calmMind&&(a.stages[3]<6||a.stages[4]<6)&&best<d.hp&&incoming<a.hp*.65)v=.58+Math.min(.35,best/d.hp);
     if(m.clairvoyance){const streak=Math.max(a.clairvoyanceTurn??0,a.protectTurn??0)===s.turn-1?a.protectStreak??0:0;const first=(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)>0;v=((a.evasionStage<6?.4:.06)+(first?.25+(incoming/a.hp)*.25:0))*Math.pow(1/3,streak);}
+    if(m.visionTransfer&&!d.subHp){const choices=negativeStages(a);if(choices.length){const benefit=choices.reduce((sum,{key,index,value})=>{const old=index===null?(d[key]??0):d[key][index];return sum+(old>-6?(-value+Math.min(-value,old+6))*.19:0)},0)/choices.length;v=benefit>0?.15+benefit*Math.max(.2,1-incoming/Math.max(1,a.hp)*.5):-1;}}
     if(m.agility&&a.stages[5]<5&&incoming<a.hp*.55)v=.35+(a.stages[5]<2?.2:0);
     if(m.substitute&&!a.clairvoyant&&!a.subHp&&a.hp>a.maxHp/4&&incoming<a.hp*.6)v=.6;
     if(m.baton&&s.teams[side].some((c,i)=>i!==s.active[side]&&c.hp>0))v=.12+.16*(Math.max(0,a.stages[1])+Math.max(0,a.stages[3]))+.14*Math.max(0,a.stages[5])+(a.subHp?.2:0);
@@ -265,7 +266,7 @@ function equilibrium(payoff,iterations=48){
 export function createSearchContext({seed=1,beam=3,cacheEntries=50000,valueFn=evaluate}={}){
  return {seed:seed>>>0,beam,cacheEntries,valueFn,cache:new Map(),nodes:0,hits:0};
 }
-const dynamicKeys=['id','hp','maxHp','item','ability','stats','stages','pp','lockedMove','lastMove','encoreTurns','encoreMove','critRank','accuracyStage','evasionStage','status','sleepTurns','freezeBlocks','toxicCounter','drowsy','protectStreak','protectTurn','clairvoyanceTurn','lastClairvoyanceBlockedTurn','clairvoyant','subHp','substituteAttempts','confusion','taunted','trappedBy','gazeUntil','silenced','revivalUsed','fainted','reflect','lightScreen','perishCount'];
+const dynamicKeys=['id','firstTurn','hp','maxHp','item','ability','stats','stages','pp','lockedMove','lastMove','encoreTurns','encoreMove','critRank','accuracyStage','evasionStage','status','sleepTurns','freezeBlocks','toxicCounter','drowsy','protectStreak','protectTurn','clairvoyanceTurn','lastClairvoyanceBlockedTurn','clairvoyant','subHp','substituteAttempts','confusion','taunted','trappedBy','gazeUntil','silenced','revivalUsed','fainted','reflect','lightScreen','perishCount'];
 function positionKey(s){
  return JSON.stringify([s.turn,s.active,s.switchStreak??[0,0],s.winner,s.psychicTerrain,s.gravity,s.trickRoom,s.stealthRock,s.speedObservation??null,s.speedObservations??null,s.pendingSwitch??null,s.teams.map(t=>t.map(c=>[c.moves.map(m=>m.name),...dynamicKeys.map(k=>c[k])]))]);
 }

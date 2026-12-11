@@ -2,6 +2,9 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:14,date:'2026-12-12',title:'対人戦のステルスロック演出',changes:[
+  '対人戦でもCPU戦と同じ岩を、ステルスロックが設置された側のキャラクターの足元に表示するようにしました。交代後も岩はその場に残ります。'
+ ]},
  {id:13,date:'2026-12-12',title:'反動による勝敗判定と対戦記録2件の訂正',changes:[
   '二階堂ヒロのフレアドライブの反動で倒れた場合の勝敗判定を修正しました。',
   '最後の1体同士で、フレアドライブで相手を倒した後に使用者も反動で倒れた場合は、技を使った側の勝利です。',

@@ -273,23 +273,36 @@ test('Hiro Hika Kibou thaws the user before attacking, even on a failed natural 
  assert(end.logs.some(log=>log.includes('ひかきぼうの効果で、氷が解けた！')));
 });
 
-test('Coco Clairvoyance raises only speed without protection or a target status',()=>{
- const s=position('coco','せんりがん'),a=s.teams[0][0],d=s.teams[1][0];
- assert.deepEqual(roster.find(c=>c.id==='coco').base,[73,81,64,48,69,91]);
- assert.equal(a.moves[0].priority??0,0);assert.equal(a.moves[0].pp,8);
- a.ability=null;a.stats[5]=200;d.stats[5]=50;
- d.moves=[get('ema','ハイパーボイス')];d.pp=[16];
- const end=turn(s),c=end.teams[0][0],foe=end.teams[1][0];
- assert.equal(c.evasionStage,0);assert.equal(c.stages[5],1);
- assert(c.hp<a.hp,'attack still hits on a successful accuracy roll');
- assert.equal(c.protectTurn,0);assert.equal(foe.clairvoyant,undefined);
- assert(!end.logs.some(log=>log.includes('回避率が上がった')));
- const stored=get('coco','つけあがる');
- assert.equal(damage(c,d,stored),damage(c,d,{...stored,storedPower:false,power:40}));
- const capped=structuredClone(s);capped.teams[0][0].evasionStage=0;capped.teams[0][0].stages[5]=6;
- const capEnd=turn(capped);assert.equal(capEnd.teams[0][0].evasionStage,0);assert.equal(capEnd.teams[0][0].stages[5],6);
- assert(capEnd.logs.some(log=>log.includes('しかし上手く決まらなかった')));
- const swapEnd=turn(end,swap(1));assert.equal(swapEnd.teams[0][0].evasionStage,0);assert.equal(swapEnd.teams[0][0].stages[5],0);
+test('Coco Clairvoyance transfers exactly one randomly selected negative stage',()=>{
+ for(const roll of [0,.99]){
+  const s=position('coco','せんりがん'),a=s.teams[0][0],d=s.teams[1][0];
+  a.ability=null;a.stats[5]=200;d.stats[5]=50;d.ability=null;
+  a.stages[1]=-2;a.stages[2]=-1;a.stages[5]=2;d.stages[1]=1;
+  const rolls=[0,roll];const end=resolveSequence(s,move(0),()=>rolls.shift()??.5,{pvp:true,opponentAction:move(0)}).at(-1).state;
+  const own=end.teams[0][0],foe=end.teams[1][0];
+  assert.equal(own.stages[1],roll===0?0:-2);
+  assert.equal(own.stages[2],roll===0?-1:0);
+  assert.equal(foe.stages[1],roll===0?-1:1);
+  assert.equal(foe.stages[2],roll===0?0:-1);
+  assert.equal(own.stages[5],2);assert.equal(own.evasionStage,0);
+ }
+});
+test('Clairvoyance fails without negative stages, against a substitute or protect, or at the target lower cap',()=>{
+ for(const mode of ['none','substitute','protect','cap']){
+  const s=position('coco','せんりがん'),a=s.teams[0][0],d=s.teams[1][0];
+  a.ability=null;d.ability=null;a.stats[5]=200;d.stats[5]=50;
+  if(mode!=='none')a.stages[1]=-2;
+  if(mode==='substitute')d.subHp=50;
+  if(mode==='protect'){d.moves=[get('ema','まもる')];d.pp=[16];}
+  if(mode==='cap')d.stages[1]=-6;
+  const end=turn(s);assert.equal(end.teams[0][0].stages[1],a.stages[1]);assert.equal(end.teams[1][0].stages[1],d.stages[1]);
+ }
+});
+test('Coco Fake Out shares Arisa mechanics and grants a Moody turn',()=>{
+ const s=position('coco','ねこだまし'),a=s.teams[0][0],d=s.teams[1][0];d.ability=null;
+ assert.deepEqual(a.moves[0],get('arisa','ねこだまし'));
+ const end=turn(s);assert(end.teams[1][0].hp<d.hp);assert.equal(end.teams[1][0].stages[3],0);
+ assert(end.teams[0][0].stages.some(x=>x===2));assert(end.teams[0][0].stages.some(x=>x===-1));
 });
 test('Former Clairvoyance cannot bypass an opposing substitute',()=>{
  const s=position('coco','つけあがる'),a=s.teams[0][0],d=s.teams[1][0];

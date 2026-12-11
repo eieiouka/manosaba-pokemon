@@ -236,7 +236,7 @@ function BattleApp({onTitle,saved,onCpuActive}){
  {info?.surrender?<SurrenderModal onConfirm={surrender} onClose={closeInfo}/>:info?.enemyParty&&battle?<OpponentPartyModal battle={battle} party={parties[1]} onClose={closeInfo}/>:info&&<InfoModal item={info.item} move={info.move} character={battle&&info.character?(battle.teams[info.opponent?1:0].find(c=>c.id===info.character.id)??info.character):info.character} onClose={closeInfo} inBattle={!!battle} opponent={info.opponent}/>}
  </main>
 }
-function TitleScreen({onBuild,onBattle,onOnline,onUsage}){
+function TitleScreen({onBuild,onBattle,onOnline,onUsage,openingBuild=false}){
  const creditDialog=useRef(null),modeDialog=useRef(null);
  const measure=()=>{
   const width=window.innerWidth,height=window.innerHeight,portrait=width<=680&&width<height;
@@ -251,7 +251,7 @@ function TitleScreen({onBuild,onBattle,onOnline,onUsage}){
     <h1>まのさばポケモン</h1>
     <div className="title-profile"><PlayerProfile/></div>
     <nav className="title-menu" aria-label="メインメニュー">
-     <button type="button" className="title-button" onClick={onBuild}>構築を組む<span aria-hidden="true">›</span></button>
+     <button type="button" className="title-button" onClick={onBuild} disabled={openingBuild} aria-busy={openingBuild}>{openingBuild?'構築を組む（ちょっと待って！）':'構築を組む'}<span aria-hidden="true">›</span></button>
      <button type="button" className="title-button title-button-primary" onClick={()=>modeDialog.current?.showModal()}>対戦する<span aria-hidden="true">›</span></button>
     </nav>
    </div>
@@ -377,9 +377,11 @@ function BuildRequiredModal({onConfirm,onClose}){
 function App(){
  const [screen,setScreen]=useState('title'),[cpuParty,setCpuParty]=useState(null),[buildRequired,setBuildRequired]=useState(false),[updateRequired,setUpdateRequired]=useState(false),[removedNotice,setRemovedNotice]=useState(null);
  const [cpuActive,setCpuActive]=useState(false);
+ const [openingBuild,setOpeningBuild]=useState(false),openingBuildRef=useRef(false);
  const cloudSync=usePartySync(screen);
  const syncStatus=<PartySyncStatus sync={cloudSync} screen={screen}/>;
  const prepare=async fn=>{if(await cloudSync.run())fn()};
+ const openBuild=async()=>{if(openingBuildRef.current)return;openingBuildRef.current=true;setOpeningBuild(true);try{await prepare(enterBuilder)}finally{openingBuildRef.current=false;setOpeningBuild(false)}};
  usePresence(screen==='battle'?(cpuActive?'cpu':'cpu-screen'):screen==='usage'?'title':screen);
  const title=()=>setScreen('title');
  const closeBuildRequired=useCallback(()=>setBuildRequired(false),[]);
@@ -389,7 +391,7 @@ function App(){
  if(screen==='online')return <OnlineBattle saved={readSavedParty()} onTitle={title} onBuild={()=>setScreen('builder')}/>;
  if(screen==='builder')return <><TeamBuilder key={cloudSync.epoch} onTitle={title}/>{syncStatus}</>;
  if(screen==='usage')return <><UsagePage onTitle={title}/>{syncStatus}</>;
- return <><TitleScreen onBuild={()=>prepare(enterBuilder)} onBattle={()=>prepare(()=>enterBattle('battle'))} onOnline={()=>prepare(()=>enterBattle('online'))} onUsage={()=>setScreen('usage')}/>{syncStatus}{removedNotice&&<RemovedMovesModal removed={removedNotice.removed} onClose={()=>{const mode=removedNotice.mode;setRemovedNotice(null);if(mode==='builder')enterBuilder();else enterBattle(mode)}}/>}{updateRequired&&<UpdateRequiredModal onClose={()=>setUpdateRequired(false)}/>}{buildRequired&&<BuildRequiredModal onClose={closeBuildRequired} onConfirm={enterBuilder}/>}</>;
+ return <><TitleScreen onBuild={openBuild} openingBuild={openingBuild} onBattle={()=>prepare(()=>enterBattle('battle'))} onOnline={()=>prepare(()=>enterBattle('online'))} onUsage={()=>setScreen('usage')}/>{syncStatus}{removedNotice&&<RemovedMovesModal removed={removedNotice.removed} onClose={()=>{const mode=removedNotice.mode;setRemovedNotice(null);if(mode==='builder')enterBuilder();else enterBattle(mode)}}/>}{updateRequired&&<UpdateRequiredModal onClose={()=>setUpdateRequired(false)}/>}{buildRequired&&<BuildRequiredModal onClose={closeBuildRequired} onConfirm={enterBuilder}/>}</>;
 }
 installButtonSounds();
 function UpdateNotice(){

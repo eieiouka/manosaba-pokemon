@@ -13,9 +13,11 @@ const meta=(key)=>{
 const remember=(key,bundle,revision)=>localStorage.setItem(metaKey,JSON.stringify({key,base:serialize(bundle),revision}));
 export function usePartySync(screen){
  const [state,setState]=useState({status:'idle'}),[epoch,setEpoch]=useState(0);
- const active=useRef(screen),flight=useRef(null),queued=useRef(false),mounted=useRef(true);
+ const active=useRef(screen),flight=useRef(null),queued=useRef(false),mounted=useRef(true),loadedKey=useRef(null);
  active.current=screen;
+ const enabled=['title','builder','usage'].includes(screen);
  const allowed=()=>['title','builder','usage'].includes(active.current);
+ const hasLoaded=()=>{const key=profileKey();return !key||!readProfile()||loadedKey.current===key};
  const run=useCallback((choice=null)=>{
   if(flight.current){if(choice)return flight.current.then(()=>run(choice));queued.current=true;return flight.current}
   if(!allowed())return Promise.resolve(true);
@@ -48,11 +50,12 @@ export function usePartySync(screen){
      if(serialize(snapshot())!==localText){queued.current=true;return false}
      if(serialize(accepted)!==localText){importPartyBundle(accepted,localStorage);setEpoch(n=>n+1)}
     }else remember(key,cloud,remote.revision);
+    loadedKey.current=key;
     setState({status:'synced'});return true;
    }catch(e){
     if(valid()){
      if(e.status===409){queued.current=true;setState({status:'checking'});}
-     else setState({status:'error',message:e.message});
+     else{loadedKey.current=key;setState({status:'error',message:e.message})}
     }
     // Keep local play available on network errors; never bypass a known conflict.
     return e.status!==409;
@@ -79,8 +82,8 @@ export function usePartySync(screen){
   const timer=setInterval(foreground,10000);
   void run();
   return()=>{clearInterval(timer);clearTimeout(debounce);window.removeEventListener('manosaba-party-change',change);window.removeEventListener('manosaba-profile-change',change);window.removeEventListener('focus',foreground);window.removeEventListener('storage',storage);document.removeEventListener('visibilitychange',foreground)};
- },[screen,run]);
- return {state,epoch,run};
+ },[enabled,run]);
+ return {state,epoch,run,hasLoaded};
 }
 function BundleSummary({bundle,label}){
  return <div className="party-sync-choice-summary"><strong>{label}</strong>{bundle.slots.map(s=><div key={s.slot}>{s.name}：{s.party.ids.length}/6{s.slot===bundle.activeSlot?'（使用中）':''}</div>)}</div>;

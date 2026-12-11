@@ -381,7 +381,14 @@ function App(){
  const cloudSync=usePartySync(screen);
  const syncStatus=<PartySyncStatus sync={cloudSync} screen={screen}/>;
  const prepare=async fn=>{if(await cloudSync.run())fn()};
- const openBuild=async()=>{if(openingBuildRef.current)return;openingBuildRef.current=true;setOpeningBuild(true);try{await prepare(enterBuilder)}finally{openingBuildRef.current=false;setOpeningBuild(false)}};
+ const openBuild=async()=>{
+  if(openingBuildRef.current||cloudSync.state.status==='conflict')return;
+  // Local saved slots are already current for this page session. Background
+  // synchronization continues, but reopening the editor never waits for it.
+  if(cloudSync.hasLoaded()){enterBuilder();return}
+  openingBuildRef.current=true;setOpeningBuild(true);
+  try{await prepare(enterBuilder)}finally{openingBuildRef.current=false;setOpeningBuild(false)}
+ };
  usePresence(screen==='battle'?(cpuActive?'cpu':'cpu-screen'):screen==='usage'?'title':screen);
  const title=()=>setScreen('title');
  const closeBuildRequired=useCallback(()=>setBuildRequired(false),[]);

@@ -16,6 +16,7 @@ export const items={
  orb:{name:'いのちのたま',description:'攻撃技のダメージが1.3倍になる。攻撃が命中すると、技の終了後に最大HPの1/10を失う。'},
  blackSludge:{name:'くろいヘドロ',description:'毎ターン終了時、どくタイプなら最大HPの1/16を回復し、それ以外は最大HPの1/8のダメージを受ける。'},
  leftovers:{name:'たべのこし',description:'毎ターン終了時に最大HPの1/16を回復する。'},
+ brightPowder:{name:'ひかりのこな',description:'相手から受ける技の命中率を0.9倍にする。必中技と一撃必殺技には効果がない。'},
  dice:{name:'いかさまダイス',description:'シルバーバレットは6回を試みる（外すと終了）。ロックショットは5回の連続攻撃になる。'},
  psychicSeed:{name:'サイコシード',description:'サイコフィールド中に特防が1段階上がる。一度使うとなくなる。'},
  terrain:{name:'グランドコート',description:'自分が展開するフィールドの持続時間を5ターンから8ターンに延ばす。'},

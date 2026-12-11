@@ -627,9 +627,11 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(bodyHits&&d.hp>0&&m.flinchChance&&side===order[0]&&actions[1-side].kind==='move'&&pct(m.flinchChance)){emit(null,650);flinched.add(1-side);}
     if(m.drain&&totalDamage>0&&a.hp>0&&a.hp<a.maxHp){emit(null,650);a.hp=Math.min(a.maxHp,a.hp+Math.max(1,Math.floor(totalDamage*m.drain)));emit(`${name(a,side)}はHPを回復した！`,850,'heal')}
     faint(d,1-side);faint(a,side);
+    let recoilKO=false;
     if(m.recoil&&a.hp>0&&totalDamage+subDamage>0){
       a.hp=Math.max(0,a.hp-Math.max(1,Math.round((totalDamage+subDamage)*m.recoil)));
       emit(`${name(a,side)}は反動でHPが減った！`,850,'hit');faint(a,side);berry(a,side);
+      recoilKO=a.hp===0;
     }
     if(m.struggle&&a.hp>0){a.hp=Math.max(0,a.hp-Math.max(1,Math.floor(a.maxHp/4)));emit(`${name(a,side)}は反動でHPが減った！`,850);faint(a,side)}
     if(a.item==='orb'&&!m.struggle&&a.hp>0){
@@ -637,11 +639,13 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       a.hp=Math.max(0,a.hp-Math.max(1,Math.floor(a.maxHp/10)));
       emit(`${name(a,side)}はいのちのたまでHPが減った！`,850,null,null,notice);
       faint(a,side);
-      // A final direct KO takes precedence over the attacker's Life Orb recoil.
-      if(!alive(1-side)&&!alive(side)){
-        n.winner=side;n.turn++;
-        emit(null,0,options.pvp?undefined:side===0?'victory':'defeat');return steps;
-      }
+      recoilKO=a.hp===0;
+    }
+    // A final direct KO takes precedence over move recoil or Life Orb recoil.
+    // Struggle and Rocky Helmet KOs do not use this exception.
+    if(recoilKO&&!alive(1-side)&&!alive(side)){
+      n.winner=side;n.turn++;
+      emit(null,0,options.pvp?undefined:side===0?'victory':'defeat');return steps;
     }
     if(m.pivot&&a.hp>0&&reserves(side).length&&alive(1-side)){
       if(!options.pvp&&(side===1||options.chooseSwitch))switchTo(side,pickReserve(side,pos>0||!d.hp));

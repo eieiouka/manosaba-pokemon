@@ -2,6 +2,9 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:12,date:'2026-12-12',title:'反動技で相打ちになった場合の勝敗修正',changes:[
+  '最後の1体同士で、フレアドライブの攻撃と反動で両方が倒れた場合は、技を使った側の勝利になるよう修正。オンライン戦・CPU戦に適用。'
+ ]},
  {id:11,date:'2026-12-11',title:'端末間の構築自動同期',changes:[
   '同じプロフィールのPC・スマホで全9構築枠、構築名、選択中の枠を共有。変更を自動保存して同期します。',
   '両端末で構築が異なる場合は、共通化する構築を選択できます。'

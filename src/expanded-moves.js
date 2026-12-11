@@ -303,6 +303,7 @@ export function expandLearnset(c,original){
  }
  for(const t of types)for(const m of expandedCatalog.filter(m=>m.type===t&&m.category!=='status'))add(m);
  if(c.id==='hanna')map.set('フェアリーブレード',lookup('フェアリーブレード'));
+ if(c.id==='meruru')map.set('ひょうけつ',{name:'ひょうけつ',type:'ice',category:'status',power:0,accuracy:100,pp:8,contact:false,freezeStatus:true,description:'相手をこおり状態にする。こおりタイプには無効。こおりは行動時に25%で解け、2回行動不能になった後は次の行動時に必ず解ける。フレアドライブやねっとうなどの自己解凍技でも解除できる。'});
  if(c.id==='meruru')map.set('ぜったいれいど',{name:'ぜったいれいど',type:'ice',category:'special',power:0,accuracy:30,pp:8,contact:false,ohko:true,description:'一撃必殺技。命中すると相手をひんしにする。こおりタイプには無効。'});
  if(c.id==='coco'){
   for(const name of cocoRemovedMoves)map.delete(name);

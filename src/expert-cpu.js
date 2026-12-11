@@ -68,7 +68,7 @@ function strength(s,side){
   if(c.perishCount)v-=c.perishCount===1?1.4:.21;
   if(c.drowsy&&!c.status)v-=.33;
   if(c.confusion>0)v-=.12;
-  if(c.subHp&&!c.clairvoyant)v+=.40;
+  if(c.subHp)v+=.40;
   if(c.reflect)v+=.13;if(c.lightScreen)v+=.13;
   const physical=c.moves.some(m=>m.category==='physical'),special=c.moves.some(m=>m.category==='special');
   v+=.16*Math.min(3,(physical?c.stages[1]:0)+(special?c.stages[3]:0));

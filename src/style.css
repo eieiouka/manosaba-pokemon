@@ -518,3 +518,15 @@ main.title-screen.title-portrait{width:390px;height:700px;padding:20px 14px 20px
 .build-required-dialog{text-align:center}
 .build-required-dialog .surrender-actions{grid-template-columns:minmax(0,1fr);justify-items:center}
 .build-required-dialog .surrender-actions button{width:min(100%,216px)}
+
+/* Shared CPU / online status effects. Never block portrait inspection. */
+.online-portrait{position:relative;isolation:isolate}
+.ailment-overlay{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden;border-radius:12px}
+.ailment-freeze{background:linear-gradient(140deg,#c9f4ff2b,#5ebee454 52%,#d5f8ff36);box-shadow:inset 0 0 16px #a2eaffb5;animation:ice-appear .48s ease-out both}
+.ailment-freeze i{position:absolute;width:20%;height:35%;bottom:-4%;background:linear-gradient(125deg,#e9ffffee,#8cddf799 45%,#478fb64d);clip-path:polygon(50% 0,100% 47%,75% 100%,10% 100%,0 45%);transform:rotate(-12deg);filter:drop-shadow(0 0 2px #e7ffff)}
+.ailment-freeze i:nth-child(1){left:1%;height:49%}.ailment-freeze i:nth-child(2){left:17%;height:27%;transform:rotate(15deg)}.ailment-freeze i:nth-child(3){right:1%;height:45%;transform:rotate(10deg)}.ailment-freeze i:nth-child(4){right:17%;height:25%;transform:rotate(-15deg)}.ailment-freeze i:nth-child(5){right:4%;top:2%;height:24%;opacity:.65}
+.ailment-sleep span{position:absolute;right:8%;top:8%;font-weight:900;font-size:clamp(12px,2vw,21px);color:#e9dfff;text-shadow:0 1px 3px #322658;animation:sleep-drift 2s ease-in-out infinite}
+.ailment-sleep span:nth-child(2){right:24%;top:23%;font-size:15px;animation-delay:-.65s}.ailment-sleep span:nth-child(3){right:38%;top:35%;font-size:11px;animation-delay:-1.3s}
+@keyframes ice-appear{from{opacity:0;transform:scale(1.08)}to{opacity:1;transform:scale(1)}}
+@keyframes sleep-drift{0%,100%{opacity:.55;transform:translateY(2px)}50%{opacity:1;transform:translateY(-4px)}}
+@media(prefers-reduced-motion:reduce){.ailment-overlay,.ailment-sleep span{animation:none}}

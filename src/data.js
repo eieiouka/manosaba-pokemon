@@ -18,7 +18,6 @@ export const items={
  leftovers:{name:'たべのこし',description:'毎ターン終了時に最大HPの1/16を回復する。'},
  flameOrb:{name:'かえんだま',description:'ターン終了時、状態異常でなければ自分をやけどにする。ほのおタイプには無効。',ailment:'burn'},
  toxicOrb:{name:'どくどくだま',description:'ターン終了時、状態異常でなければ自分をもうどくにする。どく・はがねタイプには無効。',ailment:'toxic'},
- electricOrb:{name:'でんきだま',description:'ターン終了時、状態異常でなければ自分をまひにする。でんきタイプには無効。',ailment:'paralysis'},
  brightPowder:{name:'ひかりのこな',description:'相手から受ける技の命中率を0.9倍にする。必中技と一撃必殺技には効果がない。'},
  dice:{name:'いかさまダイス',description:'シルバーバレットは6回を試みる（外すと終了）。ロックショットは5回の連続攻撃になる。'},
  psychicSeed:{name:'サイコシード',description:'サイコフィールド中に特防が1段階上がる。一度使うとなくなる。'},

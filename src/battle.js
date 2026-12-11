@@ -686,9 +686,9 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   for(const side of endOrder){
     const c=current(side),ailment=items[c.item]?.ailment;
     if(c.hp<=0||c.status||!ailment||!alive(1-side))continue;
-    if(ailment==='burn'&&c.types.includes('fire')||ailment==='toxic'&&(c.types.includes('poison')||c.types.includes('steel'))||ailment==='paralysis'&&c.types.includes('electric'))continue;
+    if(ailment==='burn'&&c.types.includes('fire')||ailment==='toxic'&&(c.types.includes('poison')||c.types.includes('steel')))continue;
     const notice=activateItem(c,side,c.item);c.status=ailment;c.drowsy=0;c.toxicCounter=0;
-    emit(`${name(c,side)}は${ailment==='burn'?'やけどを負った':ailment==='toxic'?'もうどくになった':'まひした'}！`,850,ailment==='burn'?'burn':ailment==='toxic'?'poison':null,null,notice);
+    emit(`${name(c,side)}は${ailment==='burn'?'やけどを負った':'もうどくになった'}！`,850,ailment==='burn'?'burn':'poison',null,notice);
   }
   const playerRevived=revive(0),cpuRevived=revive(1);
   for(const side of [0,1]){const c=current(side);if(c.ability==='しせんゆうどう'&&c.gazeUntil===n.turn){c.gazeUntil=null;if(c.hp>0)emit(`${name(c,side)}のしせんゆうどうが解けた！`,850);}}

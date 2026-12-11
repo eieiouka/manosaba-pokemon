@@ -350,3 +350,44 @@ test('Coco can learn Slack Off and restore half of maximum HP',()=>{
  const end=turn(s);
  assert.equal(end.teams[0][0].hp,1+Math.floor(a.maxHp/2));
 });
+
+test('Hiro Outrage locks the move for two or three turns and spends PP once',()=>{
+ for(const [rng,length] of [[.1,2],[.5,3]]){
+  let s=position('hiro','げきりん'),a=s.teams[0][0],d=s.teams[1][0];
+  a.stats[5]=200;d.stats[5]=50;d.types=['normal'];d.hp=d.maxHp=2000;
+  const pp=a.pp[0];
+  assert.equal(a.moves[0].power,120);
+  for(let i=0;i<length;i++){
+   s=resolveSequence(s,move(0),()=>rng,{pvp:true,opponentAction:move(0)}).at(-1).state;
+   const c=s.teams[0][0];assert.equal(c.pp[0],pp-1);
+   if(i<length-1){assert(isTrapped(s,0));assert(!canUseMove(c,1));assert.equal(c.confusion,0);}
+   else{assert(!isTrapped(s,0));assert(canUseMove(c,1));assert(c.confusion>0);}
+  }
+ }
+});
+test('Outrage interrupted by immunity ends without confusion',()=>{
+ let s=position('hiro','げきりん');s.teams[1][0].types=['normal'];s.teams[1][0].hp=s.teams[1][0].maxHp=2000;
+ s=turn(s);assert(isTrapped(s,0));
+ s.teams[1][0].types=['fairy'];s=turn(s);
+ assert(!isTrapped(s,0));assert.equal(s.teams[0][0].confusion,0);
+});
+test('Guts boosts physical attacks with status and ignores the burn penalty',()=>{
+ const s=position('arisa','インファイト'),a=s.teams[0][0],d=s.teams[1][0],m=a.moves[0];
+ assert.equal(a.ability,'こんじょう');
+ const boosted={...a,ability:null,stats:a.stats.map((x,i)=>i===1?Math.floor(x*1.5):x)};
+ for(const status of ['burn','poison','toxic','paralysis','sleep','freeze'])
+  assert.equal(damage({...a,status},d,m),damage(boosted,d,m),status);
+ assert.equal(damage({...a,status:'burn'},d,{...m,category:'special'}),damage(a,d,{...m,category:'special'}));
+});
+test('Status orbs activate at end of turn, respect immunities and do not replace existing ailments',()=>{
+ for(const [item,status,immune] of [['flameOrb','burn','fire'],['toxicOrb','toxic','steel'],['electricOrb','paralysis','electric']]){
+  const s=position('hiro','まもる'),a=s.teams[0][0];
+  a.item=item;a.types=['normal'];
+  const hp=a.hp;
+  const end=turn(s),c=end.teams[0][0];
+  assert.equal(c.status,status);assert.equal(c.hp,hp);assert.equal(c.item,item);assert.equal(c.revealedItem,item);
+  a.types=[immune];assert.equal(turn(s).teams[0][0].status,null);
+  a.types=['normal'];a.status='paralysis';assert.equal(turn(s).teams[0][0].status,'paralysis');
+ }
+ const s=position('arisa','まもる');s.teams[0][0].item='flameOrb';assert.equal(turn(s).teams[0][0].status,null);
+});

@@ -225,6 +225,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
  const act=(kind,index)=>send('/action',{action:{kind,index}});
  const switchTab=b?.pending||tab==='switch';
  const phase=animating?'battle':state.phase;
+ const repeatWaitSeconds=phase==='queue'&&Number.isFinite(state.repeatOpponentWaitUntil)?Math.max(0,Math.ceil((state.repeatOpponentWaitUntil-now)/1000)):0;
  useEffect(()=>{
   if(phase!=='finished'||!state.result||state.result.winner===2)return;
   const key=state.matchId??'current-match';
@@ -266,9 +267,10 @@ export function OnlineBattle({saved,onTitle,onBuild}){
    <button className="ghost" onClick={onBuild}>構築を変更</button>
   </>}
   {['restoring','connecting','queue'].includes(phase)&&<section className="online-wait" role="status">
-   <h2>{phase==='restoring'?'対戦に復帰中…':phase==='connecting'?'サーバーに接続中…':'対戦相手を探しています'}</h2>
+   <h2>{phase==='restoring'?'対戦に復帰中…':phase==='connecting'?'サーバーに接続中…':repeatWaitSeconds>0?'別の対戦相手を探しています':'対戦相手を探しています'}</h2>
    {phase==='connecting'&&<p>サーバーの起動に1分ほどかかる場合があります。</p>}
    {phase==='queue'&&<p>{state.code?'合言葉　'+state.code:'ランダム対戦'}</p>}
+   {repeatWaitSeconds>0&&<p>直前の相手との連戦を避けています。<br/>他に相手がいない場合は、あと{repeatWaitSeconds}秒で再びマッチできるようになります。</p>}
   </section>}
   {phase==='selection'&&<>
    <h2>相手のパーティ</h2>

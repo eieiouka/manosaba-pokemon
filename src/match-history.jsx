@@ -33,7 +33,7 @@ export function MatchHistory({records,limit=50,pending,error,onRetry}){
   {!pending&&!error&&records?.map(record=><details className="match-history-entry" key={record.id}>
    <summary>
     <span className="history-entry-meta"><MatchDate value={record.finishedAt}/><span>{modes[record.mode]||'オンライン対戦'}</span></span>
-    <span className="history-entry-heading"><strong className={'history-outcome '+record.outcome}>{outcomes[record.outcome]||'対戦終了'}</strong><span className="history-opponent"><small>相手</small><b dir="auto">{record.opponent?.nickname||'ゲスト'}</b></span></span>
+    <span className="history-entry-heading"><strong className={'history-outcome '+record.outcome}>{outcomes[record.outcome]||'対戦終了'}</strong><span className="history-opponent"><small>相手</small><b dir="auto">{record.opponent?.nickname??'ゲスト'}</b></span></span>
     <span className="history-entry-result">{record.reason}{record.turns>0?' ・ '+record.turns+'ターン':''}</span>
     {Number.isFinite(record.ratingChange)&&Number.isFinite(record.ratingBefore)&&Number.isFinite(record.ratingAfter)?
      <span className="history-entry-rating">レート {record.ratingBefore} → <b>{record.ratingAfter}</b><span className={record.ratingChange<0?'loss':'gain'}>（{record.ratingChange>0?'+':''}{record.ratingChange}）</span></span>:

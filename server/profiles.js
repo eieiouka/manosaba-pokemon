@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {publicLeaderboard} from './leaderboard.js';
 import {encodePartyBundle,decodePartyBundle} from './party-sync.js';
 import {rankOf,nextRating,START_RATING} from '../src/ladder.js';
 import {HISTORY_LIMIT,excludedMatch,historyRecord,historyView,adminHistoryView,validHistory,trimHistories} from './history.js';
@@ -166,5 +167,5 @@ export function createProfiles(data=null,save=()=>{}){
   const records=[...unique.values()].sort((a,b)=>b.finishedAt-a.finishedAt);
   return {total:records.length,offset,records:records.slice(offset,offset+50)};
  };
- return {get,register,settle,history,adminUsers,adminHistory,getPartySync,savePartySync,usage:()=>usageView(db.usage)};
+ return {get,register,settle,history,adminUsers,adminHistory,getPartySync,savePartySync,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>usageView(db.usage)};
 }

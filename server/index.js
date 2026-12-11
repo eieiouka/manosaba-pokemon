@@ -195,8 +195,14 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    try{if(await handlePersistence(req,res))return}
    catch{return json(503,{error:'戦績の保存先に接続できません。時間をおいて再度お試しください。'})}
   }
-  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,releaseId:RELEASES[0].id,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2','party-bundle-transfer','pvp-usage','party-sync']});
+  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,releaseId:RELEASES[0].id,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2','party-bundle-transfer','pvp-usage','party-sync','public-leaderboard']});
   try{
+   if(path==='/leaderboard'&&req.method==='GET'){
+    const params=new URL(req.url,'http://localhost').searchParams,order=params.get('order')??'rating',offset=Number(params.get('offset')??0);
+    if(!['rating','winRate'].includes(order)||!Number.isSafeInteger(offset)||offset<0||offset>10000)return json(400,{error:'ランキングの条件が不正です'});
+    if(flush&&!await flush())return json(503,{error:'戦績の保存を確認中です。再度お試しください。'});
+    return json(200,profiles.leaderboard(order,offset));
+   }
    if(path==='/usage'&&req.method==='GET'){
     if(flush&&!await flush())return json(503,{error:'集計データの保存を確認中です。再度お試しください。'});
     return json(200,profiles.usage());

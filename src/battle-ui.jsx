@@ -3,6 +3,10 @@ import {createPortal} from 'react-dom';
 import {types,colors} from './data.js';
 import {opponentPartyEntries} from './opponent-party.js';
 export function Type({type}){return <span className="type" style={{background:colors[type]}}>{types[type]}</span>}
+export function AilmentEffect({status,fainted=false}){
+ if(fainted||!['freeze','sleep'].includes(status))return null;
+ return <div aria-hidden="true" className={'ailment-overlay ailment-'+status}>{status==='freeze'?<><i/><i/><i/><i/><i/></>:<><span>Z</span><span>z</span><span>z</span></>}</div>;
+}
 export function Portrait({c,fainted=false,onInspect}){
  const [loadedId,setLoadedId]=useState(null);
  const ready=loadedId===c.id;

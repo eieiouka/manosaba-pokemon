@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {publicLeaderboard} from './leaderboard.js';
+import {opponentNickname} from './nickname-display.js';
 import {encodePartyBundle,decodePartyBundle} from './party-sync.js';
 import {rankOf,nextRating,START_RATING} from '../src/ladder.js';
 import {HISTORY_LIMIT,excludedMatch,historyRecord,historyView,adminHistoryView,validHistory,trimHistories} from './history.js';
@@ -84,7 +85,12 @@ export function createProfiles(data=null,save=()=>{}){
  const history=key=>{
   const player=get(key);
   if(!player)throw new ProfileError('先にニックネームを登録してください',404);
-  return {records:(player.history??[]).map(historyView),limit:HISTORY_LIMIT};
+  const records=(player.history??[]).map(record=>{
+   const visible=historyView(record);
+   visible.opponent.nickname=opponentNickname(visible.opponent.nickname,player.nickname);
+   return visible;
+  });
+  return {records,limit:HISTORY_LIMIT};
  };
  const register=(key,value)=>{
   const hash=digest(key);

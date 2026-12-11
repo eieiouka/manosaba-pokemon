@@ -51,7 +51,7 @@ function Players({state}){
  return <div className="online-players">{[state.side,1-state.side].map(i=>{
   const player=state.players?.[i];
   return <div key={i}><span>{i===state.side?'自分':'相手'}</span>
-   <strong dir="auto">{player?.nickname||'ゲスト'}</strong><small>{player?.rank||'ランクなし'}</small>
+   <strong dir="auto">{player?.nickname??'ゲスト'}</strong><small>{player?.rank||'ランクなし'}</small>
   </div>
  })}</div>
 }

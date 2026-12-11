@@ -7,6 +7,7 @@ import {normalizeTeamLoadouts,configuredMoves,hasUnavailableSelection,removeReti
 import {RELEASES} from '../src/release-notes.js';
 import {startSequence,resolveSequence,canUseMove,isTrapped} from '../src/battle.js';
 import {createProfiles,ProfileError,profileView} from './profiles.js';
+import {opponentNickname} from './nickname-display.js';
 import {excludedMatch} from './history.js';
 import {createTransfers} from './transfer.js';
 import {createAdmin,createPresence} from './admin.js';
@@ -64,12 +65,12 @@ function battleView(s,i){return {
  }}
 function retainAnimation(m,steps){m.animation={id:(m.animation?.id??0)+1,steps};}
 export function view(m,i,serverNow=Date.now()){
- const s=m.state;
+ const s=m.state,profiles=m.finalProfiles??m.players.map(p=>profileView(p.profile));
  return {
   phase:m.result?'finished':s?'battle':'selection',matchId:m.id,side:i,revision:m.revision,
-  ...ratingView(m,i),players:m.players.map((p,side)=>{
-   const profile=m.finalProfiles?m.finalProfiles[side]:profileView(p.profile);
-   return {nickname:profile?.nickname??'ゲスト',rank:profile?.rank??null};
+  ...ratingView(m,i),players:profiles.map((profile,side)=>{
+   const nickname=profile?.nickname??'ゲスト';
+   return {nickname:side===i?nickname:opponentNickname(nickname,profiles[i]?.nickname),rank:profile?.rank??null};
   }),
   preview:m.players.map(p=>p.party.ids),selected:!!m.selections[i],selection:m.selections[i]??[],
   code:m.players[i].code,waiting:!!m.actions[i],serverNow,deadline:m.deadline,result:m.result,allowed:allowedActions(m,i),
@@ -195,7 +196,11 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    try{if(await handlePersistence(req,res))return}
    catch{return json(503,{error:'戦績の保存先に接続できません。時間をおいて再度お試しください。'})}
   }
-  if(path==='/health'&&req.method==='GET')return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,releaseId:RELEASES[0].id,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2','party-bundle-transfer','pvp-usage','party-sync','public-leaderboard']});
+  if(path==='/health'&&req.method==='GET'){
+   const commit=process.env.RENDER_GIT_COMMIT;
+   if(/^[a-f0-9]{40}$/i.test(commit??''))res.setHeader('X-Deployment-Commit',commit);
+   return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,releaseId:RELEASES[0].id,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2','party-bundle-transfer','pvp-usage','party-sync','public-leaderboard']});
+  }
   try{
    if(path==='/leaderboard'&&req.method==='GET'){
     const params=new URL(req.url,'http://localhost').searchParams,order=params.get('order')??'rating',offset=Number(params.get('offset')??0);

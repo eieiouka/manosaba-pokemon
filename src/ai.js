@@ -1,5 +1,5 @@
 // Simultaneous-action search for offline analysis and live CPU battles.
-import {roster,struggle,effectiveness} from './data.js';
+import {roster,struggle,effectiveness,selfThawMoves} from './data.js';
 import {cpuCoreBuilds,isCocoCoreTeam,isAntiCocoNanoka,isWallCoreTeam} from './cpu-core.js';
 import {makeTeam,resolveSequence,canUseMove,isTrapped,damage,hitLimit,expectedHits,rankedStat,chooseCpu,startSequence,canSwapStatus,guaranteedKO,cocoEntrySafe,guaranteedFaster,needsPriority} from './battle.js';
 export function seededRandom(seed=1){let x=seed>>>0;return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296}}
@@ -134,6 +134,7 @@ export function rankActions(s,side){
     if(m.paralyze&&!d.status&&!d.types.includes('electric')&&!d.types.includes('ground'))v=.55;
     if(m.encore&&d.lastMove!=null&&d.lastMove>=0&&!d.encoreTurns&&d.moves[d.lastMove]?.category==='status'&&d.pp[d.lastMove]>0)v=.9;
     if(m.sleep&&!d.status&&!(m.soundMove&&a.silenced>0))v=.75;
+    if(m.freezeStatus&&!d.status&&!d.types.includes('ice')&&!d.subHp&&!d.moves.some((q,i)=>selfThawMoves.has(q.name)&&canUseMove(d,i)))v=.75*m.accuracy/100;
     if(m.trickRoom&&!s.trickRoom&&rankedStat(a,5)<rankedStat(d,5))v=.45;
     if(m.parting&&s.teams[side].some((c,i)=>i!==s.active[side]&&c.hp>0)&&!(m.soundMove&&a.silenced>0)&&(d.stages[1]>-6||d.stages[3]>-6))v=.5;
     if(m.gravity&&!s.gravity&&s.psychicTerrain>2&&s.teams[side].some(c=>c.id==='hanna'&&c.hp>0))v=.55;
@@ -162,7 +163,7 @@ export function rankActions(s,side){
 function predictedFreeEntry(s,side,index){
  if(cocoEntrySafe(s,side,index))return true;
  const d=active(s,1-side),ranked=rankActions(s,1-side),top=ranked[0];if(!top)return false;
- const harmless=x=>x.action.kind==='switch'||(()=>{const m=d.moves[x.action.index];return m?.category==='status'&&!m.toxic&&!m.yawn&&!m.sleep&&!m.paralyze&&!m.confuse&&!m.taunt&&!m.encore;})();
+ const harmless=x=>x.action.kind==='switch'||(()=>{const m=d.moves[x.action.index];return m?.category==='status'&&!m.toxic&&!m.yawn&&!m.sleep&&!m.freezeStatus&&!m.paralyze&&!m.confuse&&!m.taunt&&!m.encore;})();
  if(!harmless(top))return false;
  const bestThreat=Math.max(-Infinity,...ranked.filter(x=>!harmless(x)).map(x=>x.score));
  return top.score>=bestThreat+.40;
@@ -264,7 +265,7 @@ function equilibrium(payoff,iterations=48){
 export function createSearchContext({seed=1,beam=3,cacheEntries=50000,valueFn=evaluate}={}){
  return {seed:seed>>>0,beam,cacheEntries,valueFn,cache:new Map(),nodes:0,hits:0};
 }
-const dynamicKeys=['id','hp','maxHp','item','ability','stats','stages','pp','lockedMove','lastMove','encoreTurns','encoreMove','critRank','accuracyStage','evasionStage','status','sleepTurns','toxicCounter','drowsy','protectStreak','protectTurn','clairvoyanceTurn','lastClairvoyanceBlockedTurn','clairvoyant','subHp','substituteAttempts','confusion','taunted','trappedBy','gazeUntil','silenced','revivalUsed','fainted','reflect','lightScreen','perishCount'];
+const dynamicKeys=['id','hp','maxHp','item','ability','stats','stages','pp','lockedMove','lastMove','encoreTurns','encoreMove','critRank','accuracyStage','evasionStage','status','sleepTurns','freezeBlocks','toxicCounter','drowsy','protectStreak','protectTurn','clairvoyanceTurn','lastClairvoyanceBlockedTurn','clairvoyant','subHp','substituteAttempts','confusion','taunted','trappedBy','gazeUntil','silenced','revivalUsed','fainted','reflect','lightScreen','perishCount'];
 function positionKey(s){
  return JSON.stringify([s.turn,s.active,s.switchStreak??[0,0],s.winner,s.psychicTerrain,s.gravity,s.trickRoom,s.stealthRock,s.speedObservation??null,s.speedObservations??null,s.pendingSwitch??null,s.teams.map(t=>t.map(c=>[c.moves.map(m=>m.name),...dynamicKeys.map(k=>c[k])]))]);
 }

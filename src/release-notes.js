@@ -1,6 +1,10 @@
 // Add a new entry at the top for every player-facing release. IDs must
 // strictly increase; deploys without gameplay changes need no new entry.
 export const RELEASES=[
+ {id:2,date:'2026-12-11',title:'ココのバランス調整',changes:[
+  'せんりがんの回避率上昇を廃止。素早さ1段階上昇は維持。',
+  '種族値・なまける・きまぐれは変更なし。'
+ ]},
  {id:1,date:'2026-12-11',title:'バランス調整・新しい技と持ち物',changes:[
   'ヒロ：ひかきぼうで自己解凍できるようになり、げきりんを習得。',
   'アリサ：特性を「こんじょう」に変更。保存済み構築にも適用。',

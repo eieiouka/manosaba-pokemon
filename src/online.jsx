@@ -1,5 +1,5 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
-import {MoveButton,OpponentPartyModal,AilmentEffect} from './battle-ui.jsx';
+import {MoveButton,OpponentPartyModal,AilmentEffect,StageMarks} from './battle-ui.jsx';
 import {onlineOpponentPartyEntries} from './opponent-party.js';
 import {createPortal} from 'react-dom';
 import {onlineDamageRange} from './online-damage.js';
@@ -23,13 +23,16 @@ function Mini({id,item,showItem=false}){
 }
 function Fighter({c,own,notice,hitEffect,frameKey}){
  const hp=own?Math.ceil(c.hp/c.maxHp*100):c.hpPercent;
- const effects=[ailments[c.status],(c.airborne||c.airborneMove!=null)&&'空中',c.confusion>0&&'混乱',(c.substitute||c.subHp)>0&&'身代わり',c.drowsy>0&&'ねむけ',c.taunted>0&&'ちょうはつ',c.perishCount>0&&'ほろび '+c.perishCount,...[...c.stages,c.accuracyStage,c.evasionStage,c.critRank].map((x,i)=>x?['HP','攻撃','防御','特攻','特防','素早さ','命中','回避','急所'][i]+(x>0?'+':'')+x:'')].filter(Boolean);
+ const effects=[ailments[c.status],(c.airborne||c.airborneMove!=null)&&'空中',c.confusion>0&&'混乱',(c.substitute||c.subHp)>0&&'身代わり',c.drowsy>0&&'ねむけ',c.taunted>0&&'ちょうはつ',c.perishCount>0&&'ほろび '+c.perishCount].filter(Boolean);
+ const stages=[...(c.stages??[0,0,0,0,0,0]).slice(1,6),c.accuracyStage??0,c.evasionStage??0,c.critRank??0];
+ const labels=['攻撃','防御','特攻','特防','素早さ','命中率','回避率','急所'];
  return <div className={'online-fighter'+(own?' online-own':'')}>
   <div className="online-portrait"><img key={c.id+':'+(hitEffect?frameKey:'idle')} className={hitEffect?'online-effect-'+hitEffect:''} src={'/characters/'+((own?c.subHp>0:c.substitute)?'substitute':c.id)+'.png'} alt=""/><AilmentEffect status={c.status} fainted={hp<=0}/></div>
   <div>
    <div className="online-id"><small>{own?'自分':'相手'}</small><strong>{c.name}</strong><Types values={c.types}/></div>
    <div className="online-bar"><div style={{width:hp+'%',background:hp>50?'#73d6a3':hp>20?'#f4cb67':'#ff7f90'}}/></div>
    <div className="online-hp">HP {own?c.hp+' / '+c.maxHp:hp+'%'} <span>{effects.join(' ・ ')}</span></div>
+   {stages.some(Boolean)&&<div className="online-stage-list" aria-label="能力変化">{stages.map((stage,i)=>stage?<span className="online-stage" key={labels[i]}>{labels[i]} <StageMarks stage={stage}/></span>:null)}</div>}
    {c.item&&<small>{items[c.item]?.name}</small>}
   </div>
   {notice?.ability&&<div className="ability-notice"><small>{c.name}の特性</small><strong>{notice.ability.ability}</strong></div>}

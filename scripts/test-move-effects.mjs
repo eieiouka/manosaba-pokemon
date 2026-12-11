@@ -258,3 +258,17 @@ test('Life Orb recoil does not award a win if the opponent has a reserve',()=>{
  const end=resolveSequence(s,move(0),()=>.5,{pvp:true,opponentAction:move(0),exactActions:true}).at(-1).state;
  assert.equal(end.winner,1);
 });
+
+test('Hiro Hika Kibou thaws the user before attacking, even on a failed natural thaw roll',()=>{
+ const s=position('hiro','ひかきぼう'),a=s.teams[0][0],d=s.teams[1][0];
+ a.status='freeze';a.freezeBlocks=0;a.stats[5]=200;d.stats[5]=50;
+ d.hp=d.maxHp=1000;
+ const pp=a.pp[0];
+ assert(a.moves[0].description.includes('氷を解かす'));
+ const end=turn(s);
+ assert.equal(end.teams[0][0].status,null);
+ assert.equal(end.teams[0][0].freezeBlocks,0);
+ assert.equal(end.teams[0][0].pp[0],pp-1);
+ assert(end.teams[1][0].hp<d.hp);
+ assert(end.logs.some(log=>log.includes('ひかきぼうの効果で、氷が解けた！')));
+});

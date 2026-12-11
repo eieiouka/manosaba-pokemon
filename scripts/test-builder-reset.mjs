@@ -6,7 +6,7 @@ import {normalizeLoadout,configuredMoves,normalizeTeamLoadouts,learnableMoves} f
 import {normalizeTraining} from '../src/training.js';
 import {makeTeam} from '../src/battle.js';
 import {normalizeParty} from '../server/index.js';
-import {BUILD_STORAGE_KEY,createEmptyParty,readSavedParty,resetSavedParty,isPartyReady,savedPartyNeedsUpdate,saveParty,readActivePartySlot,setActivePartySlot,PARTY_SLOT_COUNT,readPartyName,savePartyName,PARTY_NAME_MAX_LENGTH} from '../src/build-storage.js';
+import {BUILD_STORAGE_KEY,createEmptyParty,readSavedParty,resetSavedParty,isPartyReady,savedPartyNeedsUpdate,repairSavedParty,saveParty,readActivePartySlot,setActivePartySlot,PARTY_SLOT_COUNT,readPartyName,savePartyName,PARTY_NAME_MAX_LENGTH} from '../src/build-storage.js';
 
 const ids=roster.slice(0,6).map(c=>c.id);
 const character=id=>roster.find(c=>c.id===id);
@@ -326,4 +326,24 @@ test('update prompt detects removed saved selections without changing storage',(
  assert.equal(readSavedParty(storage).loadouts[id].moves[0],null);
  party.ids[0]='removed-character';storage.setItem(BUILD_STORAGE_KEY,JSON.stringify(party));
  assert.equal(savedPartyNeedsUpdate(storage),true);
+});
+
+test('retired moves are removed once, leaving a playable saved party with other choices unchanged',()=>{
+ const party=completeParty(),id=party.ids[0];
+ const retained=party.loadouts[id].moves.slice(1);
+ party.loadouts[id].moves[0]='廃止された技';party.loadouts[id].item='specs';
+ const storage=memoryStorage(party);
+ const result=repairSavedParty(storage);
+ assert.deepEqual(result.removed.map(x=>[x.character,x.move]),[[character(id).name,'廃止された技']]);
+ assert.deepEqual(result.party.loadouts[id].moves,[null,...retained]);
+ assert.equal(result.party.loadouts[id].item,'specs');
+ assert.deepEqual(result.party.training[id],party.training[id]);
+ assert.equal(isPartyReady(result.party),true);
+ assert.equal(isPartyReady(readSavedParty(storage)),true);
+ assert.equal(repairSavedParty(storage).removed.length,0);
+ assert.equal(normalizeParty(result.party).builds[id].moves.length,3);
+ const state=makeTeam([id],normalizeParty(result.party).builds)[0];
+ assert.equal(state.pp.length,3);
+ const unrelated=structuredClone(result.party);unrelated.loadouts[id].moves[1]=null;
+ assert.equal(isPartyReady(unrelated),false);
 });

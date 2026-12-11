@@ -379,7 +379,7 @@ function App(){
  const [cpuActive,setCpuActive]=useState(false);
  const cloudSync=usePartySync(screen);
  const syncStatus=<PartySyncStatus sync={cloudSync} screen={screen}/>;
- const prepare=async fn=>{await cloudSync.run();fn()};
+ const prepare=async fn=>{if(await cloudSync.run())fn()};
  usePresence(screen==='battle'?(cpuActive?'cpu':'cpu-screen'):screen==='usage'?'title':screen);
  const title=()=>setScreen('title');
  const closeBuildRequired=useCallback(()=>setBuildRequired(false),[]);

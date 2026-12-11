@@ -17,7 +17,7 @@ export function usePartySync(screen){
  active.current=screen;
  const allowed=()=>['title','builder','usage'].includes(active.current);
  const run=useCallback((choice=null)=>{
-  if(flight.current){queued.current=true;return flight.current}
+  if(flight.current){if(choice)return flight.current.then(()=>run(choice));queued.current=true;return flight.current}
   if(!allowed())return Promise.resolve(true);
   const key=profileKey();
   if(!key||!readProfile()){setState({status:'idle'});return Promise.resolve(true)}
@@ -54,7 +54,8 @@ export function usePartySync(screen){
      if(e.status===409){queued.current=true;setState({status:'checking'});}
      else setState({status:'error',message:e.message});
     }
-    return false;
+    // Keep local play available on network errors; never bypass a known conflict.
+    return e.status!==409;
    }
   };
   const promise=work().finally(()=>{

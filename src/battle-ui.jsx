@@ -7,6 +7,10 @@ export function AilmentEffect({status,fainted=false}){
  if(fainted||!['freeze','sleep'].includes(status))return null;
  return <div aria-hidden="true" className={'ailment-overlay ailment-'+status}>{status==='freeze'?<><i/><i/><i/><i/><i/></>:<><span>Z</span><span>z</span><span>z</span></>}</div>;
 }
+export function StealthRockEffect({active=false}){
+ if(!active)return null;
+ return <div className="stealth-rocks" title="ステルスロック" aria-label="ステルスロック"><i/><i/><i/><i/></div>;
+}
 export function Portrait({c,fainted=false,onInspect}){
  const [loadedId,setLoadedId]=useState(null);
  const ready=loadedId===c.id;

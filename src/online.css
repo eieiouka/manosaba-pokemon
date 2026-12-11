@@ -71,6 +71,7 @@ main.online-screen{position:relative;top:auto;left:auto;transform:none;width:100
  .online-mini img{width:46px;height:46px}
  .online-fighter{padding:5px 8px}
  .online-fighter img{width:58px;height:58px}
+ .online-fighter>.online-portrait{padding-inline:8px}
  .online-own{grid-row:auto;grid-column:auto}
  .online-fighter small,.online-hp,.online-hp span{font-size:11px}
  .online-id{font-size:14px;gap:4px}

@@ -346,3 +346,15 @@ test('PvP playback contains ordered public frames and never exposes an opponent 
  }
  assert.equal(result.animation.frames.at(-1).battle.turn,result.battle.turn);
 });
+
+test('queue returns explicit update-required error for outdated client or retired move',async()=>{
+ const server=createServer();await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const url='http://127.0.0.1:'+server.address().port;
+ try{
+  const health=await (await fetch(url+'/health')).json();assert(Number.isInteger(health.releaseId));
+  for(const body of [{party:{ids:a},releaseId:health.releaseId-1},{party:{ids:a,loadouts:{ema:{moves:['廃止された技']}}},releaseId:health.releaseId}]){
+   const res=await fetch(url+'/queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+   assert.equal(res.status,409);assert.equal((await res.json()).code,'UPDATE_REQUIRED');
+  }
+ }finally{await new Promise(r=>server.close(r))}
+});

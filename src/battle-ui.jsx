@@ -59,3 +59,15 @@ export function UpdateRequiredModal({onClose}){
   <div className="surrender-actions"><button type="button" className="ghost" onClick={onClose}>閉じる</button><button ref={ok} type="button" className="primary" onClick={()=>window.location.reload()}>リログする</button></div>
  </dialog>,document.body);
 }
+
+export function RemovedMovesModal({removed,onClose}){
+ const dialog=useRef(null),ok=useRef(null);
+ useEffect(()=>{const el=dialog.current,previous=document.activeElement;el.showModal();ok.current?.focus();return()=>{if(el.open)el.close();previous?.focus?.()}},[]);
+ return createPortal(<dialog ref={dialog} role="alertdialog" aria-labelledby="removed-moves-title" className="info-dialog update-notice-dialog" onCancel={e=>{e.preventDefault();onClose()}}>
+  <div className="info-heading"><h2 id="removed-moves-title">アップデートのお知らせ</h2></div>
+  <p>アップデートにより、使用できなくなった技を構築から削除しました。</p>
+  <ul>{removed.map((entry,i)=><li key={i}>{entry.character}：{entry.move}</li>)}</ul>
+  <p>残っている技でそのまま対戦できます。必要に応じて構築画面から技を追加してください。</p>
+  <button ref={ok} type="button" className="primary update-notice-ok" onClick={onClose}>OK</button>
+ </dialog>,document.body);
+}

@@ -48,3 +48,14 @@ export function StageMarks({stage=0}){
  if(!count)return <span className="stage-neutral" aria-label="変化なし">－</span>;
  return <span className={'stage-marks '+(stage>0?'stage-up':'stage-down')} aria-label={`${stage>0?'上昇':'下降'}${count}段階`}>{Array.from({length:count},(_,i)=><span key={i}>{stage>0?'▲':'▼'}</span>)}</span>
 }
+
+export function UpdateRequiredModal({onClose}){
+ const dialog=useRef(null),ok=useRef(null);
+ useEffect(()=>{const el=dialog.current,previous=document.activeElement;el.showModal();ok.current?.focus();return()=>{if(el.open)el.close();previous?.focus?.()}},[]);
+ return createPortal(<dialog ref={dialog} role="alertdialog" aria-labelledby="update-required-title" className="info-dialog update-notice-dialog" onCancel={e=>{e.preventDefault();onClose()}}>
+  <div className="info-heading"><h2 id="update-required-title">アップデートのお知らせ</h2></div>
+  <p>アップデートにより、現在の構築を使用できない可能性があります。一度リログ（ページの再読み込み）してください。</p>
+  <p>再読み込み後も使用できない場合は、構築画面で使用できなくなった技や持ち物を変更してください。</p>
+  <div className="surrender-actions"><button type="button" className="ghost" onClick={onClose}>閉じる</button><button ref={ok} type="button" className="primary" onClick={()=>window.location.reload()}>リログする</button></div>
+ </dialog>,document.body);
+}

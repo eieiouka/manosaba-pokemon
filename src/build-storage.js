@@ -3,6 +3,25 @@ import {learnableMoves,normalizeLoadout,normalizeTeamLoadouts} from './build-loa
 import {normalizeTraining} from './training.js';
 
 export const BUILD_STORAGE_KEY='manosaba-pokemon-party-v1';
+export const PARTY_SLOT_COUNT=3;
+export const ACTIVE_PARTY_SLOT_KEY='manosaba-pokemon-active-party-slot-v1';
+
+function validSlot(slot){return Number.isInteger(slot)&&slot>=1&&slot<=PARTY_SLOT_COUNT}
+function partyStorageKey(slot){
+ if(!validSlot(slot))throw Error('Invalid party slot');
+ return slot===1?BUILD_STORAGE_KEY:BUILD_STORAGE_KEY+'-slot-'+slot;
+}
+export function readActivePartySlot(storage){
+ try{
+  const slot=Number((storage??globalThis.localStorage).getItem(ACTIVE_PARTY_SLOT_KEY));
+  return validSlot(slot)?slot:1;
+ }catch{return 1}
+}
+export function setActivePartySlot(slot,storage){
+ if(!validSlot(slot))throw Error('Invalid party slot');
+ (storage??globalThis.localStorage).setItem(ACTIVE_PARTY_SLOT_KEY,String(slot));
+ return slot;
+}
 
 export function createEmptyParty(){
  return {
@@ -12,10 +31,10 @@ export function createEmptyParty(){
  };
 }
 
-export function readSavedParty(storage){
+export function readSavedParty(storage,slot=readActivePartySlot(storage)){
  const empty=createEmptyParty();
  try{
-  const saved=JSON.parse((storage??globalThis.localStorage).getItem(BUILD_STORAGE_KEY)??'null');
+  const saved=JSON.parse((storage??globalThis.localStorage).getItem(partyStorageKey(slot))??'null');
   const raw=Array.isArray(saved)?saved:saved?.ids;
   const ids=Array.isArray(raw)?[...new Set(raw)].filter(id=>roster.some(c=>c.id===id)).slice(0,6):[];
   const selected=new Set(ids);
@@ -26,8 +45,8 @@ export function readSavedParty(storage){
  }catch{return empty;}
 }
 
-export function resetSavedParty(storage){
- (storage??globalThis.localStorage).removeItem(BUILD_STORAGE_KEY);
+export function resetSavedParty(storage,slot=readActivePartySlot(storage)){
+ (storage??globalThis.localStorage).removeItem(partyStorageKey(slot));
  return createEmptyParty();
 }
 
@@ -44,7 +63,7 @@ export function isPartyReady(party){
 
  // Explicit saves retain training and loadouts for every character, not only
  // the current six. Keep the existing key/schema across balance updates.
-export function saveParty(party,storage){
+export function saveParty(party,storage,slot=readActivePartySlot(storage)){
  const ids=party?.ids;
  // Saving a draft and entering a battle have different requirements.
  if(!Array.isArray(ids)||ids.length>6||new Set(ids).size!==ids.length||ids.some(id=>!roster.some(c=>c.id===id)))throw Error('Invalid party');
@@ -52,6 +71,6 @@ export function saveParty(party,storage){
  const loadouts=Object.fromEntries(roster.map(c=>[c.id,normalizeLoadout(c,party.loadouts?.[c.id]??{moves:Array(4).fill(null),item:null})]));
  Object.assign(loadouts,normalizeTeamLoadouts(ids,loadouts));
  const saved={ids:[...ids],training,loadouts};
- (storage??globalThis.localStorage).setItem(BUILD_STORAGE_KEY,JSON.stringify(saved));
+ (storage??globalThis.localStorage).setItem(partyStorageKey(slot),JSON.stringify(saved));
  return saved;
 }

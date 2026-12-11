@@ -134,3 +134,18 @@ main.online-screen{position:relative;top:auto;left:auto;transform:none;width:100
 
 /* Desktop: keep portraits on the outer edges and HP/status toward the center. Preserve the stacked mobile layout. */
 @media(min-width:681px){.online-versus .online-own{flex-direction:row}.online-versus .online-fighter:not(.online-own){flex-direction:row-reverse}}
+
+/* Compact result only; keep lobby and matchmaking spacing unchanged. */
+.online-screen .online-result{padding:12px 0 16px;gap:9px}
+.online-result-heading{display:grid;gap:2px;justify-items:center}
+.online-screen .online-result-heading h2{margin:0;font-size:23px;line-height:1.3}
+.online-screen .online-result p{margin:0;line-height:1.45}
+.online-result .online-rating{padding:8px 16px;line-height:1.45}
+.online-result-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(100%,360px)}
+.online-result-actions button{min-width:0;padding:8px 6px;font-size:14px;white-space:nowrap}
+@media(max-width:680px){
+ .online-screen .online-result{padding:8px 0 12px;gap:8px}
+ .online-screen .online-result-heading h2{font-size:19px}
+ .online-result .online-rating{padding:7px 14px}
+ .online-result-actions button{font-size:13px}
+}

@@ -35,6 +35,6 @@ export function BuildImageModal({name,party,onClose}){
   {preview&&<><img className="build-image-preview" src={preview.url} alt={name+'の構築画像'}/><div className="build-image-actions">
    {canShare&&<button className="ghost" type="button" onClick={share}>共有</button>}
    <a className="build-image-download" href={preview.url} download={filename}>PNGを保存</a>
-  </div><p className="build-image-tip">{mobile.current?'横向きで見ると詳細を確認しやすくなります。画像を長押しして保存することもできます。':'PNG画像として保存できます。'}</p>{message&&<p role="status">{message}</p>}</>}
+  </div><p className="build-image-tip">{mobile.current?'横長のPNG画像として保存できます。画像を長押しして保存することもできます。':'PNG画像として保存できます。'}</p>{message&&<p role="status">{message}</p>}</>}
  </dialog>,document.body);
 }

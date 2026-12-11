@@ -11,14 +11,15 @@ export const coreMoveOptions={
  nanoka:[move('アイアンヘッド','steel','physical',80,15,{flinchChance:30,description:'30%の確率で相手をひるませる。'}),existing('インファイト'),move('バレットパンチ','steel','physical',40,30,{priority:1,description:'優先度+1で先に攻撃する。'}),move('ステルスロック','rock','status',0,20,{stealthRock:true,description:'相手の場に岩を設置する。交代で出た相手にいわタイプ相性に応じたダメージを与える。'}),move('はたきおとす','dark','physical',65,20,{knockOff:true,description:'相手の持ち物を落とす。持ち物があれば威力が1.5倍になる。'}),existing('とんぼがえり')]
 };
 const common=['まもる','みがわり','ねむる'];
+const fakeOut=extra('ねこだまし','normal','physical',40,100,10,'優先度+3。場に出た最初のターンだけ成功し、命中すると相手をひるませる。',{priority:3,fakeOut:true,flinchChance:100});
 const additions={
  hiro:[extra('げきりん','dragon','physical',120,100,10,'2～3ターン連続で攻撃する。その間は技変更や交代ができず、攻撃終了後に混乱する。',{rampage:true})],
- coco:[existing('なまける')],
+ coco:[existing('なまける'),fakeOut],
  ema:[extra('ムーンフォース','fairy','special',95,100,15,'30%の確率で相手の特攻を1段階下げる。',{lowerSpAChance:30})],
  hanna:[existing('とんぼがえり')],
  margo:[extra('ほろびのうた','normal','status',0,100,5,'場にいる双方は3ターン後にひんしになる。交代すると解除される。',{soundMove:true,perishSong:true}),extra('リフレクター','psychic','status',0,100,20,'5ターンの間、味方が受ける物理技のダメージを半減する。',{reflect:true}),extra('ひかりのかべ','psychic','status',0,100,30,'5ターンの間、味方が受ける特殊技のダメージを半減する。',{lightScreen:true})],
  miria:[extra('ちからをすいとる','grass','status',0,100,10,'相手の攻撃実数値に応じてHPを回復し、相手の攻撃を1段階下げる。',{strengthSap:true})],
- arisa:[extra('ねこだまし','normal','physical',40,100,10,'優先度+3。場に出た最初のターンだけ成功し、命中すると相手をひるませる。',{priority:3,fakeOut:true,flinchChance:100}),existing('インファイト'),extra('フレアドライブ','fire','physical',120,100,15,'与えたダメージの1/3の反動を受ける。10%の確率で相手をやけどにする。',{recoil:1/3,burnChance:10})],
+ arisa:[fakeOut,existing('インファイト'),extra('フレアドライブ','fire','physical',120,100,15,'与えたダメージの1/3の反動を受ける。10%の確率で相手をやけどにする。',{recoil:1/3,burnChance:10})],
 };
 export function learnableMoves(character){
  return expandLearnset(character,[...new Map([...character.moves,...common.map(existing),...(additions[character.id]??[]),...(coreMoveOptions[character.id]??[])].filter(m=>m&&m.name!=='くろいきり'&&m.name!=='黒い霧'&&!m.haze).map(m=>[m.name,m])).values()]).map(m=>selfThawMoves.has(m.name)?{...m,description:(m.description??'')+' 自分がこおり状態でも使用でき、氷を解かす。'}:m);

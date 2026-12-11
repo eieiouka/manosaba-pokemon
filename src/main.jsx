@@ -12,6 +12,7 @@ import {strongParty} from './strong-party.js';
 import {chooseForBattle} from './expert-request.js';
 import {expertReserve} from './expert-cpu.js';
 import {PlayerProfile} from './profile.jsx';
+import {usePresence} from './presence.js';
 import {Type,Portrait,MoveButton,OpponentPartyModal} from './battle-ui.jsx';
 import {MAX_STAT_POINTS,TOTAL_TRAINING_POINTS,trainingTotal,normalizeTraining,calculateTrainingStats,changeTrainingPoint,changeTrainingNature} from './training.js';
 import {learnableMoves,abilityOptions,itemOptions,normalizeLoadout,normalizeTeamLoadouts,heldItemOwners,configuredMoves} from './build-loadout.js';
@@ -169,7 +170,7 @@ function playerParty(saved){
   return {...c,...training,stats:calculateTrainingStats(c,training),ability:loadout.ability,item:loadout.item,moves:configuredMoves(c,loadout)};
  });
 }
-function BattleApp({onTitle,saved}){
+function BattleApp({onTitle,saved,onCpuActive}){
  const [gameScale,setGameScale]=useState(1);
  const [info,setInfo]=useState(null);
  const closeInfo=useCallback(()=>setInfo(null),[]);
@@ -177,6 +178,8 @@ function BattleApp({onTitle,saved}){
  useLayoutEffect(()=>{const resize=()=>setGameScale(Math.min(1,window.innerWidth/920,window.innerHeight/640));resize();window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize)},[]);
  const [parties,setParties]=useState(()=>[playerParty(saved),strongParty()]);
  const [selected,setSelected]=useState([]),[battle,setBattle]=useState(null),[tab,setTab]=useState('move');
+ const cpuActive=!!battle&&battle.winner===null;
+ useEffect(()=>{onCpuActive(cpuActive);return()=>onCpuActive(false)},[cpuActive,onCpuActive]);
  const toggle=id=>setSelected(s=>s.includes(id)?s.filter(x=>x!==id):s.length<3?[...s,id]:s);
  const [busy,setBusy]=useState(false);
  const [abilityNotice,setAbilityNotice]=useState(null);
@@ -374,11 +377,13 @@ function BuildRequiredModal({onConfirm,onClose}){
 }
 function App(){
  const [screen,setScreen]=useState('title'),[cpuParty,setCpuParty]=useState(null),[buildRequired,setBuildRequired]=useState(false);
+ const [cpuActive,setCpuActive]=useState(false);
+ usePresence(screen==='battle'?(cpuActive?'cpu':'cpu-screen'):screen);
  const title=()=>setScreen('title');
  const closeBuildRequired=useCallback(()=>setBuildRequired(false),[]);
  const enterBattle=mode=>{const saved=readSavedParty();if(!isPartyReady(saved)){setBuildRequired(true);return}if(mode==='battle')setCpuParty(saved);setScreen(mode)};
  const enterBuilder=()=>{setBuildRequired(false);setScreen('builder')};
- if(screen==='battle'&&isPartyReady(cpuParty))return <BattleApp onTitle={title} saved={cpuParty}/>;
+ if(screen==='battle'&&isPartyReady(cpuParty))return <BattleApp onTitle={title} saved={cpuParty} onCpuActive={setCpuActive}/>;
  if(screen==='online')return <OnlineBattle saved={readSavedParty()} onTitle={title} onBuild={()=>setScreen('builder')}/>;
  if(screen==='builder')return <TeamBuilder onTitle={title}/>;
  return <><TitleScreen onBuild={enterBuilder} onBattle={()=>enterBattle('battle')} onOnline={()=>enterBattle('online')}/>{buildRequired&&<BuildRequiredModal onClose={closeBuildRequired} onConfirm={enterBuilder}/>}</>;

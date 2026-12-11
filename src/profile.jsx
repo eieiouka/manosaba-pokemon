@@ -15,7 +15,7 @@ export async function request(path,token,body,timeout=10000){
    body:JSON.stringify(body)
   });
   const data=await res.json().catch(()=>null);
-  if(!res.ok||!data)throw Object.assign(Error(data?.error||'サーバーの応答を確認できません。'),{status:res.status});
+  if(!res.ok||!data)throw Object.assign(Error(data?.error||'サーバーの応答を確認できません。'),{status:res.status,code:data?.code});
   return data;
  }catch(e){
   if(e.status)throw e;

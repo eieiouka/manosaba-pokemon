@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {roster} from '../src/data.js';
 import {learnableMoves} from '../src/build-loadout.js';
-import {startSequence,resolveSequence,damage,rankedStat,minimumHits,expectedHits,canUseMove,isTrapped} from '../src/battle.js';
+import {startSequence,resolveSequence,damage,rankedStat,minimumHits,expectedHits,canUseMove,isTrapped,accuracyChance} from '../src/battle.js';
 
 const move=index=>({kind:'move',index});
 const swap=index=>({kind:'switch',index});
@@ -313,4 +313,31 @@ test('Silver Bullet rolls each shot and stops immediately at the first miss, eve
    if(count<6)assert(end.logs.some(log=>log.includes('しかし外れてしまった')));
   }
  }
+});
+
+test('Bright Powder multiplies incoming accuracy by 0.9, including individual Silver Bullet shots',()=>{
+ const s=position('nanoka','シルバーバレット'),a=s.teams[0][0],d=s.teams[1][0],m=a.moves[0];
+ a.item='dice';d.item='brightPowder';a.stats[5]=200;d.stats[5]=50;d.hp=d.maxHp=1000;
+ assert.equal(accuracyChance(m,a,d,s),85.5);
+ assert.equal(accuracyChance({...m,accuracy:100},a,d,s),90);
+ d.evasionStage=1;assert.equal(accuracyChance({...m,accuracy:100},a,d,s),67.5);
+ assert.equal(accuracyChance({...m,alwaysHit:true},a,d,s),100);
+ assert.equal(accuracyChance({...m,ohko:true},a,d,s),20);
+ assert.equal(accuracyChance({...m,accuracy:100},{...a,ability:'てんねん'},d,s),90);
+ d.evasionStage=0;
+ const rolls=[.5,.5,.5,.90]; // first shot hits; second misses only because of Bright Powder
+ const end=resolveSequence(s,move(0),()=>rolls.shift()??.5,{pvp:true,opponentAction:move(0)}).at(-1).state;
+ assert.equal(end.teams[1][0].hp,1000-damage(a,d,m,93,false,false,s));
+ assert(end.logs.some(log=>log.includes('1回当たった')));
+ assert.equal(end.teams[1][0].item,'brightPowder');
+});
+test('Bright Powder affects ordinary status moves but not guaranteed-hit moves',()=>{
+ const s=position('coco','でんじは'),a=s.teams[0][0],d=s.teams[1][0];
+ a.ability=null;a.stats[5]=200;d.stats[5]=50;
+ d.item='brightPowder';assert.equal(accuracyChance(a.moves[0],a,d,s),81);
+ const miss=resolveSequence(s,move(0),()=>.85,{pvp:true,opponentAction:move(0)}).at(-1).state;
+ assert.equal(miss.teams[1][0].status,null);
+ d.item=null;
+ const hit=resolveSequence(s,move(0),()=>.85,{pvp:true,opponentAction:move(0)}).at(-1).state;
+ assert.equal(hit.teams[1][0].status,'paralysis');
 });

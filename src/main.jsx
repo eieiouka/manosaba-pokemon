@@ -14,7 +14,7 @@ import {expertReserve} from './expert-cpu.js';
 import {PlayerProfile} from './profile.jsx';
 import {usePresence} from './presence.js';
 import {BuildImageModal} from './build-image-modal.jsx';
-import {Type,Portrait,MoveButton,OpponentPartyModal,AilmentEffect} from './battle-ui.jsx';
+import {Type,Portrait,MoveButton,OpponentPartyModal,AilmentEffect,StageMarks} from './battle-ui.jsx';
 import {MAX_STAT_POINTS,TOTAL_TRAINING_POINTS,trainingTotal,normalizeTraining,calculateTrainingStats,changeTrainingPoint,changeTrainingNature} from './training.js';
 import {learnableMoves,abilityOptions,itemOptions,normalizeLoadout,normalizeTeamLoadouts,heldItemOwners,configuredMoves} from './build-loadout.js';
 import {moveTypeOrder,sortMoveOptions} from './move-order.js';
@@ -24,11 +24,6 @@ import {pendingReleases,markReleaseSeen} from './release-notes.js';
 const statLabels=['HP','攻撃','防御','特攻','特防','素早さ'];
 const stageLabels=['攻撃','防御','特攻','特防','素早さ','命中率','回避率','急所ランク'];
 const stageValues=c=>[...(c.stages??[0,0,0,0,0,0]).slice(1,6),c.accuracyStage??0,c.evasionStage??0,c.critRank??0];
-function StageMarks({stage=0}){
- const count=Math.min(6,Math.abs(Math.trunc(stage)||0));
- if(!count)return <span className="stage-neutral" aria-label="変化なし">－</span>;
- return <span className={'stage-marks '+(stage>0?'stage-up':'stage-down')} aria-label={`${stage>0?'上昇':'下降'}${count}段階`}>{Array.from({length:count},(_,i)=><span key={i}>{stage>0?'▲':'▼'}</span>)}</span>
-}
 function stageAdjusted(value,index,stage=0){
  if(index===0)return value;
  stage=Math.max(-6,Math.min(6,stage));

@@ -1,6 +1,11 @@
 // Add a new entry at the top for every player-facing release. IDs must
 // strictly increase; deploys without gameplay changes need no new entry.
 export const RELEASES=[
+ {id:4,date:'2026-12-11',title:'ココの技調整・対人戦の表示改善',changes:[
+  'ココが「ねこだまし」を習得。',
+  'せんりがん：自分のマイナスの能力ランクをランダムに1種類選んで相手に移す技に変更。',
+  '対人戦の能力変化をCPU戦と同じ色付きの▲▼で表示。'
+ ]},
  {id:3,date:'2026-12-11',title:'アリサの習得技追加',changes:[
   'アリサが「ねこだまし」を習得。場に出た最初のターンだけ成功する優先度+3の物理技。'
  ]},

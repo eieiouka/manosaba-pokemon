@@ -120,7 +120,7 @@ $('archiveRefresh').onclick=()=>loadTop3Archives().catch(fail);
 $('archiveNext').onclick=()=>loadTop3Archives(archiveCursor).catch(fail);
 
 $('archiveBulk').onclick=async()=>{
- const button=$('archiveBulk'),ids=[...archivePageIds],onlyTracked=$('archiveOnlyTracked').checked;
+ const button=$('archiveBulk'),ids=[...archivePageIds],filter=$('archiveFilter').value;
  if(!ids.length)return;
  button.disabled=true;
  try{
@@ -129,13 +129,15 @@ $('archiveBulk').onclick=async()=>{
    status('AI解析用データを収集中 '+(i+1)+' / '+ids.length);
    const response=await api('top3-archives',{id:ids[i]});
    if(!response.archive)throw Error('取得できない対戦記録があります');
-   if(!onlyTracked||['yorkiey','のあもち','アルラ'].some(name=>response.archive.players?.some(p=>p.nickname.normalize('NFKC').toLowerCase()===name.toLowerCase())))archives.push(response.archive);
+   const watched=['yorkiey','のあもち','アルラ'].some(name=>response.archive.players?.some(p=>p.nickname.normalize('NFKC').toLowerCase()===name.toLowerCase()));
+   const scouted=(response.archive.elitePlayers?.length??0)>0||response.archive.captureReason==='winrate-50';
+   if(filter==='all'||filter==='watched'&&watched||filter==='scouted'&&scouted||filter==='research'&&(watched||scouted))archives.push(response.archive);
   }
-  if(!archives.length){status('このページに重点3人の対戦はありません。次の100件を確認してください。');return}
-  const manifest={format:'manosaba-top3-analysis',version:1,exportedAt:new Date().toISOString(),trackedPlayers:['yorkiey','のあもち','アルラ'],onlyTracked,count:archives.length,archives};
+  if(!archives.length){status('このページに選択した対象者の対戦はありません。次の100件を確認してください。');return}
+  const manifest={format:'manosaba-top3-analysis',version:1,exportedAt:new Date().toISOString(),trackedPlayers:['yorkiey','のあもち','アルラ'],filter,count:archives.length,archives};
   const url=URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:'application/json'}));
   const anchor=document.createElement('a');anchor.href=url;
-  anchor.download=(onlyTracked?'manosaba-tracked-three-':'manosaba-top3-analysis-')+new Date().toISOString().slice(0,10)+'.json';
+  anchor.download=(filter==='all'?'manosaba-top3-analysis-':'manosaba-research-'+filter+'-')+new Date().toISOString().slice(0,10)+'.json';
   document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
   status('解析用JSON '+archives.length+'試合を保存しました');
  }catch(e){fail(e)}

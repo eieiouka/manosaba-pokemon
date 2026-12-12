@@ -1,0 +1,62 @@
+// Private, AI-readable match transcript. Never include profile keys,
+// session tokens, room codes or arbitrary live state objects.
+export const TOP3_ARCHIVE_VERSION=1;
+const allowed=new Set(['move','switch']);
+export function battleSnapshot(state){
+ if(!state)return null;
+ return {turn:state.turn,active:[...state.active],winner:state.winner,
+  terrain:state.psychicTerrain??0,gravity:state.gravity??0,trickRoom:state.trickRoom??0,
+  stealthRock:[...(state.stealthRock??[])],
+  teams:state.teams.map(team=>team.map(c=>({
+   id:c.id,hp:c.hp,maxHp:c.maxHp,status:c.status??null,
+   item:c.item??null,ability:c.ability??null,stages:[...(c.stages??[])],
+   pp:[...(c.pp??[])],fainted:!!c.fainted,
+   substitute:c.subHp??0,drowsy:!!c.drowsy,taunted:!!c.taunted,
+   confusion:!!c.confusion,reflect:c.reflect??0,lightScreen:c.lightScreen??0
+  })))};
+}
+export function selectedAction(state,side,action,submittedAt=null){
+ if(!action)return null;
+ if(!allowed.has(action.kind)||!Number.isSafeInteger(action.index))throw Error('Invalid logged action');
+ const current=state.teams[side]?.[state.active[side]];
+ const target=action.kind==='switch'?state.teams[side]?.[action.index]:null;
+ return {kind:action.kind,index:action.index,
+  actor:current?.id??null,
+  ...(action.kind==='move'?{move:action.index===-1?'わるあがき':current?.moves?.[action.index]?.name??null}:{
+   target:target?.id??null
+  }),...(submittedAt===null?{}:{submittedAt})};
+}
+export function resolvedRound(state,actions,steps,submittedAt=[null,null]){
+ const last=steps.at(-1)?.state;
+ if(!last)throw Error('Missing final battle step');
+ const logs=[];let count=state.logs.length;
+ const notices=[];
+ for(const step of steps){
+  if(step.state?.logs?.length>count){logs.push(...step.state.logs.slice(count));count=step.state.logs.length}
+  const {ability,itemNotice,statNotice,sound}=step;
+  if(ability||itemNotice||statNotice)notices.push({...(ability?{ability}:{}),...(itemNotice?{itemNotice}:{}),...(statNotice?{statNotice}:{}),...(sound?{sound}:{})});
+ }
+ return {turn:state.turn,phase:state.pendingSwitch?'forced-switch':'action',
+  choices:actions.map((action,side)=>selectedAction(state,side,action,submittedAt[side])),
+  before:battleSnapshot(state),after:battleSnapshot(last),logs,notices};
+}
+export function matchArchive(match,completion,historyBuilds){
+ if(!match?.id||!completion)throw Error('Invalid match archive');
+ return {version:TOP3_ARCHIVE_VERSION,id:match.id,finishedAt:completion.finishedAt,
+  reason:completion.reason,winner:completion.winner,rated:!!match.rated,
+  startedAt:match.startedAt??null,
+  players:match.players.map((p,i)=>({
+   nickname:match.profileCards[i]?.nickname??'ゲスト',
+   ratingAtStart:match.profileCards[i]?.rating??null,
+   team:[...p.party.ids],builds:historyBuilds(p.party)??[],
+   selection:[...(match.selections[i]??[])],
+   selectionTime:match.selectionTimes?.[i]??null
+  })),
+  opening:match.opening??null,
+  rounds:structuredClone(match.playLog??[]),
+  final:battleSnapshot(match.state)};
+}
+export function isTop3Match(rankProfiles,match){
+ const current=new Set(rankProfiles.slice(0,3).map(p=>p.nickname));
+ return !!match.top3AtStart||match.profileCards.some(p=>current.has(p?.nickname));
+}

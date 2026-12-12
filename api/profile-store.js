@@ -113,7 +113,7 @@ export default async function handler(req,res){
    if(cursor!==undefined&&(typeof cursor!=='string'||cursor.length>1024))return res.status(400).end();
    stage='archive-list';
    const page=await list({prefix:archivePrefix,limit:100,...(cursor?{cursor}:{})});
-   return res.status(200).json({archives:page.blobs.map(b=>({id:b.pathname.slice(archivePrefix.length).replace(/\\.json$/,''),uploadedAt:b.uploadedAt,size:b.size})),cursor:page.cursor??null,hasMore:page.hasMore});
+   return res.status(200).json({archives:page.blobs.map(b=>({id:b.pathname.slice(archivePrefix.length).replace(/\.json$/,''),uploadedAt:b.uploadedAt,size:b.size})),cursor:page.cursor??null,hasMore:page.hasMore});
   }
   if(action==='load'){
    stage='blob-read';

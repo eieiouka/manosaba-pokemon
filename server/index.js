@@ -10,7 +10,8 @@ import {createProfiles,ProfileError,profileView} from './profiles.js';
 import {RATING_POLICY_VERSION,MIN_RATING_WIN,MAX_RATING_LOSS} from './rating-policy.js';
 import {WIN_RATE_WINDOW} from './recent-results.js';
 import {opponentNickname} from './nickname-display.js';
-import {excludedMatch} from './history.js';
+import {excludedMatch,historyBuilds} from './history.js';
+import {battleSnapshot,resolvedRound,matchArchive,isTop3Match} from './top3-archive.js';
 import {createTransfers} from './transfer.js';
 import {createAdmin,createPresence} from './admin.js';
 
@@ -85,7 +86,7 @@ export function view(m,i,serverNow=Date.now()){
  };
 }
 const defaultOrigins=['http://localhost:5173','http://127.0.0.1:5173','https://manosaba-pokemon.vercel.app'];
-export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=90000,disconnectMs=45000,clock=Date.now,profiles=createProfiles(),handlePersistence,flush,adminPassword=process.env.ADMIN_PASSWORD||''}={}){
+export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=90000,disconnectMs=45000,clock=Date.now,profiles=createProfiles(),handlePersistence,flush,archiveMatch,readMatchArchive,listMatchArchives,adminPassword=process.env.ADMIN_PASSWORD||''}={}){
  const sessions=new Map(),matches=new Map(),playing=new Map();
  const transfers=createTransfers(clock);
  // Named players share a single ranked queue at every rank. Legacy guests
@@ -101,7 +102,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    battlingMatches:activeMatches.filter(m=>m.state).length,onlinePlayers:activeMatches.reduce((n,m)=>n+m.players.filter(p=>now-p.last<disconnectMs).length,0),
    now};
  };
- const admin=createAdmin({password:adminPassword,profiles,handlePersistence,flush,live});
+ const admin=createAdmin({password:adminPassword,profiles,handlePersistence,flush,live,readMatchArchive,listMatchArchives});
  const queueKey=p=>p.code||(p.profile?'@ranked':'@guest');
  const release=p=>{if(p.profile&&playing.get(p.profile)===p)playing.delete(p.profile)};
  const remove=p=>{
@@ -118,6 +119,10 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   m.pendingResult=completion;
   m.finalizing=(async()=>{
    profiles.settle(m,completion.winner,completion);
+   // Persist top-three matches independently from the size-limited ladder.
+   // Always retry the same immutable match ID after an interrupted save.
+   if(archiveMatch&&!m.recordExcluded&&isTop3Match(profiles.leaderboard('rating',0).players,m))
+    await archiveMatch(matchArchive(m,completion,historyBuilds));
    if(flush&&!m.recordExcluded&&!await flush())throw new ProfileError('対戦記録を保存できませんでした。時間をおいて再度お試しください。',503);
    // Keep the result stable even if another game finishes before the player reloads.
    m.finalProfiles=m.players.map(p=>profileView(p.profile));
@@ -135,7 +140,11 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   const profileCards=[waiting,p].map(player=>profileView(player.profile));
   const recordExcluded=excludedMatch(profileCards);
   const rated=!recordExcluded&&!p.code&&!!waiting.profile&&!!p.profile&&p.profile!==waiting.profile;
-  const m={id:randomUUID(),players:[waiting,p],profileCards,recordExcluded,rated,selections:[null,null],actions:[null,null],
+  const ranks=profiles.leaderboard('rating',0).players.slice(0,3);
+  const startedAt=clock();
+  const m={id:randomUUID(),players:[waiting,p],profileCards,recordExcluded,rated,
+   startedAt,top3AtStart:profileCards.some(p=>ranks.some(x=>x.nickname===p?.nickname)),
+   playLog:[],selectionTimes:[null,null],actionTimes:[null,null],selections:[null,null],actions:[null,null],
    state:null,result:null,revision:0,deadline:clock()+selectionMs};
   // Start the disconnect grace at matchmaking, not the last queue poll.
   waiting.last=p.last=clock();
@@ -144,7 +153,9 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
  const startSelectedBattle=m=>{
   if(m.state||m.result||!m.selections.every(Boolean))return;
   const steps=startSequence(m.selections[0],m.selections[1],m.players.map(p=>p.party.ids),{playerBuilds:m.players[0].party.builds,cpuBuilds:m.players[1].party.builds,pvp:true});
-  m.state=steps.at(-1).state;retainAnimation(m,steps);
+  m.state=steps.at(-1).state;
+  m.opening={snapshot:battleSnapshot(m.state),logs:[...(m.state.logs??[])]};
+  retainAnimation(m,steps);
   m.revision++;m.deadline=clock()+turnMs;
  };
  const settle=async m=>{
@@ -317,20 +328,21 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    if(path==='/select'&&req.method==='POST'&&!m.state&&!m.selections[i]){
     const ids=body.ids;
     if(!Array.isArray(ids)||ids.length!==3||new Set(ids).size!==3||ids.some(id=>!p.party.ids.includes(id)))return json(400,{error:'3人を選択してください'});
-    m.selections[i]=[...ids];
+    m.selections[i]=[...ids];m.selectionTimes[i]=clock();
     startSelectedBattle(m);
     return json(200,view(m,i,clock()));
    }
    if(path==='/action'&&req.method==='POST'&&m.state){
     const action=allowedActions(m,i).find(a=>a.kind===body.action?.kind&&a.index===body.action?.index);
     if(!action)return json(400,{error:'選択できない行動です'});
-    m.actions[i]=action;
+    m.actions[i]=action;m.actionTimes[i]=clock();
     const sides=requiredSides(m.state.pendingSwitch);
     if(sides.every(j=>m.actions[j])){
      const options={pvp:true,opponentAction:m.actions[1],replacements:Object.fromEntries(sides.map(j=>[j,m.actions[j].index]))};
      const steps=resolveSequence(m.state,m.actions[sides[0]],random,options);
      if(!steps.length){m.actions=[null,null];m.revision++;return json(409,{error:'行動を処理できませんでした'})}
-     m.state=steps.at(-1).state;retainAnimation(m,steps);m.actions=[null,null];m.revision++;m.deadline=clock()+turnMs;
+     m.playLog.push(resolvedRound(m.state,m.actions,steps,m.actionTimes));
+     m.state=steps.at(-1).state;retainAnimation(m,steps);m.actions=[null,null];m.actionTimes=[null,null];m.revision++;m.deadline=clock()+turnMs;
      m.state.logs=m.state.logs.slice(-50);
      if(m.state.winner!==null)await finish(m,m.state.winner,'対戦終了');
     }

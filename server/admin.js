@@ -24,7 +24,7 @@ export function createPresence(clock=Date.now,{ttl=45000,max=10000}={}){
   }
  };
 }
-export function createAdmin({password='',profiles,handlePersistence,flush,live}){
+export function createAdmin({password='',profiles,handlePersistence,flush,live,readMatchArchive,listMatchArchives}){
  const enabled=typeof password==='string'&&password.length>=16;
  const expected=hash(enabled?password:'');
  const failures=new Map();
@@ -53,8 +53,18 @@ export function createAdmin({password='',profiles,handlePersistence,flush,live})
   }
   failures.delete(ip);
   if(url.pathname==='/admin/live')return json(200,{...live(),characters:Object.fromEntries(roster.map(c=>[c.id,c.short]))});
-  if(!['/admin/users','/admin/history','/admin/parties'].includes(url.pathname))return json(404,{error:'not found'});
+  if(!['/admin/users','/admin/history','/admin/parties','/admin/top3-archives'].includes(url.pathname))return json(404,{error:'not found'});
   try{
+   if(url.pathname==='/admin/top3-archives'){
+    if(!listMatchArchives||!readMatchArchive)return json(503,{error:'対戦アーカイブが利用できません'});
+    const id=url.searchParams.get('id');
+    if(id){if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return json(400,{error:'Invalid match ID'});
+     const archive=await readMatchArchive(id);return archive?json(200,{archive}):json(404,{error:'アーカイブが見つかりません'});
+    }
+    const cursor=url.searchParams.get('cursor')??undefined;
+    if(cursor&&cursor.length>1024)return json(400,{error:'Invalid cursor'});
+    return json(200,await listMatchArchives(cursor));
+   }
    if(handlePersistence&&await handlePersistence(req,res))return true;
    if(flush&&!await flush())return json(503,{error:'戦績保存先に接続できません'});
    const offset=Math.max(0,Math.min(500000,Math.trunc(Number(url.searchParams.get('offset'))||0)));

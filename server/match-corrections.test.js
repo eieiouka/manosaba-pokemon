@@ -13,8 +13,8 @@ const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {
 const partySync={revision:3,packed:encodePartyBundle(exportPartyBundle({getItem:()=>null})).packed};
 // This fixture's corrected target win is 17 -> 19 under the legacy review ->
 // 23 under the current review. Its later win is 8 -> 9 -> the minimum 12.
-// Startup adds 16 + 6 + 4 to the old winner, or -16 + 4 to the old loser.
-const expectedStartupRating=(db,account)=>db.players[account.hash].rating+(account.role==='winner'?26:-9);
+// Startup also raises the previously minimum-12 later win to 15 (+3) on both sides.
+const expectedStartupRating=(db,account)=>db.players[account.hash].rating+(account.role==='winner'?29:-9);
 
 // Only the public correction guards are reused. Accounts, other matches,
 // counters, current names and builds are synthetic; no live profile is copied.

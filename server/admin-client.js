@@ -68,7 +68,7 @@ async function loadTop3Archives(cursor=null){
  $('archiveNext').disabled=!list.hasMore;
  $('archiveSummary').textContent='保存済み対戦 '+list.archives.length+'件（このページ）';
  $('archives').replaceChildren(...(list.archives.length?list.archives.map(item=>{
-  const article=el('details'),summary=el('summary','対戦 '+item.id+' ｜ '+dateFormat.format(new Date(item.uploadedAt)));
+  const article=el('details'),summary=el('summary','対戦記録 ｜ '+dateFormat.format(new Date(item.uploadedAt)));
   article.append(summary);
   const p=el('p','記録容量 '+Math.ceil(item.size/1024)+' KB');article.append(p);
   const detail=el('div');
@@ -84,6 +84,7 @@ async function loadTop3Archives(cursor=null){
   button.onclick=async()=>{
    button.disabled=true;try{
     const a=await ensure();
+    summary.textContent=(a.players?.map(p=>p.nickname).join(' vs ')||'対戦')+' ｜ '+dateFormat.format(new Date(a.finishedAt));
     contents.replaceChildren(
      el('p',dateFormat.format(new Date(a.finishedAt))+' ｜ '+(a.players?.map(p=>p.nickname).join(' vs ')||'対戦')+' ｜ '+a.rounds.length+'アクション組'),
      el('p','選出：'+a.players.map(p=>p.nickname+'：'+team(p.selection)).join(' ／ ')),

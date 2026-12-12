@@ -123,6 +123,8 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    const finishingElite=new Set(profiles.scoutCandidates?.()??[]);
    m.eliteNames=[...new Set([...(m.eliteNames??[]),...m.players.filter(p=>p.profile&&finishingElite.has(p.profile.nickname)).map(p=>p.profile.nickname)])];
    m.eliteAtFinish=m.eliteNames.length>0;
+   const finishingTop3=new Set(profiles.leaderboard('rating',0).players.slice(0,3).map(p=>p.nickname));
+   m.rankTop3Names=[...new Set([...(m.rankTop3Names??[]),...m.profileCards.map(p=>p?.nickname).filter(name=>finishingTop3.has(name))])];
    // Persist top-three matches independently from the size-limited ladder.
    // Always retry the same immutable match ID after an interrupted save.
    if(archiveMatch&&!m.recordExcluded&&isTop3Match(profiles.leaderboard('rating',0).players,m,profiles.scoutCandidates?.()??[]))
@@ -149,6 +151,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   const startedAt=clock();
   const m={id:randomUUID(),players:[waiting,p],profileCards,recordExcluded,rated,
    startedAt,top3AtStart:profileCards.some(p=>ranks.some(x=>x.nickname===p?.nickname)),
+   rankTop3Names:profileCards.map(p=>p?.nickname).filter(name=>ranks.some(x=>x.nickname===name)),
    eliteAtStart:profileCards.some(p=>elite.has(p?.nickname)),
    eliteNames:profileCards.map(p=>p?.nickname).filter(name=>elite.has(name)),
    playLog:[],selectionTimes:[null,null],actionTimes:[null,null],selections:[null,null],actions:[null,null],

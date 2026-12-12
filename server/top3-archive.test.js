@@ -65,3 +65,16 @@ test('archive lists tracked names for cohort filtering',()=>{
  assert.deepEqual(a.trackedPlayers,['のあもち','アルラ']);
  assert.equal(a.captureReason,'tracked-player');
 });
+
+test('ranked top three and elite participants are archived by exact match-time names',()=>{
+ const ids=['ema','sherry','hanna','hiro','margo','nanoka'];
+ const match={id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',rated:true,rankTop3Names:['上位の旧名'],
+  eliteNames:['新星候補'],players:[{party:{ids}},{party:{ids}}],
+  profileCards:[{nickname:'上位の旧名',rating:2500},{nickname:'新星候補',rating:2350}],
+  selections:[ids.slice(0,3),ids.slice(3,6)],playLog:[],state:state()};
+ const entry=matchArchive(match,{winner:0,reason:'対戦終了',finishedAt:30},()=>[]);
+ assert.deepEqual(entry.rankTop3Players,['上位の旧名']);
+ assert.deepEqual(entry.elitePlayers,['新星候補']);
+ assert.deepEqual(entry.recordedFor,['上位の旧名','新星候補']);
+ assert.deepEqual(entry.players.map(x=>x.nickname),['上位の旧名','新星候補']);
+});

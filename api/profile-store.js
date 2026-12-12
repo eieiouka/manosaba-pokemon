@@ -7,6 +7,33 @@ const file='ladder/v1.json';
 const verifier='https://manosaba-pokemon-online.onrender.com/internal/prove';
 const digest=db=>createHash('sha256').update(JSON.stringify(db)).digest('hex');
 const sameTag=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.replace(/^"|"$/g,'')===b.replace(/^"|"$/g,'');
+const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+// Recovery is an archive, not a restore or a migration. Check the stable core
+// schema without normalizing names, histories, usage or older extension fields.
+function recoveryDatabase(value){
+ if(!record(value)||value.version!==1||!record(value.players))return false;
+ return Object.entries(value.players).every(([key,player])=>/^[0-9a-f]{64}$/i.test(key)&&record(player)&&
+  typeof player.nickname==='string'&&Number.isSafeInteger(player.rating)&&
+  ['wins','losses','draws'].every(field=>Number.isSafeInteger(player[field])&&player[field]>=0)&&
+  (player.history===undefined||Array.isArray(player.history)));
+}
+function recoverySnapshot(snapshot){
+ const fields=new Set(['version','kind','capturedAt','etag','states']);
+ if(!record(snapshot)||Object.keys(snapshot).some(key=>!fields.has(key))||snapshot.version!==1||snapshot.kind!=='profile-recovery'||
+  !Number.isSafeInteger(snapshot.capturedAt)||snapshot.capturedAt<0||
+  !(snapshot.etag===null||typeof snapshot.etag==='string'&&snapshot.etag.length>0&&snapshot.etag.length<=1024)||!record(snapshot.states))return false;
+ const entries=Object.entries(snapshot.states),allowed=new Set(['previous','pending','uncertain','live']);
+ if(!entries.length||entries.some(([key])=>!allowed.has(key)))return false;
+ let hasDatabase=false;
+ for(const [,raw] of entries){
+  let value=raw;
+  if(typeof raw==='string'){try{value=JSON.parse(raw)}catch{return false}}
+  if(value===null)continue;
+  if(!recoveryDatabase(value))return false;
+  hasDatabase=true;
+ }
+ return hasDatabase;
+}
 async function readMetadata(){
  try{return await head(file)}
  catch(e){if(e?.name==='BlobNotFoundError'||e?.constructor?.name==='BlobNotFoundError')return null;throw e}
@@ -50,10 +77,27 @@ export default async function handler(req,res){
   const check=await fetch(verifier,{method:'POST',headers:{authorization:token,'x-request-digest':hash},redirect:'error',signal:AbortSignal.timeout(8000)});
   if(check.status!==204)return res.status(403).end();
   stage='parse';
-  const {action,etag,db,baseDigest}=JSON.parse(payload);
+  const {action,etag,db,baseDigest,snapshot}=JSON.parse(payload);
   if(action==='load'){
    stage='blob-read';
    return res.status(200).json(await readSnapshot());
+  }
+  if(action==='backup'){
+   if(!recoverySnapshot(snapshot))return res.status(400).end();
+   stage='backup-write';
+   const content=JSON.stringify(snapshot),snapshotDigest=digest(snapshot),pathname='ladder/recovery/'+snapshotDigest+'.json';
+   try{
+    await put(pathname,content,{access:'private',addRandomSuffix:false,allowOverwrite:false,contentType:'application/json',cacheControlMaxAge:60});
+   }catch(error){
+    // A retry after a lost response or a simultaneous identical request may
+    // find the immutable object already present. Verify its exact bytes;
+    // never overwrite it and never touch the current ladder snapshot.
+    stage='backup-confirm';
+    const existing=await get(pathname,{access:'private',useCache:false});
+    if(!existing?.stream)throw error;
+    if(await new Response(existing.stream).text()!==content)return res.status(409).json({error:'backup_conflict'});
+   }
+   return res.status(200).json({digest:snapshotDigest,pathname});
   }
   if(action!=='save'||!db?.players||db.version!==1||!(etag===null||typeof etag==='string'&&etag))return res.status(400).end();
   stage='blob-write';
@@ -69,6 +113,11 @@ export default async function handler(req,res){
   return res.status(200).json({etag:result.etag});
  }catch(e){
   // Do not log the request body, credentials or database contents.
+  // Malformed JSON and storage errors can include excerpts of private data.
+  if(stage==='parse'||stage.startsWith('backup')){
+   console.error('Profile storage request failed',stage);
+   return res.status(503).end();
+  }
   const detail=String(e?.message??'').replace(/https?:\/\/\S+/g,'[url]').replace(/vercel_blob_\S+|Bearer\s+\S+|[0-9a-f]{64}/gi,'[redacted]').slice(0,240);
   console.error('Profile storage request failed',stage,e?.name,detail);
   return res.status(503).end();

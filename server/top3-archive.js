@@ -54,6 +54,7 @@ export function matchArchive(match,completion,historyBuilds){
   reason:completion.reason,winner:completion.winner,rated:!!match.rated,
   startedAt:match.startedAt??null,
   trackedPlayers:trackedPlayersInMatch(match),
+  elitePlayers:[...(match.eliteNames??[])],
   captureReason:trackedPlayersInMatch(match).length?'tracked-player':match.eliteAtStart||match.eliteAtFinish?'winrate-50':'rating-top3',
   players:match.players.map((p,i)=>({
    nickname:match.profileCards[i]?.nickname??'ゲスト',

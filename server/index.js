@@ -120,7 +120,9 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   m.finalizing=(async()=>{
    profiles.settle(m,completion.winner,completion);
    // Persist ranked leaders, fixed targets and 50-match high-win-rate scouts.
-   m.eliteAtFinish=m.players.some(p=>p.profile&&(profiles.scoutCandidates?.()??[]).includes(p.profile.nickname));
+   const finishingElite=new Set(profiles.scoutCandidates?.()??[]);
+   m.eliteNames=[...new Set([...(m.eliteNames??[]),...m.players.filter(p=>p.profile&&finishingElite.has(p.profile.nickname)).map(p=>p.profile.nickname)])];
+   m.eliteAtFinish=m.eliteNames.length>0;
    // Persist top-three matches independently from the size-limited ladder.
    // Always retry the same immutable match ID after an interrupted save.
    if(archiveMatch&&!m.recordExcluded&&isTop3Match(profiles.leaderboard('rating',0).players,m,profiles.scoutCandidates?.()??[]))
@@ -148,6 +150,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   const m={id:randomUUID(),players:[waiting,p],profileCards,recordExcluded,rated,
    startedAt,top3AtStart:profileCards.some(p=>ranks.some(x=>x.nickname===p?.nickname)),
    eliteAtStart:profileCards.some(p=>elite.has(p?.nickname)),
+   eliteNames:profileCards.map(p=>p?.nickname).filter(name=>elite.has(name)),
    playLog:[],selectionTimes:[null,null],actionTimes:[null,null],selections:[null,null],actions:[null,null],
    state:null,result:null,revision:0,deadline:clock()+selectionMs};
   // Start the disconnect grace at matchmaking, not the last queue poll.

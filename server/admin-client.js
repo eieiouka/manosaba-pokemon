@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
-let password='',generation=0,interval=null,userOffset=0,historyOffset=0,nickname='',query='',userSeq=0,historySeq=0,archiveCursor=null,archiveSeq=0;
+let password='',generation=0,interval=null,userOffset=0,historyOffset=0,nickname='',query='',userSeq=0,historySeq=0,archiveCursor=null,archiveSeq=0,archivePageIds=[];
 function status(message,error=false){$('status').textContent=message;$('status').className=error?'error':'muted'}
 function el(tag,value){const node=document.createElement(tag);if(value!==undefined)node.textContent=String(value);return node}
 async function api(path,params={}){
@@ -63,6 +63,8 @@ async function loadTop3Archives(cursor=null){
  const list=await api('top3-archives',cursor?{cursor}:{});
  if(seq!==archiveSeq)return;
  archiveCursor=list.cursor??null;
+ archivePageIds=list.archives.map(x=>x.id);
+ $('archiveBulk').disabled=archivePageIds.length===0;
  $('archiveNext').disabled=!list.hasMore;
  $('archiveSummary').textContent='保存済み対戦 '+list.archives.length+'件（このページ）';
  $('archives').replaceChildren(...(list.archives.length?list.archives.map(item=>{
@@ -116,3 +118,29 @@ $('historyNext').onclick=()=>{historyOffset+=50;loadHistory().catch(fail)};
 
 $('archiveRefresh').onclick=()=>loadTop3Archives().catch(fail);
 $('archiveNext').onclick=()=>loadTop3Archives(archiveCursor).catch(fail);
+
+$('archiveBulk').onclick=async()=>{
+ const button=$('archiveBulk'),ids=[...archivePageIds];
+ if(!ids.length)return;
+ button.disabled=true;
+ try{
+  const archives=[];
+  for(let i=0;i<ids.length;i++){
+   status('AI解析用データを収集中 '+(i+1)+' / '+ids.length);
+   const response=await api('top3-archives',{id:ids[i]});
+   if(!response.archive)throw Error('取得できない対戦記録があります');
+   archives.push(response.archive);
+  }
+  const manifest={format:'manosaba-top3-analysis',version:1,exportedAt:new Date().toISOString(),count:archives.length,archives};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:'application/json'}));
+  const anchor=document.createElement('a');anchor.href=url;
+  anchor.download='manosaba-top3-analysis-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+  status('解析用JSON '+archives.length+'試合を保存しました');
+ }catch(e){fail(e)}
+ finally{button.disabled=false}
+};
+$('archivePrompt').onclick=async()=>{
+ const prompt='添付したまのさばポケモンの対戦JSONを分析してください。双方の登録6人、選出3人、全員の育成ポイント・性格補正・特性・持ち物・技、各ターンの選択と発動ログ、HPと状態変化を根拠に、上位プレイヤーの勝ち筋・選出傾向・負け筋・対策・理想6人構築とその育成、標準選出3人と代替選出を提案してください。対戦の母数とバイアスを明示し、記録されていない試合や勝因を推測で断定しないでください。';
+ try{await navigator.clipboard.writeText(prompt);status('AI解析用の依頼文をコピーしました')}catch(e){fail(e)}
+};

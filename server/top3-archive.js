@@ -1,6 +1,14 @@
 // Private, AI-readable match transcript. Never include profile keys,
 // session tokens, room codes or arbitrary live state objects.
 export const TOP3_ARCHIVE_VERSION=1;
+// Fixed player cohort: keep capturing these players even if they fall out of
+// the public rating top three. Name matching is Unicode-normalized.
+export const TRACKED_PLAYERS=Object.freeze(['yorkiey','のあもち','アルラ']);
+const canonical=name=>typeof name==='string'?name.normalize('NFKC').trim().toLocaleLowerCase('und'):'';
+const tracked=new Set(TRACKED_PLAYERS.map(canonical));
+export const trackedPlayersInMatch=match=>match.profileCards
+ .map(p=>p?.nickname).filter(name=>name&&tracked.has(canonical(name)));
+
 const allowed=new Set(['move','switch']);
 export function battleSnapshot(state){
  if(!state)return null;
@@ -45,6 +53,8 @@ export function matchArchive(match,completion,historyBuilds){
  return {version:TOP3_ARCHIVE_VERSION,id:match.id,finishedAt:completion.finishedAt,
   reason:completion.reason,winner:completion.winner,rated:!!match.rated,
   startedAt:match.startedAt??null,
+  trackedPlayers:trackedPlayersInMatch(match),
+  captureReason:trackedPlayersInMatch(match).length?'tracked-player':'rating-top3',
   players:match.players.map((p,i)=>({
    nickname:match.profileCards[i]?.nickname??'ゲスト',
    ratingAtStart:match.profileCards[i]?.rating??null,
@@ -61,5 +71,6 @@ export function matchArchive(match,completion,historyBuilds){
 }
 export function isTop3Match(rankProfiles,match){
  const current=new Set(rankProfiles.slice(0,3).map(p=>p.nickname));
- return !!match.top3AtStart||match.profileCards.some(p=>current.has(p?.nickname));
+ return !!match.top3AtStart||match.profileCards.some(p=>current.has(p?.nickname))||
+  trackedPlayersInMatch(match).length>0;
 }

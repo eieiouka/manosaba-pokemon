@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
-let password='',generation=0,interval=null,userOffset=0,historyOffset=0,nickname='',query='',userSeq=0,historySeq=0;
+let password='',generation=0,interval=null,userOffset=0,historyOffset=0,nickname='',query='',userSeq=0,historySeq=0,archiveCursor=null,archiveSeq=0;
 function status(message,error=false){$('status').textContent=message;$('status').className=error?'error':'muted'}
 function el(tag,value){const node=document.createElement(tag);if(value!==undefined)node.textContent=String(value);return node}
 async function api(path,params={}){
@@ -57,8 +57,54 @@ async function loadHistory(){
   for(const value of ['ターン：'+r.turns,'レート：'+r.ratingBefore+' → '+r.ratingAfter,'使用構築：'+team(r.ownTeam),'自分の選出：'+team(r.ownSelection),'相手の構築：'+team(r.opponentTeam),'相手の確認できた選出：'+team(r.opponentSelection)])details.append(el('p',value));for(const side of r.participants??[r])appendBuilds(details,side);return details;
  }):[el('p','対戦記録はありません。')]));pager('history',data.offset,data.total);
 }
-function logout(){generation++;clearInterval(interval);interval=null;password='';$('dashboard').hidden=true;$('login').hidden=false;$('password').value='';$('users').replaceChildren();$('records').replaceChildren();$('metrics').replaceChildren();status('ログアウトしました')}
-async function refresh(){const jobs=await Promise.allSettled([loadLive(),loadUsers(),loadHistory()]);const rejected=jobs.find(j=>j.status==='rejected');if(rejected)fail(rejected.reason);else status('')}
+
+async function loadTop3Archives(cursor=null){
+ const seq=++archiveSeq;
+ const list=await api('top3-archives',cursor?{cursor}:{});
+ if(seq!==archiveSeq)return;
+ archiveCursor=list.cursor??null;
+ $('archiveNext').disabled=!list.hasMore;
+ $('archiveSummary').textContent='保存済み対戦 '+list.archives.length+'件（このページ）';
+ $('archives').replaceChildren(...(list.archives.length?list.archives.map(item=>{
+  const article=el('details'),summary=el('summary','対戦 '+item.id+' ｜ '+dateFormat.format(new Date(item.uploadedAt)));
+  article.append(summary);
+  const p=el('p','記録容量 '+Math.ceil(item.size/1024)+' KB');article.append(p);
+  const detail=el('div');
+  const button=el('button','内容を確認');button.type='button';
+  const download=el('button','AI解析用JSONを保存');download.type='button';
+  const contents=el('div');contents.className='archived-builds';
+  let loaded=null;
+  const ensure=async()=>{
+   if(!loaded){const response=await api('top3-archives',{id:item.id});loaded=response.archive;
+    if(!loaded)throw Error('対戦アーカイブを取得できません')}
+   return loaded;
+  };
+  button.onclick=async()=>{
+   button.disabled=true;try{
+    const a=await ensure();
+    contents.replaceChildren(
+     el('p',dateFormat.format(new Date(a.finishedAt))+' ｜ '+(a.players?.map(p=>p.nickname).join(' vs ')||'対戦')+' ｜ '+a.rounds.length+'アクション組'),
+     el('p','選出：'+a.players.map(p=>p.nickname+'：'+team(p.selection)).join(' ／ ')),
+     el('p','全登録構築：'+a.players.map(p=>p.nickname+'：'+team(p.team)).join(' ／ '))
+    );
+   }catch(e){fail(e)}finally{button.disabled=false}
+  };
+  download.onclick=async()=>{
+   download.disabled=true;try{
+    const a=await ensure();
+    const url=URL.createObjectURL(new Blob([JSON.stringify(a,null,2)],{type:'application/json'}));
+    const anchor=document.createElement('a');anchor.href=url;anchor.download='manosaba-top3-'+item.id+'.json';
+    document.body.append(anchor);anchor.click();anchor.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),3000);
+   }catch(e){fail(e)}finally{download.disabled=false}
+  };
+  detail.append(button,document.createTextNode(' '),download,contents);
+  article.append(detail);return article;
+ }):[el('p','まだ保存済み対戦はありません。')]));
+}
+
+function logout(){generation++;clearInterval(interval);interval=null;password='';$('dashboard').hidden=true;$('login').hidden=false;$('password').value='';$('users').replaceChildren();$('records').replaceChildren();$('metrics').replaceChildren();$('archives').replaceChildren();status('ログアウトしました')}
+async function refresh(){const jobs=await Promise.allSettled([loadLive(),loadUsers(),loadHistory(),loadTop3Archives()]);const rejected=jobs.find(j=>j.status==='rejected');if(rejected)fail(rejected.reason);else status('')}
 $('loginForm').onsubmit=async e=>{e.preventDefault();password=$('password').value;$('password').value='';generation++;status('認証中…');try{await loadLive();$('login').hidden=true;$('dashboard').hidden=false;status('');await refresh();if(password){clearInterval(interval);interval=setInterval(()=>loadLive().catch(fail),10000)}}catch(e){password='';fail(e)}};
 $('logout').onclick=logout;$('refresh').onclick=refresh;
 $('searchForm').onsubmit=e=>{e.preventDefault();query=$('query').value;userOffset=0;loadUsers().catch(fail)};
@@ -67,3 +113,6 @@ $('usersNext').onclick=()=>{userOffset+=50;loadUsers().catch(fail)};
 $('allHistory').onclick=()=>{nickname='';historyOffset=0;loadHistory().catch(fail)};
 $('historyPrev').onclick=()=>{historyOffset=Math.max(0,historyOffset-50);loadHistory().catch(fail)};
 $('historyNext').onclick=()=>{historyOffset+=50;loadHistory().catch(fail)};
+
+$('archiveRefresh').onclick=()=>loadTop3Archives().catch(fail);
+$('archiveNext').onclick=()=>loadTop3Archives(archiveCursor).catch(fail);

@@ -277,6 +277,7 @@ test('asynchronous persistence gates result and history responses, retains reser
  let stored=null,etag=null,hold=null,started=null,now=100,saves=0,retryNow=0;
  const send=async(url,{body})=>{
   const request=JSON.parse(body);
+  if(request.action==='match-archive-save')return Response.json({digest:hash(JSON.stringify(request.archive))});
   if(request.action==='load')return Response.json({data:stored,etag});
   if(request.action==='backup'){
    assert.deepEqual(request.snapshot.states.previous,stored);

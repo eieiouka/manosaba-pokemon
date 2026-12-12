@@ -103,5 +103,12 @@ export function openPersistence(send=fetch,{retryClock=Date.now}={}){
   }
   return false;
  }
- return {profiles,handlePersistence,flush:async()=>{if(pending)await run();return !pending}};
+ const archiveMatch=async archive=>{
+  const res=await request({action:'match-archive-save',archive});
+  if(res.digest!==digest(JSON.stringify(archive)))throw Error('Invalid match archive receipt');
+  return res;
+ };
+ const readMatchArchive=async id=>(await request({action:'match-archive-read',id})).archive;
+ const listMatchArchives=async cursor=>(await request({action:'match-archive-list',cursor}));
+ return {profiles,handlePersistence,archiveMatch,readMatchArchive,listMatchArchives,flush:async()=>{if(pending)await run();return !pending}};
 }

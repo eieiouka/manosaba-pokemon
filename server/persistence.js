@@ -1,6 +1,8 @@
 import {createHash,randomBytes} from 'node:crypto';
 import {createProfiles} from './profiles.js';
 import {applyRecoilDrawCorrections} from './match-corrections.js';
+import {applyWinRewardReview} from './rating-policy.js';
+import {ratingFloor} from '../src/ladder.js';
 import {applyRatingMinimum} from './rating-minimum.js';
 const vault='https://manosaba-pokemon.vercel.app/api/profile-store';
 const digest=s=>createHash('sha256').update(s).digest('hex');
@@ -19,7 +21,14 @@ export function openPersistence(send=fetch){
  async function restore(){
   const snapshot=await request({action:'load'});
   if(snapshot.data!==null&&!snapshot.data?.players)throw Error('Invalid snapshot');
-  const corrected=applyRatingMinimum(applyRecoilDrawCorrections(snapshot.data));
+  const base=applyRatingMinimum(applyRecoilDrawCorrections(snapshot.data));
+  const corrected=applyWinRewardReview(base,ratingFloor);
+  // Do not migrate the live ladder without a verified immutable backup.
+  if(corrected!==base){
+   const archive={version:1,kind:'profile-recovery',capturedAt:Date.now(),etag:snapshot.etag,states:{previous:snapshot.data}};
+   const backup=await request({action:'backup',snapshot:archive});
+   if(backup.digest!==digest(JSON.stringify(archive)))throw Error('Invalid migration backup receipt');
+  }
   if(corrected!==snapshot.data){
    // Validate before the write, without allowing legacy usage backfills to
    // modify the exact migration snapshot. Expose no profiles until durable.

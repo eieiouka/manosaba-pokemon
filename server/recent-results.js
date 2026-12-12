@@ -1,6 +1,6 @@
 // A separate, newest-first window keeps public win rates independent of the
 // display history's size limit and of private matches stored in that history.
-export const WIN_RATE_WINDOW=50;
+export const WIN_RATE_WINDOW=20;
 const outcomes=new Set(['win','loss','draw']);
 
 export function validRecentRankedResults(value){

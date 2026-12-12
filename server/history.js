@@ -1,4 +1,4 @@
-import {RATING_POLICY_VERSION} from './rating-policy.js';
+import {RATING_POLICY_VERSION_V3 as RATING_POLICY_VERSION} from './rating-policy-v3.js';
 import {roster,items} from '../src/data.js';
 import {normalizeTraining,MAX_STAT_POINTS,TOTAL_TRAINING_POINTS} from '../src/training.js';
 

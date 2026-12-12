@@ -72,15 +72,15 @@ test('the same durable review applies win minimum 12 and loss maximum 20 to the 
  Object.assign(player,{rating:1985,wins:2,losses:1,draws:1});
  const vault=memoryVault(original),store=openPersistence(vault.send);await initialize(store);
  const current=store.profiles.get(key),receipt=vault.data().ratingPolicyUpdates[RATING_POLICY_VERSION];
- assert.equal(current.rating,2003,'11 extra win points and a 7-point loss refund are added once');
+ assert.equal(current.rating,2011,'the new win minimum and mid-history promotion floor are applied after the v2 correction');
  assert.deepEqual(current.history.map(row=>[row.ratingBefore,row.ratingAfter,row.ratingChange]),[
-  [2014,2003,-11],[1992,2014,22],[2012,1992,-20],[2012,2012,null],[2000,2012,12]
+  [2022,2011,-11],[2000,2022,22],[2015,2000,-15],[2015,2015,null],[2000,2015,15]
  ]);
  assert.equal(receipt.minRatingWin,12);assert.equal(receipt.maxRatingLoss,20);
  assert.equal(receipt.winIncreaseTotal,11);assert.equal(receipt.lossRefundTotal,7);assert.equal(receipt.totalIncrease,18);
  assert.deepEqual(current.recentRankedResults,['draw','win','loss','win']);
  const restarted=openPersistence(vault.send);await initialize(restarted);
- assert.equal(restarted.profiles.get(key).rating,2003);
+ assert.equal(restarted.profiles.get(key).rating,2011);
  assert.deepEqual(vault.counts(),{loads:2,backups:1,saves:1});
 });
 

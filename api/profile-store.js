@@ -2,8 +2,11 @@
 // request the ladder directly. Both load and commit need a fresh, single-use
 // proof checked against the fixed live match host over HTTPS.
 import {createHash} from 'node:crypto';
-import {get,head,put} from '@vercel/blob';
+import {get,head,put,list} from '@vercel/blob';
 const file='ladder/v1.json';
+const archivePrefix='ladder/top3/';
+const matchId=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const archivePath=id=>archivePrefix+id.toLowerCase()+'.json';
 const verifier='https://manosaba-pokemon-online.onrender.com/internal/prove';
 const digest=db=>createHash('sha256').update(JSON.stringify(db)).digest('hex');
 const sameTag=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.replace(/^"|"$/g,'')===b.replace(/^"|"$/g,'');
@@ -77,7 +80,41 @@ export default async function handler(req,res){
   const check=await fetch(verifier,{method:'POST',headers:{authorization:token,'x-request-digest':hash},redirect:'error',signal:AbortSignal.timeout(8000)});
   if(check.status!==204)return res.status(403).end();
   stage='parse';
-  const {action,etag,db,baseDigest,snapshot}=JSON.parse(payload);
+  const {action,etag,db,baseDigest,snapshot,archive,id,cursor}=JSON.parse(payload);
+  if(action==='match-archive-save'){
+   if(!record(archive)||archive.version!==1||typeof archive.id!=='string'||!matchId.test(archive.id)||
+      !Number.isSafeInteger(archive.finishedAt)||archive.finishedAt<0||
+      !['対戦終了','降参','切断','時間切れ'].includes(archive.reason)||
+      ![0,1,2].includes(archive.winner)||!Array.isArray(archive.players)||archive.players.length!==2||
+      archive.players.some(p=>!record(p)||typeof p.nickname!=='string'||p.nickname.length>30||
+       !Array.isArray(p.team)||p.team.length!==6||!Array.isArray(p.selection)||p.selection.length>3||
+       !Array.isArray(p.builds)||p.builds.length>6)||
+      !Array.isArray(archive.rounds)||archive.rounds.some(r=>!record(r)||
+       !Number.isSafeInteger(r.turn)||r.turn<0||!Array.isArray(r.choices)||r.choices.length!==2)||
+      JSON.stringify(archive).length>1900000)return res.status(400).end();
+   const content=JSON.stringify(archive),pathname=archivePath(archive.id),checksum=digest(archive);
+   stage='archive-write';
+   try{await put(pathname,content,{access:'private',addRandomSuffix:false,allowOverwrite:false,contentType:'application/json',cacheControlMaxAge:60})}
+   catch(error){
+    stage='archive-confirm';
+    const existing=await get(pathname,{access:'private',useCache:false});
+    if(!existing?.stream)throw error;
+    if(await new Response(existing.stream).text()!==content)return res.status(409).json({error:'archive_conflict'});
+   }
+   return res.status(200).json({digest:checksum});
+  }
+  if(action==='match-archive-read'){
+   if(typeof id!=='string'||!matchId.test(id))return res.status(400).end();
+   stage='archive-read';
+   const saved=await get(archivePath(id),{access:'private',useCache:false});
+   return res.status(200).json({archive:saved?.stream?await new Response(saved.stream).json():null});
+  }
+  if(action==='match-archive-list'){
+   if(cursor!==undefined&&(typeof cursor!=='string'||cursor.length>1024))return res.status(400).end();
+   stage='archive-list';
+   const page=await list({prefix:archivePrefix,limit:100,...(cursor?{cursor}:{})});
+   return res.status(200).json({archives:page.blobs.map(b=>({id:b.pathname.slice(archivePrefix.length).replace(/\\.json$/,''),uploadedAt:b.uploadedAt,size:b.size})),cursor:page.cursor??null,hasMore:page.hasMore});
+  }
   if(action==='load'){
    stage='blob-read';
    return res.status(200).json(await readSnapshot());

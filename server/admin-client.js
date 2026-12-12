@@ -96,7 +96,7 @@ async function loadTop3Archives(cursor=null){
    download.disabled=true;try{
     const a=await ensure();
     const url=URL.createObjectURL(new Blob([JSON.stringify(a,null,2)],{type:'application/json'}));
-    const anchor=document.createElement('a');anchor.href=url;anchor.download='manosaba-'+a.players.map(p=>p.nickname.replace(/[^\\p{L}\\p{N}_-]/gu,'_')).join('-vs-')+'-'+item.id+'.json';
+    const anchor=document.createElement('a');anchor.href=url;anchor.download='manosaba-'+a.players.map(p=>p.nickname.replace(/[^\p{L}\p{N}_-]/gu,'_')).join('-vs-')+'-'+item.id+'.json';
     document.body.append(anchor);anchor.click();anchor.remove();
     setTimeout(()=>URL.revokeObjectURL(url),3000);
    }catch(e){fail(e)}finally{download.disabled=false}

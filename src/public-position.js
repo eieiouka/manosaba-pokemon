@@ -32,13 +32,14 @@ function estimate(id,seen){
  const index=slot=>slot===-1?-1:known.includes(slot)?known.indexOf(slot):null;
  c.lastMove=index(seen.lastMove);
  c.encoreMove=index(seen.encoreMove);
+ c.disabledMove=index(seen.disabledMove);
  c.airborneMove=seen.airborneMove==null?null:index(seen.airborneMove);
  c.lockedMove=items[item]?.choice?index(seen.lockedMove):null;
  c.initialItem=revealed;
  c.revealedItem=revealed;
  const percent=Math.ceil(seen.hp/seen.maxHp*100);
  c.hp=Math.floor(percent*c.maxHp/100);
- c.subHp=seen.subHp>0?Math.floor(c.maxHp/4):0;
+ c.subHp=seen.subHp>0?Math.max(1,Math.floor(c.maxHp/4)):0;
  // The status icon is visible, but its randomized expiry is not.
  c.sleepTurns=seen.status==='sleep'?1:0;
  c.confusion=seen.confusion>0?2:0;
@@ -49,7 +50,7 @@ const visibleFields=['firstTurn','revealedAbility','revivalUsed','fainted','stat
  'toxicCounter','freezeBlocks','drowsy','protectStreak','protectTurn','clairvoyanceTurn',
  'lastClairvoyanceBlockedTurn','clairvoyant','substituteAttempts','critRank',
  'accuracyStage','evasionStage','taunted','trappedBy','gazeUntil','encoreTurns',
- 'silenced','reflect','lightScreen','perishCount'];
+ 'disableTurns','silenced','reflect','lightScreen','perishCount'];
 
 export function publicPosition(s,side=1){
  const foe=1-side,team=s.teams[foe],lead=team[s.active[foe]];

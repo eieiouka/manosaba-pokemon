@@ -9,7 +9,7 @@ const swap=index=>({kind:'switch',index});
 const get=(id,name)=>learnableMoves(roster.find(c=>c.id===id)).find(m=>m.name===name);
 const wait=get('ema','めいそう');
 function position(id,skill){
- const m=get(id,skill);
+ const m=skill==='せんりがん'?{name:skill,type:'psychic',category:'status',power:0,accuracy:100,pp:8,visionTransfer:true}:get(id,skill); // retained generic legacy handler
  assert(m&&wait);
  const builds={playerBuilds:{[id]:{item:null,moves:[m,wait]}},cpuBuilds:{ema:{item:null,moves:[wait]}}};
  return startSequence([id,'hanna'],['ema','reia'],null,builds).at(-1).state;
@@ -367,11 +367,11 @@ test('Clairvoyance fails without negative stages, against a substitute or protec
   const end=turn(s);assert.equal(end.teams[0][0].stages[1],a.stages[1]);assert.equal(end.teams[1][0].stages[1],d.stages[1]);
  }
 });
-test('Coco Fake Out shares Arisa mechanics and grants a Moody turn',()=>{
+test('Coco Fake Out shares Arisa mechanics without the retired Moody boost',()=>{
  const s=position('coco','ねこだまし'),a=s.teams[0][0],d=s.teams[1][0];d.ability=null;
  assert.deepEqual(a.moves[0],get('arisa','ねこだまし'));
  const end=turn(s);assert(end.teams[1][0].hp<d.hp);assert.equal(end.teams[1][0].stages[3],0);
- assert(end.teams[0][0].stages.some(x=>x===2));assert(end.teams[0][0].stages.some(x=>x===-1));
+ assert.equal(end.teams[0][0].ability,'せんりがん');assert(end.teams[0][0].stages.every(x=>x===0));
 });
 test('Former Clairvoyance cannot bypass an opposing substitute',()=>{
  const s=position('coco','つけあがる'),a=s.teams[0][0],d=s.teams[1][0];

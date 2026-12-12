@@ -11,7 +11,7 @@ export function normalizeTraining(character,custom){
  return {points:[...(validPoints(custom?.points)?custom.points:defaultPoints)],nature:[...(validNature(custom?.nature)?custom.nature:defaultNature)]};
 }
 export function calculateTrainingStats(character,training){
- return character.base.map((base,i)=>Math.floor((Math.floor((2*base+(character.ivs?.[i]??31))*.5)+(i===0?60:5)+training.points[i])*training.nature[i]/100));
+ return character.base.map((base,i)=>i===0&&character.fixedHp!=null?character.fixedHp:Math.floor((Math.floor((2*base+(character.ivs?.[i]??31))*.5)+(i===0?60:5)+training.points[i])*training.nature[i]/100));
 }
 export function changeTrainingPoint(training,index,value){
  if(index<0||index>=6||!Number.isFinite(value))return training;

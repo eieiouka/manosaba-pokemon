@@ -11,6 +11,7 @@ function fixture(side=0){
  const ids=side===0?['coco','ema']:['ema','coco'];
  const builds={coco:{item:null,moves:[get('coco','みがわり')]},ema:{item:null,ability:null,moves:[get('ema','みがわり')]}};
  const state=startSequence([ids[0]],[ids[1]],null,{playerBuilds:builds,cpuBuilds:builds}).at(-1).state;
+ const old=state.teams[side][0];old.ability='きまぐれ';old.hp=old.maxHp=180;old.stats[0]=180; // explicit legacy ability fixture
  state.teams[side][0].stats[5]=200;state.teams[1-side][0].stats[5]=20;
  return state;
 }

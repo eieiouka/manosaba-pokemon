@@ -247,6 +247,7 @@ export function coreCocoActions(s,hypotheses,actions){
 // High-level plan only. Uncertain or unsafe cases fall back to the normal
 // mixed search, and proven wins are checked by the caller before this rule.
 export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.random){
+ if(active(s,0).ability==='せんりがん'||active(s,1).ability==='せんりがん')return null;
  if(isWallCoreTeam(s.teams[1]))return wallCorePlan(s,hypotheses,actions,recommendations,rng);
  if(!isCocoCoreTeam(s.teams[1])||!hypotheses.length)return null;
  const a=active(s,1),d=active(s,0);if(!a.hp||!d.hp)return null;

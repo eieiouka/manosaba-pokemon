@@ -1,13 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {winReward,applyWinRewardReview,RATING_POLICY_VERSION} from './rating-policy.js';
-import {ratingFloor} from '../src/ladder.js';
+import {legacyIntegerWinReward,applyWinRewardReview,LEGACY_RATING_POLICY_VERSION,legacyRatingFloor as ratingFloor} from './rating-policy.js';
 const row=(before,after,outcome,mode='ranked')=>({mode,outcome,ratingBefore:before,ratingAfter:after,ratingChange:mode==='ranked'?after-before:null});
-test('win coefficient is 35.2 and rounds to nearest integer',()=>{
- assert.equal(winReward(1000,1000),18);
+test('legacy win coefficient remains 35.2 and rounds to nearest integer',()=>{
+ assert.equal(legacyIntegerWinReward(1000,1000),18);
  for(let a=900;a<=3000;a+=11)for(let b=900;b<=3000;b+=37){
   const expected=1/(1+10**((b-a)/1400));
-  assert.equal(winReward(a,b),Math.max(1,Math.round(35.2*(1-expected))));
+  assert.equal(legacyIntegerWinReward(a,b),Math.max(1,Math.round(35.2*(1-expected))));
  }
 });
 test('replays stored awards, preserves original counters and activates newly crossed floors',()=>{
@@ -30,7 +29,7 @@ test('only ten ranked matches; private matches are carried forward but not rewar
  assert.equal(next.players.x.history[1].ratingChange,null);
  assert.equal(next.players.x.history[11].ratingAfter,1020);
 });
-test('matches already played under the new rule are not rewarded twice',()=>{
- const db={version:1,players:{x:{rating:1018,history:[{...row(1000,1018,'win'),ratingPolicyVersion:RATING_POLICY_VERSION}]}}};
+test('legacy matches already played under v1 are not rewarded by v1 twice',()=>{
+ const db={version:1,players:{x:{rating:1018,history:[{...row(1000,1018,'win'),ratingPolicyVersion:LEGACY_RATING_POLICY_VERSION}]}}};
  assert.equal(applyWinRewardReview(db,ratingFloor),db);
 });

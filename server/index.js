@@ -7,6 +7,8 @@ import {normalizeTeamLoadouts,configuredMoves,hasUnavailableSelection,removeReti
 import {RELEASES} from '../src/release-notes.js';
 import {startSequence,resolveSequence,canUseMove,isTrapped} from '../src/battle.js';
 import {createProfiles,ProfileError,profileView} from './profiles.js';
+import {RATING_POLICY_VERSION,MIN_RATING_WIN,MAX_RATING_LOSS} from './rating-policy.js';
+import {WIN_RATE_WINDOW} from './recent-results.js';
 import {opponentNickname} from './nickname-display.js';
 import {excludedMatch} from './history.js';
 import {createTransfers} from './transfer.js';
@@ -200,7 +202,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   if(path==='/health'&&req.method==='GET'){
    const commit=process.env.RENDER_GIT_COMMIT;
    if(/^[a-f0-9]{40}$/i.test(commit??''))res.setHeader('X-Deployment-Commit',commit);
-   return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,releaseId:RELEASES[0].id,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2','party-bundle-transfer','pvp-usage','party-sync','public-leaderboard']});
+   return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,releaseId:RELEASES[0].id,ratingPolicyVersion:RATING_POLICY_VERSION,minRatingWin:MIN_RATING_WIN,maxRatingLoss:MAX_RATING_LOSS,winRateWindow:WIN_RATE_WINDOW,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2','party-bundle-transfer','pvp-usage','party-sync','public-leaderboard']});
   }
   try{
    if(path==='/leaderboard'&&req.method==='GET'){

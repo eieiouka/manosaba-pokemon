@@ -1,6 +1,7 @@
-import {winReward} from './rating-policy.js';
+import {winReward,limitRatingLoss} from './rating-policy.js';
 import {createHash} from 'node:crypto';
 import {publicLeaderboard} from './leaderboard.js';
+import {WIN_RATE_WINDOW,validRecentRankedResults,recentRankedResults} from './recent-results.js';
 import {opponentNickname} from './nickname-display.js';
 import {encodePartyBundle,decodePartyBundle} from './party-sync.js';
 import {rankOf,nextRating,ratingFloor,START_RATING} from '../src/ladder.js';
@@ -49,9 +50,13 @@ export function createProfiles(data=null,save=()=>{}){
  for(const [hash,p] of Object.entries(db.players)){
   if(!validKey(hash)||!p||normalizeName(p.nickname)!==p.nickname||names.has(nameKey(p.nickname))||
      !Number.isSafeInteger(p.rating)||![p.wins,p.losses,p.draws].every(n=>Number.isSafeInteger(n)&&n>=0)||
-     (p.history!==undefined&&!validHistory(p.history)))
+     (p.history!==undefined&&!validHistory(p.history))||
+     (p.recentRankedResults!==undefined&&!validRecentRankedResults(p.recentRankedResults)))
    throw Error('Invalid profile record');
   if(p.partySync!==undefined)decodePartyBundle(p.partySync);
+  // Keep the ranking window independently of the private/public history cap.
+  // Older snapshots can only recover results that are actually still stored.
+  if(p.recentRankedResults===undefined)p.recentRankedResults=recentRankedResults(p);
   names.set(nameKey(p.nickname),p);
  }
  db.usage=backfillUsage(db.usage,db.players);
@@ -100,7 +105,7 @@ export function createProfiles(data=null,save=()=>{}){
   if(names.has(canonical)&&names.get(canonical)!==old)throw new ProfileError('このニックネームは使用中です',409);
   if(old?.nickname===nickname)return old;
   if(!old&&names.size>=10000)throw new ProfileError('プロフィール登録数の上限です',503);
-  const player=old??{rating:START_RATING,wins:0,losses:0,draws:0};
+  const player=old??{rating:START_RATING,wins:0,losses:0,draws:0,recentRankedResults:[]};
   const previous=old?.nickname;
   db.players[hash]=player;
   player.nickname=nickname;
@@ -130,8 +135,9 @@ export function createProfiles(data=null,save=()=>{}){
    players.forEach((p,i)=>{
     if(!p)return;
     if(match.rated){
-     p.rating=Math.max(ratingFloor(before[i].rating),before[i].rating+(winner===i?winReward(before[i].rating,before[1-i].rating):(i===0?delta:-delta)));
+     p.rating=Math.max(ratingFloor(before[i].rating),before[i].rating+(winner===i?winReward(before[i].rating,before[1-i].rating):limitRatingLoss(i===0?delta:-delta)));
      p[winner===2?'draws':winner===i?'wins':'losses']++;
+     p.recentRankedResults=[winner===2?'draw':winner===i?'win':'loss',...recentRankedResults(before[i])].slice(0,WIN_RATE_WINDOW);
      changed=true;
     }
     // A real match has a server-generated ID. Retain the small direct-settle

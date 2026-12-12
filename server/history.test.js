@@ -68,7 +68,7 @@ test('online history is private, immutable, records one finished result, and sur
  assert.deepEqual(row.opponent,{nickname:'星',rank:'モンスターボール級4'});
  assert.deepEqual(row.ownTeam,idsA);assert.deepEqual(row.opponentTeam,idsB);
  assert.deepEqual(row.ownSelection,idsA.slice(0,3));assert.deepEqual(row.opponentSelection,[idsB[0]]);
- assert.equal(row.ratingBefore,1000);assert.equal(row.ratingAfter,1018);assert.equal(row.ratingChange,18);
+ assert.equal(row.ratingBefore,1000);assert.equal(row.ratingAfter,1022);assert.equal(row.ratingChange,22);
  assert.equal(row.turns,1);
  const loss=(await call('/history',null,{profileKey:keyB})).records[0];
  assert.equal(loss.outcome,'loss');assert.equal(loss.ratingChange,-16);assert.deepEqual(loss.opponentSelection,[idsA[0]]);
@@ -250,6 +250,11 @@ test('history requests initialize persistence, and restart restores one result w
  const send=async(url,{body})=>{
   const request=JSON.parse(body);
   if(request.action==='load')return Response.json({data,etag});
+  if(request.action==='backup'){
+   assert.deepEqual(request.snapshot.states.previous,data);
+   return Response.json({digest:hash(JSON.stringify(request.snapshot))});
+  }
+  assert.equal(request.action,'save');
   assert.equal(request.etag,etag);
   data=structuredClone(request.db);etag=randomUUID();return Response.json({etag});
  };
@@ -273,6 +278,11 @@ test('asynchronous persistence gates result and history responses, retains reser
  const send=async(url,{body})=>{
   const request=JSON.parse(body);
   if(request.action==='load')return Response.json({data:stored,etag});
+  if(request.action==='backup'){
+   assert.deepEqual(request.snapshot.states.previous,stored);
+   return Response.json({digest:hash(JSON.stringify(request.snapshot))});
+  }
+  assert.equal(request.action,'save');
   assert.equal(request.etag,etag);
   if(hold){
    const pending=hold;started.resolve();
@@ -358,7 +368,7 @@ test('a one-sided disconnect forfeits a rated match on either side and is record
   assert.deepEqual((await call('/state',tokens[disconnected])).result,result.result);
   assert.equal(profiles.get(keys[winner]).wins,1);
   assert.equal(profiles.get(keys[disconnected]).losses,1);
-  assert.equal(profiles.get(keys[winner]).rating,1018);
+  assert.equal(profiles.get(keys[winner]).rating,1022);
   assert.equal(profiles.get(keys[disconnected]).rating,984);
   assert.equal(profiles.history(keys[winner]).records[0].outcome,'win');
   assert.equal(profiles.history(keys[disconnected]).records[0].outcome,'loss');

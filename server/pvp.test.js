@@ -183,17 +183,28 @@ const keyA='a'.repeat(64),keyB='b'.repeat(64);
 test('all 17 divisions, exact thresholds and symmetric Elo changes',()=>{
  assert.equal(ranks.length,17);
  assert.equal(rankOf(984),'モンスターボール級4');
- assert.equal(rankOf(1150),'モンスターボール級1');
- assert.equal(rankOf(1200),'スーパーボール級4');
- assert.equal(rankOf(1400),'スーパーボール級2');
- assert.equal(rankOf(1600),'ハイパーボール級4');
- assert.equal(rankOf(1800),'ハイパーボール級3');
- assert.equal(rankOf(2200),'マスターボール級4');
- assert.equal(rankOf(2600),'マスターボール級2');
- assert.equal(rankOf(3000),'チャンピオン級1');
- assert.equal(rankOf(3800),'チャンピオン級1');
- assert.equal(nextRating(1900),2050);
- assert.equal(nextRating(3000),null);
+ assert.equal(rankOf(1100),'モンスターボール級3');
+ assert.equal(rankOf(1200),'モンスターボール級2');
+ assert.equal(rankOf(1400),'モンスターボール級1');
+ assert.equal(rankOf(1600),'スーパーボール級4');
+ assert.equal(rankOf(1800),'スーパーボール級4');
+ assert.equal(rankOf(2200),'スーパーボール級3');
+ assert.equal(rankOf(2600),'スーパーボール級2');
+ assert.equal(rankOf(3000),'スーパーボール級1');
+ assert.equal(rankOf(3800),'ハイパーボール級4');
+ assert.equal(rankOf(4100),'ハイパーボール級3');
+ assert.equal(rankOf(4700),'ハイパーボール級2');
+ assert.equal(rankOf(5300),'ハイパーボール級1');
+ assert.equal(rankOf(6000),'マスターボール級4');
+ assert.equal(rankOf(9000),'マスターボール級1');
+ assert.equal(rankOf(10000),'チャンピオン級1');
+ assert.equal(nextRating(1900),2000);
+ assert.equal(nextRating(3000),3500);
+ assert.equal(nextRating(3500),4100);
+ assert.equal(nextRating(4100),4700);
+ assert.equal(nextRating(4700),5300);
+ assert.equal(nextRating(5300),6000);
+ assert.equal(nextRating(10000),null);
  for(let i=1;i<ranks.length;i++){
   const at=rankThresholds[i];
   assert.equal(nextRating(at-1),at);
@@ -214,7 +225,7 @@ test('nickname validation, uniqueness, protected updates, recovery from saved sn
  await profile('fake','テスト',400);
  for(const bad of ['\u202eabc','\nA','\t','1234567890123','　',12345])await profile(keyA,bad,400);
  const first=await profile(keyA,'　Ａｌｉｃｅ　');
- assert.deepEqual(first.profile,{nickname:'Ａｌｉｃｅ',rating:1000,nextRating:1050,rank:'モンスターボール級4',wins:0,losses:0,draws:0});
+ assert.deepEqual(first.profile,{nickname:'Ａｌｉｃｅ',rating:1000,nextRating:1100,rank:'モンスターボール級4',wins:0,losses:0,draws:0});
  await profile(keyB,'aLICE',409);
  await profile(keyA,'ナノカ');
  await profile(keyB,'Alice');
@@ -247,7 +258,7 @@ test('ranked random match exposes public cards only, rejects overlap, settles on
  const loss=await call('/leave',B,{winner:1});
  assert.equal(loss.ratingChange,-16);assert.equal(loss.profile.losses,1);assert.equal(loss.profile.rating,984);
  const won=await call('/state',A);
- assert.equal(won.profile.rating,1018);assert.equal(won.ratingChange,18);assert.equal(won.profile.wins,1);
+ assert.equal(won.profile.rating,1022);assert.equal(won.ratingChange,22);assert.equal(won.profile.wins,1);
  await call('/leave',B,{},401);
  const next=(await find(keyA)).token;
  const second=(await find(keyB)).token;
@@ -255,7 +266,7 @@ test('ranked random match exposes public cards only, rejects overlap, settles on
  assert.equal((await call('/state',second)).profile.wins,1);
  assert.deepEqual((await call('/state',A)).profile,won.profile);
  assert.equal(saves.length,4);
- assert.equal(createProfiles(saves[2]).get(keyA).rating,1018);
+ assert.equal(createProfiles(saves[2]).get(keyA).rating,1022);
  assert.equal(createProfiles(saves[3]).get(keyB).losses,1);
 });
 test('coded and legacy guest matches do not update profiles, cutoff and draw processed exactly once',async t=>{
@@ -289,7 +300,7 @@ test('coded and legacy guest matches do not update profiles, cutoff and draw pro
  const late=await call('/state',C);
  assert.equal(late.ratingChange,-16);
  const other=await call('/state',D);
- assert.equal(other.ratingChange,18);
+ assert.equal(other.ratingChange,22);
  assert.equal(other.profile.wins,1);
  assert.equal(other.profile.draws,1);
 });
@@ -297,7 +308,7 @@ test('coded and legacy guest matches do not update profiles, cutoff and draw pro
 test('champion and first division see each other in one ranked queue',async t=>{
  const profiles=createProfiles();
  const one=profiles.register(keyA,'初対戦'),two=profiles.register(keyB,'王者');
- two.rating=3000;
+ two.rating=10000;
  const call=await api(t,{profiles});
  const find=async profileKey=>(await call('/queue',null,{profileKey,party:{ids:a}})).token;
  const A=await find(keyA),B=await find(keyB);
@@ -308,7 +319,38 @@ test('champion and first division see each other in one ranked queue',async t=>{
   assert.deepEqual(data.players,[{nickname:one.nickname,rank:ranks[0]},{nickname:two.nickname,rank:ranks.at(-1)}]);
  }
  await call('/leave',B,{});
- assert.equal((await call('/state',A)).ratingChange,34);
+ assert.equal((await call('/state',A)).ratingChange,42);
+});
+
+test('HTTP settlement enforces minimum wins and maximum losses on either side while preserving rank floors',async t=>{
+ for(const scenario of [
+  {name:'raw 31 above the floor',rating:3050,rawLoss:31,loss:20,win:41},
+  {name:'raw 32 above the floor',rating:6900,rawLoss:32,loss:20,win:42},
+  {name:'equal ratings',rating:1000,rawLoss:16,loss:16,win:22},
+  {name:'protected rank floor',rating:3500,rawLoss:31,loss:0,win:42},
+  {name:'favored winner receives at least twelve',rating:1000,winnerRating:3050,rawLoss:1,loss:1,win:12},
+  {name:'champion winner receives at least twelve',rating:1000,winnerRating:10000,rawLoss:1,loss:1,win:12}
+ ])for(const losingSide of [0,1])await t.test(scenario.name+' / losing side '+losingSide,async t=>{
+  const profiles=createProfiles(),keys=[keyA,keyB];
+  const players=keys.map((key,i)=>profiles.register(key,'減少上限'+i));
+  const winnerRating=scenario.winnerRating??1000;
+  players[losingSide].rating=scenario.rating;
+  players[1-losingSide].rating=winnerRating;
+  assert.equal(ratingDelta(scenario.rating,winnerRating,1),-scenario.rawLoss,'raw Elo is unchanged');
+  const call=await api(t,{profiles}),tokens=[];
+  for(const key of keys)tokens.push((await call('/queue',null,{profileKey:key,party:{ids:a}})).token);
+  const lost=await call('/leave',tokens[losingSide],{});
+  const won=await call('/state',tokens[1-losingSide]);
+  const expectedChange=scenario.loss===0?0:-scenario.loss;
+  assert.equal(lost.ratingChange,expectedChange);
+  assert.equal(lost.profile.rating,scenario.rating-scenario.loss);
+  assert.equal(lost.profile.losses,1,'a protected loss still counts as a loss');
+  assert.equal(won.ratingChange,scenario.win,'the loss cap does not reduce the winner reward');
+  assert.equal(won.profile.rating,winnerRating+scenario.win);
+  const row=(await call('/history',null,{profileKey:keys[losingSide]})).records[0];
+  assert.equal(row.outcome,'loss');assert.equal(row.ratingBefore,scenario.rating);
+  assert.equal(row.ratingAfter,lost.profile.rating);assert.equal(row.ratingChange,expectedChange);
+ });
 });
 
 test('both unfinished selections default to the first three in each saved party; action timeout still forfeits',async t=>{

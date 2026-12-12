@@ -1,4 +1,5 @@
 import {roster,items} from '../src/data.js';
+import {normalizeTraining,MAX_STAT_POINTS,TOTAL_TRAINING_POINTS} from '../src/training.js';
 
 export const HISTORY_LIMIT=50;
 // Leave room for the request envelope and keep UTF-8 below the storage API's
@@ -12,6 +13,11 @@ const reasons=new Set(['対戦終了','降参','切断','時間切れ']);
 const fields=['id','finishedAt','mode','outcome','reason','ownTeam','opponentTeam','ownSelection','opponentSelection','turns','ratingBefore','ratingAfter','ratingChange'];
 const integer=n=>Number.isSafeInteger(n);
 const team=(value,max)=>Array.isArray(value)&&value.length<=max&&new Set(value).size===value.length&&value.every(id=>ids.has(id));
+const statArray=(value,valid)=>Array.isArray(value)&&value.length===6&&value.every(valid);
+const validPoints=value=>statArray(value,n=>integer(n)&&n>=0&&n<=MAX_STAT_POINTS)&&value.reduce((total,n)=>total+n,0)<=TOTAL_TRAINING_POINTS;
+const validNature=value=>statArray(value,n=>[90,100,110].includes(n))&&value[0]===100&&
+ value.filter(n=>n===90).length===value.filter(n=>n===110).length&&value.filter(n=>n===90).length<=1;
+const validIvs=value=>statArray(value,n=>integer(n)&&n>=0&&n<=31);
 
 export function excludedMatch(players){
  const names=players.map(p=>canonical(p?.nickname)).sort();
@@ -28,17 +34,29 @@ export function historyView(record){
 function validBuilds(builds,teamIds){
  return Array.isArray(builds)&&builds.length===teamIds.length&&builds.every((b,i)=>b&&b.id===teamIds[i]&&
   Array.isArray(b.moves)&&b.moves.length<=4&&new Set(b.moves).size===b.moves.length&&b.moves.every(n=>typeof n==='string'&&n.length>0&&n.length<=80)&&
-  (b.item===null||typeof b.item==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(b.item)));
+  (b.item===null||typeof b.item==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(b.item))&&
+  (b.points===undefined||validPoints(b.points))&&(b.nature===undefined||validNature(b.nature))&&
+  (b.ivs===undefined||validIvs(b.ivs))&&
+  (b.ability===undefined||b.ability===null||typeof b.ability==='string'&&b.ability.length>0&&b.ability.length<=80));
 }
 export function historyBuilds(party){
  const ids=party?.ids,builds=party?.builds;
  if(!Array.isArray(ids)||!builds||ids.some(id=>!Object.hasOwn(builds,id)))return undefined;
- const result=ids.map(id=>{const b=builds[id];return {id,moves:(b.moves??[]).map(m=>m?.name).filter(n=>typeof n==='string'),item:b.item??null}});
+ const result=ids.map(id=>{
+  const b=builds[id],character=roster.find(c=>c.id===id),effective={...character,...b};
+  return {id,moves:(b.moves??[]).map(m=>m?.name).filter(n=>typeof n==='string'),item:b.item??null,
+   ...normalizeTraining(character,effective),
+   ivs:Array.from({length:6},(_,i)=>effective.ivs?.[i]??31),ability:effective.ability??null};
+ });
  return validBuilds(result,ids)?result:undefined;
 }
 export function adminHistoryView(record){
  const safe=historyView(record);
- if(record.ownBuilds)safe.ownBuilds=record.ownBuilds.map(b=>({id:b.id,moves:[...b.moves],item:b.item,itemName:b.item===null?'持ち物なし':items[b.item]?.name??b.item}));
+ // Legacy rows have no training snapshot. Do not fill them from today's
+ // defaults or a saved party that may have changed since the match.
+ if(record.ownBuilds)safe.ownBuilds=record.ownBuilds.map(b=>({id:b.id,moves:[...b.moves],item:b.item,itemName:b.item===null?'持ち物なし':items[b.item]?.name??b.item,
+  ...(b.points!==undefined?{points:[...b.points]}:{}),...(b.nature!==undefined?{nature:[...b.nature]}:{}),
+  ...(b.ivs!==undefined?{ivs:[...b.ivs]}:{}),...(b.ability!==undefined?{ability:b.ability}:{})}));
  return safe;
 }
 export function validHistory(records){

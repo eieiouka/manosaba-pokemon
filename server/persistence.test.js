@@ -45,3 +45,15 @@ test('a storage outage must not initialize a blank ranked database',async()=>{
  await assert.rejects(store.handlePersistence({url:'/profile',method:'POST'},{}));
  assert.equal(store.profiles.register,undefined);
 });
+test('the authenticated saved-party route initializes persistence and refuses an unavailable store',async()=>{
+ let loads=0;
+ const store=openPersistence(async(url,{body})=>{
+  assert.equal(JSON.parse(body).action,'load');loads++;
+  return Response.json({data:null,etag:null});
+ });
+ await store.handlePersistence({url:'/admin/parties?offset=0',method:'GET'},{});
+ assert.equal(loads,1);assert.deepEqual(store.profiles.adminParties(),{total:0,offset:0,records:[]});
+ const unavailable=openPersistence(async()=>new Response(null,{status:503}));
+ await assert.rejects(unavailable.handlePersistence({url:'/admin/parties',method:'GET'},{}));
+ assert.equal(unavailable.profiles.adminParties,undefined);
+});

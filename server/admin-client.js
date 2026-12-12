@@ -32,11 +32,21 @@ const dateFormat=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',dateStyl
 const outcome={win:'勝利',loss:'敗北',draw:'引き分け'},mode={ranked:'ランダム',private:'合言葉',guest:'ゲスト'};
 let characters={};
 const team=ids=>(ids??[]).map(id=>characters[id]||id).join('、')||'—';
+const statLabels=['HP','攻撃','防御','特攻','特防','素早さ'];
+function archivedStats(values){return Array.isArray(values)?values.map((value,i)=>statLabels[i]+' '+value).join(' / '):'未記録'}
+function archivedNature(values){
+ if(!Array.isArray(values))return '未記録';
+ return values.map((value,i)=>value===110?statLabels[i]+'▲':value===90?statLabels[i]+'▼':null).filter(Boolean).join(' / ')||'補正なし';
+}
 function appendBuilds(details,r){
  const section=el('div');section.className='archived-builds';
- section.append(el('strong',r.player+' の登録構築・技・持ち物'));
- if(!r.ownBuilds?.length){section.append(el('p','この対戦は技・持ち物の記録がありません。'));details.append(section);return}
- for(const b of r.ownBuilds)section.append(el('p',(characters[b.id]||b.id)+(r.ownSelection.includes(b.id)?'（選出）':'')+' ｜ '+b.itemName+' ｜ '+(b.moves.join(' / ')||'技なし')));
+ section.append(el('strong',r.player+' の対戦時の登録構築・育成'));
+ if(!r.ownBuilds?.length){section.append(el('p','この対戦は構築・育成の記録がありません。'));details.append(section);return}
+ for(const b of r.ownBuilds){
+  section.append(el('p',(characters[b.id]||b.id)+(r.ownSelection.includes(b.id)?'（選出）':'')+' ｜ '+b.itemName+' ｜ '+(b.moves.join(' / ')||'技なし')));
+  section.append(el('p','育成ポイント：'+archivedStats(b.points)+' ｜ 性格補正：'+archivedNature(b.nature)));
+  section.append(el('p','特性：'+(b.ability===undefined?'未記録':b.ability??'なし')+' ｜ 個体値：'+archivedStats(b.ivs)));
+ }
  details.append(section);
 }
 async function loadHistory(){

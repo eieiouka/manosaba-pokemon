@@ -294,10 +294,13 @@ export function expandLearnset(c,original){
  for(const name of featured[c.id].split(' '))add(lookup(name));
  // Huge Power makes Sherry a physical attacker even after her base Attack reduction.
  const attackType=c.id==='sherry'||c.base[1]>=c.base[3]?'physical':'special';
- const types=[...new Set([...c.types,...themes[c.id]])];
- for(const t of c.types)for(const m of expandedCatalog.filter(m=>m.type===t&&m.category!=='status'))add(m);
+ // Preserve Coco's existing move pool when its battle typing changes.
+ // Its Electric attacks are added below without displacing saved moves.
+ const primaryTypes=c.id==='coco'?['psychic','dark']:c.types;
+ const types=[...new Set([...primaryTypes,...themes[c.id]])];
+ for(const t of primaryTypes)for(const m of expandedCatalog.filter(m=>m.type===t&&m.category!=='status'))add(m);
  // Coverage is bounded per secondary type, with the stronger attacking stat first.
- for(const t of types.filter(t=>!c.types.includes(t))) {
+ for(const t of types.filter(t=>!primaryTypes.includes(t))) {
   const group=expandedCatalog.filter(m=>m.type===t&&m.category!=='status').sort((a,b)=>Number(b.category===attackType)-Number(a.category===attackType)||b.power*b.accuracy-a.power*a.accuracy);
   for(const m of group.slice(0,6))add(m);
  }
@@ -306,6 +309,7 @@ export function expandLearnset(c,original){
  if(c.id==='meruru')map.set('ひょうけつ',{name:'ひょうけつ',type:'ice',category:'status',power:0,accuracy:100,pp:8,contact:false,freezeStatus:true,description:'相手をこおり状態にする。こおりタイプには無効。こおりは行動時に25%で解け、2回行動不能になった後は次の行動時に必ず解ける。フレアドライブやねっとうなどの自己解凍技でも解除できる。'});
  if(c.id==='meruru')map.set('ぜったいれいど',{name:'ぜったいれいど',type:'ice',category:'special',power:0,accuracy:30,pp:8,contact:false,ohko:true,description:'一撃必殺技。命中すると相手をひんしにする。こおりタイプには無効。'});
  if(c.id==='coco'){
+  for(const move of expandedCatalog.filter(m=>m.type==='electric'&&m.category!=='status'))map.set(move.name,move);
   for(const name of cocoRemovedMoves)map.delete(name);
   map.set('でんじは',status('でんじは','electric',20,'相手をまひ状態にする。じめん・でんきタイプには無効。',{paralyze:true},90));
  }

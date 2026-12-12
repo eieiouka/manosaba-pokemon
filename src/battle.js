@@ -692,13 +692,15 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       continue;
     }
     if(c.ability!=='きまぐれ')continue;
-    const indices=[1,2,3,4,5],labels=['HP','攻撃','防御','特攻','特防','素早さ'];
-    const up=indices.filter(i=>c.stages[i]<6);const u=up.length?up[integer(up.length)]:null;
-    const down=indices.filter(i=>i!==u&&c.stages[i]>-6);const v=down.length?down[integer(down.length)]:null;
+    const indices=[1,2,3,4,5,'evasionStage'],labels={1:'攻撃',2:'防御',3:'特攻',4:'特防',5:'素早さ',evasionStage:'回避率'};
+    const stage=i=>i==='evasionStage'?(c.evasionStage??0):c.stages[i];
+    const setStage=(i,value)=>{if(i==='evasionStage')c.evasionStage=value;else c.stages[i]=value};
+    const up=indices.filter(i=>stage(i)<6);const u=up.length?up[integer(up.length)]:null;
+    const down=indices.filter(i=>i!==u&&stage(i)>-6);const v=down.length?down[integer(down.length)]:null;
     if(u===null&&v===null)continue;
     c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};emit(null,650);emit(`${name(c,side)}のきまぐれ！`,950,'activate',ability);
-    if(u!==null){const delta=Math.min(2,6-c.stages[u]);c.stages[u]+=delta;emit(`${name(c,side)}の${labels[u]}が${delta===2?'ぐーんと':''}上がった！`,850,'up',ability,null,{side,stat:labels[u],delta})}
-    if(v!==null){c.stages[v]--;emit(`${name(c,side)}の${labels[v]}が下がった！`,850,'down',ability,null,{side,stat:labels[v],delta:-1})}
+    if(u!==null){const delta=Math.min(2,6-stage(u));setStage(u,stage(u)+delta);emit(`${name(c,side)}の${labels[u]}が${delta===2?'ぐーんと':''}上がった！`,850,'up',ability,null,{side,stat:labels[u],delta})}
+    if(v!==null){setStage(v,stage(v)-1);emit(`${name(c,side)}の${labels[v]}が下がった！`,850,'down',ability,null,{side,stat:labels[v],delta:-1})}
   }
   for(const side of endOrder){
     const c=current(side),ailment=items[c.item]?.ailment;

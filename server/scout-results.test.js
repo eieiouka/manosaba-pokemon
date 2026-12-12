@@ -38,7 +38,7 @@ test('saved scout data survives restart, private games and displayed history cha
  const snapshots=[];const p=createProfiles(null,db=>snapshots.push(structuredClone(db)));
  p.register(K[0],'一位');p.register(K[1],'二位');
  const a=p.get(K[0]),b=p.get(K[1]);
- p.settle({id:'ranked-match',rated:true,players:[{profile:a,party:{ids:[]}},{profile:b,party:{ids:[]}}]},0);
+ p.settle({id:'ranked-match',rated:true,players:[{profile:a,party:{ids:[]}},{profile:b,party:{ids:[]}}],profileCards:[{nickname:a.nickname},{nickname:b.nickname}]},0);
  const old=[...a.analysisRecent50];
  p.settle({id:'private-match',rated:false,players:[{profile:a,party:{ids:[]}},{profile:b,party:{ids:[]}}]},0);
  assert.deepEqual(a.analysisRecent50,old);

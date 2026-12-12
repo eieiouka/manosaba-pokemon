@@ -51,7 +51,7 @@ test('all 17 displayed ranks protect their exact boundary and the point immediat
   assert.equal(players[loser].rating,floor,`tier ${tier}, extra ${extra}`);
   assert.equal(rankOf(players[loser].rating),ranks[tier]);
   assert.equal(players[winner].rating,rating+equalWin);
-  assert(game.changes[winner]>=12,'every ranked win awards at least twelve');
+  assert(game.changes[winner]>=12,'every ranked win awards at least fifteen');
   assert.equal(game.changes[loser],-extra||0);
   assert.equal(game.changes[winner],equalWin);
   assert.equal(players[loser].losses,1,'a protected loss is still a loss');
@@ -151,18 +151,18 @@ test('large rating gaps cap losses at twenty before rank floors and record the a
  }
 });
 
-test('very favored winners receive twelve on either side while the opposing global floor remains protected',()=>{
+test('very favored winners receive fifteen on either side while the opposing global floor remains protected',()=>{
  for(const winner of [0,1]){
   const ratings=winner===0?[6500,900]:[900,6500],loser=1-winner;
   const {profiles,players}=fixture(ratings);
   const game=complete(profiles,players,`minimum-win-${winner}`,winner);
-  assert.equal(game.changes[winner],12);
-  assert.equal(players[winner].rating,6512);
+  assert.equal(game.changes[winner],15);
+  assert.equal(players[winner].rating,6515);
   assert.equal(game.changes[loser],0);
   assert.equal(players[loser].rating,900);
   assert.equal(players[winner].wins,1);assert.equal(players[loser].losses,1);
   const row=profiles.history(keys[winner]).records[0];
-  assert.equal(row.ratingBefore,6500);assert.equal(row.ratingAfter,6512);assert.equal(row.ratingChange,12);
+  assert.equal(row.ratingBefore,6500);assert.equal(row.ratingAfter,6515);assert.equal(row.ratingChange,15);
  }
 });
 

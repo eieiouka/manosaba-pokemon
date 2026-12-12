@@ -19,15 +19,15 @@ function fixture(save=()=>{}){
  return {profiles,players,play};
 }
 
-test('settlement slides exactly 50 ranked outcomes and preserves lifetime counters',()=>{
+test('settlement slides exactly 20 ranked outcomes and preserves lifetime counters',()=>{
  const {players,play}=fixture();
  for(let i=0;i<5;i++)play(1);
  for(let i=0;i<50;i++)play(0);
- assert.deepEqual(recentWinRate(players[0]),{wins:50,losses:0,draws:0,matches:50,winRate:100});
+ assert.deepEqual(recentWinRate(players[0]),{wins:20,losses:0,draws:0,matches:20,winRate:100});
  assert.equal(players[0].wins,50);assert.equal(players[0].losses,5);
  play(2);
- assert.deepEqual(recentWinRate(players[0]),{wins:49,losses:0,draws:1,matches:50,winRate:98});
- assert.deepEqual(recentWinRate(players[1]),{wins:0,losses:49,draws:1,matches:50,winRate:0});
+ assert.deepEqual(recentWinRate(players[0]),{wins:19,losses:0,draws:1,matches:20,winRate:95});
+ assert.deepEqual(recentWinRate(players[1]),{wins:0,losses:19,draws:1,matches:20,winRate:0});
 });
 
 test('private history and reload cannot displace the independent ranked window',()=>{
@@ -38,11 +38,11 @@ test('private history and reload cannot displace the independent ranked window',
  assert.equal(players[0].history.length,50);
  assert(players[0].history.every(row=>row.mode==='private'));
  assert.equal(recentWinRate(players[0]).winRate,80);
- assert.equal(profiles.leaderboard('winRate').players[0].winRateMatches,25);
+ assert.equal(profiles.leaderboard('winRate').players[0].winRateMatches,20);
  const restored=createProfiles(structuredClone(saved));
  assert.deepEqual(recentWinRate(restored.get(keys[0])),recentWinRate(players[0]));
  saved.players[Object.keys(saved.players)[0]].history=[];
- assert.equal(recentWinRate(createProfiles(saved).get(keys[0])).matches,25);
+ assert.equal(recentWinRate(createProfiles(saved).get(keys[0])).matches,20);
 });
 
 test('failed saves roll back the window and a retried result is counted once',()=>{
@@ -80,7 +80,7 @@ test('legacy backfill uses surviving ranked rows once and reports missing histor
  assert.deepEqual(saved,original);
  assert.deepEqual(Object.values(next.players)[0].recentRankedResults,['draw','loss','win']);
  assert.deepEqual(next.winRateUpdates[RECENT_RESULTS_MIGRATION],{
-  appliedAt:1234,window:50,backfilledPlayers:2,recoveredMatches:6,shortHistoryPlayers:2
+  appliedAt:1234,window:20,backfilledPlayers:2,recoveredMatches:6,shortHistoryPlayers:2
  });
  assert.equal(applyRecentResultsMigration(next,5678),next);
  assert.deepEqual(createProfiles(structuredClone(next)).get(keys[0]).recentRankedResults,['draw','loss','win']);

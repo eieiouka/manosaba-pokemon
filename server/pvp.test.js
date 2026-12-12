@@ -328,8 +328,8 @@ test('HTTP settlement enforces minimum wins and maximum losses on either side wh
   {name:'raw 32 above the floor',rating:6900,rawLoss:32,loss:20,win:42},
   {name:'equal ratings',rating:1000,rawLoss:16,loss:16,win:22},
   {name:'protected rank floor',rating:3500,rawLoss:31,loss:0,win:42},
-  {name:'favored winner receives at least twelve',rating:1000,winnerRating:3050,rawLoss:1,loss:1,win:12},
-  {name:'champion winner receives at least twelve',rating:1000,winnerRating:10000,rawLoss:1,loss:1,win:12}
+  {name:'favored winner receives at least fifteen',rating:1000,winnerRating:3050,rawLoss:1,loss:1,win:15},
+  {name:'champion winner receives at least fifteen',rating:1000,winnerRating:10000,rawLoss:1,loss:1,win:15}
  ])for(const losingSide of [0,1])await t.test(scenario.name+' / losing side '+losingSide,async t=>{
   const profiles=createProfiles(),keys=[keyA,keyB];
   const players=keys.map((key,i)=>profiles.register(key,'減少上限'+i));

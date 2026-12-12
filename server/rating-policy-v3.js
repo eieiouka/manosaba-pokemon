@@ -86,7 +86,7 @@ export function applyWinRewardReviewV3(db,ratingFloor,now=Date.now()){
    }
    if(nextOffset!==offset)adjusted++;
    if(isSelected&&alreadyV3)tagged++;
-   changes.push({i,before,after,delta:nextDelta,tag:isSelected&&!alreadyV3});
+   changes.push({i,before,after,delta:nextDelta,tag:isSelected&&!alreadyV3&&nextDelta!==originalDelta});
    offset=nextOffset;
   }
   const total=player.rating+offset;

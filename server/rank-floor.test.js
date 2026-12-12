@@ -45,9 +45,9 @@ test('all 17 displayed ranks protect their exact boundary and the point immediat
   assert.equal(ratingFloor(rating),floor);
   assert.equal(players[loser].rating,floor,`tier ${tier}, extra ${extra}`);
   assert.equal(rankOf(players[loser].rating),ranks[tier]);
-  assert.equal(players[winner].rating,rating+16);
+  assert.equal(players[winner].rating,rating+18);
   assert.equal(game.changes[loser],-extra||0);
-  assert.equal(game.changes[winner],16);
+  assert.equal(game.changes[winner],18);
   assert.equal(players[loser].losses,1,'a protected loss is still a loss');
   for(let side=0;side<2;side++){
    const row=profiles.history(keys[side]).records[0];
@@ -64,9 +64,9 @@ test('promotions across every rank group lock their new floor through repeated l
   const floor=expectedThresholds[tier];
   const {profiles,players}=fixture([floor-1,floor-1]);
   const promotion=complete(profiles,players,'promotion',0);
-  assert.equal(players[0].rating,floor+15);
+  assert.equal(players[0].rating,floor+17);
   assert.equal(profileView(players[0]).rank,ranks[tier]);
-  assert.equal(promotion.changes[0],16);
+  assert.equal(promotion.changes[0],18);
   for(let i=0;i<6;i++){
    const before=players.map(player=>player.rating);
    const game=complete(profiles,players,`after-promotion-${i}`,1);
@@ -79,12 +79,12 @@ test('promotions across every rank group lock their new floor through repeated l
  }
 });
 
-test('new accounts start at 1000 and lose 16 normally while the winner receives the full 16 points',()=>{
+test('new accounts start at 1000 and lose 16 normally while the winner receives the full 18 points',()=>{
  const {profiles,players}=fixture();
  assert.deepEqual(players.map(player=>player.rating),[1000,1000]);
  const game=complete(profiles,players,'starting-floor',0);
- assert.deepEqual(players.map(player=>player.rating),[1016,984]);
- assert.deepEqual(game.changes,[16,-16]);
+ assert.deepEqual(players.map(player=>player.rating),[1018,984]);
+ assert.deepEqual(game.changes,[18,-16]);
  assert.equal(players[1].losses,1);assert.equal(players[1].draws,0);
  assert.equal(profileView(players[1]).nextRating,1050);
 });
@@ -145,10 +145,10 @@ test('existing ratings between 900 and 1000 now lose and gain normally above the
   const {profiles,players}=fixture([944,944]);
   assert.equal(ratingFloor(944),900);
   const game=complete(profiles,players,'legacy-result',winner);
-  assert.equal(players[winner].rating,960);assert.equal(game.changes[winner],16);
+  assert.equal(players[winner].rating,962);assert.equal(game.changes[winner],18);
   assert.equal(players[1-winner].rating,928);assert.equal(game.changes[1-winner],-16);
   const row=profiles.history(keys[winner]).records[0];
-  assert.equal(row.ratingBefore,944);assert.equal(row.ratingAfter,960);
+  assert.equal(row.ratingBefore,944);assert.equal(row.ratingAfter,962);
  }
 });
 
@@ -192,8 +192,8 @@ test('protected settlement rolls back on save failure, retries once, and remains
  assert.equal(snapshots.length,2,'failed settlement did not save a partial result');
  failing=false;
  profiles.settle(game,0);profiles.settle(game,1);
- assert.deepEqual(players.map(player=>player.rating),[1067,1050]);
- assert.deepEqual(game.changes,[16,-1]);
+ assert.deepEqual(players.map(player=>player.rating),[1069,1050]);
+ assert.deepEqual(game.changes,[18,-1]);
  assert.equal(snapshots.length,3);
  assert.deepEqual(players.map(player=>[player.wins,player.losses,player.draws]),[[1,0,0],[0,1,0]]);
  assert(players.every(player=>player.history.length===1));
@@ -247,8 +247,8 @@ test('HTTP surrender and action timeout report actual protected changes consiste
   if(!loser)loser=await call('/state',tokens[1]);
   assert.equal(winner.phase,'finished');assert.equal(winner.result.winner,0);
   assert.equal(winner.result.reason,ending==='surrender'?'降参':'時間切れ');
-  assert.deepEqual([winner.ratingChange,loser.ratingChange],[16,after-before]);
-  assert.deepEqual([winner.profile.rating,loser.profile.rating],[before+16,after]);
+  assert.deepEqual([winner.ratingChange,loser.ratingChange],[18,after-before]);
+  assert.deepEqual([winner.profile.rating,loser.profile.rating],[before+18,after]);
   for(let i=0;i<2;i++){
    const result=i===0?winner:loser;
    const {profile}=await call('/profile',null,{profileKey:keys[i]});

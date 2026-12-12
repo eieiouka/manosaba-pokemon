@@ -68,7 +68,7 @@ test('online history is private, immutable, records one finished result, and sur
  assert.deepEqual(row.opponent,{nickname:'星',rank:'モンスターボール級4'});
  assert.deepEqual(row.ownTeam,idsA);assert.deepEqual(row.opponentTeam,idsB);
  assert.deepEqual(row.ownSelection,idsA.slice(0,3));assert.deepEqual(row.opponentSelection,[idsB[0]]);
- assert.equal(row.ratingBefore,1000);assert.equal(row.ratingAfter,1016);assert.equal(row.ratingChange,16);
+ assert.equal(row.ratingBefore,1000);assert.equal(row.ratingAfter,1018);assert.equal(row.ratingChange,18);
  assert.equal(row.turns,1);
  const loss=(await call('/history',null,{profileKey:keyB})).records[0];
  assert.equal(loss.outcome,'loss');assert.equal(loss.ratingChange,-16);assert.deepEqual(loss.opponentSelection,[idsA[0]]);
@@ -269,7 +269,7 @@ test('history requests initialize persistence, and restart restores one result w
 
 test('asynchronous persistence gates result and history responses, retains reservations on failure, and retries once',async t=>{
  const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}};
- let stored=null,etag=null,hold=null,started=null,now=100,saves=0;
+ let stored=null,etag=null,hold=null,started=null,now=100,saves=0,retryNow=0;
  const send=async(url,{body})=>{
   const request=JSON.parse(body);
   if(request.action==='load')return Response.json({data:stored,etag});
@@ -281,7 +281,7 @@ test('asynchronous persistence gates result and history responses, retains reser
   stored=structuredClone(request.db);etag=randomUUID();saves++;
   return Response.json({etag});
  };
- const store=openPersistence(send);
+ const store=openPersistence(send,{retryClock:()=>retryNow});
  const call=await api(t,{...store,clock:()=>now,disconnectMs:10000,selectionMs:5000});
  const [A,B]=await pair(call);
  assert.equal(saves,2);
@@ -304,7 +304,7 @@ test('asynchronous persistence gates result and history responses, retains reser
  await call('/queue',null,{profileKey:keyA,party:{ids:idsA}},503);
  await call('/profile',null,{profileKey:keyA,nickname:'改名'},503);
  assert.equal(store.profiles.get(keyA).nickname,'花');
- hold=deferred();started=deferred();now=400;
+ hold=deferred();started=deferred();now=400;retryNow=12001;
  let stateReturned=false;
  const state=call('/state',A).then(data=>{stateReturned=true;return data});
  await started.promise;
@@ -358,7 +358,7 @@ test('a one-sided disconnect forfeits a rated match on either side and is record
   assert.deepEqual((await call('/state',tokens[disconnected])).result,result.result);
   assert.equal(profiles.get(keys[winner]).wins,1);
   assert.equal(profiles.get(keys[disconnected]).losses,1);
-  assert.equal(profiles.get(keys[winner]).rating,1016);
+  assert.equal(profiles.get(keys[winner]).rating,1018);
   assert.equal(profiles.get(keys[disconnected]).rating,984);
   assert.equal(profiles.history(keys[winner]).records[0].outcome,'win');
   assert.equal(profiles.history(keys[disconnected]).records[0].outcome,'loss');

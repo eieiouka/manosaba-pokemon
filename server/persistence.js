@@ -6,7 +6,7 @@ import {ratingFloor} from '../src/ladder.js';
 import {applyRatingMinimum} from './rating-minimum.js';
 const vault='https://manosaba-pokemon.vercel.app/api/profile-store';
 const digest=s=>createHash('sha256').update(s).digest('hex');
-export function openPersistence(send=fetch){
+export function openPersistence(send=fetch,{retryClock=Date.now}={}){
  const proofs=new Map(),profiles={};
  let ready=false,loading,etag=null,previous=null,pending,saving,retry,failed=false,retryAt=0;
  async function request(args){
@@ -64,10 +64,10 @@ export function openPersistence(send=fetch){
  let uncertain=null;
  function run(){
   if(saving)return saving;
-  if(failed&&Date.now()<retryAt)return Promise.resolve();
+  if(failed&&retryClock()<retryAt)return Promise.resolve();
   clearTimeout(retry);
   saving=drain().catch(e=>{
-   failed=true;retryAt=Date.now()+12000;console.error('Profile save retry',e.message);
+   failed=true;retryAt=retryClock()+12000;console.error('Profile save retry',e.message);
    retry=setTimeout(run,12050);retry.unref();
   }).finally(()=>{saving=null;if(pending&&!failed)run()});
   return saving;

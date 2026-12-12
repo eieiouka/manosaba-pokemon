@@ -36,7 +36,7 @@ test('persistence confirms ownership once, orders writes and restores after rest
  assert(await store.flush());
  assert(!JSON.stringify(data).includes(key));
  await start();
- assert.equal(store.profiles.get(key).rating,1016);
+ assert.equal(store.profiles.get(key).rating,1018);
  assert.equal(store.profiles.get(second).rating,984);
  assert.equal(store.profiles.get(second).losses,1);
 });

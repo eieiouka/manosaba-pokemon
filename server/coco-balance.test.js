@@ -85,3 +85,17 @@ test('damage preview HP2',()=>{
  let s=fixture();const a=s.teams[1][0],d=s.teams[0][0];assert.deepEqual(damageRange(s,a,d,a.moves[0]),{label:'無効',min:0,max:0});
  assert(damageRange(s,team('sherry'),d,get('sherry','じしん')).min>=100);
 });
+
+test('six CPU variants have unique held items and no HP investment in main set',()=>{
+ const sets=cpuVariants('coco');assert.equal(new Set(sets.map(c=>c.item)).size,6);assert.equal(sets[0].points[0],0);
+});
+test('Struggle does not bypass Clairvoyance but still causes recoil; switching clears Disable',()=>{
+ let s=fixture('noa',['まもる'],['ムーンフォース']);s.teams[1][0].pp[0]=0;
+ let n=play(s,0,-1); // Protect itself prevents recoil; test unprotected below
+ s=fixture('noa',['みがわり'],['ムーンフォース']);s.teams[1][0].pp[0]=0;const hp=s.teams[1][0].hp;
+ n=play(s,0,-1);assert.equal(n.teams[1][0].hp,hp-Math.floor(hp/4));assert.equal(n.teams[0][0].hp,1);assert.equal(n.teams[0][0].subHp,1);
+ s=startSequence(['coco'],['hiro','noa'],null,{playerBuilds:{coco:{moves:[get('coco','みがわり')]}},cpuBuilds:{hiro:{moves:[get('hiro','ドリルライナー')]}}}).at(-1).state;
+ s.teams[1][0].disableTurns=3;s.teams[1][0].disabledMove=0;
+ n=resolveSequence(s,action(0),()=>.5,{pvp:true,opponentAction:{kind:'switch',index:1}}).at(-1).state;
+ assert.equal(n.teams[1][0].disableTurns,0);assert.equal(n.teams[1][0].disabledMove,null);
+});

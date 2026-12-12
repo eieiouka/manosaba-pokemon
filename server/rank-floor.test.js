@@ -70,11 +70,15 @@ test('promotions across every rank group lock their new floor through repeated l
   for(let i=0;i<6;i++){
    const before=players.map(player=>player.rating);
    const game=complete(profiles,players,`after-promotion-${i}`,1);
-   assert.equal(players[0].rating,floor);
+   // The first loss after a +18 promotion can leave one point above the floor.
+   const expectedLoss=Math.max(1,Math.round(32/(1+10**((before[1]-before[0])/1400))));
+   const expectedAfter=Math.max(floor,before[0]-expectedLoss);
+   assert.equal(players[0].rating,expectedAfter);
    assert.equal(profileView(players[0]).rank,ranks[tier]);
-   assert.equal(game.changes[0],floor-before[0]);
+   assert.equal(game.changes[0],expectedAfter-before[0]);
    assert(game.changes[1]>0,'opponent still gains rating while our rating is protected');
   }
+  assert.equal(players[0].rating,floor,'repeated losses reach but never cross the promoted floor');
   assert.equal(players[0].wins,1);assert.equal(players[0].losses,6);
  }
 });

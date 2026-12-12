@@ -1,3 +1,4 @@
+import {winReward} from './rating-policy.js';
 import {createHash} from 'node:crypto';
 import {publicLeaderboard} from './leaderboard.js';
 import {opponentNickname} from './nickname-display.js';
@@ -129,7 +130,7 @@ export function createProfiles(data=null,save=()=>{}){
    players.forEach((p,i)=>{
     if(!p)return;
     if(match.rated){
-     p.rating=Math.max(ratingFloor(before[i].rating),before[i].rating+(i===0?delta:-delta));
+     p.rating=Math.max(ratingFloor(before[i].rating),before[i].rating+(winner===i?winReward(before[i].rating,before[1-i].rating):(i===0?delta:-delta)));
      p[winner===2?'draws':winner===i?'wins':'losses']++;
      changed=true;
     }

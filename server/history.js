@@ -1,3 +1,4 @@
+import {RATING_POLICY_VERSION} from './rating-policy.js';
 import {roster,items} from '../src/data.js';
 import {normalizeTraining,MAX_STAT_POINTS,TOTAL_TRAINING_POINTS} from '../src/training.js';
 
@@ -88,6 +89,7 @@ export function historyRecord(match,side,winner,{finishedAt,reason},before,after
   opponentSelection:(match.state?.teams[1-side]??[]).filter(c=>c.seen).map(c=>c.id),
   turns:match.state?.turn??0,
   ratingBefore:before.rating,ratingAfter:after.rating,
+  ...(match.rated?{ratingPolicyVersion:RATING_POLICY_VERSION}:{}),
   ratingChange:match.rated?after.rating-before.rating:null
  };
 }

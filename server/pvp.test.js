@@ -202,9 +202,9 @@ test('all 17 divisions, exact thresholds and symmetric Elo changes',()=>{
  }
  assert.equal(ratingDelta(1000,1000,0),16);
  assert.equal(ratingDelta(1000,1000,2),0);
- assert.equal(ratingDelta(2400,900,0),1);
- assert.equal(ratingDelta(900,2400,1),-1);
- assert.equal(ratingDelta(900,2400,0),32);
+ assert.equal(ratingDelta(2400,900,0),3);
+ assert.equal(ratingDelta(900,2400,1),-3);
+ assert.equal(ratingDelta(900,2400,0),29);
 });
 test('nickname validation, uniqueness, protected updates, recovery from saved snapshots',async t=>{
  const saves=[];
@@ -247,7 +247,7 @@ test('ranked random match exposes public cards only, rejects overlap, settles on
  const loss=await call('/leave',B,{winner:1});
  assert.equal(loss.ratingChange,-16);assert.equal(loss.profile.losses,1);assert.equal(loss.profile.rating,984);
  const won=await call('/state',A);
- assert.equal(won.profile.rating,1016);assert.equal(won.ratingChange,16);assert.equal(won.profile.wins,1);
+ assert.equal(won.profile.rating,1018);assert.equal(won.ratingChange,18);assert.equal(won.profile.wins,1);
  await call('/leave',B,{},401);
  const next=(await find(keyA)).token;
  const second=(await find(keyB)).token;
@@ -255,7 +255,7 @@ test('ranked random match exposes public cards only, rejects overlap, settles on
  assert.equal((await call('/state',second)).profile.wins,1);
  assert.deepEqual((await call('/state',A)).profile,won.profile);
  assert.equal(saves.length,4);
- assert.equal(createProfiles(saves[2]).get(keyA).rating,1016);
+ assert.equal(createProfiles(saves[2]).get(keyA).rating,1018);
  assert.equal(createProfiles(saves[3]).get(keyB).losses,1);
 });
 test('coded and legacy guest matches do not update profiles, cutoff and draw processed exactly once',async t=>{
@@ -289,7 +289,7 @@ test('coded and legacy guest matches do not update profiles, cutoff and draw pro
  const late=await call('/state',C);
  assert.equal(late.ratingChange,-16);
  const other=await call('/state',D);
- assert.equal(other.ratingChange,16);
+ assert.equal(other.ratingChange,18);
  assert.equal(other.profile.wins,1);
  assert.equal(other.profile.draws,1);
 });
@@ -308,7 +308,7 @@ test('champion and first division see each other in one ranked queue',async t=>{
   assert.deepEqual(data.players,[{nickname:one.nickname,rank:ranks[0]},{nickname:two.nickname,rank:ranks.at(-1)}]);
  }
  await call('/leave',B,{});
- assert.equal((await call('/state',A)).ratingChange,31);
+ assert.equal((await call('/state',A)).ratingChange,34);
 });
 
 test('both unfinished selections default to the first three in each saved party; action timeout still forfeits',async t=>{

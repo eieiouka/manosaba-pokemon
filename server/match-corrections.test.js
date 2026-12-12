@@ -4,6 +4,8 @@ import {createHash} from 'node:crypto';
 import {applyRecoilDrawCorrections,RECOIL_DRAW_CORRECTION_BATCH_ID,RECOIL_DRAW_CORRECTIONS} from './match-corrections.js';
 import {createProfiles} from './profiles.js';
 import {openPersistence} from './persistence.js';
+import {applyWinRewardReview} from './rating-policy.js';
+import {ratingFloor} from '../src/ladder.js';
 import {encodePartyBundle} from './party-sync.js';
 import {exportPartyBundle} from '../src/build-storage.js';
 
@@ -158,7 +160,11 @@ test('startup waits for one durable correction snapshot before exposing profiles
  const send=async(url,{body})=>{
   const request=JSON.parse(body);
   if(request.action==='load'){loads++;return Response.json({data:stored,etag})}
-  assert.equal(request.etag,etag);assert.equal(request.baseDigest,hash(JSON.stringify(stored)));
+  if(request.action==='backup'){
+    assert.deepEqual(request.snapshot.states.previous,stored);
+    return Response.json({digest:hash(JSON.stringify(request.snapshot))});
+   }
+   assert.equal(request.etag,etag);assert.equal(request.baseDigest,hash(JSON.stringify(stored)));
   started.resolve();await permit.promise;
   stored=structuredClone(request.db);etag='after';saves++;
   return Response.json({etag});
@@ -174,7 +180,7 @@ test('startup waits for one durable correction snapshot before exposing profiles
  permit.resolve();await Promise.all([history,profile]);
  assert.equal(saves,1);assert.equal(loads,1);assert(await store.flush());
  assert(stored.resultCorrections[RECOIL_DRAW_CORRECTION_BATCH_ID]);
- for(const account of accounts)assert.equal(store.profiles.get(account.key).rating,db.players[account.hash].rating+(account.role==='winner'?16:-16));
+ for(const account of accounts)assert.equal(store.profiles.get(account.key).rating,applyWinRewardReview(applyRecoilDrawCorrections(db),ratingFloor).players[account.hash].rating);
  const receipt=structuredClone(stored.resultCorrections);
  store.profiles.register(accounts[0].key,'更に改名した勝者');assert(await store.flush());
  assert.equal(saves,2,'an ordinary profile update is saved separately');
@@ -190,7 +196,11 @@ test('a lost save response retries from the durable receipt without applying cor
  const send=async(url,{body})=>{
   const request=JSON.parse(body);
   if(request.action==='load')return Response.json({data:stored,etag});
-  assert.equal(request.etag,etag);assert.equal(request.baseDigest,hash(JSON.stringify(stored)));
+  if(request.action==='backup'){
+    assert.deepEqual(request.snapshot.states.previous,stored);
+    return Response.json({digest:hash(JSON.stringify(request.snapshot))});
+   }
+   assert.equal(request.etag,etag);assert.equal(request.baseDigest,hash(JSON.stringify(stored)));
   stored=structuredClone(request.db);etag='saved-but-response-lost';saves++;
   throw Error('simulated response lost after durable save');
  };
@@ -200,7 +210,7 @@ test('a lost save response retries from the durable receipt without applying cor
  assert.equal(saves,1);assert(stored.resultCorrections[RECOIL_DRAW_CORRECTION_BATCH_ID]);
  await store.handlePersistence({url:'/history',method:'POST'},{});
  assert.equal(saves,1);
- for(const account of accounts)assert.equal(store.profiles.get(account.key).rating,db.players[account.hash].rating+(account.role==='winner'?16:-16));
+ for(const account of accounts)assert.equal(store.profiles.get(account.key).rating,applyWinRewardReview(applyRecoilDrawCorrections(db),ratingFloor).players[account.hash].rating);
  const restarted=openPersistence(send);
  await restarted.handlePersistence({url:'/profile',method:'POST'},{});
  assert.equal(saves,1);
@@ -212,7 +222,11 @@ test('a rejected correction save exposes no profiles and safely recomputes from 
  const send=async(url,{body})=>{
   const request=JSON.parse(body);
   if(request.action==='load')return Response.json({data:stored,etag});
-  assert.equal(request.etag,etag);assert.equal(request.baseDigest,hash(JSON.stringify(stored)));
+  if(request.action==='backup'){
+    assert.deepEqual(request.snapshot.states.previous,stored);
+    return Response.json({digest:hash(JSON.stringify(request.snapshot))});
+   }
+   assert.equal(request.etag,etag);assert.equal(request.baseDigest,hash(JSON.stringify(stored)));
   if(!accept)return new Response(null,{status:503});
   stored=structuredClone(request.db);etag='saved';saves++;
   return Response.json({etag});
@@ -222,5 +236,5 @@ test('a rejected correction save exposes no profiles and safely recomputes from 
  assert.equal(store.profiles.get,undefined);assert.deepEqual(stored,db);
  accept=true;await store.handlePersistence({url:'/history',method:'POST'},{});
  assert.equal(saves,1);
- for(const account of accounts)assert.equal(store.profiles.get(account.key).rating,db.players[account.hash].rating+(account.role==='winner'?16:-16));
+ for(const account of accounts)assert.equal(store.profiles.get(account.key).rating,applyWinRewardReview(applyRecoilDrawCorrections(db),ratingFloor).players[account.hash].rating);
 });

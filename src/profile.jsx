@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {START_RATING,STEP,ranks,ratingFloor} from './ladder.js';
+import {START_RATING,MIN_RATING,STEP,ranks,ratingFloor} from './ladder.js';
 import {MatchHistory} from './match-history.jsx';
 import {exportPartyBundle,importPartyBundle,partyBundleKeys} from './build-storage.js';
 import './profile.css';
@@ -236,7 +236,7 @@ export function PlayerProfile({onChange}){
     <summary>ランク一覧と昇格条件</summary>
     <p>昇格後は降格せず、レートは各ランクの最低ラインで止まります。どのランク同士でも対戦できます。</p>
     <ol>{ranks.map((rank,i)=><li key={rank} aria-current={profile?.rank===rank?'true':undefined}>
-     <span>{rank}</span><span>{i===0?'初期ランク':(START_RATING+STEP*i)+' 以上'}</span>
+     <span>{rank}</span><span>{i===0?'初期ランク（下限'+MIN_RATING+'）':(START_RATING+STEP*i)+' 以上'}</span>
     </li>)}</ol>
    </details>
    <p className="profile-note">プロフィールはこのブラウザーに保存されます。別の端末に引き継ぐ前にサイトデータを消さないでください。</p>

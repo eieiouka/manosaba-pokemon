@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createProfiles,profileView,ratingDelta} from './profiles.js';
-import {winReward,limitRatingLoss} from './rating-policy.js';
+import {limitRatingLoss} from './rating-policy.js';
+import {winRewardV3 as winReward} from './rating-policy-v3.js';
 import {createServer} from './index.js';
 import {ratingFloor,rankOf,ranks,rankThresholds,nextRating} from '../src/ladder.js';
 

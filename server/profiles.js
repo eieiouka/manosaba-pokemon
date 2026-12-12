@@ -173,5 +173,16 @@ export function createProfiles(data=null,save=()=>{}){
   const records=[...unique.values()].sort((a,b)=>b.finishedAt-a.finishedAt);
   return {total:records.length,offset,records:records.slice(offset,offset+50)};
  };
- return {get,register,settle,history,adminUsers,adminHistory,getPartySync,savePartySync,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>usageView(db.usage)};
+ // Current saved slots are a separate read-only view. They are never used
+ // to backfill a match-time build whose original training was not recorded.
+ const adminParties=({nickname='',offset=0}={})=>{
+  const selected=nickname?names.get(nameKey(nickname)):null;
+  if(nickname&&!selected)throw new ProfileError('ユーザーが見つかりません',404);
+  const players=selected?[selected]:Object.values(db.players).sort((a,b)=>a.nickname.localeCompare(b.nickname,'ja'));
+  return {total:players.length,offset,records:players.slice(offset,offset+50).map(player=>({
+   player:player.nickname,revision:player.partySync?.revision??0,
+   bundle:player.partySync?decodePartyBundle(player.partySync):null
+  }))};
+ };
+ return {get,register,settle,history,adminUsers,adminHistory,adminParties,getPartySync,savePartySync,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>usageView(db.usage)};
 }

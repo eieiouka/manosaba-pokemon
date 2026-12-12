@@ -24,7 +24,8 @@ export function normalizeParty(raw){
  if(ids.some(id=>loadouts[id].moves.some((name,i)=>name===null&&!isUpdateRemovedSlot(raw,id,i))))throw Error('6人全員の技を4つ選んで構築を保存してください');
  const builds=Object.fromEntries(ids.map(id=>{
   const c=roster.find(x=>x.id===id),l=loadouts[id];
-  return [id,{...normalizeTraining(c,raw.training?.[id]),ability:l.ability,item:l.item,moves:configuredMoves(c,l).filter(Boolean)}];
+  return [id,{...normalizeTraining(c,raw.training?.[id]),ivs:Array.from({length:6},(_,i)=>c.ivs?.[i]??31),
+   ability:l.ability,item:l.item,moves:configuredMoves(c,l).filter(Boolean)}];
  }));
  return {ids:[...ids],builds};
 }

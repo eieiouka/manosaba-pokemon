@@ -3,6 +3,7 @@ import {winRewardV3 as winReward} from './rating-policy-v3.js';
 import {createHash} from 'node:crypto';
 import {publicLeaderboard} from './leaderboard.js';
 import {WIN_RATE_WINDOW,validRecentRankedResults,recentRankedResults} from './recent-results.js';
+import {SCOUT_WINDOW,validScoutResults,scoutResults,scoutQualification} from './scout-results.js';
 import {opponentNickname} from './nickname-display.js';
 import {encodePartyBundle,decodePartyBundle} from './party-sync.js';
 import {rankOf,nextRating,ratingFloor,START_RATING} from '../src/ladder.js';
@@ -52,12 +53,15 @@ export function createProfiles(data=null,save=()=>{}){
   if(!validKey(hash)||!p||normalizeName(p.nickname)!==p.nickname||names.has(nameKey(p.nickname))||
      !Number.isSafeInteger(p.rating)||![p.wins,p.losses,p.draws].every(n=>Number.isSafeInteger(n)&&n>=0)||
      (p.history!==undefined&&!validHistory(p.history))||
-     (p.recentRankedResults!==undefined&&!validRecentRankedResults(p.recentRankedResults)))
+     (p.recentRankedResults!==undefined&&!validRecentRankedResults(p.recentRankedResults))||
+     (p.analysisRecent50!==undefined&&!validScoutResults(p.analysisRecent50)))
    throw Error('Invalid profile record');
   if(p.partySync!==undefined)decodePartyBundle(p.partySync);
   // Keep the ranking window independently of the private/public history cap.
   // Older snapshots can only recover results that are actually still stored.
   if(p.recentRankedResults===undefined)p.recentRankedResults=recentRankedResults(p);
+  // Seed the 50-match research window from verifiable saved results only.
+  if(p.analysisRecent50===undefined)p.analysisRecent50=scoutResults(p);
   names.set(nameKey(p.nickname),p);
  }
  db.usage=backfillUsage(db.usage,db.players);
@@ -106,7 +110,7 @@ export function createProfiles(data=null,save=()=>{}){
   if(names.has(canonical)&&names.get(canonical)!==old)throw new ProfileError('このニックネームは使用中です',409);
   if(old?.nickname===nickname)return old;
   if(!old&&names.size>=10000)throw new ProfileError('プロフィール登録数の上限です',503);
-  const player=old??{rating:START_RATING,wins:0,losses:0,draws:0,recentRankedResults:[]};
+  const player=old??{rating:START_RATING,wins:0,losses:0,draws:0,recentRankedResults:[],analysisRecent50:[]};
   const previous=old?.nickname;
   db.players[hash]=player;
   player.nickname=nickname;
@@ -138,7 +142,9 @@ export function createProfiles(data=null,save=()=>{}){
     if(match.rated){
      p.rating=Math.max(ratingFloor(before[i].rating),before[i].rating+(winner===i?winReward(before[i].rating,before[1-i].rating):limitRatingLoss(i===0?delta:-delta)));
      p[winner===2?'draws':winner===i?'wins':'losses']++;
-     p.recentRankedResults=[winner===2?'draw':winner===i?'win':'loss',...recentRankedResults(before[i])].slice(0,WIN_RATE_WINDOW);
+     const outcome=winner===2?'draw':winner===i?'win':'loss';
+     p.recentRankedResults=[outcome,...recentRankedResults(before[i])].slice(0,WIN_RATE_WINDOW);
+     p.analysisRecent50=[outcome,...scoutResults(before[i])].slice(0,SCOUT_WINDOW);
      changed=true;
     }
     // A real match has a server-generated ID. Retain the small direct-settle
@@ -192,5 +198,6 @@ export function createProfiles(data=null,save=()=>{}){
    bundle:player.partySync?decodePartyBundle(player.partySync):null
   }))};
  };
- return {get,register,settle,history,adminUsers,adminHistory,adminParties,getPartySync,savePartySync,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>usageView(db.usage)};
+ const scoutCandidates=()=>Object.values(db.players).filter(p=>scoutQualification(p).qualified).map(p=>p.nickname);
+ return {get,register,settle,history,adminUsers,adminHistory,adminParties,getPartySync,savePartySync,scoutCandidates,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>usageView(db.usage)};
 }

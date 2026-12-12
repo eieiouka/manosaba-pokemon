@@ -54,7 +54,7 @@ export function matchArchive(match,completion,historyBuilds){
   reason:completion.reason,winner:completion.winner,rated:!!match.rated,
   startedAt:match.startedAt??null,
   trackedPlayers:trackedPlayersInMatch(match),
-  captureReason:trackedPlayersInMatch(match).length?'tracked-player':'rating-top3',
+  captureReason:trackedPlayersInMatch(match).length?'tracked-player':match.eliteAtStart||match.eliteAtFinish?'winrate-50':'rating-top3',
   players:match.players.map((p,i)=>({
    nickname:match.profileCards[i]?.nickname??'ゲスト',
    ratingAtStart:match.profileCards[i]?.rating??null,
@@ -69,8 +69,10 @@ export function matchArchive(match,completion,historyBuilds){
    choices:match.actions.map((action,side)=>selectedAction(match.state,side,action,match.actionTimes?.[side]??null))}:null,
   final:battleSnapshot(match.state)};
 }
-export function isTop3Match(rankProfiles,match){
+export function isTop3Match(rankProfiles,match,eliteNames=[]){
  const current=new Set(rankProfiles.slice(0,3).map(p=>p.nickname));
+ const elite=new Set(eliteNames.map(canonical));
+ if(match.profileCards.some(p=>elite.has(canonical(p?.nickname)))||match.eliteAtStart)return true;
  return !!match.top3AtStart||match.profileCards.some(p=>current.has(p?.nickname))||
   trackedPlayersInMatch(match).length>0;
 }

@@ -119,9 +119,11 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   m.pendingResult=completion;
   m.finalizing=(async()=>{
    profiles.settle(m,completion.winner,completion);
+   // Persist ranked leaders, fixed targets and 50-match high-win-rate scouts.
+   m.eliteAtFinish=m.players.some(p=>p.profile&&(profiles.scoutCandidates?.()??[]).includes(p.profile.nickname));
    // Persist top-three matches independently from the size-limited ladder.
    // Always retry the same immutable match ID after an interrupted save.
-   if(archiveMatch&&!m.recordExcluded&&isTop3Match(profiles.leaderboard('rating',0).players,m))
+   if(archiveMatch&&!m.recordExcluded&&isTop3Match(profiles.leaderboard('rating',0).players,m,profiles.scoutCandidates?.()??[]))
     await archiveMatch(matchArchive(m,completion,historyBuilds));
    if(flush&&!m.recordExcluded&&!await flush())throw new ProfileError('対戦記録を保存できませんでした。時間をおいて再度お試しください。',503);
    // Keep the result stable even if another game finishes before the player reloads.
@@ -141,9 +143,11 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   const recordExcluded=excludedMatch(profileCards);
   const rated=!recordExcluded&&!p.code&&!!waiting.profile&&!!p.profile&&p.profile!==waiting.profile;
   const ranks=profiles.leaderboard('rating',0).players.slice(0,3);
+  const elite=new Set(profiles.scoutCandidates?.()??[]);
   const startedAt=clock();
   const m={id:randomUUID(),players:[waiting,p],profileCards,recordExcluded,rated,
    startedAt,top3AtStart:profileCards.some(p=>ranks.some(x=>x.nickname===p?.nickname)),
+   eliteAtStart:profileCards.some(p=>elite.has(p?.nickname)),
    playLog:[],selectionTimes:[null,null],actionTimes:[null,null],selections:[null,null],actions:[null,null],
    state:null,result:null,revision:0,deadline:clock()+selectionMs};
   // Start the disconnect grace at matchmaking, not the last queue poll.

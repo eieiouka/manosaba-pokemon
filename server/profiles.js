@@ -1,4 +1,5 @@
-import {winReward,limitRatingLoss} from './rating-policy.js';
+import {limitRatingLoss} from './rating-policy.js';
+import {winRewardV3 as winReward} from './rating-policy-v3.js';
 import {createHash} from 'node:crypto';
 import {publicLeaderboard} from './leaderboard.js';
 import {WIN_RATE_WINDOW,validRecentRankedResults,recentRankedResults} from './recent-results.js';

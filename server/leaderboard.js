@@ -1,6 +1,6 @@
 import {rankOf} from '../src/ladder.js';
 import {recentWinRate,WIN_RATE_WINDOW} from './recent-results.js';
-export const MIN_WIN_RATE_MATCHES=21;
+export const MIN_WIN_RATE_MATCHES=20;
 const PAGE_SIZE=50;
 export function publicLeaderboard(players,order='rating',offset=0){
  const rows=Object.values(players).map(p=>{

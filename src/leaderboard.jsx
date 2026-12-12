@@ -21,7 +21,7 @@ export function Leaderboard({onTitle}){
  const data=rankingCache.get(key)??(result?.key===key?result.data:null);
  const error=failure?.key===key?failure.message:'';
  const loading=!data&&!error;
- const winRateWindow=data?.winRateWindow??50,minWinRateMatches=data?.minWinRateMatches??21;
+ const winRateWindow=data?.winRateWindow??20,minWinRateMatches=data?.minWinRateMatches??20;
  const winRateLabel='勝率（直近'+winRateWindow+'戦）';
  useEffect(()=>{
   let live=true;

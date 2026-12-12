@@ -54,6 +54,9 @@ export function matchArchive(match,completion,historyBuilds){
   })),
   opening:match.opening??null,
   rounds:structuredClone(match.playLog??[]),
+  // A submitted action can be unresolved when someone forfeits or disconnects.
+  pending:match.state&&match.actions?.some(Boolean)?{turn:match.state.turn,
+   choices:match.actions.map((action,side)=>selectedAction(match.state,side,action,match.actionTimes?.[side]??null))}:null,
   final:battleSnapshot(match.state)};
 }
 export function isTop3Match(rankProfiles,match){

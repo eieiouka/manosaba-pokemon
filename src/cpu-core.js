@@ -6,7 +6,7 @@ export {coreMoveOptions};
 export const cpuCoreIds=['sherry','hiro','noa'];
 export function chooseCoreTeam(){return [...cpuCoreIds];}
 export const cpuCoreBuilds={
- coco:{points:[32,0,2,0,0,32],nature:[100,100,100,90,100,110],item:'leftovers'},
+ coco:{points:[0,32,2,0,0,32],nature:[100,100,100,90,100,110],item:'leftovers',moves:['みがわり','かなしばり','がむしゃら','かげうち'].map(name=>learnableMoves(base('coco')).find(m=>m.name===name))},
  anan:{points:[32,0,32,0,2,0],nature:[100,90,110,100,100,100],item:'helmet',moves:[base('anan').moves.find(m=>m.toxic),base('anan').moves.find(m=>m.yawn),base('anan').moves.find(m=>m.recover),base('anan').moves.find(m=>m.puppet)]},
  sherry:{points:[32,32,0,0,2,0],nature:[100,110,100,100,100,90],ivs:[31,31,31,31,31,0],item:'vest',moves:base('sherry').moves},
  hiro:{points:[32,32,0,0,2,0],nature:[100,110,100,90,100,100],item:'band',moves:base('hiro').moves},
@@ -29,7 +29,7 @@ export function cpuCoreParty(rng=Math.random){
 }
 export function isCocoCoreTeam(team){
  const anan=team.some(c=>c.id==='anan'&&c.moves.some(m=>m.yawn)&&c.moves.some(m=>m.toxic)),noa=team.some(c=>c.id==='noa'&&c.moves.some(m=>m.yawn||m.liquidControl)&&c.moves.some(m=>m.pivot)),nanoka=team.some(c=>c.id==='nanoka'&&c.moves.some(m=>['しんそく','バレットパンチ'].includes(m.name)));
- return team.some(c=>c.id==='coco')&&(anan&&nanoka||noa&&(anan||nanoka));
+ return team.some(c=>c.id==='coco'&&c.ability==='きまぐれ')&&(anan&&nanoka||noa&&(anan||nanoka));
 }
 
 
@@ -122,11 +122,11 @@ const alternatives={
   ['吸収継戦','leftovers','heavy','すばやいはっか ドレインパンチ みがわり ほのおのパンチ']
  ],
  coco:[
-  ['千里眼と先制','sash','swift','せんりがん サイコファング ふいうち イカサマ'],
-  ['高速妨害','scarf','force','はたきおとす サイコファング じゃれつく じごくづき'],
+  ['タスキ崩し','sash','swift','がむしゃら かげうち まもる かなしばり'],
+  ['身代わり封じ','leftovers','swift','みがわり かなしばり がむしゃら かげうち'],
   ['先制追撃','band','force','かげうち ふいうち サイコファング はたきおとす'],
-  ['能力活用','sitrus','lead','せんりがん つけあがる イカサマ サイコカッター'],
-  ['対面火力','orb','swift','かげうち イカサマ じゃれつく サイコファング']
+  ['回復妨害','leftovers','swift','なまける かなしばり かげうち かみなりパンチ'],
+  ['対面火力','sash','swift','かげうち イカサマ じゃれつく サイコファング']
  ],
  meruru:[
   ['氷と水','specs','quick','れいとうビーム フリーズドライ なみのり シャドーボール'],

@@ -205,7 +205,7 @@ test('updates preserve party order, training, items and legal move names without
  assert.equal(isPartyReady(loaded),false);
  assert.deepEqual(readSavedParty(storage).loadouts.ema.moves,loaded.loadouts.ema.moves);
  loaded.loadouts.ema.moves[1]='まもる';
- loaded.loadouts.coco={item:'leftovers',ability:character('coco').ability,moves:['せんりがん','でんじは','まもる','みがわり']};
+ loaded.loadouts.coco={item:'leftovers',ability:character('coco').ability,moves:['がむしゃら','でんじは','まもる','みがわり']};
  loaded.training.coco={points:[32,0,0,0,2,32],nature:[100,90,100,100,100,110]};
  saveParty(loaded,storage);
  const restored=readSavedParty(storage);

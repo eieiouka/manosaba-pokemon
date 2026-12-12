@@ -41,7 +41,7 @@ export function chooseReserve(s,side,list,context={}){
  let safe=list.filter(i=>cocoEntrySafe(s,side,i,context));const a=active(s,side),d=active(s,1-side);
  if(d.id==='anan'&&!(d.status==='sleep'&&d.sleepTurns>0)){const alternatives=list.filter(i=>s.teams[side][i].id!=='noa');if(alternatives.length){list=alternatives;safe=safe.filter(i=>alternatives.includes(i));}}
  if(a.id==='noa'&&context.freeEntry&&isWallCoreTeam(s.teams[side])&&!['coco','meruru','reia'].includes(d.id)){const i=safe.find(i=>s.teams[side][i].id==='anan'&&ananSafe(s,d,s.teams[side][i],true));if(i!==undefined)return i;}
- if(d.hp>0&&isWallCoreTeam(s.teams[side])){const id=d.id==='meruru'?'nanoka':d.id==='hiro'?'anan':d.id==='coco'?'noa':null;const i=safe.find(i=>s.teams[side][i].id===id&&(id==='anan'?ananSafe(s,d,s.teams[side][i]):s.teams[side][i].hp>bestHit(s,d,s.teams[side][i])));if(i!==undefined)return i;}
+ if(d.hp>0&&isWallCoreTeam(s.teams[side])){const id=d.id==='meruru'?'nanoka':d.id==='hiro'?'anan':d.id==='coco'&&d.ability!=='せんりがん'?'noa':null;const i=safe.find(i=>s.teams[side][i].id===id&&(id==='anan'?ananSafe(s,d,s.teams[side][i]):s.teams[side][i].hp>bestHit(s,d,s.teams[side][i])));if(i!==undefined)return i;}
  if(d.id==='coco'&&d.hp>0&&isCocoCoreTeam(s.teams[side])){const nano=list.find(i=>isAntiCocoNanoka(s.teams[side][i])&&s.teams[side][i].hp>0);if(nano!==undefined)return nano;const i=list.find(i=>s.teams[side][i].id==='coco'&&s.teams[side][i].hp>0);if(i!==undefined)return i;}
  if(['noa','anan'].includes(a.id)&&d.hp>0&&isCocoCoreTeam(s.teams[side])){
   const i=safe.find(i=>{const c=s.teams[side][i];return c.id==='coco'&&!c.status&&c.hp>Math.floor(c.maxHp/4)&&c.moves.some((m,j)=>m.substitute&&canUseMove(c,j))});
@@ -102,7 +102,7 @@ export function rankActions(s,side){
  const ranked=[];
  for(const x of actions){
   let v;
-  if(x.kind==='switch'){v=reserveValue(s,side,x.index)-reserveValue(s,side,s.active[side])-.35;if(a.drowsy===1)v+=.65;const target=s.teams[side][x.index];if(isWallCoreTeam(s.teams[side])){if(a.id==='anan'&&d.id==='reia'&&target.id==='noa')v+=1.2;else if(target.id==='nanoka'&&d.id==='meruru')v+=1.2;else if(target.id==='noa'&&d.id==='coco')v+=1.2;else if(target.id==='anan'&&!['reia','meruru','coco'].includes(d.id)&&ananSafe(s,d,target))v+=d.id==='anan'?2.0:1.2;}if(best>=d.hp)v-=.8}
+  if(x.kind==='switch'){v=reserveValue(s,side,x.index)-reserveValue(s,side,s.active[side])-.35;if(a.drowsy===1)v+=.65;const target=s.teams[side][x.index];if(isWallCoreTeam(s.teams[side])){if(a.id==='anan'&&d.id==='reia'&&target.id==='noa')v+=1.2;else if(target.id==='nanoka'&&d.id==='meruru')v+=1.2;else if(target.id==='noa'&&d.id==='coco'&&d.ability!=='せんりがん')v+=1.2;else if(target.id==='anan'&&!['reia','meruru','coco'].includes(d.id)&&ananSafe(s,d,target))v+=d.id==='anan'?2.0:1.2;}if(best>=d.hp)v-=.8}
   else{
    const m=x.index<0?struggle:a.moves[x.index];
    if(m.category==='status'){
@@ -120,7 +120,7 @@ export function rankActions(s,side){
     if(m.amnesia&&a.stages[4]<5&&d.moves.some(m=>m.category==='special')&&incoming<a.hp*.65)v=.5;
     if(m.rest){
      const first=(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)>0;
-     if(a.id==='noa'&&d.id==='coco'){
+     if(a.id==='noa'&&d.id==='coco'&&d.ability!=='せんりがん'){
       const threat=Math.max(0,...d.moves.map((t,i)=>canUseMove(d,i)&&t.category!=='status'?damage(d,a,t,100,crit(d,t),first,s)*hitLimit(s,t):0));
       if(a.hp>threat&&(a.hp<a.maxHp*.30||threat>0&&a.hp<=2*threat))v=2;
       else if(threat>=a.hp&&first&&a.hp<a.maxHp)v=2;
@@ -133,7 +133,8 @@ export function rankActions(s,side){
     if(m.stealthRock&&!s.stealthRock?.[1-side]&&s.teams[1-side].filter(c=>c.hp>0).length>1)v=.65;
     if(m.yawn&&!d.status&&!d.drowsy)v=.45;
     if(m.paralyze&&!d.status&&!d.types.includes('electric')&&!d.types.includes('ground'))v=.55;
-    if(m.encore&&d.lastMove!=null&&d.lastMove>=0&&!d.encoreTurns&&d.moves[d.lastMove]?.category==='status'&&d.pp[d.lastMove]>0)v=.9;
+    if(m.disable&&!d.disableTurns&&d.lastMove>=0&&d.pp[d.lastMove]>0&&d.moves[d.lastMove]?.category!=='status'&&damage(d,a,d.moves[d.lastMove],100,false,false,s)>0)v=.85;
+     if(m.encore&&d.lastMove!=null&&d.lastMove>=0&&!d.encoreTurns&&d.moves[d.lastMove]?.category==='status'&&d.pp[d.lastMove]>0)v=.9;
     if(m.sleep&&!d.status&&!(m.soundMove&&a.silenced>0))v=.75;
     if(m.freezeStatus&&!d.status&&!d.types.includes('ice')&&!d.subHp&&!d.moves.some((q,i)=>selfThawMoves.has(q.name)&&canUseMove(d,i)))v=.75*m.accuracy/100;
     if(m.trickRoom&&!s.trickRoom&&rankedStat(a,5)<rankedStat(d,5))v=.45;
@@ -142,7 +143,7 @@ export function rankActions(s,side){
     if(m.confuse&&!d.confusion&&!(m.soundMove&&a.silenced>0)&&s.teams[side].some((c,i)=>i!==s.active[side]&&c.hp>0))v=.55*Math.min(1,m.accuracy/100*(s.gravity?5/3:1));
     if(m.taunt&&!d.taunted&&a.id==='anan'&&d.id==='anan')v=1.1;
     else if(m.taunt&&!d.taunted&&d.moves.some(t=>t.dance||t.swordsDance||t.dragonDance||t.calmMind||t.gravity))v=.35;
-   }else{const dmg=attackValue(s,a,d,m);v=dmg/Math.max(1,d.hp);if(a.id==='noa'&&['reia','coco'].includes(d.id)&&m.name==='ねっとう')v+=.65;if(a.id==='noa'&&d.id!=='coco'&&m.pivot&&s.teams[side].some(c=>c.id==='anan'&&ananSafe(s,d,c,(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)<0)))v+=.65;if(a.id==='nanoka'&&m.knockOff&&d.item&&s.turn<=5)v+=.25;if(priorityFinishers.size)v=Math.min(1,v);if(priorityFinishers.has(x.index)||preferPriority&&dmg>=d.hp&&priority(m)>0)v+=.7;
+   }else{const dmg=attackValue(s,a,d,m);v=dmg/Math.max(1,d.hp);if(a.id==='noa'&&['reia','coco'].includes(d.id)&&d.ability!=='せんりがん'&&m.name==='ねっとう')v+=.65;if(a.id==='noa'&&d.id!=='coco'&&m.pivot&&s.teams[side].some(c=>c.id==='anan'&&ananSafe(s,d,c,(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)<0)))v+=.65;if(a.id==='nanoka'&&m.knockOff&&d.item&&s.turn<=5)v+=.25;if(priorityFinishers.size)v=Math.min(1,v);if(priorityFinishers.has(x.index)||preferPriority&&dmg>=d.hp&&priority(m)>0)v+=.7;
     if(m.ignite&&dmg>0)v+=(!d.status&&!d.types.includes('fire')&&!d.subHp?.65:0)+(a.stages[1]<6?.3:0);
     if(m.swapStages){const weights=[0,.15,.1,.15,.1,.1];const gain=d.stages.reduce((sum,x,i)=>sum+Math.max(0,x-a.stages[i])*weights[i],0)+.08*['accuracyStage','evasionStage','critRank'].reduce((sum,key)=>sum+Math.max(0,(d[key]??0)-(a[key]??0)),0);const status=(canSwapStatus(a,d)?.35:0)+['confusion','drowsy','taunted','silenced'].reduce((sum,key)=>sum+.12*Math.max(0,(a[key]??0)-(d[key]??0)),0);if(gain+status>0)v+=.15+gain+status;}
    }
@@ -150,7 +151,7 @@ export function rankActions(s,side){
   ranked.push({action:x,score:v});
  }
  // Rest timing chooses the stay-in move, not whether to switch.
- if(a.id==='noa'&&d.id==='coco'){
+ if(a.id==='noa'&&d.id==='coco'&&d.ability!=='せんりがん'){
   const rest=ranked.find(r=>r.action.kind==='move'&&a.moves[r.action.index]?.rest);
   if(rest&&rest.score===2){
    const other=ranked.filter(r=>r!==rest&&r.action.kind==='move');
@@ -176,7 +177,7 @@ export function rolePlan(s,side,actions=legalActions(s,side),hypotheses=[s]){
  const moves=actions.filter(x=>x.kind==='move');
  const sucker=moves.find(x=>a.moves[x.index]?.sucker&&hs.every(h=>{const u=active(h,side),v=active(h,1-side),m=u.moves[x.index];return !v.subHp&&guaranteedKO(h,u,v,m)&&v.moves.some((z,i)=>canUseMove(v,i)&&z.category!=='status')&&!guaranteedFaster(h,u,v);}));if(sucker)return sucker;
  const priorityKO=moves.find(x=>a.moves[x.index]&&!a.moves[x.index].sucker&&priority(a.moves[x.index])>0&&hs.every(h=>guaranteedKO(h,active(h,side),active(h,1-side),active(h,side).moves[x.index])));const safeNormal=moves.find(x=>a.moves[x.index]&&priority(a.moves[x.index])===0&&hs.every(h=>{const u=active(h,side),v=active(h,1-side),m=u.moves[x.index];return !v.subHp&&roleWorst(h,v,u)<u.hp&&damage(u,v,m,85,false,guaranteedFaster(h,v,u),h)*hitLimit(h,m)>=v.hp&&m.accuracy===100;}));const silverKO=moves.find(x=>a.moves[x.index]?.multiHit==='silver'&&hs.every(h=>{const u=active(h,side),v=active(h,1-side),m=u.moves[x.index];return v.hp===v.maxHp&&!v.subHp&&roleWorst(h,v,u)<u.hp&&damage(u,v,m,85,false,false,h)*hitLimit(h,m)>=v.hp;}));if(silverKO)return silverKO;if(priorityKO)return priorityKO;if(safeNormal)return safeNormal;
- if(d.id==='coco'&&a.id!=='noa'){const noaSwitch=actions.find(x=>x.kind==='switch'&&hs.every(h=>{const v=active(h,1-side),q=h.teams[side][x.index];if(q.id!=='noa'||q.hp<=0||q.status==='sleep'||q.status==='freeze')return false;const hit=Math.max(0,...v.moves.filter(m=>m.category!=='status').map(m=>damage(v,q,m,100,false,true,h)*hitLimit(h,m)));const rocks=h.stealthRock?.[side]?Math.ceil(q.maxHp/8):0;return q.hp>hit+rocks&&q.hp>hit*2+rocks;}));if(noaSwitch)return noaSwitch;}
+ if(d.id==='coco'&&d.ability!=='せんりがん'&&a.id!=='noa'){const noaSwitch=actions.find(x=>x.kind==='switch'&&hs.every(h=>{const v=active(h,1-side),q=h.teams[side][x.index];if(q.id!=='noa'||q.hp<=0||q.status==='sleep'||q.status==='freeze')return false;const hit=Math.max(0,...v.moves.filter(m=>m.category!=='status').map(m=>damage(v,q,m,100,false,true,h)*hitLimit(h,m)));const rocks=h.stealthRock?.[side]?Math.ceil(q.maxHp/8):0;return q.hp>hit+rocks&&q.hp>hit*2+rocks;}));if(noaSwitch)return noaSwitch;}
  const lastHit=moves.find(x=>a.moves[x.index]&&!a.moves[x.index].sucker&&priority(a.moves[x.index])>0&&hs.every(h=>{const u=active(h,side),v=active(h,1-side),m=u.moves[x.index];const threats=v.moves.filter((z,i)=>canUseMove(v,i)&&z.category!=='status'&&(priority(z)>0||!guaranteedFaster(h,u,v)));return !v.subHp&&attackValue(h,u,v,m)>=v.maxHp*.5&&threats.some(z=>damage(v,u,z,85,false,false,h)*hitLimit(h,z)>=u.hp)&&!threats.some(z=>priority(z)>priority(m));}));if(lastHit)return lastHit;
  const matchup=(h,u,v,entry=false)=>{const incoming=roleWorst(h,v,u),out=bestHit(h,u,v);const first=(rankedStat(u,5)-rankedStat(v,5))*(h.trickRoom?-1:1)>0;const recovery=v.moves.some((m,i)=>m.recover&&canUseMove(v,i))?Math.floor(v.maxHp/2):0;const turns=out>0&&(out>recovery||out>=v.hp)?Math.ceil(v.hp/out):Infinity;const hits=turns-(first?1:0)+(entry?1:0);const remaining=u.hp-incoming*Math.max(0,hits);return {wins:out>0&&remaining>0,remaining,out,incoming};};
  const bad=hs.filter(h=>!matchup(h,active(h,side),active(h,1-side)).wins).length>=hs.length/2;

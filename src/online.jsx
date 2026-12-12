@@ -24,7 +24,7 @@ function Mini({id,item,showItem=false}){
 }
 function Fighter({c,own,stealthRock=false,notice,hitEffect,frameKey}){
  const hp=own?Math.ceil(c.hp/c.maxHp*100):c.hpPercent;
- const effects=[ailments[c.status],(c.airborne||c.airborneMove!=null)&&'空中',c.confusion>0&&'混乱',(c.substitute||c.subHp)>0&&'身代わり',c.drowsy>0&&'ねむけ',c.taunted>0&&'ちょうはつ',c.perishCount>0&&'ほろび '+c.perishCount].filter(Boolean);
+ const effects=[ailments[c.status],(c.airborne||c.airborneMove!=null)&&'空中',c.confusion>0&&'混乱',(c.substitute||c.subHp)>0&&'身代わり',c.drowsy>0&&'ねむけ',c.taunted>0&&'ちょうはつ',c.disableTurns>0&&'かなしばり '+c.disableTurns+'T',c.perishCount>0&&'ほろび '+c.perishCount].filter(Boolean);
  const stages=[...(c.stages??[0,0,0,0,0,0]).slice(1,6),c.accuracyStage??0,c.evasionStage??0,c.critRank??0];
  const labels=['攻撃','防御','特攻','特防','素早さ','命中率','回避率','急所'];
  return <div className={'online-fighter'+(own?' online-own':'')}>

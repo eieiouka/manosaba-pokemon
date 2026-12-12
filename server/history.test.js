@@ -71,7 +71,7 @@ test('online history is private, immutable, records one finished result, and sur
  assert.equal(row.ratingBefore,1000);assert.equal(row.ratingAfter,1016);assert.equal(row.ratingChange,16);
  assert.equal(row.turns,1);
  const loss=(await call('/history',null,{profileKey:keyB})).records[0];
- assert.equal(loss.outcome,'loss');assert.equal(loss.ratingChange,-16);assert.deepEqual(loss.opponentSelection,[idsA[0]]);
+ assert.equal(loss.outcome,'loss');assert.equal(loss.ratingChange,0);assert.deepEqual(loss.opponentSelection,[idsA[0]]);
  await call('/state',A);await call('/state',A);await call('/leave',A,{});
  assert.equal((await call('/history',null,{profileKey:keyA})).records.length,1);
  assert.equal(saves.length,3,'two registrations and one atomic result snapshot');
@@ -359,7 +359,7 @@ test('a one-sided disconnect forfeits a rated match on either side and is record
   assert.equal(profiles.get(keys[winner]).wins,1);
   assert.equal(profiles.get(keys[disconnected]).losses,1);
   assert.equal(profiles.get(keys[winner]).rating,1016);
-  assert.equal(profiles.get(keys[disconnected]).rating,984);
+  assert.equal(profiles.get(keys[disconnected]).rating,1000);
   assert.equal(profiles.history(keys[winner]).records[0].outcome,'win');
   assert.equal(profiles.history(keys[disconnected]).records[0].outcome,'loss');
   assert.equal(profiles.history(keys[disconnected]).records[0].reason,'切断');

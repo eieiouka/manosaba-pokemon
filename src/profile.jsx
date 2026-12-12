@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {START_RATING,STEP,ranks} from './ladder.js';
+import {START_RATING,STEP,ranks,ratingFloor} from './ladder.js';
 import {MatchHistory} from './match-history.jsx';
 import {exportPartyBundle,importPartyBundle,partyBundleKeys} from './build-storage.js';
 import './profile.css';
@@ -62,6 +62,7 @@ function Record({profile:p}){
    <progress aria-label="次のランクまで" max={STEP} value={Math.max(0,STEP+p.rating-p.nextRating)}/>
    <p>次のランクまであと <b>{p.nextRating-p.rating}</b> ポイント</p>
   </>:<p>最高ランクに到達しました！</p>}
+  <p className="profile-note">レート下限：{ratingFloor(p.rating)}（降格なし）</p>
   <div className="profile-stats">{[['勝利',p.wins],['敗北',p.losses],['引き分け',p.draws]].map(([label,n])=>
    <div key={label}><small>{label}</small><b>{n}</b></div>)}</div>
  </div>
@@ -233,7 +234,7 @@ export function PlayerProfile({onChange}){
    <p>ランダム対戦の結果でレートが変わります。CPU戦・合言葉対戦・記録対象外の対戦は勝敗数に含みません。</p>
    <details>
     <summary>ランク一覧と昇格条件</summary>
-    <p>ランクは現在のレートで決まります。どのランク同士でも対戦できます。</p>
+    <p>昇格後は降格せず、レートは各ランクの最低ラインで止まります。どのランク同士でも対戦できます。</p>
     <ol>{ranks.map((rank,i)=><li key={rank} aria-current={profile?.rank===rank?'true':undefined}>
      <span>{rank}</span><span>{i===0?'初期ランク':(START_RATING+STEP*i)+' 以上'}</span>
     </li>)}</ol>

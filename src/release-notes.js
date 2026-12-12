@@ -2,6 +2,11 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:15,date:'2026-12-12',title:'ランク降格の廃止',changes:[
+  '今後は到達したランクから降格しません。敗北や引き分けでレートが下がる場合も、現在のランクの最低ラインで止まります。',
+  '各ボール級の4〜1それぞれで保護します。チャンピオン級1の下限は1800です。プロフィールに現在のレート下限を表示します。',
+  'すでに1000未満のレートはそのまま引き継ぎ、以後はさらに下がらず、勝利などによる加点で上がります。'
+ ]},
  {id:14,date:'2026-12-12',title:'対人戦のステルスロック演出',changes:[
   '対人戦でもCPU戦と同じ岩を、ステルスロックが設置された側のキャラクターの足元に表示するようにしました。交代後も岩はその場に残ります。'
  ]},

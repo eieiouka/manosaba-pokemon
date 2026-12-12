@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {battleSnapshot,resolvedRound,selectedAction,matchArchive,isTop3Match} from './top3-archive.js';
+import {battleSnapshot,resolvedRound,selectedAction,matchArchive,isTop3Match,TRACKED_PLAYERS,trackedPlayersInMatch} from './top3-archive.js';
 const combatant=(id,move)=>({id,hp:150,maxHp:200,status:null,item:'sitrus',ability:'dummy',stages:[0,0,0,0,0,0],pp:[10],moves:[{name:move}],fainted:false});
 const state=()=>({turn:3,winner:null,active:[0,0],logs:['バトル開始！'],
  teams:[[combatant('hiro','フレアドライブ'),combatant('coco','かげうち')],[combatant('anan','どくどく'),combatant('noa','ねっとう')]],
@@ -43,4 +43,25 @@ test('match involving top-three at queue time or finish is included, others omit
  assert(isTop3Match(ranks,{top3AtStart:true,profileCards:[{nickname:'元三位'},{nickname:'相手'}]}));
  assert(isTop3Match(ranks,{top3AtStart:false,profileCards:[{nickname:'三位'},{nickname:'相手'}]}));
  assert(!isTop3Match(ranks,{top3AtStart:false,profileCards:[{nickname:'四位'},{nickname:'相手'}]}));
+});
+
+test('three permanently watched players are recorded even below the rating top three',()=>{
+ assert.deepEqual(TRACKED_PLAYERS,['yorkiey','のあもち','アルラ']);
+ const ranks=[{nickname:'一位'},{nickname:'二位'},{nickname:'三位'}];
+ for(const name of ['yorkiey','のあもち','アルラ','ＹＯＲＫＩＥＹ']){
+  const match={top3AtStart:false,profileCards:[{nickname:name},{nickname:'四位'}]};
+  assert(isTop3Match(ranks,match),name);
+  assert.equal(trackedPlayersInMatch(match).length,1);
+ }
+ const other={top3AtStart:false,profileCards:[{nickname:'五位'},{nickname:'四位'}]};
+ assert(!isTop3Match(ranks,other));
+});
+test('archive lists tracked names for cohort filtering',()=>{
+ const ids=['ema','sherry','hanna','hiro','margo','nanoka'];
+ const m={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',rated:true,players:[{party:{ids}},{party:{ids}}],
+  profileCards:[{nickname:'のあもち',rating:1100},{nickname:'アルラ',rating:1100}],
+  selections:[ids.slice(0,3),ids.slice(0,3)],playLog:[],state:state()};
+ const a=matchArchive(m,{winner:1,reason:'対戦終了',finishedAt:10},()=>[]);
+ assert.deepEqual(a.trackedPlayers,['のあもち','アルラ']);
+ assert.equal(a.captureReason,'tracked-player');
 });

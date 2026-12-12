@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createProfiles,profileView} from './profiles.js';
 import {createServer} from './index.js';
-import {ratingFloor,rankOf,ranks} from '../src/ladder.js';
+import {ratingFloor,rankOf,ranks,rankThresholds,nextRating} from '../src/ladder.js';
 
 const keys=['a'.repeat(64),'b'.repeat(64)];
+const expectedThresholds=[900,1050,1100,1150,1200,1300,1400,1500,1600,1750,1900,2050,2200,2400,2600,2800,3000];
 const parties=[['ema','sherry','hanna','hiro','margo','nanoka'],['anan','miria','noa','reia','arisa','coco']];
 function fixture(ratings=[1000,1000],save=()=>{}){
  const profiles=createProfiles(null,save);
@@ -23,10 +24,21 @@ const complete=(profiles,players,id,winner)=>{
  return game;
 };
 
+test('all variable rank thresholds classify the exact boundary and both adjacent points',()=>{
+ assert.deepEqual(rankThresholds,expectedThresholds);
+ for(let tier=0;tier<expectedThresholds.length;tier++)for(const offset of [-1,0,1]){
+  const rating=expectedThresholds[tier]+offset;
+  const expectedTier=offset<0?Math.max(0,tier-1):tier;
+  assert.equal(rankOf(rating),ranks[expectedTier],`rank at ${rating}`);
+  assert.equal(ratingFloor(rating),expectedThresholds[expectedTier],`floor at ${rating}`);
+  assert.equal(nextRating(rating),expectedThresholds[expectedTier+1]??null,`next rank at ${rating}`);
+ }
+});
+
 test('all 17 displayed ranks protect their exact boundary and the point immediately above it',()=>{
  assert.equal(ranks.length,17);
  for(let tier=0;tier<17;tier++)for(const extra of [0,1]){
-  const floor=tier===0?900:1000+50*tier,rating=floor+extra;
+  const floor=expectedThresholds[tier],rating=floor+extra;
   const {profiles,players}=fixture([rating,rating]);
   const winner=tier%2,loser=1-winner;
   const game=complete(profiles,players,`boundary-${tier}-${extra}`,winner);
@@ -47,21 +59,24 @@ test('all 17 displayed ranks protect their exact boundary and the point immediat
  }
 });
 
-test('a promotion locks its new floor through repeated losses without reducing the winner award',()=>{
- const {profiles,players}=fixture([1049,1049]);
- const promotion=complete(profiles,players,'promotion',0);
- assert.equal(players[0].rating,1065);
- assert.equal(profileView(players[0]).rank,'モンスターボール級3');
- assert.equal(promotion.changes[0],16);
- for(let i=0;i<6;i++){
-  const before=players.map(player=>player.rating);
-  const game=complete(profiles,players,`after-promotion-${i}`,1);
-  assert.equal(players[0].rating,1050);
-  assert.equal(profileView(players[0]).rank,'モンスターボール級3');
-  assert.equal(game.changes[0],1050-before[0]);
-  assert(game.changes[1]>0,'opponent still gains rating while our rating is protected');
+test('promotions across every rank group lock their new floor through repeated losses',()=>{
+ for(const tier of [1,5,9,13,16]){
+  const floor=expectedThresholds[tier];
+  const {profiles,players}=fixture([floor-1,floor-1]);
+  const promotion=complete(profiles,players,'promotion',0);
+  assert.equal(players[0].rating,floor+15);
+  assert.equal(profileView(players[0]).rank,ranks[tier]);
+  assert.equal(promotion.changes[0],16);
+  for(let i=0;i<6;i++){
+   const before=players.map(player=>player.rating);
+   const game=complete(profiles,players,`after-promotion-${i}`,1);
+   assert.equal(players[0].rating,floor);
+   assert.equal(profileView(players[0]).rank,ranks[tier]);
+   assert.equal(game.changes[0],floor-before[0]);
+   assert(game.changes[1]>0,'opponent still gains rating while our rating is protected');
+  }
+  assert.equal(players[0].wins,1);assert.equal(players[0].losses,6);
  }
- assert.equal(players[0].wins,1);assert.equal(players[0].losses,6);
 });
 
 test('new accounts start at 1000 and lose 16 normally while the winner receives the full 16 points',()=>{
@@ -86,12 +101,22 @@ test('the first rank has one 900 floor rather than extra floors at 950 or the st
  }
 });
 
-test('champion protection stays at 1800 and does not invent floors at higher 50-point intervals',()=>{
- for(const rating of [1800,1801,2000,2600]){
-  assert.equal(ratingFloor(rating),1800);
+test('wider rank groups do not retain obsolete floors at every 50 points',()=>{
+ for(const [rating,floor] of [[1250,1200],[1650,1600],[1800,1750],[2250,2200],[2450,2400],[2950,2800]]){
+  const {profiles,players}=fixture([rating,rating]);
+  const game=complete(profiles,players,`wide-rank-${rating}`,1);
+  assert.equal(ratingFloor(rating),floor);
+  assert.equal(players[0].rating,rating-16);
+  assert.equal(game.changes[0],-16);
+ }
+});
+
+test('champion protection stays at 3000 and higher ratings can decrease normally',()=>{
+ for(const rating of [3000,3001,3200,3600,5000]){
+  assert.equal(ratingFloor(rating),3000);
   const {profiles,players}=fixture([rating,rating]);
   const game=complete(profiles,players,`champion-${rating}`,1);
-  const expected=rating===1800||rating===1801?1800:rating-16;
+  const expected=rating===3000||rating===3001?3000:rating-16;
   assert.equal(players[0].rating,expected);
   assert.equal(game.changes[0],expected-rating);
   assert.equal(profileView(players[0]).rank,'チャンピオン級1');
@@ -125,6 +150,35 @@ test('existing ratings between 900 and 1000 now lose and gain normally above the
   const row=profiles.history(keys[winner]).records[0];
   assert.equal(row.ratingBefore,944);assert.equal(row.ratingAfter,960);
  }
+});
+
+test('loading an old champion changes only the derived rank and later matches use the new floor',()=>{
+ let snapshot;
+ const {profiles,players}=fixture([1800,1800],db=>{snapshot=db});
+ complete(profiles,players,'archived-old-champion',2);
+ // Historical opponent cards retain the rank shown when that match happened.
+ for(const player of Object.values(snapshot.players))player.history[0].opponent.rank='チャンピオン級1';
+ const original=structuredClone(snapshot);
+ const expected=new Map(Object.values(original.players).map(player=>[player.nickname,player]));
+ let writes=0;
+ const reopened=createProfiles(snapshot,()=>{writes++});
+ const restored=keys.map(key=>reopened.get(key));
+ for(const player of restored){
+  assert.deepEqual(player,expected.get(player.nickname),'loading does not change rating, counters, or history');
+  assert.equal(profileView(player).rating,1800);
+  assert.equal(profileView(player).rank,'ハイパーボール級3');
+  assert.equal(profileView(player).nextRating,1900);
+ }
+ assert.deepEqual(snapshot,original,'no database migration accompanies the new rank widths');
+ assert.equal(writes,0);
+ const first=complete(reopened,restored,'after-rank-width-change-0',1);
+ assert.equal(restored[0].rating,1784,'the obsolete 1800 champion floor no longer applies');
+ assert.equal(first.changes[0],-16);
+ for(let i=1;i<6;i++)complete(reopened,restored,`after-rank-width-change-${i}`,1);
+ assert.equal(restored[0].rating,1750);
+ assert.equal(profileView(restored[0]).rank,'ハイパーボール級3');
+ assert.deepEqual(restored[0].history.find(row=>row.id==='archived-old-champion'),
+  expected.get(restored[0].nickname).history[0],'later play does not rewrite the old rank snapshot');
 });
 
 test('protected settlement rolls back on save failure, retries once, and remains idempotent after reload',()=>{

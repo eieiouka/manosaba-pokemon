@@ -178,20 +178,24 @@ test('two clients complete a full game using extended moves and manual replaceme
 });
 
 import {createProfiles,ratingDelta} from './profiles.js';
-import {rankOf,ranks,nextRating} from '../src/ladder.js';
+import {rankOf,ranks,rankThresholds,nextRating} from '../src/ladder.js';
 const keyA='a'.repeat(64),keyB='b'.repeat(64);
 test('all 17 divisions, exact thresholds and symmetric Elo changes',()=>{
  assert.equal(ranks.length,17);
  assert.equal(rankOf(984),'モンスターボール級4');
  assert.equal(rankOf(1150),'モンスターボール級1');
  assert.equal(rankOf(1200),'スーパーボール級4');
- assert.equal(rankOf(1400),'ハイパーボール級4');
- assert.equal(rankOf(1600),'マスターボール級4');
- assert.equal(rankOf(1800),'チャンピオン級1');
- assert.equal(rankOf(2600),'チャンピオン級1');
- assert.equal(nextRating(1900),null);
+ assert.equal(rankOf(1400),'スーパーボール級2');
+ assert.equal(rankOf(1600),'ハイパーボール級4');
+ assert.equal(rankOf(1800),'ハイパーボール級3');
+ assert.equal(rankOf(2200),'マスターボール級4');
+ assert.equal(rankOf(2600),'マスターボール級2');
+ assert.equal(rankOf(3000),'チャンピオン級1');
+ assert.equal(rankOf(3800),'チャンピオン級1');
+ assert.equal(nextRating(1900),2050);
+ assert.equal(nextRating(3000),null);
  for(let i=1;i<ranks.length;i++){
-  const at=1000+50*i;
+  const at=rankThresholds[i];
   assert.equal(nextRating(at-1),at);
   assert.equal(rankOf(at-1),ranks[i-1]);
   assert.equal(rankOf(at),ranks[i]);
@@ -293,7 +297,7 @@ test('coded and legacy guest matches do not update profiles, cutoff and draw pro
 test('champion and first division see each other in one ranked queue',async t=>{
  const profiles=createProfiles();
  const one=profiles.register(keyA,'初対戦'),two=profiles.register(keyB,'王者');
- two.rating=1800;
+ two.rating=3000;
  const call=await api(t,{profiles});
  const find=async profileKey=>(await call('/queue',null,{profileKey,party:{ids:a}})).token;
  const A=await find(keyA),B=await find(keyB);
@@ -304,7 +308,7 @@ test('champion and first division see each other in one ranked queue',async t=>{
   assert.deepEqual(data.players,[{nickname:one.nickname,rank:ranks[0]},{nickname:two.nickname,rank:ranks.at(-1)}]);
  }
  await call('/leave',B,{});
- assert.equal((await call('/state',A)).ratingChange,32);
+ assert.equal((await call('/state',A)).ratingChange,31);
 });
 
 test('both unfinished selections default to the first three in each saved party; action timeout still forfeits',async t=>{

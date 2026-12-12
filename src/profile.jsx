@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {START_RATING,MIN_RATING,STEP,ranks,ratingFloor} from './ladder.js';
+import {START_RATING,MIN_RATING,ranks,rankThresholds,rankOf,nextRating,ratingFloor} from './ladder.js';
 import {MatchHistory} from './match-history.jsx';
 import {exportPartyBundle,importPartyBundle,partyBundleKeys} from './build-storage.js';
 import './profile.css';
@@ -23,7 +23,8 @@ export async function request(path,token,body,timeout=10000){
  }finally{clearTimeout(timer)}
 }
 
-// The credential stays in this browser. Only the server computes rating and rank.
+// The credential stays in this browser. The server owns ratings; both sides
+// derive display ranks from the same current thresholds.
 const credential='manosaba-profile-key-v1',cache='manosaba-profile-v1';
 export function profileKey(create=false){
  try{
@@ -42,27 +43,29 @@ export function profileKey(create=false){
 export function readProfile(){
  try{
   const p=JSON.parse(localStorage.getItem(cache));
-  return profileKey()&&typeof p?.nickname==='string'&&typeof p.rank==='string'&&Number.isFinite(p.rating)?p:null;
+  return profileKey()&&typeof p?.nickname==='string'&&Number.isFinite(p.rating)?
+   {...p,rank:rankOf(p.rating),nextRating:nextRating(p.rating)}:null;
  }catch{return null}
 }
 export function cacheProfile(p){
  try{
   if(!p)localStorage.removeItem(cache);
   else{
-   const {nickname,rank,rating,nextRating,wins,losses,draws}=p;
-   localStorage.setItem(cache,JSON.stringify({nickname,rank,rating,nextRating,wins,losses,draws}));
+   const {nickname,rating,wins,losses,draws}=p;
+   localStorage.setItem(cache,JSON.stringify({nickname,rank:rankOf(rating),rating,nextRating:nextRating(rating),wins,losses,draws}));
   }
  }catch{/* The live server record remains authoritative. */}
 }
 
 function Record({profile:p}){
+ const floor=ratingFloor(p.rating),next=nextRating(p.rating);
  return <div className="profile-record">
-  <div className="profile-grade"><b>{p.rank}</b><strong><small>レート</small> {p.rating}</strong></div>
-  {p.nextRating!==null?<>
-   <progress aria-label="次のランクまで" max={STEP} value={Math.max(0,STEP+p.rating-p.nextRating)}/>
-   <p>次のランクまであと <b>{p.nextRating-p.rating}</b> ポイント</p>
+  <div className="profile-grade"><b>{rankOf(p.rating)}</b><strong><small>レート</small> {p.rating}</strong></div>
+  {next!==null?<>
+   <progress aria-label="次のランクまで" max={next-floor} value={Math.max(0,p.rating-floor)}/>
+   <p>次のランクまであと <b>{next-p.rating}</b> ポイント</p>
   </>:<p>最高ランクに到達しました！</p>}
-  <p className="profile-note">レート下限：{ratingFloor(p.rating)}（降格なし）</p>
+  <p className="profile-note">レート下限：{floor}（対戦では降格なし）</p>
   <div className="profile-stats">{[['勝利',p.wins],['敗北',p.losses],['引き分け',p.draws]].map(([label,n])=>
    <div key={label}><small>{label}</small><b>{n}</b></div>)}</div>
  </div>
@@ -234,9 +237,9 @@ export function PlayerProfile({onChange}){
    <p>ランダム対戦の結果でレートが変わります。CPU戦・合言葉対戦・記録対象外の対戦は勝敗数に含みません。</p>
    <details>
     <summary>ランク一覧と昇格条件</summary>
-    <p>昇格後は降格せず、レートは各ランクの最低ラインで止まります。どのランク同士でも対戦できます。</p>
+    <p>上位ほど昇格に必要なポイントが増えます。通常の対戦では各ランクの最低ラインで止まり、降格しません。ランク基準の変更時には、現在のレートでランクを再判定します。どのランク同士でも対戦できます。</p>
     <ol>{ranks.map((rank,i)=><li key={rank} aria-current={profile?.rank===rank?'true':undefined}>
-     <span>{rank}</span><span>{i===0?'初期ランク（下限'+MIN_RATING+'）':(START_RATING+STEP*i)+' 以上'}</span>
+     <span>{rank}</span><span>{i===0?'初期ランク（下限'+MIN_RATING+'）':rankThresholds[i]+' 以上'}</span>
     </li>)}</ol>
    </details>
    <p className="profile-note">プロフィールはこのブラウザーに保存されます。別の端末に引き継ぐ前にサイトデータを消さないでください。</p>

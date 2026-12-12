@@ -1,9 +1,10 @@
 import {createHash,randomBytes} from 'node:crypto';
 import {createProfiles} from './profiles.js';
 import {applyRecoilDrawCorrections} from './match-corrections.js';
-import {applyWinRewardReview} from './rating-policy.js';
-import {ratingFloor} from '../src/ladder.js';
+import {applyWinRewardReview,applyWinRewardReview20,legacyRatingFloor} from './rating-policy.js';
 import {applyRatingMinimum} from './rating-minimum.js';
+import {applyRecentResultsMigration} from './recent-results-migration.js';
+import {trimHistories} from './history.js';
 const vault='https://manosaba-pokemon.vercel.app/api/profile-store';
 const digest=s=>createHash('sha256').update(s).digest('hex');
 export function openPersistence(send=fetch,{retryClock=Date.now}={}){
@@ -22,9 +23,15 @@ export function openPersistence(send=fetch,{retryClock=Date.now}={}){
   const snapshot=await request({action:'load'});
   if(snapshot.data!==null&&!snapshot.data?.players)throw Error('Invalid snapshot');
   const base=applyRatingMinimum(applyRecoilDrawCorrections(snapshot.data));
-  const corrected=applyWinRewardReview(base,ratingFloor);
+  // Old migrations retain their original rank boundaries. The new award
+  // review adds win rewards and refunds recorded losses above the new cap.
+  const legacy=applyWinRewardReview(base,legacyRatingFloor);
+  const corrected=applyRecentResultsMigration(applyWinRewardReview20(legacy));
   // Do not migrate the live ladder without a verified immutable backup.
-  if(corrected!==base){
+  if(corrected!==snapshot.data){
+   // Backfill the independent 50-result windows before enforcing the existing
+   // storage budget, so added migration fields cannot displace ranked results.
+   trimHistories(corrected);
    const archive={version:1,kind:'profile-recovery',capturedAt:Date.now(),etag:snapshot.etag,states:{previous:snapshot.data}};
    const backup=await request({action:'backup',snapshot:archive});
    if(backup.digest!==digest(JSON.stringify(archive)))throw Error('Invalid migration backup receipt');

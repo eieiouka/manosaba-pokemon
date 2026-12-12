@@ -4,8 +4,6 @@ import {createHash} from 'node:crypto';
 import {applyRecoilDrawCorrections,RECOIL_DRAW_CORRECTION_BATCH_ID,RECOIL_DRAW_CORRECTIONS} from './match-corrections.js';
 import {createProfiles} from './profiles.js';
 import {openPersistence} from './persistence.js';
-import {applyWinRewardReview} from './rating-policy.js';
-import {ratingFloor} from '../src/ladder.js';
 import {encodePartyBundle} from './party-sync.js';
 import {exportPartyBundle} from '../src/build-storage.js';
 
@@ -13,6 +11,10 @@ const hash=value=>createHash('sha256').update(value).digest('hex');
 const correctedAt=Date.UTC(2026,11,12,1);
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}};
 const partySync={revision:3,packed:encodePartyBundle(exportPartyBundle({getItem:()=>null})).packed};
+// This fixture's corrected target win is 17 -> 19 under the legacy review ->
+// 23 under the current review. Its later win is 8 -> 9 -> the minimum 12.
+// Startup adds 16 + 6 + 4 to the old winner, or -16 + 4 to the old loser.
+const expectedStartupRating=(db,account)=>db.players[account.hash].rating+(account.role==='winner'?26:-12);
 
 // Only the public correction guards are reused. Accounts, other matches,
 // counters, current names and builds are synthetic; no live profile is copied.
@@ -180,7 +182,7 @@ test('startup waits for one durable correction snapshot before exposing profiles
  permit.resolve();await Promise.all([history,profile]);
  assert.equal(saves,1);assert.equal(loads,1);assert(await store.flush());
  assert(stored.resultCorrections[RECOIL_DRAW_CORRECTION_BATCH_ID]);
- for(const account of accounts)assert.equal(store.profiles.get(account.key).rating,applyWinRewardReview(applyRecoilDrawCorrections(db),ratingFloor).players[account.hash].rating);
+ for(const account of accounts)assert.equal(store.profiles.get(account.key).rating,expectedStartupRating(db,account));
  const receipt=structuredClone(stored.resultCorrections);
  store.profiles.register(accounts[0].key,'更に改名した勝者');assert(await store.flush());
  assert.equal(saves,2,'an ordinary profile update is saved separately');
@@ -210,7 +212,7 @@ test('a lost save response retries from the durable receipt without applying cor
  assert.equal(saves,1);assert(stored.resultCorrections[RECOIL_DRAW_CORRECTION_BATCH_ID]);
  await store.handlePersistence({url:'/history',method:'POST'},{});
  assert.equal(saves,1);
- for(const account of accounts)assert.equal(store.profiles.get(account.key).rating,applyWinRewardReview(applyRecoilDrawCorrections(db),ratingFloor).players[account.hash].rating);
+ for(const account of accounts)assert.equal(store.profiles.get(account.key).rating,expectedStartupRating(db,account));
  const restarted=openPersistence(send);
  await restarted.handlePersistence({url:'/profile',method:'POST'},{});
  assert.equal(saves,1);
@@ -236,5 +238,5 @@ test('a rejected correction save exposes no profiles and safely recomputes from 
  assert.equal(store.profiles.get,undefined);assert.deepEqual(stored,db);
  accept=true;await store.handlePersistence({url:'/history',method:'POST'},{});
  assert.equal(saves,1);
- for(const account of accounts)assert.equal(store.profiles.get(account.key).rating,applyWinRewardReview(applyRecoilDrawCorrections(db),ratingFloor).players[account.hash].rating);
+ for(const account of accounts)assert.equal(store.profiles.get(account.key).rating,expectedStartupRating(db,account));
 });

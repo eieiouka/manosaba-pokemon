@@ -18,6 +18,11 @@ test('persistence confirms ownership once, orders writes and restores after rest
   assert.equal(await check(proof),403);
   const request=JSON.parse(body);
   if(request.action==='load')return Response.json({data,etag});
+  if(request.action==='backup'){
+   assert.deepEqual(request.snapshot.states.previous,data);
+   return Response.json({digest:createHash('sha256').update(JSON.stringify(request.snapshot)).digest('hex')});
+  }
+  assert.equal(request.action,'save');
   assert.equal(request.etag,etag);
   commits++;
   etag='v'+commits;data=request.db;
@@ -36,7 +41,7 @@ test('persistence confirms ownership once, orders writes and restores after rest
  assert(await store.flush());
  assert(!JSON.stringify(data).includes(key));
  await start();
- assert.equal(store.profiles.get(key).rating,1018);
+ assert.equal(store.profiles.get(key).rating,1022);
  assert.equal(store.profiles.get(second).rating,984);
  assert.equal(store.profiles.get(second).losses,1);
 });

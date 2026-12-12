@@ -98,6 +98,11 @@ test('restoration waits for the correction CAS save before exposing profiles',as
  const store=openPersistence(async(url,{body})=>{
   const request=JSON.parse(body);
   if(request.action==='load')return Response.json({data,etag});
+  if(request.action==='backup'){
+   assert.deepEqual(request.snapshot.states.previous,data);
+   return Response.json({digest:hash(JSON.stringify(request.snapshot))});
+  }
+  assert.equal(request.action,'save');
   assert.equal(request.etag,etag);
   assert.equal(request.baseDigest,hash(JSON.stringify(data)));
   assert.equal(request.db.players[hash(keys[0])].rating,900);
@@ -123,6 +128,11 @@ test('a failed correction save leaves profiles unavailable and retries the origi
  const store=openPersistence(async(url,{body})=>{
   const request=JSON.parse(body);
   if(request.action==='load')return Response.json({data,etag});
+  if(request.action==='backup'){
+   assert.deepEqual(request.snapshot.states.previous,data);
+   return Response.json({digest:hash(JSON.stringify(request.snapshot))});
+  }
+  assert.equal(request.action,'save');
   assert.equal(request.etag,etag);assert.equal(request.baseDigest,hash(JSON.stringify(data)));
   if(++attempts===1)return new Response(null,{status:503});
   data=structuredClone(request.db);etag='v2';return Response.json({etag});
@@ -141,6 +151,11 @@ test('a lost save response is recovered by reloading the durable correction with
  const send=async(url,{body})=>{
   const request=JSON.parse(body);
   if(request.action==='load')return Response.json({data,etag});
+  if(request.action==='backup'){
+   assert.deepEqual(request.snapshot.states.previous,data);
+   return Response.json({digest:hash(JSON.stringify(request.snapshot))});
+  }
+  assert.equal(request.action,'save');
   assert.equal(request.etag,etag);assert.equal(request.baseDigest,hash(JSON.stringify(data)));
   data=structuredClone(request.db);etag='v2';saves++;
   throw Error('response lost after commit');

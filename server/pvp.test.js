@@ -241,7 +241,7 @@ test('ranked random match exposes public cards only, rejects overlap, settles on
  assert(!JSON.stringify(opening).includes(keyB));
  assert(!JSON.stringify(opening).includes(Object.keys(saves[1].players)[1]));
  const loss=await call('/leave',B,{winner:1});
- assert.equal(loss.ratingChange,-16);assert.equal(loss.profile.losses,1);assert.equal(loss.profile.rating,984);
+ assert.equal(loss.ratingChange,0);assert.equal(loss.profile.losses,1);assert.equal(loss.profile.rating,1000);
  const won=await call('/state',A);
  assert.equal(won.profile.rating,1016);assert.equal(won.ratingChange,16);assert.equal(won.profile.wins,1);
  await call('/leave',B,{},401);
@@ -283,7 +283,7 @@ test('coded and legacy guest matches do not update profiles, cutoff and draw pro
  const C=await find(keyA),D=await find(keyB);
  now+=70;await call('/state',D);now+=40;
  const late=await call('/state',C);
- assert.equal(late.ratingChange,-16);
+ assert.equal(late.ratingChange,0);
  const other=await call('/state',D);
  assert.equal(other.ratingChange,16);
  assert.equal(other.profile.wins,1);

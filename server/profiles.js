@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {publicLeaderboard} from './leaderboard.js';
 import {opponentNickname} from './nickname-display.js';
 import {encodePartyBundle,decodePartyBundle} from './party-sync.js';
-import {rankOf,nextRating,START_RATING} from '../src/ladder.js';
+import {rankOf,nextRating,ratingFloor,START_RATING} from '../src/ladder.js';
 import {HISTORY_LIMIT,excludedMatch,historyRecord,historyView,adminHistoryView,validHistory,trimHistories} from './history.js';
 import {validateUsage,recordUsage,usageView,backfillUsage} from './usage.js';
 
@@ -129,7 +129,7 @@ export function createProfiles(data=null,save=()=>{}){
    players.forEach((p,i)=>{
     if(!p)return;
     if(match.rated){
-     p.rating+=i===0?delta:-delta;
+     p.rating=Math.max(ratingFloor(before[i].rating),before[i].rating+(i===0?delta:-delta));
      p[winner===2?'draws':winner===i?'wins':'losses']++;
      changed=true;
     }
@@ -149,7 +149,7 @@ export function createProfiles(data=null,save=()=>{}){
    players.forEach((p,i)=>{if(p){for(const key of Object.keys(p))if(!Object.hasOwn(before[i],key))delete p[key];Object.assign(p,before[i])}});
    throw e;
   }
-  if(match.rated)match.changes=[delta,-delta||0];
+  if(match.rated)match.changes=players.map((p,i)=>p.rating-before[i].rating);
   match.settled=true;
  };
  const adminUsers=({q='',offset=0}={})=>{

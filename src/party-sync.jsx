@@ -2,15 +2,11 @@ import React,{useState,useRef,useEffect,useCallback} from 'react';
 import {createPortal} from 'react-dom';
 import {profileKey,readProfile,request} from './profile.jsx';
 import {exportPartyBundle,normalizePartyBundle,importPartyBundle,partyBundleKeys} from './build-storage.js';
-import {decidePartySync} from './party-sync-policy.js';
+import {PARTY_SYNC_META_KEY,preparePartySync,beginPartySyncUpload,rejectPartySyncUpload,rememberPartySync,isPartySyncReplyStale} from './party-sync-meta.js';
 import './party-sync.css';
-const metaKey='manosaba-party-sync-meta-v1',backupKey='manosaba-party-sync-backup-v1';
+const backupKey='manosaba-party-sync-backup-v1';
 const snapshot=()=>normalizePartyBundle(exportPartyBundle());
 const serialize=b=>JSON.stringify(b);
-const meta=(key)=>{
- try{const data=JSON.parse(localStorage.getItem(metaKey));return data?.key===key&&typeof data.base==='string'?data:null}catch{return null}
-};
-const remember=(key,bundle,revision)=>localStorage.setItem(metaKey,JSON.stringify({key,base:serialize(bundle),revision}));
 export function usePartySync(screen){
  const [state,setState]=useState({status:'idle'}),[epoch,setEpoch]=useState(0);
  const active=useRef(screen),flight=useRef(null),queued=useRef(false),mounted=useRef(true),loadedKey=useRef(null);
@@ -24,38 +20,51 @@ export function usePartySync(screen){
   const key=profileKey();
   if(!key||!readProfile()){setState({status:'idle'});return Promise.resolve(true)}
   const valid=()=>mounted.current&&profileKey()===key&&allowed();
+  // A regressed server/load revision must not cause a tight retry loop. The
+  // normal ten-second poll, focus or subsequent edit will check again.
+  const retry=()=>{queued.current=false;setState({status:'checking'});return false};
   const work=async()=>{
+   let attempt;
    try{
-    const local=snapshot(),localText=serialize(local),base=meta(key)?.base??null;
+    const local=snapshot(),localText=serialize(local);
     const remote=await request('/party-sync/load',null,{profileKey:key},12000);
     if(!valid())return false;
-    if(!Number.isSafeInteger(remote.revision)||remote.revision<0||(remote.revision>0&&!remote.bundle))throw Error('共通構築を確認できませんでした');
-    const cloud=remote.bundle?normalizePartyBundle(remote.bundle):null,cloudText=cloud?serialize(cloud):null;
     if(serialize(snapshot())!==localText){queued.current=true;return false}
     const hasLocal=partyBundleKeys().some(k=>localStorage.getItem(k)!==null);
-    const action=decidePartySync({local:localText,remote:cloudText,base,hasLocal,choice});
+    const {action,cloud}=preparePartySync({key,local,remote,hasLocal,choice});
+    if(action==='retry')return retry();
     if(action==='conflict'){
      setState({status:'conflict',local,remote:cloud});return false;
     }
     if(action==='pull'){
+     if(!valid())return false;
+     if(serialize(snapshot())!==localText){queued.current=true;return false}
+     if(isPartySyncReplyStale({key,bundle:cloud,revision:remote.revision}))return retry();
      localStorage.setItem(backupKey,localText);
      const applied=importPartyBundle(cloud,localStorage);
-     remember(key,applied,remote.revision);
+     if(rememberPartySync({key,bundle:applied,revision:remote.revision}).stale)return retry();
      setEpoch(n=>n+1);
     }else if(action==='push'){
+     const started=beginPartySyncUpload({key,bundle:local,revision:remote.revision});
+     if(started.stale)return retry();
+     attempt=started.attempt;
      const saved=await request('/party-sync/save',null,{profileKey:key,revision:remote.revision,bundle:local},18000);
      // The upload may finish after the user opens a battle. Acknowledge our
      // committed version without applying a remote bundle to a live battle.
      if(!mounted.current||profileKey()!==key)return false;
      const accepted=normalizePartyBundle(saved.bundle);
-     remember(key,accepted,saved.revision);
+     if(rememberPartySync({key,bundle:accepted,revision:saved.revision,id:attempt.id}).stale){
+      if(allowed())return retry();
+      return false;
+     }
      if(!allowed())return true;
      if(serialize(snapshot())!==localText){queued.current=true;return false}
      if(serialize(accepted)!==localText){importPartyBundle(accepted,localStorage);setEpoch(n=>n+1)}
-    }else remember(key,cloud,remote.revision);
+    }else if(rememberPartySync({key,bundle:cloud,revision:remote.revision}).stale)return retry();
     loadedKey.current=key;
     setState({status:'synced'});return true;
    }catch(e){
+    if(attempt&&[400,404,409,413].includes(e.status))try{rejectPartySyncUpload({key,id:attempt.id})}catch{/* Keep the original error and local edits. */}
     if(valid()){
      if(e.status===409){queued.current=true;setState({status:'checking'});}
      else{loadedKey.current=key;setState({status:'error',message:e.message})}
@@ -76,7 +85,7 @@ export function usePartySync(screen){
   let debounce;
   const change=()=>{clearTimeout(debounce);debounce=setTimeout(()=>void run(),350)};
   const foreground=()=>{if(document.visibilityState!=='hidden')void run()};
-  const storage=e=>{if(e.key===null||e.key==='manosaba-profile-key-v1'||partyBundleKeys().includes(e.key))change()};
+  const storage=e=>{if(e.key===null||e.key==='manosaba-profile-key-v1'||e.key===PARTY_SYNC_META_KEY||partyBundleKeys().includes(e.key))change()};
   window.addEventListener('manosaba-party-change',change);
   window.addEventListener('manosaba-profile-change',change);
   window.addEventListener('focus',foreground);

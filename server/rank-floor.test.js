@@ -26,7 +26,7 @@ const complete=(profiles,players,id,winner)=>{
 test('all 17 displayed ranks protect their exact boundary and the point immediately above it',()=>{
  assert.equal(ranks.length,17);
  for(let tier=0;tier<17;tier++)for(const extra of [0,1]){
-  const floor=1000+50*tier,rating=floor+extra;
+  const floor=tier===0?900:1000+50*tier,rating=floor+extra;
   const {profiles,players}=fixture([rating,rating]);
   const winner=tier%2,loser=1-winner;
   const game=complete(profiles,players,`boundary-${tier}-${extra}`,winner);
@@ -64,12 +64,26 @@ test('a promotion locks its new floor through repeated losses without reducing t
  assert.equal(players[0].wins,1);assert.equal(players[0].losses,6);
 });
 
-test('new accounts remain at 1000 on defeat while the winner receives the full 16 points',()=>{
+test('new accounts start at 1000 and lose 16 normally while the winner receives the full 16 points',()=>{
  const {profiles,players}=fixture();
+ assert.deepEqual(players.map(player=>player.rating),[1000,1000]);
  const game=complete(profiles,players,'starting-floor',0);
- assert.deepEqual(players.map(player=>player.rating),[1016,1000]);
- assert.deepEqual(game.changes,[16,0]);
+ assert.deepEqual(players.map(player=>player.rating),[1016,984]);
+ assert.deepEqual(game.changes,[16,-16]);
  assert.equal(players[1].losses,1);assert.equal(players[1].draws,0);
+ assert.equal(profileView(players[1]).nextRating,1050);
+});
+
+test('the first rank has one 900 floor rather than extra floors at 950 or the starting 1000',()=>{
+ for(const [rating,expected] of [[900,900],[905,900],[955,939],[1005,989],[1049,1033]]){
+  const {profiles,players}=fixture([rating,rating]);
+  const game=complete(profiles,players,`first-rank-${rating}`,1);
+  assert.equal(ratingFloor(rating),900);
+  assert.equal(players[0].rating,expected);
+  assert.equal(game.changes[0],expected-rating);
+  assert.equal(profileView(players[0]).rank,'モンスターボール級4');
+  assert.equal(profileView(players[0]).nextRating,1050,'first promotion remains at 1050');
+ }
 });
 
 test('champion protection stays at 1800 and does not invent floors at higher 50-point intervals',()=>{
@@ -94,19 +108,23 @@ test('draws protect the higher-rated floor independently and keep both draw coun
   assert.equal(players[low].rating,1003);assert.equal(game.changes[low],3);
   for(const player of players){assert.equal(player.draws,1);assert.equal(player.wins,0);assert.equal(player.losses,0)}
  }
+ const {profiles,players}=fixture([900,900]);
+ const draw=complete(profiles,players,'lowest-floor-draw',2);
+ assert.deepEqual(players.map(player=>player.rating),[900,900]);
+ assert.deepEqual(draw.changes,[0,0]);
+ assert(players.every(player=>player.draws===1));
 });
 
-test('legacy ratings below 1000 are neither raised by a loss nor reduced further, and wins add normally',()=>{
- const {profiles,players}=fixture([944,944]);
- assert.equal(ratingFloor(944),944);
- const loss=complete(profiles,players,'legacy-loss',1);
- assert.deepEqual(players.map(player=>player.rating),[944,960]);
- assert.deepEqual(loss.changes,[0,16]);
- const win=complete(profiles,players,'legacy-win',0);
- assert.deepEqual(players.map(player=>player.rating),[960,960]);
- assert.deepEqual(win.changes,[16,0]);
- assert.equal(profiles.history(keys[0]).records[0].ratingBefore,944);
- assert.equal(profiles.history(keys[0]).records[0].ratingAfter,960);
+test('existing ratings between 900 and 1000 now lose and gain normally above the global floor',()=>{
+ for(const winner of [0,1]){
+  const {profiles,players}=fixture([944,944]);
+  assert.equal(ratingFloor(944),900);
+  const game=complete(profiles,players,'legacy-result',winner);
+  assert.equal(players[winner].rating,960);assert.equal(game.changes[winner],16);
+  assert.equal(players[1-winner].rating,928);assert.equal(game.changes[1-winner],-16);
+  const row=profiles.history(keys[winner]).records[0];
+  assert.equal(row.ratingBefore,944);assert.equal(row.ratingAfter,960);
+ }
 });
 
 test('protected settlement rolls back on save failure, retries once, and remains idempotent after reload',()=>{
@@ -150,8 +168,13 @@ async function api(t,options){
 }
 
 test('HTTP surrender and action timeout report actual protected changes consistently in result, profile and history',async t=>{
- for(const ending of ['surrender','timeout'])await t.test(ending,async t=>{
-  const before=ending==='surrender'?1050:1051;
+ for(const scenario of [
+  {name:'global floor surrender',ending:'surrender',before:900,after:900},
+  {name:'first loss from starting rating',ending:'surrender',before:1000,after:984},
+  {name:'promoted floor surrender',ending:'surrender',before:1050,after:1050},
+  {name:'promoted floor timeout',ending:'timeout',before:1051,after:1050}
+ ])await t.test(scenario.name,async t=>{
+  const {ending,before,after}=scenario;
   const {profiles}=fixture([before,before]);
   let now=1000;
   const call=await api(t,{profiles,clock:()=>now,selectionMs:500,turnMs:100,disconnectMs:10000});
@@ -170,8 +193,8 @@ test('HTTP surrender and action timeout report actual protected changes consiste
   if(!loser)loser=await call('/state',tokens[1]);
   assert.equal(winner.phase,'finished');assert.equal(winner.result.winner,0);
   assert.equal(winner.result.reason,ending==='surrender'?'降参':'時間切れ');
-  assert.deepEqual([winner.ratingChange,loser.ratingChange],[16,1050-before]);
-  assert.deepEqual([winner.profile.rating,loser.profile.rating],[before+16,1050]);
+  assert.deepEqual([winner.ratingChange,loser.ratingChange],[16,after-before]);
+  assert.deepEqual([winner.profile.rating,loser.profile.rating],[before+16,after]);
   for(let i=0;i<2;i++){
    const result=i===0?winner:loser;
    const {profile}=await call('/profile',null,{profileKey:keys[i]});

@@ -54,7 +54,7 @@ async function play(api,names,expectedOpponents,order=[0,1]){
  const finished=await assertViews('finished');
  assert.equal(finished[0].result.winner,finished[0].side);
  assert.equal(finished[0].ratingChange,16);assert.equal(finished[0].profile.rating,1016);assert.equal(finished[0].profile.wins,1);
- assert.equal(finished[1].ratingChange,0);assert.equal(finished[1].profile.rating,1000);assert.equal(finished[1].profile.losses,1);
+ assert.equal(finished[1].ratingChange,-16);assert.equal(finished[1].profile.rating,984);assert.equal(finished[1].profile.losses,1);
  return {tokens,finished};
 }
 
@@ -66,7 +66,7 @@ async function assertPrivateAndRawViews(api,names,expectedOpponents){
   assert.equal(history.records.length,1);
   assert.equal(history.records[0].opponent.nickname,expectedOpponents[i]);
   assert.equal(history.records[0].outcome,i===0?'win':'loss');
-  assert.equal(history.records[0].ratingChange,i===0?16:0);
+  assert.equal(history.records[0].ratingChange,i===0?16:-16);
   assert.equal((await call('/profile',null,{profileKey:keys[i]})).profile.nickname,names[i]);
   assert.equal(snapshot.players[hash(keys[i])].nickname,names[i]);
   assert.equal(snapshot.players[hash(keys[i])].history[0].opponent.nickname,names[1-i]);
@@ -127,7 +127,7 @@ test('personal history uses the viewer current nickname for the exception while 
  await restarted.call('/profile',null,{profileKey:keys[0],nickname:'閲覧者名言BOT'});
  assert.equal((await restarted.call('/history',null,{profileKey:keys[0]})).records[0].opponent.nickname,names[1]);
  assert.equal(restarted.profiles.adminHistory({nickname:'閲覧者名言BOT'}).records[0].opponent.nickname,names[1]);
- assert.equal(restarted.profiles.get(keys[0]).rating,1016);assert.equal(restarted.profiles.get(keys[1]).rating,1000);
+ assert.equal(restarted.profiles.get(keys[0]).rating,1016);assert.equal(restarted.profiles.get(keys[1]).rating,984);
 });
 
 function deepFreeze(value){

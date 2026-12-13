@@ -4,7 +4,7 @@ const ids=new Set(roster.map(c=>c.id));
 export const USAGE_WINDOW_MATCHES=100;
 // These anonymous match samples begin at the changeover. Old cumulative
 // statistics cannot be subtracted precisely, so never mix them into this window.
-const usageSample=match=>({finishedAt:match.finishedAt,teams:match.teams});
+const usageSample=match=>({id:match.id,finishedAt:match.finishedAt,teams:match.teams});
 const empty=()=>({version:1,matches:0,since:null,updatedAt:null,characters:{}});
 const validTeam=(team,length)=>Array.isArray(team)&&team.length===length&&new Set(team).size===length&&team.every(id=>ids.has(id));
 const count=n=>Number.isSafeInteger(n)&&n>=0;
@@ -16,7 +16,7 @@ export function validateUsage(value){
  if(value.recent100!==undefined){
   const rows=value.recent100;
   if(!Array.isArray(rows)||rows.length>USAGE_WINDOW_MATCHES||rows.some(entry=>
-   !entry||!count(entry.finishedAt)||!Array.isArray(entry.teams)||entry.teams.length!==2||
+   !entry||(entry.id!==undefined&&(typeof entry.id!=='string'||entry.id.length<1||entry.id.length>80))||!count(entry.finishedAt)||!Array.isArray(entry.teams)||entry.teams.length!==2||
    entry.teams.some(team=>!validTeam(team.preview,6)||!Array.isArray(team.selected)||team.selected.length!==3||
     new Set(team.selected.map(c=>c.id)).size!==3||team.selected.some(c=>
      !c||!ids.has(c.id)||!team.preview.includes(c.id)||
@@ -45,7 +45,7 @@ export function recordUsage(previous,match,finishedAt){
  if(!match.state.teams.every((team,i)=>validTeam(team.map(c=>c.id),3)&&team.every(c=>match.selections[i].includes(c.id))))return previous;
  const next=structuredClone(previous??empty());
  next.matches++;next.since=next.since==null?finishedAt:Math.min(next.since,finishedAt);next.updatedAt=next.updatedAt==null?finishedAt:Math.max(next.updatedAt,finishedAt);
- const entry={finishedAt,teams:preview.map((ids,side)=>({preview:[...ids],selected:match.state.teams[side].map(c=>{
+ const entry={id:match.id,finishedAt,teams:preview.map((ids,side)=>({preview:[...ids],selected:match.state.teams[side].map(c=>{
   const build=match.players[side].party?.builds?.[c.id];
   const item=Object.hasOwn(c,'initialItem')?c.initialItem:build?.item;
   const equipped=build?.moves??c.moves;
@@ -122,6 +122,32 @@ export function usageWindowView(value){
  }
  return {...usageView(fresh),windowSize:USAGE_WINDOW_MATCHES,windowCollected:matches.length,
   windowStartedAt:matches[0]?.finishedAt??null};
+}
+
+/**
+ * Restore real historical ranked selections, items, and moves without
+ * disturbing cumulative usage counts or player ratings.
+ */
+export function restoreRecentUsageWindow(previous,players,excludedMatchIds=[]){
+ const existing=previous??empty(),excluded=new Set(excludedMatchIds);
+ const candidates=[...(existing.recent100??[]).filter(e=>!e.id||!excluded.has(e.id))];
+ for(const pair of historicalPairs(players)){
+  if(pair.some(r=>r.reason==='アップデート')||excluded.has(pair[0].id))continue;
+  const match=archiveMatch(pair);
+  if(!match)continue;
+  const sample=recordUsage(empty(),match,pair[0].finishedAt).recent100?.[0];
+  if(sample)candidates.push(sample);
+ }
+ const signature=e=>e.finishedAt+'|'+e.teams.map(t=>JSON.stringify([
+  t.preview,t.selected.map(c=>c.id)])).sort().join('|');
+ const unique=new Map();
+ for(const entry of candidates){
+  const key=signature(entry),prior=unique.get(key);
+  if(!prior||(!prior.id&&entry.id))unique.set(key,entry);
+ }
+ const recent=[...unique.values()].sort((a,b)=>a.finishedAt-b.finishedAt||
+  String(a.id??'').localeCompare(String(b.id??''))).slice(-USAGE_WINDOW_MATCHES);
+ return JSON.stringify(recent)===JSON.stringify(existing.recent100??[])?previous:{...existing,recent100:recent};
 }
 
 // Reconstruct only records with both sides' genuine submitted loadouts.

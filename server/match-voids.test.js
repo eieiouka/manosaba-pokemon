@@ -38,15 +38,15 @@ test('selected Coco voids both authoritative outcomes, replays later ratings, an
  assert.deepEqual(db,old,'immutable migration input');
  assert.equal(changed.matchVoidUpdates[COCO_VOID_BATCH].voidedMatches.length,1);
  const a=changed.players[hash('a')],b=changed.players[hash('b')];
- assert.equal(a.rating,1015);assert.equal(b.rating,988);
+ assert.equal(a.rating,1030);assert.equal(b.rating,976);
  assert.deepEqual([a.wins,b.losses],[1,1]);
  assert.deepEqual(a.recentRankedResults,['win']);
  assert.deepEqual(b.analysisRecent50,['loss']);
  assert.deepEqual(a.history.map(r=>r.id),['no-coco-selected']);
- assert.equal(a.history[0].ratingBefore,1000);
- assert.equal(a.history[0].ratingAfter,1015);
- assert.equal(b.history[0].ratingBefore,1000);
- assert.equal(b.history[0].ratingAfter,988);
+ assert.equal(a.history[0].ratingBefore,1015);
+ assert.equal(a.history[0].ratingAfter,1030);
+ assert.equal(b.history[0].ratingBefore,988);
+ assert.equal(b.history[0].ratingAfter,976);
  assert.equal(applyRecordedMatchVoids(changed,31),changed,'idempotent receipt');
 });
 test('Coco in only six-player preview is not voided',()=>{

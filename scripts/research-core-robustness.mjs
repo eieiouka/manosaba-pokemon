@@ -24,10 +24,10 @@ for(const [key,c] of Object.entries(specs)){
 }
 const userKeys=['margo','noa','nano'];
 const oppSets=[
- {name:'H/S/N',keys:['hiro','sherry','foeNano'],weight:20,leads:['hiro','foeNano']},
+ {name:'H/S/N',keys:['hiro','sherry','foeNano'],weight:20,leads:['hiro','hiro','hiro','hiro','hiro','hiro','hiro','hiro','hiro','hiro','hiro','hiro','hiro','hiro','hiro','hiro','hiro','foeNano','foeNano','foeNano']},
  {name:'H/S/C',keys:['hiro','sherry','coco'],weight:11,leads:['hiro']},
  {name:'H/S/O',keys:['hiro','sherry','foeNoa'],weight:10,leads:['hiro']},
- {name:'H/N/C',keys:['hiro','foeNano','coco'],weight:3,leads:['hiro','foeNano']},
+ {name:'H/N/C',keys:['hiro','foeNano','coco'],weight:3,leads:['hiro','hiro','foeNano']},
  {name:'H/N/O',keys:['hiro','foeNano','foeNoa'],weight:2,leads:['hiro','foeNano']},
  {name:'H/S/A',keys:['hiro','sherry','anan'],weight:1,leads:['hiro']},
 ];
@@ -82,7 +82,7 @@ function choice(s,side,rule){
   if(us.id==='coco'&&them.id==='nanoka'){const z=mv('イカサマ');if(z)return z;}
   if(us.id==='sherry'&&them.id==='margo'){const z=mv('じゃれつく');if(z)return z;}
   if(us.id==='hiro'&&them.id==='nanoka'){const z=mv('ひかきぼう');if(z)return z;}
-  if(us.id==='foeNoa'&&them.id==='margo'){const z=mv('ムーンフォース');if(z)return z;}
+  if(us.id==='noa'&&them.id==='margo'){const z=mv('ムーンフォース');if(z)return z;}
  }
  return a;
 }
@@ -102,7 +102,7 @@ function run(own,foe,seed,flip,scenario){
   const t=transition(s,x,y,rng);
   if(t===s)break;s=t;
  }
- return {won:s.winner===usSide?1:s.winner===null?.5:0,turns,trace:actionsTrace,remaining:s.teams.map(t=>t.map(c=>[c.id,c.hp,c.maxHp]))};
+ return {won:s.winner===usSide?1:(s.winner===null?0.5:0),turns,trace:actionsTrace,remaining:s.teams.map(t=>t.map(c=>[c.id,c.hp,c.maxHp]))};
 }
 for(const scenario of ['base','smart','counter']){
  const totals=[];

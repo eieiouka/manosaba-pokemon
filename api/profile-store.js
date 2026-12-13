@@ -71,7 +71,10 @@ async function readSnapshot(){
 export default async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store');
  const token=req.headers.authorization;
- if(req.method!=='POST'||!/^Bearer [0-9a-f]{64}$/.test(token??''))return res.status(403).end();
+ if(req.method!=='POST'||!/^Bearer [0-9a-f]{64}$/.test(token??'')){
+  console.warn('Private profile API rejected: token-header-shape');
+  return res.status(403).end();
+ }
  const payload=req.body;
  let stage='verify';
  if(typeof payload!=='string'||payload.length>3000000)return res.status(400).end();
@@ -83,9 +86,15 @@ export default async function handler(req,res){
    const time=req.headers['x-profile-proof-time'],signature=req.headers['x-profile-proof-signature'];
    const now=Date.now(),stamp=Number(time);
    if(!/^[a-f0-9]{64}$/i.test(shared)||typeof time!=='string'||!/^\d{13}$/.test(time)||!Number.isSafeInteger(stamp)||
-     Math.abs(now-stamp)>60000||typeof signature!=='string'||!/^[a-f0-9]{64}$/i.test(signature))return res.status(403).end();
+     Math.abs(now-stamp)>60000||typeof signature!=='string'||!/^[a-f0-9]{64}$/i.test(signature)){
+    console.warn('Private profile API rejected: signature-headers');
+    return res.status(403).end();
+   }
    const expected=createHmac('sha256',Buffer.from(shared,'hex')).update(time+'.'+payload).digest();
-   if(!timingSafeEqual(expected,Buffer.from(signature,'hex')))return res.status(403).end();
+   if(!timingSafeEqual(expected,Buffer.from(signature,'hex'))){
+    console.warn('Private profile API rejected: signature-mismatch');
+    return res.status(403).end();
+   }
   }else{
    const check=await fetch(verifier,{method:'POST',headers:{authorization:token,'x-request-digest':hash},redirect:'error',signal:AbortSignal.timeout(8000)});
    if(check.status!==204)return res.status(403).end();

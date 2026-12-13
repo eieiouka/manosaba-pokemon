@@ -82,10 +82,7 @@ export function createProfiles(data=null,save=()=>{}){
   // immutable snapshot. Never share the saved snapshot's mutable arrays.
   for(const hash of trimmed)db.players[hash].history=structuredClone(snapshot.players[hash].history);
  };
- if(windowRestored){
-  console.info('Recent usage history reconstruction',JSON.stringify({matches:db.usage.recent100.length,limit:100}));
-  commit();
- }
+ if(windowRestored)console.info('Recent usage history reconstruction',JSON.stringify({matches:db.usage.recent100.length,limit:100}));
  const getPartySync=key=>{
   const player=get(key);
   if(!player)throw new ProfileError('先にプロフィールを登録してください',404);

@@ -350,6 +350,16 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     if(m.pendingResult)await settle(m);
     return json(200,view(m,i,clock()));
    }
+   // Pilot-only, on-demand inspection after a completed game.
+   // Do not put this data in /state, animation frames or normal match history:
+   // those responses are available before the result or to the opponent.
+   if(path==='/opponent-builds'&&req.method==='GET'){
+    if(!m?.result||p.profile?.nickname!=='計画性のないナノカちゃん')
+     return json(403,{error:'この機能は対戦終了後の試験機能です'});
+    const builds=historyBuilds(m.players[1-i].party);
+    if(!builds)return json(404,{error:'相手の構築を確認できませんでした'});
+    return json(200,{builds});
+   }
    if(!m)return json(409,{error:'まだマッチしていません'});
    if(m.result||m.pendingResult||body.revision!==m.revision)return json(409,{error:'対戦状態が更新されました'});
    if(path==='/select'&&req.method==='POST'&&!m.state&&!m.selections[i]){

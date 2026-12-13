@@ -87,6 +87,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
  const stopPlayback=()=>{clearTimeout(playback.current.timer);playback.current.running=false;setFrame(null)};
  const [state,setState]=useState({phase:getToken()?'restoring':isPartyReady(saved)?'lobby':'no-party'});
  const [selected,setSelected]=useState([]),[code,setCode]=useState(''),[error,setError]=useState(''),[updateRequired,setUpdateRequired]=useState(false),[removedMoves,setRemovedMoves]=useState([]),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now()),[tab,setTab]=useState('move');
+ const [avoidState,setAvoidState]=useState({matchId:null,avoided:false,busy:false,error:''});
  const token=useRef(getToken()),alive=useRef(false),inFlight=useRef(false),latest=useRef(null),leaving=useRef(false),offset=useRef(0);
  const accept=data=>{
   if(!alive.current||leaving.current)return;
@@ -170,6 +171,16 @@ export function OnlineBattle({saved,onTitle,onBuild}){
   try{accept(await request(path,token.current,{...body,revision:state.revision}))}
   catch(e){fail(e)}
   finally{inFlight.current=false;if(alive.current)setBusy(false)}
+ };
+ const pilotAvoidAllowed=state.phase==='finished'&&state.rated&&state.players?.[state.side]?.nickname==='計画性のないナノカちゃん'&&!!profileKey();
+ const avoidCurrentMatch=async()=>{
+  if(!pilotAvoidAllowed||avoidState.busy)return;
+  const matchId=state.matchId,avoided=avoidState.matchId===matchId&&avoidState.avoided;
+  setAvoidState({matchId,avoided,busy:true,error:''});
+  try{
+   const data=await request('/avoid-opponent',null,{profileKey:profileKey(),matchId,avoid:!avoided},18000);
+   if(alive.current)setAvoidState({matchId,avoided:!!data.avoided,busy:false,error:''});
+  }catch(e){if(alive.current)setAvoidState({matchId,avoided,busy:false,error:e.message})}
  };
  const rematch=async()=>{
   if(inFlight.current||leaving.current||playback.current.running||state.phase!=='finished')return;
@@ -317,6 +328,13 @@ export function OnlineBattle({saved,onTitle,onBuild}){
    <div className="online-result-heading"><h2>{state.result.winner===2?'引き分け':state.result.winner===state.side?'勝利！':'敗北…'}</h2><p>{resultReason(state.result,state.side)}</p></div>
    <RatingResult state={state}/>
    <div className="online-result-actions"><button type="button" className="primary" disabled={busy} onClick={rematch}>{busy?'再戦準備中…':'再戦'}</button><button type="button" className="ghost" disabled={busy} onClick={quit}>タイトルに戻る</button></div>
+   {pilotAvoidAllowed&&<div className="online-avoid-pilot">
+    <button type="button" className="ghost" disabled={avoidState.busy||busy} onClick={avoidCurrentMatch}>
+     {avoidState.busy?'設定を保存中…':avoidState.matchId===state.matchId&&avoidState.avoided?'この相手の拒否を解除':'この相手との対戦を避ける'}
+    </button>
+    {avoidState.matchId===state.matchId&&avoidState.avoided&&<small>今後のランダム対戦ではマッチングしません。相手には通知されません。</small>}
+    {avoidState.matchId===state.matchId&&avoidState.error&&<p role="alert">{avoidState.error}</p>}
+   </div>}
   </section>}
   {opponentOpen&&state.preview&&<OpponentPartyModal publicEntries={onlineOpponentPartyEntries(state.preview[1-state.side],b?.enemySeen,roster)} onClose={closeOpponent}/>}
   {inspectMove&&createPortal(<div className="info-backdrop" onClick={()=>setInspectMove(null)}><section className="info-dialog" role="dialog" aria-modal="true" aria-label={inspectMove.name} onClick={e=>e.stopPropagation()}><div className="info-heading"><h2>{inspectMove.name}</h2><button className="ghost" onClick={()=>setInspectMove(null)}>閉じる</button></div><Types values={[inspectMove.type]}/><p>{{physical:'物理',special:'特殊',status:'変化'}[inspectMove.category]}　威力 {inspectMove.fixedDamage?'固定'+inspectMove.fixedDamage:inspectMove.power||'—'}　命中 {inspectMove.accuracy||'—'}</p><p>{inspectMove.description}</p></section></div>,document.body)}

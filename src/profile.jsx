@@ -75,6 +75,7 @@ export function PlayerProfile({onChange}){
  const [profile,setProfile]=useState(readProfile),[nickname,setNickname]=useState(''),[pending,setPending]=useState(''),[error,setError]=useState('');
  const [pane,setPane]=useState('profile'),[history,setHistory]=useState({records:null,limit:50,pending:false,error:''});
  const [transferCode,setTransferCode]=useState(''),[incomingCode,setIncomingCode]=useState(''),[replaceConfirmed,setReplaceConfirmed]=useState(false),[transferNotice,setTransferNotice]=useState('');
+ const [avoidPendingId,setAvoidPendingId]=useState(null),[avoidError,setAvoidError]=useState(null);
  const dialog=useRef(null),generation=useRef(0),historyGeneration=useRef(0),historyButton=useRef(null),heading=useRef(null);
  const clearHistory=()=>{
   historyGeneration.current++;
@@ -130,6 +131,18 @@ export function PlayerProfile({onChange}){
    if(!Array.isArray(data.records))throw Error('対戦記録を確認できませんでした。再読み込みしてください。');
    setHistory({records:data.records,limit:data.limit||50,pending:false,error:''});
   }catch(e){if(current())setHistory({records:null,limit:50,pending:false,error:e.message})}
+ };
+ const setAvoidOpponent=async record=>{
+  if(!record?.avoidEligible||avoidPendingId||profile?.nickname!=='計画性のないナノカちゃん')return;
+  const key=profileKey(),matchId=record.id;
+  if(!key)return;
+  setAvoidPendingId(matchId);setAvoidError(null);
+  try{
+   const {avoided}=await request('/avoid-opponent',null,{profileKey:key,matchId,avoid:!record.avoided},18000);
+   if(profileKey()!==key)return;
+   setHistory(previous=>({...previous,records:previous.records?.map(item=>item.id===matchId?{...item,avoided:!!avoided}:item)??null}));
+  }catch(e){if(profileKey()===key)setAvoidError({id:matchId,message:e.message})}
+  finally{setAvoidPendingId(null)}
  };
  const openTransfer=()=>{clearHistory();setPane('transfer');setError('');setTransferCode('');setIncomingCode('');setReplaceConfirmed(false);setTransferNotice('')};
  const issueTransfer=async()=>{
@@ -198,7 +211,7 @@ export function PlayerProfile({onChange}){
      <button type="button" className="ghost" onClick={()=>{clearHistory();setPane('profile')}}>← プロフィール</button>
      <button type="button" className="ghost" disabled={history.pending} onClick={loadHistory}>更新</button>
     </div>
-    <MatchHistory {...history} onRetry={loadHistory}/>
+    <MatchHistory {...history} onRetry={loadHistory} onAvoid={setAvoidOpponent} avoidPendingId={avoidPendingId} avoidError={avoidError}/>
    </>:pane==='transfer'?<>
     <button type="button" className="ghost" disabled={saving} onClick={()=>{setPane('profile');setError('');setTransferCode('');setIncomingCode('')}}>← プロフィール</button>
     <div className="transfer-section">

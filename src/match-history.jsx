@@ -23,7 +23,7 @@ function Team({ids=[],label,empty='—'}){
  </div>;
 }
 
-export function MatchHistory({records,limit=50,pending,error,onRetry}){
+export function MatchHistory({records,limit=50,pending,error,onRetry,onAvoid,avoidPendingId,avoidError}){
  return <section className="match-history" aria-label="オンライン対戦の記録" aria-busy={pending}>
   <p className="history-intro">オンライン対戦の記録を最大{limit}件表示します。日時は日本時間です。</p>
   <p className="profile-note">合言葉対戦も残ります。記録開始前の対戦とCPU戦は含みません。</p>
@@ -45,6 +45,7 @@ export function MatchHistory({records,limit=50,pending,error,onRetry}){
     <Team ids={record.ownSelection} label="自分の選出" empty="未選出"/>
     <Team ids={record.opponentSelection} label="相手の確認できた選出" empty="未確認"/>
     <p className="profile-note">相手の選出は、対戦中に確認できたキャラクターのみ表示します。</p>
+    {record.avoidEligible&&onAvoid&&<div className="history-avoid-pilot"><button type="button" className="ghost" disabled={!!avoidPendingId} onClick={()=>onAvoid(record)}>{avoidPendingId===record.id?'保存中…':record.avoided?'この相手の拒否を解除':'この相手との対戦を避ける'}</button>{record.avoided&&<p className="profile-note">ランダム対戦のマッチング対象から除外中（相手には非通知）</p>}{avoidError?.id===record.id&&<p role="alert">{avoidError.message}</p>}</div>}
     <Team ids={record.ownTeam} label="自分の構築"/>
     <Team ids={record.opponentTeam} label="相手の構築"/>
    </div>

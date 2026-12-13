@@ -68,6 +68,105 @@ async function readSnapshot(){
  }
  throw Error('Snapshot changed during verified read');
 }
+
+const COCO_VOID_ID='selected-coco-historical-20261213-v1';
+const COCO_KEEP_RATING_ID='selected-coco-rating-preserved-20261213-v2';
+const safeInt=n=>Number.isSafeInteger(n);
+function undoPlan(backupDb,currentDb,receipt){
+ if(!record(backupDb)||!record(backupDb.players)||backupDb.matchVoidUpdates?.[COCO_VOID_ID])return null;
+ const targetIds=new Set(receipt.voidedMatches.map(v=>v.id));
+ if(!targetIds.size)return null;
+ const hitCounts=new Map(),perPlayer={};let allDeltas=0;
+ for(const [key,original] of Object.entries(backupDb.players)){
+  const current=currentDb.players[key];
+  if(!current||!Array.isArray(original?.history)||!Array.isArray(current.history))continue;
+  const matched=original.history.filter(row=>targetIds.has(row.id));
+  if(!matched.length)continue;
+  let adjustment=0;
+  const retainedAdjustments={};
+  for(let i=original.history.length-1;i>=0;i--){
+   const row=original.history[i];
+   if(targetIds.has(row.id)){
+    hitCounts.set(row.id,(hitCounts.get(row.id)??0)+1);
+    if(row.mode==='ranked'){
+     if(!safeInt(row.ratingChange)||!safeInt(row.ratingBefore)||!safeInt(row.ratingAfter)||
+        row.ratingAfter-row.ratingBefore!==row.ratingChange)return null;
+     adjustment+=row.ratingChange;allDeltas+=row.ratingChange;
+    }else if(row.ratingChange!==null)return null;
+   }else retainedAdjustments[row.id]=adjustment;
+  }
+  perPlayer[key]={adjustment,retainedAdjustments};
+ }
+ if(hitCounts.size!==targetIds.size||[...hitCounts.values()].some(n=>n!==2)||
+    Object.keys(perPlayer).length!==receipt.affectedPlayers||
+    !safeInt(receipt.ratingShift)||allDeltas!==-receipt.ratingShift)return null;
+ return {perPlayer,allDeltas};
+}
+async function restoreVoidedRatingsOnly(){
+ const current=await readSnapshot();
+ const old=current.data,receipt=old?.matchVoidUpdates?.[COCO_VOID_ID];
+ if(!record(receipt)||!Array.isArray(receipt.voidedMatches))return {status:409,body:{error:'no-match-void-receipt'}};
+ if(old?.matchVoidUpdates?.[COCO_KEEP_RATING_ID]||receipt.ratingPreserved)
+  return {status:200,body:{already:true,corrected:0}};
+ let pageCursor,plan=null,backupDigest=null,checked=0;
+ for(let pageNumber=0;pageNumber<20&&!plan;pageNumber++){
+  const page=await list({prefix:'ladder/recovery/',limit:100,...(pageCursor?{cursor:pageCursor}:{})});
+  const entries=[...(page.blobs??[])].sort((a,b)=>new Date(b.uploadedAt)-new Date(a.uploadedAt));
+  for(const item of entries){
+   if(++checked>2000)break;
+   const file=await get(item.pathname,{access:'private',useCache:false});
+   if(!file?.stream)continue;
+   let archive;
+   try{archive=await new Response(file.stream).json()}catch{continue}
+   if(archive?.kind!=='profile-recovery'||archive?.version!==1)continue;
+   const raw=archive.states?.previous;
+   let original=raw;
+   if(typeof raw==='string'){try{original=JSON.parse(raw)}catch{continue}}
+   const candidate=undoPlan(original,old,receipt);
+   if(candidate){plan=candidate;backupDigest=item.pathname.split('/').at(-1);break}
+  }
+  if(!page.hasMore||!page.cursor||checked>2000)break;
+  pageCursor=page.cursor;
+ }
+ if(!plan)return {status:409,body:{error:'verified-pre-void-backup-unavailable',checked}};
+ const corrected=structuredClone(old);let changed=0,combined=0;
+ for(const [key,patch] of Object.entries(plan.perPlayer)){
+  const profile=corrected.players[key];
+  const newRating=profile.rating+patch.adjustment;
+  if(!safeInt(newRating))return {status:409,body:{error:'rating-overflow'}};
+  profile.rating=newRating;changed++;combined+=patch.adjustment;
+  for(const row of profile.history){
+   const hasOld=Object.hasOwn(patch.retainedAdjustments,row.id);
+   const amount=hasOld?patch.retainedAdjustments[row.id]:
+       row.finishedAt>=receipt.appliedAt?patch.adjustment:null;
+   if(amount===null)return {status:409,body:{error:'history-cannot-be-verified'}};
+   if(!safeInt(row.ratingBefore+amount)||!safeInt(row.ratingAfter+amount))
+    return {status:409,body:{error:'history-rating-overflow'}};
+   row.ratingBefore+=amount;row.ratingAfter+=amount;
+  }
+ }
+ if(combined!==-receipt.ratingShift)return {status:409,body:{error:'rating-adjustment-mismatch'}};
+ corrected.matchVoidUpdates??={};
+ corrected.matchVoidUpdates[COCO_KEEP_RATING_ID]={
+  appliedAt:Date.now(),affectedPlayers:changed,restoredNetRating:combined,
+  originalVoidCount:receipt.voidedMatches.length,backupDigest:backupDigest?.slice(0,90)
+ };
+ // Preserve the full current snapshot in a separate immutable archive before ANY write.
+ const snapshot={version:1,kind:'profile-recovery',capturedAt:Date.now(),etag:current.etag,states:{previous:old}};
+ const content=JSON.stringify(snapshot),pathname='ladder/recovery/'+digest(snapshot)+'.json';
+ try{await put(pathname,content,{access:'private',addRandomSuffix:false,allowOverwrite:false,contentType:'application/json',cacheControlMaxAge:60})}
+ catch(e){const existing=await get(pathname,{access:'private',useCache:false});
+  if(!existing?.stream||await new Response(existing.stream).text()!==content)throw e}
+ const latest=await readSnapshot();
+ if(digest(latest.data)!==digest(old))return {status:409,body:{error:'concurrent-change'}};
+ const saved=await put(file,JSON.stringify(corrected),{
+  access:'private',addRandomSuffix:false,contentType:'application/json',
+  ...(latest.etag?{allowOverwrite:true,ifMatch:latest.etag}:{allowOverwrite:false}),cacheControlMaxAge:60
+ });
+ return {status:200,body:{already:false,corrected:changed,voided:receipt.voidedMatches.length,
+  restoreNetRating:combined,etag:saved.etag}};
+}
+
 export default async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store');
  const token=req.headers.authorization;
@@ -101,6 +200,11 @@ export default async function handler(req,res){
   }
   stage='parse';
   const {action,etag,db,baseDigest,snapshot,archive,id,cursor}=JSON.parse(payload);
+  if(action==='void-rating-restore'){
+   stage='void-rating-restore';
+   const outcome=await restoreVoidedRatingsOnly();
+   return res.status(outcome.status).json(outcome.body);
+  }
   if(action==='match-archive-save'){
    if(!record(archive)||archive.version!==1||typeof archive.id!=='string'||!matchId.test(archive.id)||
       !Number.isSafeInteger(archive.finishedAt)||archive.finishedAt<0||

@@ -82,7 +82,7 @@ export default async function handler(req,res){
    // Signed request from the Render single-writer, with a short freshness window.
    const time=req.headers['x-profile-proof-time'],signature=req.headers['x-profile-proof-signature'];
    const now=Date.now(),stamp=Number(time);
-   if(!/^[a-f0-9]{64}$/i.test(shared)||typeof time!=='string'||!/^\\d{13}$/.test(time)||!Number.isSafeInteger(stamp)||
+   if(!/^[a-f0-9]{64}$/i.test(shared)||typeof time!=='string'||!/^\d{13}$/.test(time)||!Number.isSafeInteger(stamp)||
      Math.abs(now-stamp)>60000||typeof signature!=='string'||!/^[a-f0-9]{64}$/i.test(signature))return res.status(403).end();
    const expected=createHmac('sha256',Buffer.from(shared,'hex')).update(time+'.'+payload).digest();
    if(!timingSafeEqual(expected,Buffer.from(signature,'hex')))return res.status(403).end();

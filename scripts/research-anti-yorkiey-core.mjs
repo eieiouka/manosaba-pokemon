@@ -24,7 +24,9 @@ const specs={
  sherryA:{p:[32,32,0,0,2,0],n:[100,110,100,90,100,100],item:'vest',moves:['ゴリラパンチ','マッハパンチ','じしん','じゃれつく']},
  nanokaA:{p:[2,32,0,0,0,32],n:[100,100,100,90,100,110],item:'helmet',moves:['シルバーバレット','かげぬい','はたきおとす','かげうち']},
 };
-const real={noav:'noa',noaB:'noa',noaC:'noa',ananT:'anan',arisaB:'arisa',hannaS:'hanna',sherryA:'sherry',nanokaA:'nanoka'};
+specs.cocoS={p:[0,32,2,0,0,32],n:[100,110,100,100,90,100],item:'sash',moves:['がむしゃら','かげうち','イカサマ','みがわり']};
+specs.nanoBand={p:[2,32,0,0,0,32],n:[100,100,100,90,100,110],item:'band',moves:['かげぬい','かげうち','はたきおとす','シルバーバレット']};
+const real={cocoS:'coco',nanoBand:'nanoka',noav:'noa',noaB:'noa',noaC:'noa',ananT:'anan',arisaB:'arisa',hannaS:'hanna',sherryA:'sherry',nanokaA:'nanoka'};
 function makeSpec(key){
  const id=real[key]??key,c=roster.find(x=>x.id===id),s=specs[key];
  if(!c||!s)throw Error('Unknown '+key);
@@ -106,3 +108,32 @@ for(const [name,keys] of Object.entries(teams)){
  console.log('ROW '+JSON.stringify({name:row.name,keys:row.keys,w:row.w,l:row.l,d:row.d,byLead:row.byLead,avgTurns:row.totalTurns/48,examples:row.examples}));
 }
 console.log('RANK '+JSON.stringify(results.sort((a,b)=>(b.w+b.d*.5)-(a.w+a.d*.5)).map(r=>({name:r.name,w:r.w,l:r.l,d:r.d}))));
+
+
+const stressTeams={
+ arisa_margo_noa:['arisa','margo','noav'],
+ arisa_noa_margo:['arisa','noav','margo'],
+ noa_margo_arisa:['noav','margo','arisa'],
+ arisa_sherry_noa:['arisa','sherryA','noav'],
+ coco_nano_noa:['cocoS','nanoBand','noav'],
+ coco_noa_nano:['cocoS','noav','nanoBand'],
+ coco_margo_noa:['cocoS','margo','noav'],
+ coco_nano_margo:['cocoS','nanoBand','margo'],
+ hiro_margo_noa:['hiro','margo','noav'],
+ hanna_margo_noa:['hanna','margo','noav'],
+ noa_margo_hanna:['noav','margo','hanna'],
+};
+for(const [name,keys] of Object.entries(stressTeams)){
+ const data={name,w:0,l:0,d:0,perLead:[]};
+ for(const opp of [['hiro','sherry','nanoka'],['nanoka','sherry','hiro'],['sherry','hiro','nanoka']]){
+  let w=0,l=0,d=0;
+  for(let seed=1;seed<=30;seed++)for(const flip of [false,true]){
+   const r=run(keys,opp,Math.imul(seed,7777)+42,45,flip);
+   if(r.w===(flip?1:0))w++;
+   else if(r.w===(flip?0:1))l++;
+   else d++;
+  }
+  data.w+=w;data.l+=l;data.d+=d;data.perLead.push({enemy:opp[0],w,l,d});
+ }
+ console.log('STRESS '+JSON.stringify(data));
+}

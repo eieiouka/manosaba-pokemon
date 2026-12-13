@@ -32,9 +32,23 @@ export function openPersistence(send=fetch,{retryClock=Date.now,claimWriter=fals
     headers['x-profile-proof-time']=time;
     headers['x-profile-proof-signature']=createHmac('sha256',Buffer.from(shared,'hex')).update(time+'.'+body).digest('hex');
    }
-   const res=await send(vault,{method:'POST',body,headers,signal:AbortSignal.timeout(18000),redirect:'error'});
-   if(!res.ok)throw Error('Snapshot HTTP '+res.status);
-   return await res.json();
+   // Reads can be retried safely after an intermittent 5xx or timeout.
+   // Writes are NOT blindly replayed: drain() verifies whether their commit
+   // already landed before deciding how to recover.
+   const tries=args.action==='load'?2:1;
+   for(let attempt=0;attempt<tries;attempt++){
+    try{
+     const res=await send(vault,{method:'POST',body,headers,signal:AbortSignal.timeout(45000),redirect:'error'});
+     if(!res.ok){
+      if(attempt+1<tries&&[502,503,504].includes(res.status))continue;
+      throw Error('Snapshot HTTP '+res.status);
+     }
+     return await res.json();
+    }catch(e){
+     if(attempt+1>=tries||e.message?.startsWith('Snapshot HTTP '))throw e;
+     console.warn('Transient profile storage read failure; retrying once',e.name??'network');
+    }
+   }
   }finally{proofs.delete(secret)}
  }
  async function restore(){
@@ -180,7 +194,13 @@ export function openPersistence(send=fetch,{retryClock=Date.now,claimWriter=fals
    if(!ready){
     try{await initialize()}catch(e){console.error('Profile restore failed',e.message);throw e}
    }
-   if(failed)throw Error('Profile storage currently unavailable');
+   if(failed){
+    // A healthy storage service should not require a full Render redeploy
+    // just because a previous write timed out. Recheck a pending write once
+    // its normal retry window has elapsed, before failing the user request.
+    if(pending&&retryClock()>=retryAt)await run();
+    if(failed)throw Error('Profile storage currently unavailable');
+   }
   }
   return false;
  }

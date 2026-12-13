@@ -22,7 +22,7 @@ export function validateUsage(value){
      !c||!ids.has(c.id)||!team.preview.includes(c.id)||
      !(c.item===null||c.item===undefined||itemIdValid(c.item))||
      !Array.isArray(c.moves)||c.moves.length>4||new Set(c.moves).size!==c.moves.length||
-     c.moves.some(n=>typeof n!=='string'||!n||n.length>80))))))throw Error('Invalid recent usage window');
+     c.moves.some(n=>typeof n!=='string'||!n||n.length>80))))throw Error('Invalid recent usage window');
  }
  for(const [id,row] of Object.entries(value.characters)){
   if(!ids.has(id)||!count(row?.included)||!count(row.selected)||row.selected>row.included||row.included>2*value.matches||!row.moves||typeof row.moves!=='object'||Array.isArray(row.moves))throw Error('Invalid usage character');

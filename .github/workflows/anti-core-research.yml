@@ -5,6 +5,7 @@ on:
       - research/anti-yorkiey-core-20261213
     paths:
       - scripts/research-anti-yorkiey-core.mjs
+      - scripts/research-counter-sixth.mjs
       - .github/workflows/anti-core-research.yml
   workflow_dispatch:
 jobs:
@@ -17,4 +18,4 @@ jobs:
         with:
           node-version: '22'
       - name: Run deterministic AI matchup study
-        run: node scripts/research-anti-yorkiey-core.mjs
+        run: node scripts/research-counter-sixth.mjs

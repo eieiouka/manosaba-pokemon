@@ -118,6 +118,9 @@ export function createProfiles(data=null,save=()=>{}){
  const avoids=(left,right)=>!!left&&!!right&&
   ((isAvoidPilot(left)&&(left.avoidedOpponents??[]).includes(profileHashes.get(right)))||
    (isAvoidPilot(right)&&(right.avoidedOpponents??[]).includes(profileHashes.get(left))));
+ // Only prioritize the private avoidance pilot if a blocked opponent is also waiting.
+ const preferredAvoidWaiter=(waiting,newcomer)=>isAvoidPilot(waiting?.profile)&&
+  !!newcomer?.profile&&!avoids(waiting.profile,newcomer.profile);
  const setAvoided=(key,matchId,avoid)=>{
   const user=get(key);
   if(!user||!isAvoidPilot(user))throw new ProfileError('この機能はまだ試験公開中です',403);
@@ -248,5 +251,5 @@ export function createProfiles(data=null,save=()=>{}){
   }))};
  };
  const scoutCandidates=()=>Object.values(db.players).filter(p=>scoutQualification(p).qualified).map(p=>p.nickname);
- return {get,register,settle,history,avoids,setAvoided,adminUsers,adminHistory,adminParties,getPartySync,savePartySync,scoutCandidates,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>usageWindowView(db.usage)};
+ return {get,register,settle,history,avoids,preferredAvoidWaiter,setAvoided,adminUsers,adminHistory,adminParties,getPartySync,savePartySync,scoutCandidates,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>usageWindowView(db.usage)};
 }

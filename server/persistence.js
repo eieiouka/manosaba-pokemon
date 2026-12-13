@@ -1,6 +1,7 @@
 import {createHash,randomBytes} from 'node:crypto';
 import {createProfiles} from './profiles.js';
 import {applyRecoilDrawCorrections} from './match-corrections.js';
+import {applyRecordedMatchVoids,COCO_VOID_BATCH} from './match-voids.js';
 import {applyWinRewardReview,applyWinRewardReview20,legacyRatingFloor} from './rating-policy.js';
 import {applyWinRewardReviewV3} from './rating-policy-v3.js';
 import {ratingFloor} from '../src/ladder.js';
@@ -31,7 +32,7 @@ export function openPersistence(send=fetch,{retryClock=Date.now}={}){
   const legacy=applyWinRewardReview(base,legacyRatingFloor);
   const reviewed=applyWinRewardReviewV3(applyWinRewardReview20(legacy),ratingFloor);
   // Truncate legacy 50-entry rolling windows BEFORE validating against 20.
-  const corrected=applyRecentResultsMigration(applyRecentResultsWindow20(reviewed));
+  const corrected=applyRecordedMatchVoids(applyRecentResultsMigration(applyRecentResultsWindow20(reviewed)));
   // Do not migrate the live ladder without a verified immutable backup.
   if(corrected!==snapshot.data){
    // Backfill the independent 20-result windows before enforcing the existing
@@ -48,6 +49,8 @@ export function openPersistence(send=fetch,{retryClock=Date.now}={}){
    const saved=await request({action:'save',etag:snapshot.etag,baseDigest:digest(JSON.stringify(snapshot.data)),db:corrected});
    if(!saved.etag)throw Error('Missing ETag');
    etag=saved.etag;previous=JSON.stringify(corrected);
+   const voidReceipt=corrected.matchVoidUpdates?.[COCO_VOID_BATCH];
+   if(voidReceipt&&!snapshot.data?.matchVoidUpdates?.[COCO_VOID_BATCH])console.info('Historical match void migration',JSON.stringify({voided:voidReceipt.voidedMatches.length,players:voidReceipt.affectedPlayers,skippedIncomplete:voidReceipt.skippedIncomplete,skippedUnaligned:voidReceipt.skippedUnaligned,skippedCounters:voidReceipt.skippedCounters,ambiguousNamedDuels:voidReceipt.ambiguousNamedDuels}));
    Object.assign(profiles,restored);ready=true;return;
   }
   etag=snapshot.etag;previous=JSON.stringify(snapshot.data);

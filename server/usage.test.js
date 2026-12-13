@@ -31,7 +31,7 @@ test('usage endpoint contains aggregate counts only and no profile identity',asy
  assert(!JSON.stringify(data).includes('profileKey'));
 });
 
-test('legacy move statistics survive item collection; item rates use only observed starting items',()=>{
+test('recent usage isolates old aggregates while retaining old counts privately',()=>{
  const previous={version:1,matches:5,since:1,updatedAt:5,characters:{ema:{included:5,selected:3,moves:{'ムーンフォース':2}}}};
  const profiles=createProfiles({version:1,players:{},usage:previous});
  assert.equal(profiles.usage().characters.find(c=>c.id==='ema').itemSamples,0);
@@ -43,8 +43,8 @@ test('legacy move statistics survive item collection; item rates use only observ
   db.settle({id:'item-'+i,rated:true,players:players.map((profile,j)=>({profile,party:{ids:j?b:a}})),selections:[a.slice(0,3),b.slice(0,3)],state},0,{finishedAt:10+i,reason:'対戦終了'});
  }
  const ema=db.usage().characters.find(c=>c.id==='ema');
- assert.equal(ema.selected,6);assert.equal(ema.itemSamples,3);
- assert.equal(ema.moveSamples,3);assert.equal(saved.usage.characters.ema.moves['ムーンフォース'],2);assert.deepEqual(ema.legacyMoves,[{name:'ムーンフォース',count:2,rate:66.7}]);assert.equal(ema.legacyMoveSamples,3);assert(ema.moves.every(m=>m.count===3&&m.rate===100));
+ assert.equal(ema.selected,3);assert.equal(ema.itemSamples,3);
+ assert.equal(ema.moveSamples,3);assert.equal(saved.usage.characters.ema.moves['ムーンフォース'],2);assert.deepEqual(ema.legacyMoves,[]);assert.equal(ema.legacyMoveSamples,0);assert(ema.moves.every(m=>m.count===3&&m.rate===100));
  assert.deepEqual(ema.items,[{id:'sash',name:'きあいのタスキ',count:2,rate:66.7},{id:null,name:'持ち物なし',count:1,rate:33.3}]);
  assert.deepEqual(createProfiles(saved).usage(),db.usage());
 });
@@ -56,17 +56,18 @@ test('historical admin records without loadouts are excluded from match totals',
  original.settle({id:'old-ranked',rated:true,players:players.map((profile,i)=>({profile,party:{ids:i?b:a}})),selections:[a.slice(0,3),b.slice(0,3)],state},0,{finishedAt:10,reason:'対戦終了'});
  const legacy=structuredClone(saved);delete legacy.usage;
  const restored=createProfiles(legacy);const data=restored.usage();
- assert.equal(data.matches,0);assert.equal(data.historicalMatches,0);assert.equal(data.excludedHistoricalMatches,1);assert.equal(data.characters.find(c=>c.id==='ema').selectionRate,null);
+ assert.equal(data.matches,0);assert.equal(data.historicalMatches,0);assert.equal(data.excludedHistoricalMatches,0);assert.equal(data.characters.find(c=>c.id==='ema').selectionRate,null);
  assert.equal(data.characters.find(c=>c.id==='ema').moveSamples,0);assert.deepEqual(data.characters.find(c=>c.id==='ema').moves,[]);
  assert.deepEqual(createProfiles(legacy).usage(),data);
 });
 
-test('legacy usage remains visible with the original denominator while adoption samples are separate',()=>{
+test('old cumulative usage is retained privately but excluded from the new public sample',()=>{
  const stored={version:1,players:{},usage:{version:1,matches:5,since:1,updatedAt:5,characters:{ema:{included:5,selected:3,moves:{'ムーンフォース':2}}}}};
  const row=createProfiles(stored).usage().characters.find(c=>c.id==='ema');
  assert.equal(row.moveSamples,0);assert.deepEqual(row.moves,[]);
- assert.deepEqual(row.legacyMoves,[{name:'ムーンフォース',count:2,rate:66.7}]);
- assert.equal(row.legacyMoveSamples,3);
+ assert.deepEqual(row.legacyMoves,[]);
+ assert.equal(row.legacyMoveSamples,0);
+ assert.equal(row.selected,0);
 });
 test('previous selection-only backfill is removed without discarding original usage counts',()=>{
  let saved;const original=createProfiles(null,db=>saved=db);
@@ -81,7 +82,33 @@ test('previous selection-only backfill is removed without discarding original us
  for(const row of Object.values(legacy.usage.characters)){delete row.moveSamples;delete row.adoptedMoves;delete row.itemSamples;delete row.items}
  legacy.usage.characters.ema.moves={'ムーンフォース':1};
  const data=createProfiles(legacy).usage(),ema=data.characters.find(c=>c.id==='ema');
- assert.equal(data.matches,1);assert.equal(data.excludedHistoricalMatches,1);
- assert.equal(ema.selected,1);assert.equal(ema.included,1);assert.deepEqual(ema.legacyMoves,[{name:'ムーンフォース',count:1,rate:100}]);
+ assert.equal(data.matches,2);assert.equal(data.excludedHistoricalMatches,0);
+ assert.equal(ema.selected,2);assert.equal(ema.included,2);assert.deepEqual(ema.legacyMoves,[]);
  assert.deepEqual(createProfiles(legacy).usage(),data);
 });
+
+test('rolling window drops the oldest match at 101 and survives a persisted reload',()=>{
+ let saved;
+ const profiles=createProfiles(null,db=>saved=db);
+ const players=[profiles.register('f'.repeat(64),'試験A'),profiles.register('e'.repeat(64),'試験B')];
+ for(let i=0;i<101;i++){
+  const state=startSequence(a.slice(0,3),b.slice(0,3)).at(-1).state;
+  state.teams[0][0].initialItem=i===0?'orb':'sash';
+  state.teams[0][1].initialItem=null;
+  profiles.settle({id:'rolling-'+i,rated:true,players:players.map((profile,j)=>({profile,party:{ids:j?b:a}})),
+   selections:[a.slice(0,3),b.slice(0,3)],state},0,{finishedAt:1000+i,reason:'対戦終了'});
+ }
+ const view=profiles.usage(),ema=view.characters.find(x=>x.id==='ema');
+ assert.equal(view.matches,100);
+ assert.equal(view.samples,200);
+ assert.equal(view.windowSize,100);
+ assert.equal(view.windowCollected,100);
+ assert.equal(view.since,1001);
+ assert.equal(ema.selected,100);
+ assert.equal(ema.itemSamples,100);
+ assert.deepEqual(ema.items,[{id:'sash',name:'きあいのタスキ',count:100,rate:100}]);
+ assert.equal(saved.usage.matches,101,'historical totals are preserved privately');
+ assert.equal(saved.usage.recent100.length,100);
+ assert.deepEqual(createProfiles(saved).usage(),view);
+});
+

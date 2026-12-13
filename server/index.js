@@ -377,5 +377,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   await store.flush();
   process.exit(0);
  });
- app.listen(Number(process.env.PORT)||8788,'0.0.0.0',()=>console.log('PvP server ready'));
+ app.listen(Number(process.env.PORT)||8788,'0.0.0.0',()=>{
+  console.log('PvP server ready');
+  if(persistent)void store.initialize().catch(e=>console.error('Profile startup restore failed',e.message));
+ });
 }

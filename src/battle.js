@@ -509,7 +509,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       if(!pct(accuracyChance(m,a,d,n))){emit('しかし外れてしまった！');continue}
       for(const [index,stat] of [[1,'攻撃'],[3,'特攻']]){
         const delta=Math.min(2,d.stages[index]+6);
-        if(delta>0){d.stages[index]-=delta;emit(`${name(d,1-side)}の${stat}が${delta===2?'がくっと':' '}下がった！`,850,'down',null,null,{side:1-side,stat,delta:-delta})}
+        if(delta>0){d.stages[index]-=delta;emit(`${name(d,1-side)}の${stat}が${delta===2?'がくっと':'1段階'}下がった！`,850,'down',null,null,{side:1-side,stat,delta:-delta})}
       }
       a.hp=0;faint(a,side);continue;
     }

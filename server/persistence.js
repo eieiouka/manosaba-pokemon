@@ -34,8 +34,17 @@ export function openPersistence(send=fetch,{retryClock=Date.now}={}){
   }finally{proofs.delete(secret)}
  }
  async function restore(){
-  const snapshot=await request({action:'load'});
+  let snapshot=await request({action:'load'});
   if(snapshot.data!==null&&!snapshot.data?.players)throw Error('Invalid snapshot');
+  const historicVoid=snapshot.data?.matchVoidUpdates?.[COCO_VOID_BATCH];
+  const ratingUndoId='selected-coco-rating-preserved-20261213-v2';
+  if(historicVoid&&!historicVoid.ratingPreserved&&!snapshot.data.matchVoidUpdates?.[ratingUndoId]){
+   const undo=await request({action:'void-rating-restore'});
+   console.info('Historical void rating preservation',JSON.stringify({
+    correctedPlayers:undo.corrected??0,matchedVoids:undo.voided??null,already:!!undo.already
+   }));
+   snapshot=await request({action:'load'});
+  }
   // Report only safe migration totals, never a player name, profile key, ID or row.
   const persistedVoid=snapshot.data?.matchVoidUpdates?.[COCO_VOID_BATCH];
   console.info('Historical match void persisted status',JSON.stringify({

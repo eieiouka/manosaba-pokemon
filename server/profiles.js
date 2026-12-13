@@ -7,7 +7,7 @@ import {opponentNickname} from './nickname-display.js';
 import {encodePartyBundle,decodePartyBundle} from './party-sync.js';
 import {rankOf,nextRating,ratingFloor,START_RATING} from '../src/ladder.js';
 import {HISTORY_LIMIT,excludedMatch,historyRecord,historyView,adminHistoryView,validHistory,trimHistories} from './history.js';
-import {validateUsage,recordUsage,usageWindowView,backfillUsage} from './usage.js';
+import {validateUsage,recordUsage,usageWindowView,backfillUsage,restoreRecentUsageWindow} from './usage.js';
 
 export class ProfileError extends Error{
  constructor(message,status=400){super(message);this.status=status}
@@ -61,6 +61,7 @@ export function createProfiles(data=null,save=()=>{}){
   names.set(nameKey(p.nickname),p);
  }
  db.usage=backfillUsage(db.usage,db.players);
+ db.usage=restoreRecentUsageWindow(db.usage,db.players);
  const get=key=>db.players[digest(key)]??null;
  const commit=()=>{
   const snapshot=structuredClone(db),trimmed=trimHistories(snapshot);

@@ -36,6 +36,16 @@ export function openPersistence(send=fetch,{retryClock=Date.now}={}){
  async function restore(){
   const snapshot=await request({action:'load'});
   if(snapshot.data!==null&&!snapshot.data?.players)throw Error('Invalid snapshot');
+  // Report only safe migration totals, never a player name, profile key, ID or row.
+  const persistedVoid=snapshot.data?.matchVoidUpdates?.[COCO_VOID_BATCH];
+  console.info('Historical match void persisted status',JSON.stringify({
+   applied:!!persistedVoid,
+   voided:persistedVoid?.voidedMatches?.length??null,
+   affectedPlayers:persistedVoid?.affectedPlayers??null,
+   skippedIncomplete:persistedVoid?.skippedIncomplete??null,
+   skippedUnaligned:persistedVoid?.skippedUnaligned??null,
+   skippedCounters:persistedVoid?.skippedCounters??null
+  }));
   const base=applyRatingMinimum(applyRecoilDrawCorrections(snapshot.data));
   // Old migrations retain their original rank boundaries. The new award
   // review adds win rewards and refunds recorded losses above the new cap.

@@ -47,7 +47,7 @@ function windowWithoutVoids(p,key,ids,max){
 }
 function validCounters(p,rows){
  const n={win:0,loss:0,draw:0};
- for(const row of rows){if(!Object.hasOwn(n,row.outcome))return false;n[row.outcome]++}
+ for(const row of rows){if(!Object.hasOwn(n,row.outcome))return false;if(row.mode==='ranked')n[row.outcome]++}
  return safe(p.rating)&&safe(p.wins)&&safe(p.losses)&&safe(p.draws)&&
   p.wins>=n.win&&p.losses>=n.loss&&p.draws>=n.draw;
 }
@@ -59,8 +59,10 @@ function changePlayer(p,ids){
  for(let i=p.history.length-1;i>=0;i--){
   const row=p.history[i];
   if(ids.has(row.id)){
-   if(row.mode==='ranked')offset-=row.ratingChange;
-   p[row.outcome==='win'?'wins':row.outcome==='loss'?'losses':'draws']--;
+   if(row.mode==='ranked'){
+    offset-=row.ratingChange;
+    p[row.outcome==='win'?'wins':row.outcome==='loss'?'losses':'draws']--;
+   }
    continue;
   }
   const next={...row};

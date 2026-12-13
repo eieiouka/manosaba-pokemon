@@ -388,7 +388,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       if(n.gravity>0){emit('重力が強くて飛び上がれなかった！');continue}
       if(!landing){a.airborneMove=act.index;emit(`${name(a,side)}は空中へ飛び上がった！`,850);continue;}
     }
-    if(d.airborneMove!=null&&!n.gravity&&!hitsAirborne(m)&&(m.category!=='status'||m.toxic||m.yawn||m.sleep||m.freezeStatus||m.paralyze||m.confuse||m.taunt||m.swapStages||m.visionTransfer||m.ignite||m.parting||m.encore||m.disable||m.strengthSap)){
+    if(d.airborneMove!=null&&!n.gravity&&!hitsAirborne(m)&&(m.category!=='status'||m.toxic||m.yawn||m.sleep||m.freezeStatus||m.paralyze||m.confuse||m.taunt||m.swapStages||m.visionTransfer||m.ignite||m.parting||m.memento||m.encore||m.disable||m.strengthSap)){
       emit(`${name(d,1-side)}は空中にいる！`,850);continue;
     }
     if(m.stealthRock){if(n.stealthRock[1-side])emit('しかし上手く決まらなかった！');else{n.stealthRock[1-side]=true;emit(`${name(d,1-side)}の場にとがった岩が浮かんだ！`,850,'hit')}continue}
@@ -408,7 +408,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       a.protectStreak=streak+1;a.protectTurn=n.turn;
       emit(`${name(a,side)}は守りの体勢に入った！`,850,'protect');continue;
     }
-    if(d.protectTurn===n.turn&&(m.category!=='status'||m.toxic||m.yawn||m.sleep||m.freezeStatus||m.paralyze||m.confuse||m.taunt||m.swapStages||m.visionTransfer||m.ignite||m.parting||m.encore||m.disable||m.strengthSap)){
+    if(d.protectTurn===n.turn&&(m.category!=='status'||m.toxic||m.yawn||m.sleep||m.freezeStatus||m.paralyze||m.confuse||m.taunt||m.swapStages||m.visionTransfer||m.ignite||m.parting||m.memento||m.encore||m.disable||m.strengthSap)){
       emit(`${name(d,1-side)}は攻撃から身を守った！`,850);continue;
     }
     if(m.visionTransfer){
@@ -435,7 +435,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       else{n.pendingSwitch={reason:'baton',side,actions,order,next:pos+1,flinched:[...flinched]};emit('交代する魔法少女を選択！',0);return steps}
       continue;
     }
-    if(d.subHp&&!m.soundMove&&(m.toxic||m.yawn||m.sleep||m.freezeStatus||m.paralyze||m.confuse||m.parting||m.strengthSap)){emit('身代わりに防がれた！');continue}
+    if(d.subHp&&!m.soundMove&&(m.toxic||m.yawn||m.sleep||m.freezeStatus||m.paralyze||m.confuse||m.parting||m.memento||m.strengthSap)){emit('身代わりに防がれた！');continue}
     if(m.reflect||m.lightScreen){
       const key=m.reflect?'reflect':'lightScreen';
       if(a[key]>0){emit('しかし上手く決まらなかった！');continue}
@@ -503,6 +503,15 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       if(i==null||i<0||d.encoreTurns>0||!d.moves[i]||d.moves[i].encore||!(d.pp[i]>0)){emit('しかし上手く決まらなかった！');continue}
       if(!pct(accuracyChance(m,a,d,n))){emit('しかし外れてしまった！');continue}
       d.encoreMove=i;d.encoreTurns=3;emit(`${name(d,1-side)}はアンコールを受けた！`,850);continue;
+    }
+    if(m.memento){
+      if(d.subHp>0||d.stages[1]<=-6&&d.stages[3]<=-6){emit('しかし上手く決まらなかった！');continue}
+      if(!pct(accuracyChance(m,a,d,n))){emit('しかし外れてしまった！');continue}
+      for(const [index,stat] of [[1,'攻撃'],[3,'特攻']]){
+        const delta=Math.min(2,d.stages[index]+6);
+        if(delta>0){d.stages[index]-=delta;emit(`${name(d,1-side)}の${stat}が${delta===2?'がくっと':' '}下がった！`,850,'down',null,null,{side:1-side,stat,delta:-delta})}
+      }
+      a.hp=0;faint(a,side);continue;
     }
     if(m.parting){
       if(!reserves(side).length||d.stages[1]<=-6&&d.stages[3]<=-6){emit('しかし上手く決まらなかった！');continue}

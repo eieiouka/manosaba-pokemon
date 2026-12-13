@@ -14,8 +14,8 @@ const specs={
  noaC:{p:[32,0,20,0,0,14],n:[100,90,110,100,100,100],item:'sitrus',moves:['ムーンフォース','ねっとう','あくび','ドレインキッス']},
  anan:{p:[32,0,32,0,2,0],n:[100,90,110,100,100,100],item:'blackSludge',moves:['ヘドロウェーブ','イカサマ','なまける','まもる']},
  ananT:{p:[32,0,32,0,2,0],n:[100,90,110,100,100,100],item:'blackSludge',moves:['ヘドロウェーブ','イカサマ','なまける','どくどく']},
- arisa:{p:[2,32,0,0,0,32],n:[100,100,100,90,100,110],item:'toxicOrb',moves:['じしん','フレアドライブ','すばやいはっか','ちょうはつ']},
- arisaB:{p:[2,32,0,0,0,32],n:[100,100,100,90,100,110],item:'band',moves:['じしん','フレアドライブ','すばやいはっか','ちょうはつ']},
+ arisa:{p:[2,32,0,0,0,32],n:[100,100,100,90,100,110],item:'toxicOrb',moves:['フレアドライブ','すばやいはっか','サンダーキック','はたきおとす']},
+ arisaB:{p:[2,32,0,0,0,32],n:[100,100,100,90,100,110],item:'band',moves:['フレアドライブ','すばやいはっか','サンダーキック','はたきおとす']},
  hanna:{p:[2,32,0,0,0,32],n:[100,100,100,90,100,110],item:'band',moves:['はたきおとす','ブレイブバード','かげうち','とんぼがえり']},
  hannaS:{p:[2,32,0,0,0,32],n:[100,100,100,90,100,110],item:'sash',moves:['はたきおとす','ブレイブバード','かげうち','とんぼがえり']},
  reia:{p:[2,32,0,0,0,32],n:[100,100,100,90,100,110],item:'sash',moves:['じしん','きりさくレイピア','はたきおとす','ふいうち']},
@@ -32,16 +32,16 @@ function makeSpec(key){
  const moves=s.moves.map(name=>{const m=pool.find(x=>x.name===name);if(!m)throw Error('Illegal move: '+key+' '+name);return m});
  return {...c,id,points:s.p,nature:s.n,item:s.item,moves};
 }
-function buildMatch(keys,oppIds){
+function buildMatch(keys,oppIds,flip=false){
  const own={},foe={};
  for(const k of keys){const c=makeSpec(k);own[c.id]=c;}
  for(const k of ['hiro','sherry','nanoka']){const c=makeSpec(k);foe[c.id]=c;}
  const team=keys.map(k=>real[k]??k);
- const s=startSequence(team,oppIds,null,{playerBuilds:own,cpuBuilds:foe}).at(-1).state;
+ const s=startSequence(flip?oppIds:team,flip?team:oppIds,null,{playerBuilds:flip?foe:own,cpuBuilds:flip?own:foe}).at(-1).state;
  return s;
 }
-function run(keys,oppIds,seed,maxTurns=45){
- let s=buildMatch(keys,oppIds),turns=0;const rng=seededRandom(seed);
+function run(keys,oppIds,seed,maxTurns=45,flip=false){
+ let s=buildMatch(keys,oppIds,flip),turns=0;const rng=seededRandom(seed);
  while(turns<maxTurns&&s.winner===null){
   const a=quickAction(s,0),b=quickAction(s,1);
   if(!a||!b)break;
@@ -76,16 +76,16 @@ for(const [name,keys] of Object.entries(teams)){
  const row={name,keys,w:0,l:0,d:0,byLead:[],totalTurns:0,examples:[]};
  for(const opp of opps){
   let w=0,l=0,d=0;
-  for(let seed=1;seed<=12;seed++){
-   const r=run(keys,opp,seed+12345);
-   if(r.w===0){w++;if(row.examples.length<1)row.examples.push({opp:opp[0],seed,turns:r.turns,ending:r.ending});}
-   else if(r.w===1)l++;
+  for(let seed=1;seed<=12;seed++)for(const flip of [false,true]){
+   const r=run(keys,opp,seed+12345,45,flip),candidateWon=r.w===(flip?1:0),candidateLost=r.w===(flip?0:1);
+   if(candidateWon){w++;if(row.examples.length<1)row.examples.push({opp:opp[0],seed,flip,turns:r.turns,ending:r.ending});}
+   else if(candidateLost)l++;
    else d++;
    row.totalTurns+=r.turns;
   }
   row.w+=w;row.l+=l;row.d+=d;row.byLead.push({oppLead:opp[0],w,l,d});
  }
  results.push(row);
- console.log('ROW '+JSON.stringify({name:row.name,keys:row.keys,w:row.w,l:row.l,d:row.d,byLead:row.byLead,avgTurns:row.totalTurns/24,examples:row.examples}));
+ console.log('ROW '+JSON.stringify({name:row.name,keys:row.keys,w:row.w,l:row.l,d:row.d,byLead:row.byLead,avgTurns:row.totalTurns/48,examples:row.examples}));
 }
 console.log('RANK '+JSON.stringify(results.sort((a,b)=>(b.w+b.d*.5)-(a.w+a.d*.5)).map(r=>({name:r.name,w:r.w,l:r.l,d:r.d}))));

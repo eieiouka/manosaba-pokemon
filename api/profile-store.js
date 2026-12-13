@@ -208,7 +208,7 @@ export default async function handler(req,res){
   if(action==='match-archive-save'){
    if(!record(archive)||archive.version!==1||typeof archive.id!=='string'||!matchId.test(archive.id)||
       !Number.isSafeInteger(archive.finishedAt)||archive.finishedAt<0||
-      !['対戦終了','降参','切断','時間切れ'].includes(archive.reason)||
+      !['対戦終了','降参','切断','時間切れ','アップデート'].includes(archive.reason)||
       ![0,1,2].includes(archive.winner)||!Array.isArray(archive.players)||archive.players.length!==2||
       archive.players.some(p=>!record(p)||typeof p.nickname!=='string'||p.nickname.length>30||
        !Array.isArray(p.team)||p.team.length!==6||!Array.isArray(p.selection)||p.selection.length>3||

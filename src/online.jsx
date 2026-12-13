@@ -60,6 +60,7 @@ function resultReason(result,side){
  switch(result.reason){
   case '降参':return draw?'対戦が終了しました':won?'相手が降参しました':'降参しました';
   case '切断':return draw?'両者の接続が切れました':won?'相手の接続が切れました':'接続が切れました';
+  case 'アップデート':return 'サーバー更新のため引き分けになりました（レート変動なし）';
   case '時間切れ':return draw?'両者が時間切れになりました':won?'相手が時間切れになりました':'時間切れになりました';
   default:return '対戦が終了しました';
  }

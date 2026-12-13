@@ -8,6 +8,7 @@ on:
       - scripts/research-counter-sixth.mjs
       - scripts/research-noa-coco-switch.mjs
       - scripts/research-core-robustness.mjs
+      - scripts/research-equilibrium-matchups.mjs
       - .github/workflows/anti-core-research.yml
   workflow_dispatch:
 jobs:
@@ -20,4 +21,4 @@ jobs:
         with:
           node-version: '22'
       - name: Run deterministic AI matchup study
-        run: node scripts/research-core-robustness.mjs
+        run: node scripts/research-equilibrium-matchups.mjs

@@ -2,6 +2,11 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:27,date:'2026-12-13',title:'遠野ハンナの習得技を調整',changes:[
+  '遠野ハンナから「ねむりごな」などの粉系の技を削除しました。',
+  '「ふいうち」「かげうち」など、先制できる技をすべて習得対象から削除しました。「まもる」も対象です。',
+  '保存済み構築に削除対象の技がある場合は、その技枠だけ自動的に空欄にします。ほかの技・持ち物・育成は維持します。'
+ ]},
  {id:26,date:'2026-12-13',title:'オンライン対戦の更新時切断を保護',changes:[
   '対戦サーバーのアップデートによる再起動時、進行中の対戦は引き分けとして記録し、双方のレートは変更しません。',
   '通常の一方的な切断負けや降参のルールは従来どおりです。',

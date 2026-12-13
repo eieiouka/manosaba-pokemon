@@ -2,7 +2,7 @@
 import {roster} from '../src/data.js';
 import {expandLearnset} from '../src/expanded-moves.js';
 import {startSequence} from '../src/battle.js';
-import {quickAction,transition,seededRandom} from '../src/ai.js';
+import {quickAction,legalActions,transition,seededRandom} from '../src/ai.js';
 const defs={
  ema:['ema','helmet',[32,0,32,2,0,0],[100,90,110,100,100,100],['あくのはどう','ドレインキッス','ちょうはつ','ムーンフォース']],
  sherry:['sherry','vest',[32,32,2,0,0,0],[100,110,100,90,100,100],['ゴリラパンチ','じゃれつく','じしん','かみなりパンチ']],

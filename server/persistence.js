@@ -101,11 +101,13 @@ export function openPersistence(send=fetch,{retryClock=Date.now,claimWriter=fals
    Object.assign(profiles,restored);ready=true;return;
   }
   etag=snapshot.etag;previous=JSON.stringify(snapshot.data);
+  // Only an already-existing rolling match window is eligible for this
+  // additive migration. Legacy rating migrations and empty histories must
+  // not trigger an extra startup write.
+  const beforeWindow=snapshot.data?.usage?.recent100;
+  const priorWindow=JSON.stringify(beforeWindow??[]);
   Object.assign(profiles,createProfiles(snapshot.data,save));
-  // Reconstruct old ranked samples in-memory first, then queue one immutable,
-  // size-checked snapshot against the exact original ETag. Corrected-rating
-  // migrations above remain strictly durable before exposing the profiles.
-  if(JSON.stringify(snapshot.data)!==previous){
+  if(beforeWindow?.length&&JSON.stringify(snapshot.data?.usage?.recent100??[])!==priorWindow){
    const restoredWindow=structuredClone(snapshot.data);
    trimHistories(restoredWindow);
    save(restoredWindow);

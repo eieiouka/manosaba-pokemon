@@ -108,10 +108,14 @@ test('one transient profile-store read timeout recovers without clearing the lad
  const stored={version:1,players:{}};
  const send=async(url,{body})=>{
   const req=JSON.parse(body);
-  assert.equal(req.action,'load');
-  reads++;
-  if(reads===1)throw Object.assign(Error('The operation was aborted due to timeout'),{name:'TimeoutError'});
-  return Response.json({data:stored,etag:'v1'});
+  if(req.action==='load'){
+   reads++;
+   if(reads===1)throw Object.assign(Error('The operation was aborted due to timeout'),{name:'TimeoutError'});
+   return Response.json({data:stored,etag:'v1'});
+  }
+  if(req.action==='backup')return Response.json({digest:createHash('sha256').update(JSON.stringify(req.snapshot)).digest('hex')});
+  if(req.action==='save')return Response.json({etag:'v2'});
+  throw Error('Unexpected action: '+req.action);
  };
  const store=openPersistence(send);
  await store.initialize();

@@ -106,6 +106,45 @@ async function loadTop3Archives(cursor=null){
  }):[el('p','まだ保存済み対戦はありません。')]));
 }
 
+// Export older saved selections through the existing authenticated admin API.
+async function exportYOrkieyHistory(){
+ const button=$('yorkieyHistoryExport'),player='yorkiey';
+ button.disabled=true;
+ try{
+  const records=[];
+  let total=null,offset=0;
+  do{
+   status(player+' の過去選出を取得中… '+records.length+(total===null?'':' / '+total));
+   const result=await api('history',{nickname:player,offset});
+   if(!result?.player||!Array.isArray(result.records)||!Number.isSafeInteger(result.total))throw Error('選出履歴の形式が不正です');
+   if(result.player.nickname.normalize('NFKC').trim().toLowerCase()!==player)throw Error('指定したユーザーの履歴ではありません');
+   total=result.total;
+   records.push(...result.records);
+   if(records.length>=total)break;
+   if(!result.records.length)throw Error('過去の選出データを最後まで取得できませんでした');
+   offset+=result.records.length;
+  }while(offset<total);
+  if(!records.length){status('yorkiey の保存済み対戦履歴は0件です');return}
+  const payload={format:'manosaba-player-selection-history',version:1,
+   exportedAt:new Date().toISOString(),player,count:records.length,
+   note:'opponentSelectionObserved は対戦で実際に確認できた相手の選出のみ。相手の全選出3人とは限りません。',
+   records:records.map(r=>({
+    id:r.id,finishedAt:r.finishedAt,mode:r.mode,outcome:r.outcome,
+    reason:r.reason,opponent:r.opponent?.nickname??null,turns:r.turns,
+    ratingBefore:r.ratingBefore,ratingAfter:r.ratingAfter,ratingChange:r.ratingChange,
+    ownTeam:r.ownTeam,ownSelection:r.ownSelection,
+    opponentTeam:r.opponentTeam,opponentSelectionObserved:r.opponentSelection,
+    ownBuilds:r.ownBuilds??null
+   }))};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;
+  a.download='manosaba-yorkiey-selection-history-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+  status('yorkiey の過去選出 '+records.length+'試合をJSON保存しました');
+ }catch(e){fail(e)}finally{button.disabled=false}
+}
+$('yorkieyHistoryExport').onclick=exportYOrkieyHistory;
+
 function logout(){generation++;clearInterval(interval);interval=null;password='';$('dashboard').hidden=true;$('login').hidden=false;$('password').value='';$('users').replaceChildren();$('records').replaceChildren();$('metrics').replaceChildren();$('archives').replaceChildren();status('ログアウトしました')}
 async function refresh(){const jobs=await Promise.allSettled([loadLive(),loadUsers(),loadHistory(),loadTop3Archives()]);const rejected=jobs.find(j=>j.status==='rejected');if(rejected)fail(rejected.reason);else status('')}
 $('loginForm').onsubmit=async e=>{e.preventDefault();password=$('password').value;$('password').value='';generation++;status('認証中…');try{await loadLive();$('login').hidden=true;$('dashboard').hidden=false;status('');await refresh();if(password){clearInterval(interval);interval=setInterval(()=>loadLive().catch(fail),10000)}}catch(e){password='';fail(e)}};

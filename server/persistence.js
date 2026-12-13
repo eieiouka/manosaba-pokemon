@@ -1,4 +1,4 @@
-import {createHash,randomBytes} from 'node:crypto';
+import {createHash,createHmac,randomBytes} from 'node:crypto';
 import {createProfiles} from './profiles.js';
 import {applyRecoilDrawCorrections} from './match-corrections.js';
 import {applyRecordedMatchVoids,COCO_VOID_BATCH} from './match-voids.js';
@@ -21,6 +21,13 @@ export function openPersistence(send=fetch,{retryClock=Date.now}={}){
    const headers={authorization:'Bearer '+secret,'content-type':'text/plain; charset=utf-8'};
    // Keep the profile vault protected; only the Render server receives this bypass.
    if(process.env.VERCEL_AUTOMATION_BYPASS_SECRET)headers['x-vercel-protection-bypass']=process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+   const shared=process.env.PROFILE_STORE_HMAC_SECRET;
+   if(shared){
+    if(!/^[a-f0-9]{64}$/i.test(shared))throw Error('Invalid profile HMAC secret configuration');
+    const time=String(Date.now());
+    headers['x-profile-proof-time']=time;
+    headers['x-profile-proof-signature']=createHmac('sha256',Buffer.from(shared,'hex')).update(time+'.'+body).digest('hex');
+   }
    const res=await send(vault,{method:'POST',body,headers,signal:AbortSignal.timeout(18000),redirect:'error'});
    if(!res.ok)throw Error('Snapshot HTTP '+res.status);
    return await res.json();

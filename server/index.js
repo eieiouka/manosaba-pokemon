@@ -397,7 +397,13 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const origins=process.env.ORIGINS?.split(',').map(s=>s.trim()).filter(Boolean);
  const persistent=process.env.RENDER==='true'||!!process.env.RENDER_SERVICE_ID||process.env.PROFILE_STORAGE==='cloud';
- const store=persistent?(await import('./persistence.js')).openPersistence():{};
+ const store=persistent?(await import('./persistence.js')).openPersistence(fetch,{
+  claimWriter:true,
+  // Each new deployment takes ownership of future writes. A retired instance
+  // archives its uncommitted state before exiting instead of retrying a stale
+  // snapshot forever and taking profile reads offline.
+  onStaleWriter:()=>process.exit(1)
+ }):{};
  const app=createServer({...store,...(origins?{origins}:{})});
  if(persistent)process.once('SIGTERM',async()=>{
   try{

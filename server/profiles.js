@@ -8,7 +8,8 @@ import {opponentNickname} from './nickname-display.js';
 import {encodePartyBundle,decodePartyBundle} from './party-sync.js';
 import {rankOf,nextRating,ratingFloor,START_RATING} from '../src/ladder.js';
 import {HISTORY_LIMIT,excludedMatch,historyRecord,historyView,adminHistoryView,validHistory,trimHistories} from './history.js';
-import {validateUsage,recordUsage,usageWindowView,backfillUsage} from './usage.js';
+import {validateUsage,recordUsage,usageWindowView,backfillUsage,restoreRecentUsageWindow} from './usage.js';
+import {COCO_VOID_BATCH} from './match-voids.js';
 
 export class ProfileError extends Error{
  constructor(message,status=400){super(message);this.status=status}
@@ -69,6 +70,10 @@ export function createProfiles(data=null,save=()=>{}){
   names.set(nameKey(p.nickname),p);profileHashes.set(p,hash);
  }
  db.usage=backfillUsage(db.usage,db.players);
+ const beforeWindow=db.usage;
+ const excludedIds=(db.matchVoidUpdates?.[COCO_VOID_BATCH]?.voidedMatches??[]).map(x=>x.id);
+ db.usage=restoreRecentUsageWindow(db.usage,db.players,excludedIds);
+ const windowRestored=db.usage!==beforeWindow;
  const get=key=>db.players[digest(key)]??null;
  const commit=()=>{
   const snapshot=structuredClone(db),trimmed=trimHistories(snapshot);
@@ -77,6 +82,10 @@ export function createProfiles(data=null,save=()=>{}){
   // immutable snapshot. Never share the saved snapshot's mutable arrays.
   for(const hash of trimmed)db.players[hash].history=structuredClone(snapshot.players[hash].history);
  };
+ if(windowRestored){
+  console.info('Recent usage history reconstruction',JSON.stringify({matches:db.usage.recent100.length,limit:100}));
+  commit();
+ }
  const getPartySync=key=>{
   const player=get(key);
   if(!player)throw new ProfileError('先にプロフィールを登録してください',404);

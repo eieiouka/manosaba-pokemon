@@ -2,6 +2,11 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:24,date:'2026-12-13',title:'沢渡ココのHPとせんりがんを調整',changes:[
+  '沢渡ココのHP固定2を廃止し、元のHP種族値73に戻しました。HPへの育成ポイントが通常どおり反映されます。',
+  '沢渡ココの特性「せんりがん」は、抜群ではない攻撃技を無効化する効果から、受けるダメージを半減する効果に変更しました。',
+  '抜群技のダメージ、状態異常・ステルスロックなどの間接ダメージは従来どおりです。'
+ ]},
  {id:23,date:'2026-12-13',title:'上位3人の対戦を解析用に記録',changes:[
   'レートランキング上位3人が参加した対戦について、両者の登録6人・育成・性格・特性・持ち物・技・実選出を記録します。',
   '各ターンの技・交代の選択、発動ログ、HP・状態異常・能力変化・場の状態の変化、最終結果を対戦単位で保存します。',

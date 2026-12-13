@@ -69,7 +69,7 @@ status('バトンタッチ','normal',40,'能力変化を引き継いで交代。
 );
 // Character-specific secondary types, in thematic order. No new signature moves.
 const themes={ema:['fire','psychic','dark','ghost','water'],sherry:['normal','ground','rock','steel','fire'],hanna:['flying','bug','normal','ghost','poison'],hiro:['normal','steel','dark','ground','bug'],margo:['ghost','fairy','normal','poison','electric'],nanoka:['dark','normal','fighting','rock','electric'],anan:['psychic','dark','ghost','grass','normal'],miria:['psychic','fairy','ghost','water','grass'],noa:['ice','psychic','grass','normal','electric'],reia:['normal','dark','flying','rock','ground'],arisa:['normal','electric','dark','ground','flying'],coco:['ghost','normal','fairy','electric','poison'],meruru:['water','fairy','psychic','normal','ghost']};
-const utility={ema:'めいそう ちょうはつ あくび アンコール',sherry:'つるぎのまい ちょうはつ ステルスロック こうそくいどう',hanna:'つるぎのまい こうそくいどう ちょうはつ こうごうせい ねむりごな',hiro:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',margo:'トリックルーム すてゼリフ ちょうはつ さいみんじゅつ じゅうりょく めいそう あくび',nanoka:'つるぎのまい こうそくいどう ちょうはつ ステルスロック あやしいひかり',anan:'どくどく あくび ちょうはつ あやしいひかり ドわすれ さいみんじゅつ',miria:'めいそう ドわすれ こうそくいどう じこさいせい あくび',noa:'ドわすれ あくび めいそう ちょうはつ',reia:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',arisa:'つるぎのまい こうそくいどう バトンタッチ ちょうはつ',coco:'ちょうはつ あやしいひかり めいそう ドわすれ こうそくいどう',meruru:'めいそう ドわすれ こうそくいどう あやしいひかり'};
+const utility={ema:'めいそう ちょうはつ あくび アンコール',sherry:'つるぎのまい ちょうはつ ステルスロック こうそくいどう',hanna:'つるぎのまい こうそくいどう ちょうはつ こうごうせい',hiro:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',margo:'トリックルーム すてゼリフ ちょうはつ さいみんじゅつ じゅうりょく めいそう あくび',nanoka:'つるぎのまい こうそくいどう ちょうはつ ステルスロック あやしいひかり',anan:'どくどく あくび ちょうはつ あやしいひかり ドわすれ さいみんじゅつ',miria:'めいそう ドわすれ こうそくいどう じこさいせい あくび',noa:'ドわすれ あくび めいそう ちょうはつ',reia:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',arisa:'つるぎのまい こうそくいどう バトンタッチ ちょうはつ',coco:'ちょうはつ あやしいひかり めいそう ドわすれ こうそくいどう',meruru:'めいそう ドわすれ こうそくいどう あやしいひかり'};
 // Ema's curated learnset; intentionally not padded to 50. Other characters keep their own move data.
 export const emaRemovedMoves=new Set(["こんじょうアタック","おとあらし","エコーショット","かえんバースト","ねっとう","シャドーボール","イカサマ","かみくだく","バークアウト","メガトンキック","メガトンパンチ","フェアリーブレード","ようせいのつばさ","チャームボイス"]);
 export const cocoRemovedMoves=new Set(['サンダーキック','ワイルドボルト']);
@@ -77,6 +77,9 @@ export const noaRemovedMoves=new Set(['リーフバースト','クラブハン�
 export const arisaRemovedMoves=new Set(['ブレイブバード']);
 export const nanokaRemovedMoves=new Set(['かみなりパンチ','ゴーストインパクト','ゴーストラッシュ']);
 export const sherryRemovedMoves=new Set(['ストーンエッジ','いわなだれ','きあいストレート','あしばらい','フェアリーブレード']);
+// Hanna has neither powder moves nor positive-priority moves (including Protect).
+// Match the effect as well as the name, so expanding the catalog cannot re-add them.
+export const hannaForbiddenMove=m=>!!m&&(Number(m.priority)>0||!!m.sucker||['かげうち','ふいうち'].includes(m.name)||/(?:こな|ごな|粉|ほうし|胞子)/u.test(m.name));
 const sherryCoverage=['アイスパンチ','かみなりパンチ'];
 export const retiredMoves=new Set(["ようせいのつばさ","チャームボイス","ゴーストインパクト","ゴーストラッシュ","おとあらし"]);
 const emaMoveNames=["まじょごろし","マジカルフレイム","ハイパーボイス","あくのはどう","まもる","みがわり","ねむる","ムーンフォース","めいそう","ちょうはつ","あくび","アンコール","たいあたり","でんこうせっか","のしかかり","ひっかく","きりさく","たたきつける","スピードスター","スターキャノン","りんしょう","じゃれつく","マジカルシャイン","ドレインキッス","ようせいのひかり","だいもんじ","かえんほうしゃ","ねっぷう","ひのこ","サイコキネシス","みらいのひかり","サイコブラスト","サイケこうせん","ねんりき","アシストパワー","ダークバースト","おんがえし","はどうだん","きあいだま","エナジーボール","ギガドレイン","10まんボルト","でんげきは","みずのはどう","なみのり","れいとうビーム","からげんき"];
@@ -265,11 +268,12 @@ function emaLearnset(original){
 }
 export function expandLearnset(c,original){
  if(c.id==='ema')return emaLearnset(original);
- const map=new Map(original.map(m=>[m.name,m]));
+ const map=new Map(original.filter(m=>c.id!=='hanna'||!hannaForbiddenMove(m)).map(m=>[m.name,m]));
  // Retired names are save-data aliases. Keep Extreme Speed exclusive
  // to its original user rather than granting it to every normal pool.
  const add=m=>{
   if(!m||map.size>=50||map.has(m.name)||m.name==='しんそく')return;
+  if(c.id==='hanna'&&hannaForbiddenMove(m))return;
   if(c.id!=='hiro'&&['フレアドライブ','ニトロチャージ','ワイドブレイカー','りゅうのまい'].includes(m.name))return;
   if(c.id==='nanoka'&&m.name==='シャドークロー')return;
   map.set(m.name,m);
@@ -279,7 +283,7 @@ export function expandLearnset(c,original){
  // Reserve thematic utility and coverage before allocating generic slots.
  const featured={
   sherry:'じしん ストーンエッジ コメットパンチ',
-  hanna:'どくづき シザークロス かげうち ブレイブバード',
+  hanna:'どくづき シザークロス ブレイブバード',
   hiro:'アイアンヘッド かみくだく ドリルライナー インファイト りゅうのまい',
   margo:'ムーンフォース シャドーボール ボルトチェンジ',
   nanoka:'ドレインパンチ ストーンエッジ かみなりパンチ',
@@ -328,5 +332,5 @@ export function expandLearnset(c,original){
   for(const name of sherryRemovedMoves)map.delete(name);
   for(const name of sherryCoverage){const m=lookup(name);if(m&&!map.has(name))map.set(name,m);}
  }
- return [...map.values()].filter(m=>!retiredMoves.has(m.name)).map(officialMove);
+ return [...map.values()].filter(m=>!retiredMoves.has(m.name)&&(c.id!=='hanna'||!hannaForbiddenMove(m))).map(officialMove);
 }

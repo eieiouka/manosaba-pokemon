@@ -14,9 +14,16 @@ function fixture(id='noa',own=['がむしゃら','かげうち','みがわり','
  return startSequence(['coco'],[id],null,{pvp:true,playerBuilds:{coco:{item,moves:own.map(n=>get('coco',n))}},cpuBuilds:{[id]:{item:enemyItem,moves:foe.map(n=>get(id,n))}}}).at(-1).state;
 }
 test('normal HP restored and HP training matters',()=>{
- assert.deepEqual(coco.base,[73,81,64,48,69,101]);assert.equal(coco.fixedHp,undefined);assert.equal(coco.ability,'せんりがん');
- for(let h=0;h<=32;h++){const points=[h,0,0,0,0,32],nature=[100,100,100,90,100,110];const hp=148+h;assert.equal(calculateTrainingStats(coco,{points,nature})[0],hp);const c=team('coco',{points,nature});assert.equal(c.hp,hp);assert.equal(c.maxHp,hp);assert.equal(c.stats[0],hp);assert.equal(c.stats[5],168);}
+ assert.deepEqual(coco.base,[65,75,60,48,60,80]);assert.equal(coco.fixedHp,undefined);assert.equal(coco.ability,'せんりがん');
+ for(let h=0;h<=32;h++){const points=[h,0,0,0,0,32],nature=[100,100,100,90,100,110];const hp=140+h;assert.equal(calculateTrainingStats(coco,{points,nature})[0],hp);const c=team('coco',{points,nature});assert.equal(c.hp,hp);assert.equal(c.maxHp,hp);assert.equal(c.stats[0],hp);assert.equal(c.stats[5],145);}
 
+});
+test('S80 Coco no longer outspeeds max-speed Hiro even with Speed-boost nature',()=>{
+ const cocoFast=team('coco',{points:[0,0,2,0,32,32],nature:[100,100,100,90,100,110]});
+ const hiroFast=team('hiro',{points:[2,32,0,0,0,32],nature:[100,110,100,90,100,100]});
+ assert.equal(cocoFast.stats[5],145);
+ assert.equal(hiroFast.stats[5],147);
+ assert(cocoFast.stats[5]<hiroFast.stats[5]);
 });
 test('all 18 attacking types: neutral and resisted damage halved, weakness unchanged',()=>{
  const d=team('coco'),a=team('ema',{ability:null});

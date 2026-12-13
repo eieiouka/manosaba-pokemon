@@ -7,13 +7,13 @@ import {registerHooks} from 'node:module';
 // The test process is isolated from other test files by node --test.
 let backend;
 const symbol=Symbol.for('profile-store-backup-test');
-globalThis[symbol]={get:(...args)=>backend.get(...args),head:(...args)=>backend.head(...args),put:(...args)=>backend.put(...args)};
+globalThis[symbol]={get:(...args)=>backend.get(...args),head:(...args)=>backend.head(...args),put:(...args)=>backend.put(...args),list:(...args)=>backend.list(...args)};
 const mockUrl='test:profile-store-backup-blob';
 const hook=registerHooks({
  resolve(specifier,context,next){return specifier==='@vercel/blob'?{url:mockUrl,shortCircuit:true}:next(specifier,context)},
  load(url,context,next){
   if(url!==mockUrl)return next(url,context);
-  return {format:'module',shortCircuit:true,source:`const blob=globalThis[Symbol.for('profile-store-backup-test')];export const get=(...args)=>blob.get(...args);export const head=(...args)=>blob.head(...args);export const put=(...args)=>blob.put(...args);`};
+  return {format:'module',shortCircuit:true,source:`const blob=globalThis[Symbol.for('profile-store-backup-test')];export const get=(...args)=>blob.get(...args);export const head=(...args)=>blob.head(...args);export const put=(...args)=>blob.put(...args);export const list=(...args)=>blob.list(...args);`};
  }
 });
 const handler=(await import('../api/profile-store.js')).default;
@@ -45,6 +45,7 @@ function setup(t){
    const entry=store.get(pathname);
    return entry?{stream:new Blob([entry.content]).stream(),blob:{etag:entry.etag}}:null;
   },
+  async list(){return {blobs:[],hasMore:false,cursor:undefined}},
   async put(pathname,content,options){
    calls.push({operation:'put',pathname,content,options});
    if(api.putFailure)throw api.putFailure;

@@ -93,14 +93,16 @@ export function openPersistence(send=fetch,{retryClock=Date.now,claimWriter=fals
  // Each state is archived separately to obey the 3MB request-size limit.
  async function sealConflict(remote){
   if(conflictSealed)return;
-  const values={previous,pending,uncertain,live:JSON.stringify(remote)};
+  const values={previous,pending,uncertain,live:remote};
   const done=new Set();
   for(const [key,value] of Object.entries(values)){
-   if(!value||done.has(value))continue;
-   done.add(value);
+   if(!value)continue;
    let db;
-   try{db=JSON.parse(value)}catch{continue}
+   try{db=typeof value==='string'?JSON.parse(value):value}catch{continue}
    if(!db?.players||db.version!==1)continue;
+   const fingerprint=digest(JSON.stringify(db));
+   if(done.has(fingerprint))continue;
+   done.add(fingerprint);
    const snapshot={version:1,kind:'profile-recovery',capturedAt:Date.now(),etag,states:{[key]:db}};
    const confirmation=await request({action:'backup',snapshot});
    if(confirmation.digest!==digest(JSON.stringify(snapshot)))throw Error('Writer conflict backup was not verified');

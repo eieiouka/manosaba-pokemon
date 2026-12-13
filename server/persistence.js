@@ -11,9 +11,13 @@ import {applyRecentResultsWindow20} from './recent-results-window20.js';
 import {trimHistories} from './history.js';
 const vault='https://manosaba-pokemon.vercel.app/api/profile-store';
 const digest=s=>createHash('sha256').update(s).digest('hex');
-export function openPersistence(send=fetch,{retryClock=Date.now}={}){
+export function openPersistence(send=fetch,{retryClock=Date.now,claimWriter=false,onStaleWriter}={}){
  const proofs=new Map(),profiles={};
  let ready=false,loading,etag=null,previous=null,pending,saving,retry,failed=false,retryAt=0;
+ // Each deployed instance has exactly one credential; never change it on an
+ // ordinary network retry or a transient storage outage.
+ const writerToken=claimWriter?randomBytes(32).toString('hex'):null;
+ let conflictSealed=false;
  async function request(args){
   const secret=randomBytes(32).toString('hex'),body=JSON.stringify(args);
   proofs.set(secret,digest(body));
@@ -34,7 +38,7 @@ export function openPersistence(send=fetch,{retryClock=Date.now}={}){
   }finally{proofs.delete(secret)}
  }
  async function restore(){
-  let snapshot=await request({action:'load'});
+  let snapshot=await request(writerToken?{action:'claim-writer',writerToken}:{action:'load'});
   if(snapshot.data!==null&&!snapshot.data?.players)throw Error('Invalid snapshot');
   const historicVoid=snapshot.data?.matchVoidUpdates?.[COCO_VOID_BATCH];
   const ratingUndoId='selected-coco-rating-preserved-20261213-v2';
@@ -85,6 +89,26 @@ export function openPersistence(send=fetch,{retryClock=Date.now}={}){
   etag=snapshot.etag;previous=JSON.stringify(snapshot.data);
   Object.assign(profiles,createProfiles(snapshot.data,save));ready=true;
  }
+ // Archive every unsaved local state before retiring an outdated server.
+ // Each state is archived separately to obey the 3MB request-size limit.
+ async function sealConflict(remote){
+  if(conflictSealed)return;
+  const values={previous,pending,uncertain,live:JSON.stringify(remote)};
+  const done=new Set();
+  for(const [key,value] of Object.entries(values)){
+   if(!value||done.has(value))continue;
+   done.add(value);
+   let db;
+   try{db=JSON.parse(value)}catch{continue}
+   if(!db?.players||db.version!==1)continue;
+   const snapshot={version:1,kind:'profile-recovery',capturedAt:Date.now(),etag,states:{[key]:db}};
+   const confirmation=await request({action:'backup',snapshot});
+   if(confirmation.digest!==digest(JSON.stringify(snapshot)))throw Error('Writer conflict backup was not verified');
+  }
+  conflictSealed=true;
+  console.error('Retiring stale profile writer after verified private snapshot backups');
+  await onStaleWriter?.();
+ }
  // Only send one snapshot at a time. Coalesce later changes. If the response
  // got lost, verify what was committed before trying to replace it.
  async function drain(){
@@ -94,12 +118,31 @@ export function openPersistence(send=fetch,{retryClock=Date.now}={}){
    if(failed){
     const check=await request({action:'load'});
     const stored=JSON.stringify(check.data);
-    if(stored!==previous&&stored!==content&&stored!==uncertain)throw Error('Profile database changed on another instance');
+    if(stored!==previous&&stored!==content&&stored!==uncertain){
+     await sealConflict(check.data);
+     throw Error('Profile database changed on another instance; unsaved states archived');
+    }
     etag=check.etag;previous=stored;failed=false;retryAt=0;
     if(stored===content){if(pending===db)pending=null;continue}
    }
    uncertain=content;
-   const saved=await request({action:'save',etag,baseDigest:digest(previous??'null'),db});
+   let saved;
+   try{saved=await request({action:'save',etag,baseDigest:digest(previous??'null'),db})}
+   catch(e){
+    if(e.message==='Snapshot HTTP 409'){
+     const latest=await request({action:'load'});
+     const remote=JSON.stringify(latest.data);
+     if(remote===content){saved={etag:latest.etag}}
+     else if(remote===previous){
+      // The conditional storage ETag moved without modifying the payload.
+      etag=latest.etag;
+      saved=await request({action:'save',etag,baseDigest:digest(previous??'null'),db});
+     }else{
+      await sealConflict(latest.data);
+      throw Error('Snapshot conflict with another writer; unsaved states archived');
+     }
+    }else throw e;
+   }
    if(!saved.etag)throw Error('Missing ETag');
    etag=saved.etag;previous=content;uncertain=null;
    if(pending===db)pending=null;

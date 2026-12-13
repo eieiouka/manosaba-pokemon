@@ -199,7 +199,32 @@ export default async function handler(req,res){
    if(check.status!==204)return res.status(403).end();
   }
   stage='parse';
-  const {action,etag,db,baseDigest,snapshot,archive,id,cursor}=JSON.parse(payload);
+  const {action,etag,db,baseDigest,snapshot,archive,id,cursor,writerToken}=JSON.parse(payload);
+  if(action==='claim-writer'){
+   // A deployment atomically claims the right to write the full ladder.
+   // Previously deployed instances remain unable to overwrite newer state.
+   if(typeof writerToken!=='string'||!/^[a-f0-9]{64}$/i.test(writerToken))return res.status(400).end();
+   stage='writer-claim';
+   for(let attempt=0;attempt<5;attempt++){
+    const current=await readSnapshot();
+    const base=current.data??{version:1,players:{}};
+    if(base.version!==1||!record(base.players))return res.status(503).end();
+    if(base.writerToken===writerToken)return res.status(200).json(current);
+    const updated={...base,writerToken};
+    try{
+     const result=await put(file,JSON.stringify(updated),{
+      access:'private',addRandomSuffix:false,contentType:'application/json',
+      ...(current.etag?{allowOverwrite:true,ifMatch:current.etag}:{allowOverwrite:false}),
+      cacheControlMaxAge:60
+     });
+     return res.status(200).json({data:updated,etag:result.etag});
+    }catch(e){
+     // A concurrent claim or match write won the conditional CAS.
+     // Never overwrite blindly; reload and attempt a new CAS.
+     if(attempt===4)throw e;
+    }
+   }
+  }
   if(action==='void-rating-restore'){
    stage='void-rating-restore';
    const outcome=await restoreVoidedRatingsOnly();
@@ -265,6 +290,9 @@ export default async function handler(req,res){
   // Recover a lost success response or stale metadata only if the current
   // contents are the same base. Never disable the conditional overwrite.
   const current=await readSnapshot();
+  if(current.data?.writerToken!==undefined&&(
+    typeof db.writerToken!=='string'||db.writerToken!==current.data.writerToken
+  ))return res.status(409).json({error:'stale_writer'});
   if(current.data!==null&&digest(current.data)===digest(db))return res.status(200).json({etag:current.etag});
   const matchesBase=typeof baseDigest==='string'&&/^[a-f0-9]{64}$/.test(baseDigest)&&digest(current.data)===baseDigest;
   const baseSupplied=typeof baseDigest==='string';

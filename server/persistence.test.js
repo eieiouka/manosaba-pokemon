@@ -62,3 +62,43 @@ test('the authenticated saved-party route initializes persistence and refuses an
  await assert.rejects(unavailable.handlePersistence({url:'/admin/parties',method:'GET'},{}));
  assert.equal(unavailable.profiles.adminParties,undefined);
 });
+
+test('cloud writer takeover fences a stale saver and archives pending records instead of retrying forever',async()=>{
+ let db={version:1,players:{}},etag='v0',next=0,backups=[],retire=0;
+ const send=async(url,{body})=>{
+  const req=JSON.parse(body);
+  if(req.action==='claim-writer'){
+   db={...db,writerToken:req.writerToken};
+   etag='v'+(++next);
+   return Response.json({data:structuredClone(db),etag});
+  }
+  if(req.action==='load')return Response.json({data:structuredClone(db),etag});
+  if(req.action==='backup'){
+   backups.push(req.snapshot);
+   return Response.json({digest:createHash('sha256').update(JSON.stringify(req.snapshot)).digest('hex')});
+  }
+  if(req.action==='save'){
+   if(req.db.writerToken!==db.writerToken)return Response.json({error:'stale_writer'},{status:409});
+   if(req.baseDigest!==createHash('sha256').update(JSON.stringify(db)).digest('hex'))
+    return Response.json({error:'snapshot_conflict'},{status:409});
+   db=structuredClone(req.db);etag='v'+(++next);
+   return Response.json({etag});
+  }
+  throw Error('Unexpected action '+req.action);
+ };
+ const old=openPersistence(send,{claimWriter:true,onStaleWriter:()=>{retire++}});
+ await old.initialize();
+ const oldToken=db.writerToken;
+ const newInstance=openPersistence(send,{claimWriter:true});
+ await newInstance.initialize();
+ assert.notEqual(db.writerToken,oldToken);
+ assert.notEqual(newInstance.profiles.get,undefined);
+ const before=structuredClone(db);
+ old.profiles.register('a'.repeat(64),'競合中');
+ assert.equal(await old.flush(),false);
+ assert.equal(retire,1);
+ assert.deepEqual(db,before,'old writer cannot change the active snapshot');
+ assert(backups.some(s=>s.states.pending?.players&&Object.values(s.states.pending.players).some(p=>p.nickname==='競合中')),
+  'every failed update must be privately recoverable');
+ assert.equal(backups.length>=1,true);
+});

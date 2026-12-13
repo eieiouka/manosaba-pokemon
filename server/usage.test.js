@@ -112,3 +112,34 @@ test('rolling window drops the oldest match at 101 and survives a persisted relo
  assert.deepEqual(createProfiles(saved).usage(),view);
 });
 
+
+test('recover 100 real old battles instead of showing only the 15 post-change battles',()=>{
+ let saved;
+ const db=createProfiles(null,snapshot=>saved=snapshot);
+ const keys=Array.from({length:6},(_,i)=>String(i+1).repeat(64));
+ const players=keys.map((key,i)=>db.register(key,'復元'+i));
+ const party=(profile,ids)=>({profile,party:{ids,builds:Object.fromEntries(
+  ids.map(id=>[id,{moves:[{name:'たいあたり'}],item:'sash'}]))}});
+ for(let i=0;i<120;i++){
+  const j=i%3*2;
+  const state=startSequence(a.slice(0,3),b.slice(0,3)).at(-1).state;
+  const match={id:'past-'+i,rated:true,
+   players:[party(players[j],a),party(players[j+1],b)],
+   selections:[a.slice(0,3),b.slice(0,3)],state};
+  db.settle(match,0,{finishedAt:10000+i,reason:'対戦終了'});
+ }
+ const old=structuredClone(saved);
+ old.usage.recent100=old.usage.recent100.slice(-15);
+ assert.equal(old.usage.recent100.length,15);
+ let recoveredSnapshot;
+ const restored=createProfiles(old,x=>recoveredSnapshot=x);
+ const recent=restored.usage(),ema=recent.characters.find(x=>x.id==='ema');
+ assert.equal(recent.matches,100);
+ assert.equal(recent.windowCollected,100);
+ assert.equal(recent.since,10020);
+ assert.equal(ema.itemSamples,100);
+ assert.equal(ema.items.find(x=>x.id==='sash').count,100);
+ assert.equal(recoveredSnapshot.usage.matches,120,'lifetime statistics stay unchanged');
+ assert.equal(recoveredSnapshot.usage.recent100.length,100);
+ assert.deepEqual(createProfiles(recoveredSnapshot).usage(),recent);
+});

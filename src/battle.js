@@ -45,9 +45,8 @@ const grounded=(c,s)=>!!s?.gravity||(c.airborneMove==null&&!c.types.includes('fl
 const hitsAirborne=m=>['かみなり','ぼうふう','かぜおこし','うちおとす','たつまき','スカイアッパー'].includes(m.name);
 const typeMatchup=(m,d,s)=>m.struggle?1:m.liquidControl?d.types.reduce((v,t)=>v*(t==='water'||t==='grass'?2:effectiveness(m.type,[t])),1):m.freezeDry?d.types.reduce((v,t)=>v*(t==='water'?2:effectiveness(m.type,[t])),1):m.type==='ground'&&s?.gravity?effectiveness(m.type,d.types.filter(t=>t!=='flying')):effectiveness(m.type,d.types);
 const effectiveType=(m,d,s,a)=>a?.ability==='むこせい'||d.ability==='むこせい'?1:typeMatchup(m,d,s);
-const clairvoyanceBlocks=(m,d,s,a)=>d.ability==='せんりがん'&&m.category!=='status'&&!m.indirect&&effectiveType(m,d,s,a)<=1;
+const clairvoyanceHalves=(m,d,s,a)=>d.ability==='せんりがん'&&m.category!=='status'&&!m.indirect&&effectiveType(m,d,s,a)<=1;
 const matchup=(m,d,s,a=null)=>{
- if(clairvoyanceBlocks(m,d,s,a))return 0;
  if(m.struggle)return 1;
  if(m.ohko)return d.types.includes('ice')?0:1;
  if(m.type==='ground'&&d.ability==='ふゆう'&&!s?.gravity)return 0;
@@ -59,9 +58,10 @@ export function damage(a,d,m,roll=100,critical=false,second=false,s=null){
  if(d.airborneMove!=null&&!s?.gravity&&!hitsAirborne(m))return 0;
  const e=matchup(m,d,s,a);
  if(!e)return 0;
- if(m.ohko)return Math.max(d.hp,d.subHp??0);
- if(m.endeavor)return Math.max(0,d.hp-a.hp);
- if(m.fixedDamage)return m.fixedDamage;
+ const reduced=clairvoyanceHalves(m,d,s,a);
+ if(m.ohko)return reduced?Math.max(1,Math.floor(Math.max(d.hp,d.subHp??0)/2)):Math.max(d.hp,d.subHp??0);
+ if(m.endeavor)return Math.floor(Math.max(0,d.hp-a.hp)*(reduced?.5:1));
+ if(m.fixedDamage)return reduced?Math.max(1,Math.floor(m.fixedDamage/2)):m.fixedDamage;
  const i=m.category==='physical'?1:3;
  const attacker=m.foulPlay?{...d,item:a.item,ability:a.ability}:a;
  let attack=m.puppet?Math.max(...[1,3].map(k=>rankedStat({...d,item:a.item,ability:a.ability},k,critical&&(d.stages?.[k]??0)<0))):rankedStat(attacker,i,(d.ability==='てんねん'&&!m.foulPlay)||(a.ability==='てんねん'&&m.foulPlay)||critical&&(attacker.stages?.[i]??0)<0);
@@ -80,6 +80,7 @@ export function damage(a,d,m,roll=100,critical=false,second=false,s=null){
  if(a.status==='burn'&&m.category==='physical'&&!m.facade&&a.ability!=='こんじょう')value=roundHalfDown(value,1,2);
  if(!critical&&(i===1?d.reflect:d.lightScreen)>0)value=roundHalfDown(value,1,2);
  if(a.item==='orb')value=roundHalfDown(value,5324,4096);
+ if(reduced)value=Math.floor(value/2);
  return Math.max(1,value);
 }
 export const accuracyChance=(m,a,d,s)=>{if(m.alwaysHit||m.struggle)return 100;if(m.ohko)return a.types.includes('ice')?30:20;const stage=Math.max(-6,Math.min(6,(d.ability==='てんねん'?0:a.accuracyStage??0)-(a.ability==='てんねん'?0:d.evasionStage??0)));return Math.min(100,m.accuracy*(stage>=0?3+stage:3)/(stage>=0?3:3-stage)*(s?.gravity?5/3:1)*(d.item==='brightPowder'?.9:1))};
@@ -138,7 +139,7 @@ export function damageRange(s,a,d,m){
  const hits=hitLimit(s,m);
  if(m.ignite&&terrainBlocked(s,m,visible))return {label:'無効',min:0,max:0};
  if(m.category==='status')return (m.soundMove&&a.silenced>0||a.taunted>0||m.sleep&&!!d.status||m.freezeStatus&&(!!d.status||d.types.includes('ice')||d.subHp>0)||m.paralyze&&(!!d.status||d.types.includes('electric')||!e)||m.toxic&&(!!d.status||d.types.includes('poison')||d.types.includes('steel'))||m.yawn&&(!!d.status||d.drowsy>0)||(m.recover||m.rest)&&a.hp>=a.maxHp||m.amnesia&&a.stages[4]>=6||m.swapStages&&!canBeneficialSwap(a,d)||m.substitute&&(a.subHp||a.hp<=Math.max(1,Math.floor(a.maxHp/4)))||m.disable&&(d.lastMove==null||d.lastMove<0||d.disableTurns>0||!d.moves[d.lastMove]||!(d.pp[d.lastMove]>0))||m.baton&&!s.teams.some(t=>t.includes(a)&&t.some(c=>c!==a&&c.hp>0))||m.visionTransfer&&(!negativeStages(a).length||d.subHp>0)||m.agility&&a.stages[5]>=6||m.calmMind&&a.stages[3]>=6&&a.stages[4]>=6||m.encore&&(d.lastMove==null||d.lastMove<0||d.encoreTurns>0||!d.moves[d.lastMove]||d.moves[d.lastMove].encore||!(d.pp[d.lastMove]>0))||m.parting&&(!s.teams.some(t=>t.includes(a)&&t.some(c=>c!==a&&c.hp>0))||d.stages[1]<=-6&&d.stages[3]<=-6)||m.stealthRock&&s.stealthRock?.[1-s.teams.findIndex(t=>t.includes(a))]||m.gravity&&s.gravity>0||m.swordsDance&&a.stages[1]>=6||m.dragonDance&&a.stages[1]>=6&&a.stages[5]>=6||m.dance&&a.stages[1]>=6&&a.critRank>=3)?{label:'失敗',min:0,max:0}:{label:'変化',min:null,max:null};
- const label=e===0?'無効':e>=4?'かなり抜群':e>1?'抜群':e<=.25?'かなり半減':e<1?'半減':'';
+ const label=e===0?'無効':clairvoyanceHalves(m,visible,s,a)?'せんりがん半減':e>=4?'かなり抜群':e>1?'抜群':e<=.25?'かなり半減':e<1?'半減':'';
  if(m.fakeOut&&a.firstTurn===false)return {label:'失敗',min:0,max:0};
  if(!hits||(m.soundMove&&a.silenced>0))return {label:'失敗',min:0,max:0};
  if(!e)return {label:'無効',min:0,max:0};
@@ -536,18 +537,17 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     const e=matchup(m,d,n,a);
     const atkIndex=m.category==='physical'?1:3;
     for(const [holder,holderSide,affected] of [[a,side,d.stages[atkIndex+1]||(d.evasionStage??0)],[d,1-side,a.stages[atkIndex]||(a.accuracyStage??0)]])if(holder.ability==='てんねん'&&affected&&!holder.revealedAbility){holder.revealedAbility=true;const ability={side:holderSide,name:holder.name,ability:holder.ability};emit(null,650);emit(`${name(holder,holderSide)}のてんねん！`,950,'activate',ability)}
-    if(typeMatchup(m,d,n)!==1&&(e===1||clairvoyanceBlocks(m,d,n,a))){
+    if(typeMatchup(m,d,n)!==1&&e===1){
       for(const [holder,holderSide] of [[a,side],[d,1-side]])if(holder.ability==='むこせい'&&!holder.revealedAbility){
         holder.revealedAbility=true;const ability={side:holderSide,name:holder.name,ability:holder.ability};
         emit(null,650);emit(`${name(holder,holderSide)}のむこせい！`,950,'activate',ability);
       }
     }
     if(m.type==='ground'&&d.ability==='ふゆう'&&!n.gravity){d.revealedAbility=true;emit(`${name(d,1-side)}のふゆう！`,950,'activate',{side:1-side,name:d.name,ability:d.ability})}
-    if(e===0){
-      if(clairvoyanceBlocks(m,d,n,a)){d.revealedAbility=true;emit(`${name(d,1-side)}のせんりがん！`,950,'activate',{side:1-side,name:d.name,ability:d.ability});}
-      emit(`${name(d,1-side)}には効果がないようだ…`);
-      if(m.struggle&&clairvoyanceBlocks(m,d,n,a)){a.hp=Math.max(0,a.hp-Math.max(1,Math.floor(a.maxHp/4)));emit(`${name(a,side)}は反動でHPが減った！`,850,'hit');faint(a,side);}
-      continue;
+    if(e===0){emit(`${name(d,1-side)}には効果がないようだ…`);continue}
+    if(clairvoyanceHalves(m,d,n,a)&&!d.revealedAbility){
+      d.revealedAbility=true;
+      emit(`${name(d,1-side)}のせんりがん！`,950,'activate',{side:1-side,name:d.name,ability:d.ability});
     }
     if(m.endeavor&&d.hp<=a.hp){emit('しかし上手く決まらなかった！');continue;}
     // Reveal offensive held items when their effect contributes to a hit.

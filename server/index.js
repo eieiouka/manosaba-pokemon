@@ -92,11 +92,11 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
  const transfers=createTransfers(clock);
  // Named players share a single ranked queue at every rank. Legacy guests
  // only play other guests randomly, but any pair may share a private code.
- const queue=new Map();
+ const queue=new Map(); // queue key -> oldest-first waiting list
  const presence=createPresence(clock);
  const live=()=>{
   const now=clock(),activeMatches=[...matches.values()].filter(m=>!m.result&&!m.pendingResult);
-  const waiting=[...queue.values()].filter(p=>now-p.last<disconnectMs);
+  const waiting=[...queue.values()].flat().filter(p=>now-p.last<disconnectMs);
   return {...presence.counts(),waiting:waiting.length,rankedWaiting:waiting.filter(p=>!p.code&&p.profile).length,
    privateWaiting:waiting.filter(p=>p.code).length,guestWaiting:waiting.filter(p=>!p.code&&!p.profile).length,
    activeMatches:activeMatches.length,selectingMatches:activeMatches.filter(m=>!m.state).length,
@@ -107,7 +107,11 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
  const queueKey=p=>p.code||(p.profile?'@ranked':'@guest');
  const release=p=>{if(p.profile&&playing.get(p.profile)===p)playing.delete(p.profile)};
  const remove=p=>{
-  if(queue.get(queueKey(p))===p)queue.delete(queueKey(p));
+  const key=queueKey(p),list=queue.get(key);
+  if(list?.includes(p)){
+   const remaining=list.filter(item=>item!==p);
+   if(remaining.length)queue.set(key,remaining);else queue.delete(key);
+  }
   release(p);
   sessions.delete(p.token);
  };
@@ -140,10 +144,15 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   return m.finalizing;
  };
  const match=p=>{
-  const key=queueKey(p),waiting=queue.get(key);
-  if(waiting&&clock()-waiting.last>=disconnectMs)remove(waiting);
-  if(!queue.has(key)){queue.set(key,p);return}
-  queue.delete(key);
+  const key=queueKey(p);
+  for(const waiting of [...(queue.get(key)??[])])if(clock()-waiting.last>=disconnectMs)remove(waiting);
+  const list=queue.get(key)??[];
+  // A blocked pairing remains in the ordinary queue with no disclosure;
+  // choose the earliest compatible opponent among the waiting profiles.
+  const index=list.findIndex(waiting=>!(!p.code&&profiles.avoids?.(p.profile,waiting.profile)));
+  if(index<0){queue.set(key,[...list,p]);return}
+  const waiting=list[index],remaining=list.filter((_,i)=>i!==index);
+  if(remaining.length)queue.set(key,remaining);else queue.delete(key);
   const profileCards=[waiting,p].map(player=>profileView(player.profile));
   const recordExcluded=excludedMatch(profileCards);
   const rated=!recordExcluded&&!p.code&&!!waiting.profile&&!!p.profile&&p.profile!==waiting.profile;
@@ -201,7 +210,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
  };
  const tick=setInterval(()=>{
   const now=clock();transfers.prune();
-  for(const p of queue.values())if(now-p.last>=disconnectMs)remove(p);
+  for(const p of [...queue.values()].flat())if(now-p.last>=disconnectMs)remove(p);
   for(const m of matches.values()){
    void settle(m).catch(()=>{/* Keep the terminal outcome and retry on the next tick. */});
    if(m.result&&now-m.finished>600000){matches.delete(m.id);m.players.forEach(remove)}
@@ -252,6 +261,11 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    if(path==='/presence'&&req.method==='POST'){
     if(!presence.update(body))return json(400,{error:'不正な接続情報'});
     return json(200,{ok:true});
+   }
+   if(path==='/avoid-opponent'&&req.method==='POST'){
+    const result=profiles.setAvoided(body.profileKey,body.matchId,body.avoid);
+    if(flush&&!await flush())return json(503,{error:'拒否設定を保存できませんでした。再度お試しください。'});
+    return json(200,result);
    }
    if(path==='/profile'&&req.method==='POST'){
     let profile=profiles.get(body.profileKey);

@@ -112,7 +112,7 @@ export function applyRecordedMatchVoids(db,now=Date.now()){
  next.matchVoidUpdates[COCO_VOID_BATCH]={
   appliedAt:now,voidedMatches:approved.map(e=>({id:e.id,finishedAt:e.rows[0].row.finishedAt,
    cocoSelected:hasCoco(e.rows),namedDuel:isNamedDuel(e.rows)})),
-  affectedPlayers:changes.size,ratingShift,
+  affectedPlayers:changes.size,ratingShift,ratingPreserved:true,
   skippedIncomplete:unpaired.length,
   skippedUnaligned:initialEligible.length-eligible.length,
   skippedCounters:eligible.length-approved.length,

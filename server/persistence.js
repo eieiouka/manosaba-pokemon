@@ -101,7 +101,16 @@ export function openPersistence(send=fetch,{retryClock=Date.now,claimWriter=fals
    Object.assign(profiles,restored);ready=true;return;
   }
   etag=snapshot.etag;previous=JSON.stringify(snapshot.data);
-  Object.assign(profiles,createProfiles(snapshot.data,save));ready=true;
+  Object.assign(profiles,createProfiles(snapshot.data,save));
+  // Reconstruct old ranked samples in-memory first, then queue one immutable,
+  // size-checked snapshot against the exact original ETag. Corrected-rating
+  // migrations above remain strictly durable before exposing the profiles.
+  if(JSON.stringify(snapshot.data)!==previous){
+   const restoredWindow=structuredClone(snapshot.data);
+   trimHistories(restoredWindow);
+   save(restoredWindow);
+  }
+  ready=true;
  }
  // Archive every unsaved local state before retiring an outdated server.
  // Each state is archived separately to obey the 3MB request-size limit.

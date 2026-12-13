@@ -68,7 +68,14 @@ function choice(s,side,rule){
  const actions=legalActions(s,side),sw=id=>actions.find(x=>x.kind==='switch'&&other[x.index].id===id);
  const mv=name=>actions.find(x=>x.kind==='move'&&us.moves[x.index]?.name===name);
  if(rule==='base')return a;
- if(rule==='ourSmart'){
+ if(rule==='ourSmart2'){
+  if(us.id==='margo'&&them.id==='hiro'){const z=sw('noa');if(z)return z;}
+  if(us.id==='noa'&&them.id==='nanoka'){const z=sw('margo');if(z&&other[z.index].hp>120)return z;}
+  if(us.id==='margo'&&them.id==='noa'){const z=sw('nanoka');if(z&&other[z.index].hp>90)return z;}
+  if(us.id==='noa'&&them.id==='noa'){const z=sw('nanoka');if(z&&other[z.index].hp>90)return z;}
+  if(us.id==='nanoka'&&them.id==='sherry'){const z=sw('noa');if(z&&other[z.index].hp>110)return z;}
+ }
+ if(rule==='ourSmart'||rule==='ourSmart2'){
   if(us.id==='noa'&&them.id==='coco'){const z=sw('nanoka');if(z)return z;}
   if(us.id==='margo'&&them.id==='sherry'){const z=sw('noa');if(z)return z;}
   if(us.id==='nanoka'&&them.id==='hiro'){const z=sw('noa');if(z)return z;}
@@ -94,8 +101,8 @@ function run(own,foe,seed,flip,scenario){
  const rng=seededRandom(seed),usSide=flip?1:0,oppSide=1-usSide;
  let turns=0,actionsTrace=[];
  for(;turns<40&&s.winner===null;turns++){
-  let ours=choice(s,usSide,scenario==='base'?'base':'ourSmart');
-  let opposing=choice(s,oppSide,scenario==='counter'?'oppCoco':'base');
+  let ours=choice(s,usSide,scenario==='base'?'base':scenario.startsWith('adaptive')?'ourSmart2':'ourSmart');
+  let opposing=choice(s,oppSide,['counter','adaptiveCounter'].includes(scenario)?'oppCoco':'base');
   if(!ours||!opposing)break;
   const x=usSide===0?ours:opposing,y=usSide===0?opposing:ours;
   if(actionsTrace.length<6)actionsTrace.push({turn:s.turn,own:current(s,usSide).id,enemy:current(s,oppSide).id,usMove:actionName(s,usSide,ours),foeMove:actionName(s,oppSide,opposing)});
@@ -104,7 +111,7 @@ function run(own,foe,seed,flip,scenario){
  }
  return {won:s.winner===usSide?1:(s.winner===null?0.5:0),turns,trace:actionsTrace,remaining:s.teams.map(t=>t.map(c=>[c.id,c.hp,c.maxHp]))};
 }
-for(const scenario of ['base','smart','counter']){
+for(const scenario of ['base','smart','counter','adaptive','adaptiveCounter']){
  const totals=[];
  for(const own of ownOptions){
   for(const row of allFoeOptions){

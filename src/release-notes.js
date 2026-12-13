@@ -2,6 +2,11 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:25,date:'2026-12-13',title:'沢渡ココの種族値を下方調整',changes:[
+  '沢渡ココの素早さ種族値を101から80に下げました。',
+  '沢渡ココのHPを73から65、攻撃を81から75、防御を64から60、特防を69から60に下げました。特攻48は据え置きです。',
+  '特性「せんりがん」の抜群以外の攻撃半減と、HPが通常の種族値で計算される仕様は維持します。'
+ ]},
  {id:24,date:'2026-12-13',title:'沢渡ココのHPとせんりがんを調整',changes:[
   '沢渡ココのHP固定2を廃止し、元のHP種族値73に戻しました。HPへの育成ポイントが通常どおり反映されます。',
   '沢渡ココの特性「せんりがん」は、抜群ではない攻撃技を無効化する効果から、受けるダメージを半減する効果に変更しました。',

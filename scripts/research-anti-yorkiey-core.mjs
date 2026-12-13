@@ -70,6 +70,23 @@ const teams={
  arisa_lead:['arisa','noav','anan'],
  hanna_lead:['hanna','noav','anan'],
 };
+const scanSets=[
+ ['noav','hanna','arisa'],['noav','anan','hanna'],['noav','anan','arisa'],
+ ['noav','hiro','hanna'],['noav','hiro','arisa'],['noav','sherryA','hanna'],
+ ['noav','sherryA','arisa'],['hanna','arisa','sherryA'],['hanna','anan','sherryA'],
+ ['hanna','hiro','arisa'],['noav','meruru','arisa'],['margo','noav','arisa'],
+ ['noav','anan','nanokaA'],['noav','hanna','nanokaA'],
+ ['hanna','anan','nanokaA'],['hanna','hiro','nanokaA'],
+ ['noaB','hanna','arisa'],['noaB','hiro','hanna'],
+ ['noav','anan','reia'],['anan','sherryA','arisa'],
+ ['noav','meruru','hanna'],['hanna','reia','anan'],
+ ['noav','reia','arisa'],['hanna','margo','noav']
+];
+for(const a of scanSets)for(const x of a)for(const y of a)for(const z of a)if(x!==y&&y!==z&&x!==z){
+ const keys=[x,y,z],ids=keys.map(k=>real[k]??k);
+ if(new Set(ids).size!==3||new Set(keys.map(k=>specs[k].item)).size!==3)continue;
+ teams['scan_'+keys.join('_')]=keys;
+}
 const opps=[['hiro','sherry','nanoka'],['nanoka','sherry','hiro']];
 const results=[];
 for(const [name,keys] of Object.entries(teams)){

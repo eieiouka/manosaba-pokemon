@@ -47,18 +47,16 @@ export function UsagePage({onTitle}){
  const rows=completeUsageRows(data),selected=rows.find(c=>c.id===active),species=roster.find(c=>c.id===active);
  return <main className="usage-page">
   <header><div><h1>強いポケモンを見る</h1></div><button type="button" className="ghost" onClick={onTitle}>戻る</button></header>
-  <div className="usage-summary"><div><strong>{data?.matches??'—'}</strong> 対戦集計 ／ 全{roster.length}人</div><button className="ghost" type="button" disabled={loading} onClick={()=>setReload(n=>n+1)}>更新</button></div>
+  <div className="usage-summary"><div><strong>{data?.matches??'—'}</strong> / 100戦の使用率 ／ 全{roster.length}人</div><button className="ghost" type="button" disabled={loading} onClick={()=>setReload(n=>n+1)}>更新</button></div>
   {loading&&<p role="status" className="usage-note">使用率を読み込み中…</p>}
   {error&&<p role="alert">{error}</p>}
-  <p className="usage-note">ランダム対戦の選出率順。キャラを押すと技採用率・持ち物採用率を確認できます。{data?.matches===0?'（まだ集計データはありません）':''}</p>
-  {!!data?.historicalMatches&&<p className="usage-note">復元できた過去の対戦 {data.historicalMatches} 件を集計済み。</p>}
-  {!!data?.excludedHistoricalMatches&&<p className="usage-note">復元できない過去の対戦は集計試合数・採用率の母数から除外しています。</p>}
+  <p className="usage-note">今回の集計方式への変更後に完了したランク戦のうち、直近最大100戦だけを集計します。以前の累計使用率は混ぜません。選出率順で、キャラを押すと技・持ち物の採用率も確認できます。{data?.matches===0?'（新しい集計の対象試合はまだありません）':''}</p>
   <div className="usage-grid" aria-label="全キャラクターの使用率">
   {rows.map((row,i)=>{const c=roster.find(x=>x.id===row.id);return <button key={c.id} type="button" className="usage-character" aria-haspopup="dialog" onClick={()=>setActive(c.id)}>
    <span className="usage-rank">{data?.matches?i+1:'—'}</span><Portrait c={c}/><strong className="usage-char-name">{c.name}</strong>
    <Rate label="選出" value={row.selectionRate}/><Rate label="採用" value={row.inclusionRate}/>
   </button>})}</div>
-  <p className="usage-note">CPU戦・合言葉対戦・テスト対戦は除外。1人が複数体を選ぶため合計は100%を超えます。— は未集計。使用率は強さそのものを示すものではありません。</p>
+  <p className="usage-note">CPU戦・合言葉対戦・テスト対戦は除外。最新100戦に達すると古い試合から自動的に対象外になります。1人が複数体を選ぶため合計は100%を超えます。— は未集計。使用率は強さそのものを示すものではありません。</p>
   {species&&selected&&<MoveUsageDialog species={species} row={selected} onClose={()=>setActive(null)}/>}
  </main>;
 }

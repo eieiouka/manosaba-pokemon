@@ -122,7 +122,7 @@ for(const scenario of ['base','smart','counter']){
  const byOwn=ownOptions.map(a=>{
   const rows=totals.filter(r=>r.ourLead===a[0]);
   return {lead:a[0],overallWeighted:Math.round(100*rows.reduce((s,r)=>s+r.weight*(r.w+.5*r.d)/32,0)/47*10)/10,
-  groups:oppSets.map(o=>({set:o.name,win:Math.round(100*rows.filter(r=>r.match===o.name).reduce((sum,r)=>sum+r.weight*(r.w+.5*r.d)/32,0)/o.weight)})};
+  groups:oppSets.map(o=>{const selected=rows.filter(r=>r.match===o.name);const n=selected.reduce((sum,r)=>sum+r.weight*(r.w+.5*r.d)/32,0);return {set:o.name,win:Math.round(100*n/o.weight)};})};
  });
  console.log('SUMMARY '+JSON.stringify({scenario,byOwn}));
  const losses=totals.filter(r=>r.firstLoss).map(r=>({lead:r.ourLead,foe:r.match+' '+r.foeLead,example:r.firstLoss})).slice(0,15);

@@ -1,0 +1,20 @@
+name: Anti-core research only
+on:
+  push:
+    branches:
+      - research/anti-yorkiey-core-20261213
+    paths:
+      - scripts/research-anti-yorkiey-core.mjs
+      - .github/workflows/anti-core-research.yml
+  workflow_dispatch:
+jobs:
+  matchup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run deterministic AI matchup study
+        run: node scripts/research-anti-yorkiey-core.mjs

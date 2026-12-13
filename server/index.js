@@ -147,9 +147,12 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   const key=queueKey(p);
   for(const waiting of [...(queue.get(key)??[])])if(clock()-waiting.last>=disconnectMs)remove(waiting);
   const list=queue.get(key)??[];
-  // A blocked pairing remains in the ordinary queue with no disclosure;
-  // choose the earliest compatible opponent among the waiting profiles.
-  const index=list.findIndex(waiting=>!(!p.code&&profiles.avoids?.(p.profile,waiting.profile)));
+  // Keep avoidance private. If the pilot and a rejected opponent both wait,
+  // a compatible new ranked player is matched with the pilot first.
+  const preferred=!p.code&&list.some(waiting=>
+   list.some(other=>other!==waiting&&profiles.avoids?.(waiting.profile,other.profile)))
+   ?list.findIndex(waiting=>profiles.preferredAvoidWaiter?.(waiting,p)):-1;
+  const index=preferred>=0?preferred:list.findIndex(waiting=>!(!p.code&&profiles.avoids?.(p.profile,waiting.profile)));
   if(index<0){queue.set(key,[...list,p]);return}
   const waiting=list[index],remaining=list.filter((_,i)=>i!==index);
   if(remaining.length)queue.set(key,remaining);else queue.delete(key);

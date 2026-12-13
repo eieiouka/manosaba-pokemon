@@ -52,28 +52,14 @@ function validCounters(p,rows){
   p.wins>=n.win&&p.losses>=n.loss&&p.draws>=n.draw;
 }
 function changePlayer(p,ids){
- let offset=0;
- const retained=[];
- // Historical rows are newest first. All later rows keep their original
- // recorded result delta while receiving the removed game's rating offset.
- for(let i=p.history.length-1;i>=0;i--){
-  const row=p.history[i];
-  if(ids.has(row.id)){
-   if(row.mode==='ranked'){
-    offset-=row.ratingChange;
-    p[row.outcome==='win'?'wins':row.outcome==='loss'?'losses':'draws']--;
-   }
-   continue;
-  }
-  const next={...row};
-  next.ratingBefore+=offset;next.ratingAfter+=offset;
-  if(!safe(next.ratingBefore)||!safe(next.ratingAfter))throw Error('Voiding rating overflow');
-  retained.push(next);
- }
- p.rating+=offset;
- if(!safe(p.rating))throw Error('Voiding player rating overflow');
- p.history=retained.reverse();
- return offset;
+ // An invalidated match no longer counts in W/L or the retained history,
+ // but current and historical ratings MUST remain exactly as recorded.
+ p.history=p.history.filter(row=>{
+  if(!ids.has(row.id))return true;
+  if(row.mode==='ranked')p[row.outcome==='win'?'wins':row.outcome==='loss'?'losses':'draws']--;
+  return false;
+ });
+ return 0;
 }
 export function applyRecordedMatchVoids(db,now=Date.now()){
  if(db==null)return db;

@@ -14,6 +14,7 @@ on:
       - scripts/research-open-meta-six.mjs
       - scripts/research-meta-holdout.mjs
       - scripts/research-meta-search-check.mjs
+      - scripts/research-sound-coco.mjs
       - .github/workflows/anti-core-research.yml
   workflow_dispatch:
 jobs:
@@ -26,4 +27,4 @@ jobs:
         with:
           node-version: '22'
       - name: Run deterministic AI matchup study
-        run: node scripts/research-meta-search-check.mjs
+        run: node scripts/research-sound-coco.mjs

@@ -103,7 +103,7 @@ function run(ours,opp,seed,flip){
   const next=transition(s,a,b,rng);if(next===s)break;s=next;
  }
  nMatches++;
- return s.winner===null?.5:(s.winner===(flip?1:0)?1:0);
+ return s.winner === null ? 0.5 : (s.winner === (flip ? 1 : 0) ? 1 : 0);
 }
 const combos=[];
 for(let a=0;a<ids.length;a++)for(let b=a+1;b<ids.length;b++)for(let c=b+1;c<ids.length;c++)combos.push([ids[a],ids[b],ids[c]]);

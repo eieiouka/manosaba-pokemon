@@ -102,3 +102,31 @@ test('cloud writer takeover fences a stale saver and archives pending records in
   'every failed update must be privately recoverable');
  assert.equal(backups.length>=1,true);
 });
+
+test('one transient profile-store read timeout recovers without clearing the ladder',async()=>{
+ let reads=0;
+ const stored={version:1,players:{}};
+ const send=async(url,{body})=>{
+  const req=JSON.parse(body);
+  assert.equal(req.action,'load');
+  reads++;
+  if(reads===1)throw Object.assign(Error('The operation was aborted due to timeout'),{name:'TimeoutError'});
+  return Response.json({data:stored,etag:'v1'});
+ };
+ const store=openPersistence(send);
+ await store.initialize();
+ assert.equal(reads,2);
+ assert.equal(typeof store.profiles.register,'function');
+});
+
+test('a transient read failure never makes an empty ladder authoritative',async()=>{
+ let reads=0;
+ const store=openPersistence(async(url,{body})=>{
+  assert.equal(JSON.parse(body).action,'load');
+  reads++;
+  return new Response(null,{status:503});
+ });
+ await assert.rejects(store.initialize(),/Snapshot HTTP 503/);
+ assert.equal(reads,2);
+ assert.equal(store.profiles.register,undefined);
+});

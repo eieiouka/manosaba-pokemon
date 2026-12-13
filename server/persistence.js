@@ -18,7 +18,10 @@ export function openPersistence(send=fetch,{retryClock=Date.now}={}){
   const secret=randomBytes(32).toString('hex'),body=JSON.stringify(args);
   proofs.set(secret,digest(body));
   try{
-   const res=await send(vault,{method:'POST',body,headers:{authorization:'Bearer '+secret,'content-type':'text/plain; charset=utf-8'},signal:AbortSignal.timeout(18000),redirect:'error'});
+   const headers={authorization:'Bearer '+secret,'content-type':'text/plain; charset=utf-8'};
+   // Keep the profile vault protected; only the Render server receives this bypass.
+   if(process.env.VERCEL_AUTOMATION_BYPASS_SECRET)headers['x-vercel-protection-bypass']=process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+   const res=await send(vault,{method:'POST',body,headers,signal:AbortSignal.timeout(18000),redirect:'error'});
    if(!res.ok)throw Error('Snapshot HTTP '+res.status);
    return await res.json();
   }finally{proofs.delete(secret)}

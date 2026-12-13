@@ -88,6 +88,8 @@ export function OnlineBattle({saved,onTitle,onBuild}){
  const [state,setState]=useState({phase:getToken()?'restoring':isPartyReady(saved)?'lobby':'no-party'});
  const [selected,setSelected]=useState([]),[code,setCode]=useState(''),[error,setError]=useState(''),[updateRequired,setUpdateRequired]=useState(false),[removedMoves,setRemovedMoves]=useState([]),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now()),[tab,setTab]=useState('move');
  const [avoidState,setAvoidState]=useState({matchId:null,avoided:false,busy:false,error:''});
+ const [postgameBuild,setPostgameBuild]=useState({matchId:null,builds:null,busy:false,error:''});
+ const [postgameBuildVisible,setPostgameBuildVisible]=useState(false);
  const token=useRef(getToken()),alive=useRef(false),inFlight=useRef(false),latest=useRef(null),leaving=useRef(false),offset=useRef(0);
  const accept=data=>{
   if(!alive.current||leaving.current)return;
@@ -181,6 +183,24 @@ export function OnlineBattle({saved,onTitle,onBuild}){
    const data=await request('/avoid-opponent',null,{profileKey:profileKey(),matchId,avoid:!avoided},18000);
    if(alive.current)setAvoidState({matchId,avoided:!!data.avoided,busy:false,error:''});
   }catch(e){if(alive.current)setAvoidState({matchId,avoided,busy:false,error:e.message})}
+ };
+ const pilotCanViewBuilds=state.phase==='finished'&&
+  state.players?.[state.side]?.nickname==='計画性のないナノカちゃん'&&!!profileKey()&&!!token.current;
+ const togglePostgameBuild=async()=>{
+  if(!pilotCanViewBuilds||postgameBuild.busy)return;
+  if(postgameBuildVisible){setPostgameBuildVisible(false);return}
+  const matchId=state.matchId;
+  setPostgameBuildVisible(true);
+  if(postgameBuild.matchId===matchId&&postgameBuild.builds)return;
+  setPostgameBuild({matchId,builds:null,busy:true,error:''});
+  try{
+   const result=await request('/opponent-builds',token.current,undefined,15000);
+   if(alive.current&&latest.current?.matchId===matchId)
+    setPostgameBuild({matchId,builds:result.builds,busy:false,error:''});
+  }catch(e){
+   if(alive.current&&latest.current?.matchId===matchId)
+    setPostgameBuild({matchId,builds:null,busy:false,error:e.message});
+  }
  };
  const rematch=async()=>{
   if(inFlight.current||leaving.current||playback.current.running||state.phase!=='finished')return;
@@ -335,6 +355,32 @@ export function OnlineBattle({saved,onTitle,onBuild}){
     {avoidState.matchId===state.matchId&&avoidState.avoided&&<small>今後のランダム対戦ではマッチングしません。相手には通知されません。</small>}
     {avoidState.matchId===state.matchId&&avoidState.error&&<p role="alert">{avoidState.error}</p>}
    </div>}
+  </section>}
+  {pilotCanViewBuilds&&<section className="online-postgame-builds" aria-label="対戦相手の構築確認（試験機能）">
+   <button type="button" className="ghost" onClick={togglePostgameBuild} disabled={postgameBuild.busy}>
+    {postgameBuildVisible?'相手の構築詳細を閉じる':'相手の構築詳細を見る'}
+   </button>
+   {postgameBuildVisible&&postgameBuild.matchId===state.matchId&&<>
+    {postgameBuild.busy&&<p role="status">構築を確認中…</p>}
+    {postgameBuild.error&&<p role="alert">{postgameBuild.error}</p>}
+    {postgameBuild.builds&&<div className="online-postgame-build-list">
+     {postgameBuild.builds.map(build=>{
+      const c=character(build.id);
+      const labels=['H','A','B','C','D','S'];
+      const nature=build.nature??[];
+      const changes=nature.map((value,i)=>i===0||value===100?null:labels[i]+(value>100?'↑':'↓')).filter(Boolean).join(' ');
+      return <article className="online-postgame-build-entry" key={build.id}>
+       <div className="online-postgame-build-heading"><Mini id={build.id}/></div>
+       <p><strong>特性：</strong>{build.ability??c?.ability??'なし'}</p>
+       <p><strong>持ち物：</strong>{items[build.item]?.name??'持ち物なし'}</p>
+       <p><strong>技：</strong>{build.moves?.join(' ／ ')||'不明'}</p>
+       <p><strong>育成：</strong>{(build.points??[]).map((num,i)=>labels[i]+num).join(' / ')||'不明'}</p>
+       <p><strong>能力補正：</strong>{changes||'補正なし'}</p>
+       <p><strong>個体値：</strong>{(build.ivs??[]).map((num,i)=>labels[i]+num).join(' / ')||'不明'}</p>
+      </article>;
+     })}
+    </div>}
+   </>}
   </section>}
   {opponentOpen&&state.preview&&<OpponentPartyModal publicEntries={onlineOpponentPartyEntries(state.preview[1-state.side],b?.enemySeen,roster)} onClose={closeOpponent}/>}
   {inspectMove&&createPortal(<div className="info-backdrop" onClick={()=>setInspectMove(null)}><section className="info-dialog" role="dialog" aria-modal="true" aria-label={inspectMove.name} onClick={e=>e.stopPropagation()}><div className="info-heading"><h2>{inspectMove.name}</h2><button className="ghost" onClick={()=>setInspectMove(null)}>閉じる</button></div><Types values={[inspectMove.type]}/><p>{{physical:'物理',special:'特殊',status:'変化'}[inspectMove.category]}　威力 {inspectMove.fixedDamage?'固定'+inspectMove.fixedDamage:inspectMove.power||'—'}　命中 {inspectMove.accuracy||'—'}</p><p>{inspectMove.description}</p></section></div>,document.body)}

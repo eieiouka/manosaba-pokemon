@@ -154,3 +154,12 @@ main.online-screen{position:relative;top:auto;left:auto;transform:none;width:100
 .online-stage-list{display:flex;flex-wrap:wrap;gap:3px 9px;margin-top:4px;font-size:12px;line-height:1.3}
 .online-stage{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 @media(max-width:680px){.online-stage-list{font-size:11px;gap:3px 6px}}
+
+/* Pilot-only post-match report. Inline with the result, never a modal. */
+.online-postgame-builds{margin:14px 0 4px;padding:12px;border:1px solid #796b96;border-radius:12px;background:#211c30}
+.online-postgame-builds>button{max-width:100%}
+.online-postgame-build-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:10px;margin-top:12px}
+.online-postgame-build-entry{min-width:0;padding:10px;border:1px solid #655977;border-radius:10px;background:#2a233c;text-align:left}
+.online-postgame-build-heading{margin-bottom:6px}
+.online-postgame-build-entry p{margin:5px 0;overflow-wrap:anywhere;font-size:13px;line-height:1.5}
+.online-postgame-build-entry strong{color:#efd8ff}

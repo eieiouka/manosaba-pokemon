@@ -60,7 +60,8 @@ test('only pilot can inspect six original builds after match ends, never during 
  assert.equal(coco.moves.length,4);
  assert.equal(coco.ivs.length,6);
  assert(!JSON.stringify(revealed).includes(otherKey));
- await req('/opponent-builds',opponent,undefined,403);
+ // The opponent's /leave has already invalidated that session token.
+ await req('/opponent-builds',opponent,undefined,401);
  await req('/opponent-builds','unrecognized',undefined,401);
 });
 

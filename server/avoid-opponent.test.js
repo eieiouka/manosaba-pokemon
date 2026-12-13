@@ -53,7 +53,7 @@ test('pilot owner can silently avoid a verified ranked opponent without changing
  assert.equal((await req('/avoid-opponent',null,{profileKey:userKeys[0],matchId,avoid:false})).avoided,false);
  assert.equal(profiles.get(userKeys[0]).rating,beforeRating);
 });
-test('blocked oldest waiter is skipped but new opponent matches earliest other compatible waiter',async t=>{
+test('avoidance pilot gets priority over older blocked waiter when neutral player arrives',async t=>{
  const data=storage();data.players[hash(userKeys[0])].avoidedOpponents=[hash(userKeys[1])];
  const {req,join}=await start(t,data);
  const first=await join(1);
@@ -61,9 +61,9 @@ test('blocked oldest waiter is skipped but new opponent matches earliest other c
  assert.equal((await req('/state',first)).phase,'queue');
  assert.equal((await req('/state',second)).phase,'queue');
  const third=await join(2);
- assert.equal((await req('/state',first)).phase,'selection');
+ assert.equal((await req('/state',first)).phase,'queue');
  assert.equal((await req('/state',third)).phase,'selection');
- assert.equal((await req('/state',second)).phase,'queue');
+ assert.equal((await req('/state',second)).phase,'selection');
 });
 test('unknown match and non-pilot profiles cannot modify private avoidance list',async t=>{
  const {req}=await start(t);

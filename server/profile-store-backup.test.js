@@ -205,3 +205,28 @@ test('load and conditional live saves retain their original read, idempotency an
  assert.equal(api.store.get(live).content,JSON.stringify(updated));
  assert.equal(api.writes(),1);
 });
+
+test('writer claims fence old deployments without altering any stored profile data',async t=>{
+ const api=setup(t),path='ladder/v1.json',original=database(1199);
+ api.store.set(path,{content:JSON.stringify(original),etag:'initial'});
+ const writerA='1'.repeat(64),writerB='2'.repeat(64);
+ const first=await api.request({action:'claim-writer',writerToken:writerA});
+ assert.equal(first.statusCode,200);
+ assert.equal(first.body.data.writerToken,writerA);
+ assert.deepEqual(first.body.data.players,original.players);
+ assert.equal((await api.request({action:'claim-writer',writerToken:writerA})).body.etag,first.body.etag);
+ const stale=await api.request({action:'save',etag:'initial',baseDigest:hash(JSON.stringify(original)),db:original});
+ assert.equal(stale.statusCode,409);assert.deepEqual(stale.body,{error:'stale_writer'});
+ const now={...original,writerToken:writerA,players:{...original.players}};
+ const updated=await api.request({action:'save',etag:first.body.etag,baseDigest:hash(JSON.stringify(first.body.data)),db:now});
+ assert.equal(updated.statusCode,200);
+ const next=await api.request({action:'claim-writer',writerToken:writerB});
+ assert.equal(next.statusCode,200);
+ assert.equal(next.body.data.writerToken,writerB);
+ assert.deepEqual(next.body.data.players,original.players);
+ const denied=await api.request({action:'save',etag:updated.body.etag,baseDigest:hash(JSON.stringify(now)),db:now});
+ assert.equal(denied.statusCode,409);assert.deepEqual(denied.body,{error:'stale_writer'});
+ const protectedDb={...now,writerToken:writerB};
+ assert.equal((await api.request({action:'save',etag:next.body.etag,baseDigest:hash(JSON.stringify(next.body.data)),db:protectedDb})).statusCode,200);
+ assert.deepEqual(JSON.parse(api.store.get(path).content).players,original.players);
+});

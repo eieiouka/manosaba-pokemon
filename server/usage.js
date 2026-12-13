@@ -1,6 +1,10 @@
 import {roster,items} from '../src/data.js';
 
 const ids=new Set(roster.map(c=>c.id));
+export const USAGE_WINDOW_MATCHES=100;
+// These anonymous match samples begin at the changeover. Old cumulative
+// statistics cannot be subtracted precisely, so never mix them into this window.
+const usageSample=match=>({finishedAt:match.finishedAt,teams:match.teams});
 const empty=()=>({version:1,matches:0,since:null,updatedAt:null,characters:{}});
 const validTeam=(team,length)=>Array.isArray(team)&&team.length===length&&new Set(team).size===length&&team.every(id=>ids.has(id));
 const count=n=>Number.isSafeInteger(n)&&n>=0;
@@ -9,6 +13,17 @@ const itemIdValid=id=>id===noItem||(typeof id==='string'&&id.length>0&&id.length
 export function validateUsage(value){
  if(value===undefined)return;
  if(value?.version!==1||!count(value.matches)||!value.characters||typeof value.characters!=='object'||Array.isArray(value.characters))throw Error('Invalid usage database');
+ if(value.recent100!==undefined){
+  const rows=value.recent100;
+  if(!Array.isArray(rows)||rows.length>USAGE_WINDOW_MATCHES||rows.some(entry=>
+   !entry||!count(entry.finishedAt)||!Array.isArray(entry.teams)||entry.teams.length!==2||
+   entry.teams.some(team=>!validTeam(team.preview,6)||!Array.isArray(team.selected)||team.selected.length!==3||
+    new Set(team.selected.map(c=>c.id)).size!==3||team.selected.some(c=>
+     !c||!ids.has(c.id)||!team.preview.includes(c.id)||
+     !(c.item===null||c.item===undefined||itemIdValid(c.item))||
+     !Array.isArray(c.moves)||c.moves.length>4||new Set(c.moves).size!==c.moves.length||
+     c.moves.some(n=>typeof n!=='string'||!n||n.length>80))))))throw Error('Invalid recent usage window');
+ }
  for(const [id,row] of Object.entries(value.characters)){
   if(!ids.has(id)||!count(row?.included)||!count(row.selected)||row.selected>row.included||row.included>2*value.matches||!row.moves||typeof row.moves!=='object'||Array.isArray(row.moves))throw Error('Invalid usage character');
   if(Object.entries(row.moves).some(([name,n])=>!name||name.length>80||!count(n)||n>row.selected))throw Error('Invalid move usage');
@@ -30,6 +45,14 @@ export function recordUsage(previous,match,finishedAt){
  if(!match.state.teams.every((team,i)=>validTeam(team.map(c=>c.id),3)&&team.every(c=>match.selections[i].includes(c.id))))return previous;
  const next=structuredClone(previous??empty());
  next.matches++;next.since=next.since==null?finishedAt:Math.min(next.since,finishedAt);next.updatedAt=next.updatedAt==null?finishedAt:Math.max(next.updatedAt,finishedAt);
+ const entry={finishedAt,teams:preview.map((ids,side)=>({preview:[...ids],selected:match.state.teams[side].map(c=>{
+  const build=match.players[side].party?.builds?.[c.id];
+  const item=Object.hasOwn(c,'initialItem')?c.initialItem:build?.item;
+  const equipped=build?.moves??c.moves;
+  return {id:c.id,item:item===null||typeof item==='string'&&Object.hasOwn(items,item)?item:undefined,
+   moves:Array.isArray(equipped)?[...new Set(equipped.map(m=>m?.name).filter(n=>typeof n==='string'&&n.length>0&&n.length<=80))].slice(0,4):[]};
+ })}))};
+ next.recent100=[...(previous?.recent100??[]),usageSample(entry)].slice(-USAGE_WINDOW_MATCHES);
  const row=id=>next.characters[id]??(next.characters[id]={included:0,selected:0,moves:{}});
  for(let side=0;side<2;side++){
   for(const id of preview[side])row(id).included++;
@@ -68,6 +91,37 @@ export function usageView(value){
    moveSamples:row.moveSamples??0,
    moves:Object.entries(row.adoptedMoves??{}).map(([name,n])=>({name,count:n,rate:percent(n,row.moveSamples??0)})).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'ja'))};
  }).sort((a,b)=>b.selected-a.selected||b.included-a.included||a.id.localeCompare(b.id))};
+}
+
+// Public view deliberately excludes pre-change cumulative records. Never
+// pretend that aggregate historical counts represent the most recent 100 games.
+export function usageWindowView(value){
+ const matches=value?.recent100??[];
+ const fresh=empty();
+ fresh.matches=matches.length;
+ fresh.since=matches[0]?.finishedAt??null;
+ fresh.updatedAt=matches.at(-1)?.finishedAt??null;
+ const row=id=>fresh.characters[id]??(fresh.characters[id]={included:0,selected:0,moves:{}});
+ for(const match of matches)for(const team of match.teams){
+  for(const id of team.preview)row(id).included++;
+  for(const c of team.selected){
+   const r=row(c.id);
+   r.selected++;
+   if(c.item===null||typeof c.item==='string'){
+    const key=c.item??noItem;
+    r.itemSamples=(r.itemSamples??0)+1;
+    r.items??={};
+    r.items[key]=(r.items[key]??0)+1;
+   }
+   if(c.moves.length){
+    r.moveSamples=(r.moveSamples??0)+1;
+    r.adoptedMoves??={};
+    for(const name of c.moves)r.adoptedMoves[name]=(r.adoptedMoves[name]??0)+1;
+   }
+  }
+ }
+ return {...usageView(fresh),windowSize:USAGE_WINDOW_MATCHES,windowCollected:matches.length,
+  windowStartedAt:matches[0]?.finishedAt??null};
 }
 
 // Reconstruct only records with both sides' genuine submitted loadouts.

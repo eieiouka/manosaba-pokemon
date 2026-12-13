@@ -37,7 +37,7 @@ test('all 18 attacking types: neutral and resisted damage halved, weakness uncha
 
 });
 test('Noa attack is halved, Nanoka ghost coverage remains effective',()=>{
- const s=fixture('noa',['まもる'],['ムーンフォース']),before=s.teams[0][0].hp;
+ const s=fixture('noa',['がむしゃら'],['ムーンフォース']),before=s.teams[0][0].hp;
  const n=play(s);assert(n.teams[0][0].hp>0&&n.teams[0][0].hp<before);
  assert.equal(n.teams[0][0].revealedAbility,true);
  assert(n.logs.some(l=>l.includes('せんりがん！')));

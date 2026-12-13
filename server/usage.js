@@ -24,7 +24,7 @@ export function validateUsage(value){
 export function recordUsage(previous,match,finishedAt){
  // Only completed ranked games with both real selections. No test matches,
  // CPU games, room-code games or aborted pre-selection sessions.
- if(!match.id||!match.rated||match.recordExcluded||!match.state||!Array.isArray(match.selections)||!Array.isArray(match.state.teams))return previous;
+ if(!match.id||!match.rated||match.recordExcluded||match.maintenanceDraw||!match.state||!Array.isArray(match.selections)||!Array.isArray(match.state.teams))return previous;
  const preview=match.players.map(p=>p.party?.ids);
  if(preview.length!==2||!preview.every(t=>validTeam(t,6))||match.selections.length!==2||!match.selections.every((t,i)=>validTeam(t,3)&&t.every(id=>preview[i].includes(id))))return previous;
  if(!match.state.teams.every((team,i)=>validTeam(team.map(c=>c.id),3)&&team.every(c=>match.selections[i].includes(c.id))))return previous;

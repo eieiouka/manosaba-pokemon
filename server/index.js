@@ -88,6 +88,7 @@ export function view(m,i,serverNow=Date.now()){
 const defaultOrigins=['http://localhost:5173','http://127.0.0.1:5173','https://manosaba-pokemon.vercel.app'];
 export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=90000,disconnectMs=45000,clock=Date.now,profiles=createProfiles(),handlePersistence,flush,archiveMatch,readMatchArchive,listMatchArchives,adminPassword=process.env.ADMIN_PASSWORD||''}={}){
  const sessions=new Map(),matches=new Map(),playing=new Map();
+ let shuttingDownForUpdate=false;
  const transfers=createTransfers(clock);
  // Named players share a single ranked queue at every rank. Legacy guests
  // only play other guests randomly, but any pair may share a private code.
@@ -171,6 +172,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
  const settle=async m=>{
   if(m.result)return;
   if(m.pendingResult)return finish(m,m.pendingResult.winner,m.pendingResult.reason);
+  if(shuttingDownForUpdate){m.maintenanceDraw=true;return finish(m,2,'アップデート')}
   const now=clock(),disconnected=m.players.map(p=>now-p.last>=disconnectMs);
   // Determine the outcome on the server, independent of who polls first.
   // A single disconnected player forfeits; only a simultaneous loss of
@@ -298,6 +300,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     return json(200,history);
    }
    if(path==='/queue'&&req.method==='POST'){
+    if(shuttingDownForUpdate)return json(503,{error:'対戦サーバーのアップデート中です。新しい対戦は開始できません。'});
     if(sessions.size>=1000)return json(503,{error:'混雑しています'});
     const rawCode=body.code??'';
     if(typeof rawCode!=='string'||(rawCode!==''&&!/^[a-zA-Z0-9]{4,8}$/.test(rawCode)))return json(400,{error:'合言葉は半角英数字4〜8文字で入力してください'});
@@ -365,6 +368,16 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    if(!res.destroyed)return json(500,{error:'処理に失敗しました'});
   }
  });
+ server.finishForUpdate=async()=>{
+  shuttingDownForUpdate=true;
+  const unfinished=[...matches.values()].filter(m=>!m.result&&!m.pendingResult);
+  for(const m of unfinished)m.maintenanceDraw=true;
+  const outcomes=await Promise.allSettled(unfinished.map(m=>finish(m,2,'アップデート')));
+  const failed=outcomes.filter(x=>x.status==='rejected').length;
+  if(failed)console.error('PvP update draws could not be fully persisted',JSON.stringify({attempted:unfinished.length,failed}));
+  else console.info('PvP update draws settled',JSON.stringify({matches:unfinished.length}));
+  return {attempted:unfinished.length,failed};
+ };
  server.on('close',()=>clearInterval(tick));return server;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
@@ -373,8 +386,11 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const store=persistent?(await import('./persistence.js')).openPersistence():{};
  const app=createServer({...store,...(origins?{origins}:{})});
  if(persistent)process.once('SIGTERM',async()=>{
-  app.close();
-  await store.flush();
+  try{
+   await app.finishForUpdate();
+   app.close();
+   if(!await store.flush())console.error('PvP update shutdown: profile snapshot not fully saved');
+  }catch(error){console.error('PvP update shutdown failed',error?.message??'unknown')}
   process.exit(0);
  });
  app.listen(Number(process.env.PORT)||8788,'0.0.0.0',()=>{

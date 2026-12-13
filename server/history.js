@@ -10,7 +10,7 @@ const ids=new Set(roster.map(c=>c.id));
 const canonical=name=>typeof name==='string'?name.normalize('NFKC').trim().toLowerCase().replace(/\s+/gu,' '):'';
 const excludedNames=['計画性のないナノカ','テスト用ナノちゃん'].map(canonical).sort();
 const modes=new Set(['ranked','private','guest']),outcomes=new Set(['win','loss','draw']);
-const reasons=new Set(['対戦終了','降参','切断','時間切れ']);
+const reasons=new Set(['対戦終了','降参','切断','時間切れ','アップデート']);
 const fields=['id','finishedAt','mode','outcome','reason','ownTeam','opponentTeam','ownSelection','opponentSelection','turns','ratingBefore','ratingAfter','ratingChange'];
 const integer=n=>Number.isSafeInteger(n);
 const team=(value,max)=>Array.isArray(value)&&value.length<=max&&new Set(value).size===value.length&&value.every(id=>ids.has(id));

@@ -2,6 +2,11 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:26,date:'2026-12-13',title:'オンライン対戦の更新時切断を保護',changes:[
+  '対戦サーバーのアップデートによる再起動時、進行中の対戦は引き分けとして記録し、双方のレートは変更しません。',
+  '通常の一方的な切断負けや降参のルールは従来どおりです。',
+  'オンライン対戦中の更新に伴う引き分けは対戦履歴でも「アップデート」と表示します。'
+ ]},
  {id:25,date:'2026-12-13',title:'沢渡ココの種族値を下方調整',changes:[
   '沢渡ココの素早さ種族値を101から80に下げました。',
   '沢渡ココのHPを73から65、攻撃を81から75、防御を64から60、特防を69から60に下げました。特攻48は据え置きです。',

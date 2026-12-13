@@ -132,7 +132,8 @@ export function createProfiles(data=null,save=()=>{}){
    match.settled=true;return;
   }
   if(match.rated&&(!players.every(Boolean)||players[0]===players[1]))throw Error('Invalid rated match');
-  const delta=match.rated?ratingDelta(players[0].rating,players[1].rating,winner):null;
+  const maintenanceDraw=!!match.maintenanceDraw&&winner===2&&completion.reason==='アップデート';
+  const delta=match.rated&&!maintenanceDraw?ratingDelta(players[0].rating,players[1].rating,winner):null;
   const before=players.map(p=>p?{...p}:null);
   let changed=false;
   const previousUsage=db.usage;
@@ -140,7 +141,7 @@ export function createProfiles(data=null,save=()=>{}){
    players.forEach((p,i)=>{
     if(!p)return;
     if(match.rated){
-     p.rating=Math.max(ratingFloor(before[i].rating),before[i].rating+(winner===i?winReward(before[i].rating,before[1-i].rating):limitRatingLoss(i===0?delta:-delta)));
+     if(!maintenanceDraw)p.rating=Math.max(ratingFloor(before[i].rating),before[i].rating+(winner===i?winReward(before[i].rating,before[1-i].rating):limitRatingLoss(i===0?delta:-delta)));
      p[winner===2?'draws':winner===i?'wins':'losses']++;
      const outcome=winner===2?'draw':winner===i?'win':'loss';
      p.recentRankedResults=[outcome,...recentRankedResults(before[i])].slice(0,WIN_RATE_WINDOW);

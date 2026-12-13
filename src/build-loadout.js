@@ -17,7 +17,7 @@ const additions={
  coco:[existing('なまける'),fakeOut],
  ema:[extra('ムーンフォース','fairy','special',95,100,15,'30%の確率で相手の特攻を1段階下げる。',{lowerSpAChance:30})],
  hanna:[existing('とんぼがえり')],
- margo:[extra('ほろびのうた','normal','status',0,100,5,'場にいる双方は3ターン後にひんしになる。交代すると解除される。',{soundMove:true,perishSong:true}),extra('リフレクター','psychic','status',0,100,20,'5ターンの間、味方が受ける物理技のダメージを半減する。',{reflect:true}),extra('ひかりのかべ','psychic','status',0,100,30,'5ターンの間、味方が受ける特殊技のダメージを半減する。',{lightScreen:true})],
+ margo:[extra('おきみやげ','dark','status',0,100,10,'自分がひんしになり、相手の攻撃と特攻を2段階ずつ下げる。',{memento:true}),extra('ほろびのうた','normal','status',0,100,5,'場にいる双方は3ターン後にひんしになる。交代すると解除される。',{soundMove:true,perishSong:true}),extra('リフレクター','psychic','status',0,100,20,'5ターンの間、味方が受ける物理技のダメージを半減する。',{reflect:true}),extra('ひかりのかべ','psychic','status',0,100,30,'5ターンの間、味方が受ける特殊技のダメージを半減する。',{lightScreen:true})],
  miria:[extra('ちからをすいとる','grass','status',0,100,10,'相手の攻撃実数値に応じてHPを回復し、相手の攻撃を1段階下げる。',{strengthSap:true})],
  arisa:[fakeOut,existing('インファイト'),extra('フレアドライブ','fire','physical',120,100,15,'与えたダメージの1/3の反動を受ける。10%の確率で相手をやけどにする。',{recoil:1/3,burnChance:10})],
 };

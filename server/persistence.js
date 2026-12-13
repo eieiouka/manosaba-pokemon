@@ -88,6 +88,11 @@ export function openPersistence(send=fetch,{retryClock=Date.now}={}){
   return saving;
  }
  function save(db){pending=db;void run()}
+ async function initialize(){
+  if(ready)return;
+  loading??=restore().finally(()=>{loading=null});
+  return loading;
+ }
  async function handlePersistence(req,res){
   const path=req.url.split('?')[0];
   if(path==='/internal/prove'){
@@ -99,8 +104,7 @@ export function openPersistence(send=fetch,{retryClock=Date.now}={}){
   if(path==='/health')res.setHeader('X-Profile-Storage',!ready?'idle':failed?'retry':pending?'saving':'ready');
   if(req.method==='POST'&&(path==='/profile'||path==='/queue'||path==='/history'||path==='/transfer/create'||path==='/transfer/redeem'||path==='/party-sync/load'||path==='/party-sync/save')||req.method==='GET'&&(path==='/admin/users'||path==='/admin/history'||path==='/admin/parties'||path==='/usage'||path==='/leaderboard')){
    if(!ready){
-    loading??=restore().finally(()=>{loading=null});
-    try{await loading}catch(e){console.error('Profile restore failed',e.message);throw e}
+    try{await initialize()}catch(e){console.error('Profile restore failed',e.message);throw e}
    }
    if(failed)throw Error('Profile storage currently unavailable');
   }
@@ -113,5 +117,5 @@ export function openPersistence(send=fetch,{retryClock=Date.now}={}){
  };
  const readMatchArchive=async id=>(await request({action:'match-archive-read',id})).archive;
  const listMatchArchives=async cursor=>(await request({action:'match-archive-list',cursor}));
- return {profiles,handlePersistence,archiveMatch,readMatchArchive,listMatchArchives,flush:async()=>{if(pending)await run();return !pending}};
+ return {profiles,initialize,handlePersistence,archiveMatch,readMatchArchive,listMatchArchives,flush:async()=>{if(pending)await run();return !pending}};
 }

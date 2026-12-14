@@ -62,8 +62,10 @@ export function damage(a,d,m,roll=100,critical=false,second=false,s=null){
  if(m.endeavor)return Math.floor(Math.max(0,d.hp-a.hp));
  if(m.fixedDamage)return m.fixedDamage;
  const i=m.category==='physical'?1:3;
- const attacker=m.foulPlay?{...d,item:a.item,ability:a.ability}:a;
- let attack=m.puppet?Math.max(...[1,3].map(k=>rankedStat({...d,item:a.item,ability:a.ability},k,critical&&(d.stages?.[k]??0)<0))):rankedStat(attacker,i,(d.ability==='てんねん'&&!m.foulPlay)||(a.ability==='てんねん'&&m.foulPlay)||critical&&(attacker.stages?.[i]??0)<0);
+ // Borrow the target's offensive stats, but offensive modifiers belong to the move user.
+ const borrowed={...d,item:a.item,itemsSuppressed:a.itemsSuppressed,ability:a.ability,status:a.status};
+ const attacker=m.foulPlay?borrowed:a;
+ let attack=m.puppet?Math.max(...[1,3].map(k=>rankedStat(borrowed,k,critical&&(d.stages?.[k]??0)<0))):rankedStat(attacker,i,(d.ability==='てんねん'&&!m.foulPlay)||(a.ability==='てんねん'&&m.foulPlay)||critical&&(attacker.stages?.[i]??0)<0);
  if(i===1&&a.ability==='こんじょう'&&a.status)attack=Math.floor(attack*1.5);
  const defense=rankedStat(d,i+1,a.ability==='てんねん'||critical&&(d.stages?.[i+1]??0)>0);
  const basePower=m.storedPower?20+20*(a.stages.slice(1).reduce((sum,v)=>sum+Math.max(0,v),0)+Math.max(0,a.accuracyStage??0)+Math.max(0,a.evasionStage??0)):m.power;

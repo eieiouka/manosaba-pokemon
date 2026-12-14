@@ -5,6 +5,7 @@ import {learnableMoves,normalizeLoadout,removeRetiredMoves} from '../src/build-l
 import {calculateTrainingStats} from '../src/training.js';
 import {makeTeam,startSequence,resolveSequence,damage,canUseMove,damageRange,rankedStat} from '../src/battle.js';
 import {cpuVariants} from '../src/cpu-core.js';
+import {onlineDamageRange} from '../src/online-damage.js';
 const coco=roster.find(c=>c.id==='coco');
 const get=(id,name)=>{const m=learnableMoves(roster.find(c=>c.id===id)).find(m=>m.name===name);assert(m,id+' '+name);return m};
 const action=index=>({kind:'move',index});
@@ -175,4 +176,31 @@ test('Margo learns both priority moves, with Psychic Terrain blocking grounded t
  const cleared=structuredClone(s);cleared.psychicTerrain=0;
  const hit=play(cleared,1,0);
  assert(hit.teams[1][0].hp<hp);
+});
+
+test('Coco burn uses its own status for Foul Play, not the target status',()=>{
+ const a=team('coco',{item:null}),d=team('noa',{item:null}),m=get('coco','イカサマ');
+ const base=damage(a,d,m);
+ d.status='burn';assert.equal(damage(a,d,m),base);
+ d.status=null;a.status='burn';
+ assert(damage(a,d,m)>base*1.8);
+ d.status='burn';assert(damage(a,d,m)>base*1.8);
+});
+test('Flame Orb updates both damage previews and actual physical hits on the following turn',()=>{
+ for(const name of ['つじぎり','イカサマ','じゃれつく']){
+  const s=fixture('noa',['まもる',name],['めいそう'],'flameOrb');
+  const n=play(s,0,0),a=n.teams[0][0],d=n.teams[1][0],m=a.moves[1];
+  assert.equal(a.status,'burn');
+  const dry=structuredClone(n);dry.teams[0][0].status=null;
+  const dryA=dry.teams[0][0],dryD=dry.teams[1][0];
+  const online=s=>({side:0,battle:{own:s.teams[0],ownActive:0,enemy:{id:s.teams[1][0].id,types:s.teams[1][0].types,stages:s.teams[1][0].stages,status:s.teams[1][0].status,hpPercent:100,ability:'てんねん'},psychicTerrain:s.psychicTerrain}});
+  for(const [before,after] of [[damageRange(dry,dryA,dryD,m),damageRange(n,a,d,m)],[onlineDamageRange(online(dry),m),onlineDamageRange(online(n),m)]]){
+   assert(after.min>before.min,name+' minimum preview');
+   assert(after.max>before.max,name+' maximum preview');
+  }
+  const hit=play(n,1,0),normal=play(dry,1,0);
+  assert(d.hp-hit.teams[1][0].hp>d.hp-normal.teams[1][0].hp,name+' actual damage');
+  const special=get('coco','せんりがん');
+  assert.equal(damage(a,d,special),damage(dryA,dryD,special));
+ }
 });

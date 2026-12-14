@@ -402,7 +402,8 @@ test('Silver Bullet rolls each shot and stops immediately at the first miss, eve
 test('Bright Powder multiplies incoming accuracy by 0.9, including individual Silver Bullet shots',()=>{
  const s=position('nanoka','シルバーバレット'),a=s.teams[0][0],d=s.teams[1][0],m=a.moves[0];
  a.item='dice';d.item='brightPowder';a.stats[5]=200;d.stats[5]=50;d.hp=d.maxHp=1000;
- assert.equal(accuracyChance(m,a,d,s),81);
+ assert.equal(m.accuracy,80);
+ assert.equal(accuracyChance(m,a,d,s),72);
  assert.equal(accuracyChance({...m,accuracy:100},a,d,s),90);
  d.evasionStage=1;assert.equal(accuracyChance({...m,accuracy:100},a,d,s),67.5);
  assert.equal(accuracyChance({...m,alwaysHit:true},a,d,s),100);

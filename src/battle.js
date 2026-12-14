@@ -1,10 +1,11 @@
 import {roster,effectiveness,items,struggle,selfThawMoves} from './data.js';
-export const makeTeam=(ids,builds={})=>ids.map(id=>{const c={...roster.find(x=>x.id===id),...builds[id]};const stats=c.base.map((v,i)=>i===0&&c.fixedHp!=null?c.fixedHp:Math.floor((Math.floor((2*v+(c.ivs?.[i]??31))*.5)+(i===0?60:5)+(c.points?.[i]??0))*(c.nature?.[i]??100)/100));return {...c,stats,stages:[0,0,0,0,0,0],hp:stats[0],maxHp:stats[0],firstTurn:true,lockedMove:null,airborneMove:null,rampageMove:null,rampageTurns:0,lastMove:null,encoreTurns:0,encoreMove:null,disableTurns:0,disabledMove:null,pp:c.moves.map(m=>m.pp),critRank:0,accuracyStage:0,evasionStage:0,initialItem:c.item??null,revealedItem:null,revealedAbility:false,revealedMoves:[],revivalUsed:false,status:null,sleepTurns:0,freezeBlocks:0,toxicCounter:0,drowsy:0,protectStreak:0,protectTurn:0,subHp:0,substituteAttempts:0,confusion:0,taunted:0,trappedBy:null}});
+export const makeTeam=(ids,builds={})=>ids.map(id=>{const c={...roster.find(x=>x.id===id),...builds[id]};const stats=c.base.map((v,i)=>i===0&&c.fixedHp!=null?c.fixedHp:Math.floor((Math.floor((2*v+(c.ivs?.[i]??31))*.5)+(i===0?60:5)+(c.points?.[i]??0))*(c.nature?.[i]??100)/100));return {...c,stats,stages:[0,0,0,0,0,0],hp:stats[0],maxHp:stats[0],firstTurn:true,lockedMove:null,airborneMove:null,rampageMove:null,rampageTurns:0,lastMove:null,encoreTurns:0,encoreMove:null,disableTurns:0,disabledMove:null,pp:c.moves.map(m=>m.pp),critRank:0,accuracyStage:0,evasionStage:0,initialItem:c.item??null,revealedItem:null,revealedAbility:false,revealedMoves:[],revivalUsed:false,status:null,sleepTurns:0,freezeBlocks:0,toxicCounter:0,drowsy:0,protectStreak:0,protectTurn:0,subHp:0,substituteAttempts:0,confusion:0,taunted:0,trappedBy:null,itemsSuppressed:false}});
 // Level 50 damage calculation, with integer rounding at each stage.
+const activeItem=c=>c.itemsSuppressed?null:c.item;
 export function rankedStat(c,index,ignore=false){
  const stage=ignore?0:Math.max(-6,Math.min(6,Math.trunc(c.stages?.[index]??0)));
- const value=Math.max(1,Math.floor(c.stats[index]*(stage>=0?2+stage:2)/(stage>=0?2:2-stage)))*(index===1&&c.ability==='ちからもち'?2:1);
- const modified=items[c.item]?.stat===index?Math.floor(value*1.5):value;
+ const value=Math.max(1,Math.floor(c.stats[index]*(stage>=0?2+stage:2)/(stage>=0?2:2-stage)))*(index===1&&c.ability==='ちからもち'?2:1)*((index===1||index===5)&&c.ability==='やつあたり'&&c.status?2:1);
+ const modified=items[activeItem(c)]?.stat===index?Math.floor(value*1.5):value;
  return index===5&&c.status==='paralysis'?Math.max(1,Math.floor(modified/2)):modified;
 }
 // Compare to the fastest (or slowest in Trick Room) possible opposing
@@ -15,7 +16,7 @@ export function guaranteedFaster(s,a,d){
  const other={...d,stats,item:d.revealedItem==='scarf'?'scarf':null};
  return (rankedStat(a,5)-rankedStat(other,5))*(s.trickRoom?-1:1)>0;
 }
-const speedSignature=s=>JSON.stringify([!!s.trickRoom,...s.teams.map((t,i)=>{const c=t[s.active[i]];return [c.id,c.stages[5],c.revealedItem==='scarf',c.status==='paralysis'];})]);
+const speedSignature=s=>JSON.stringify([!!s.trickRoom,...s.teams.map((t,i)=>{const c=t[s.active[i]];return [c.id,c.stages[5],c.revealedItem==='scarf'&&!s.magicRoom,c.status];}),!!s.magicRoom]);
 // Learn only from observed equal-priority action order, never the opponent's
 // hidden speed stat. Changes to ranks, field, or participants invalidate it.
 export function publicSpeedOrder(s,side){
@@ -30,7 +31,7 @@ export function publicSpeedOrder(s,side){
  const current=JSON.parse(signature),direction=current[0]?-1:1,implied=new Set();
  for(const [key,first] of Object.entries(history)){
   const previous=JSON.parse(key);
-  if(previous[0]!==current[0]||[1,2].some(i=>previous[i][0]!==current[i][0]||previous[i][2]!==current[i][2]))continue;
+  if(previous[0]!==current[0]||previous[3]!==current[3]||[1,2].some(i=>previous[i][0]!==current[i][0]||previous[i][2]!==current[i][2]||previous[i][3]!==current[i][3]))continue;
   const own=(current[side+1][1]-previous[side+1][1])*direction,foe=(current[2-side][1]-previous[2-side][1])*direction;
   if(first===side&&own>=0&&foe<=0)implied.add('faster');
   if(first===1-side&&own<=0&&foe>=0)implied.add('slower');
@@ -45,7 +46,6 @@ const grounded=(c,s)=>!!s?.gravity||(c.airborneMove==null&&!c.types.includes('fl
 const hitsAirborne=m=>['かみなり','ぼうふう','かぜおこし','うちおとす','たつまき','スカイアッパー'].includes(m.name);
 const typeMatchup=(m,d,s)=>m.struggle?1:m.liquidControl?d.types.reduce((v,t)=>v*(t==='water'||t==='grass'?2:effectiveness(m.type,[t])),1):m.freezeDry?d.types.reduce((v,t)=>v*(t==='water'?2:effectiveness(m.type,[t])),1):m.type==='ground'&&s?.gravity?effectiveness(m.type,d.types.filter(t=>t!=='flying')):effectiveness(m.type,d.types);
 const effectiveType=(m,d,s,a)=>a?.ability==='むこせい'||d.ability==='むこせい'?1:typeMatchup(m,d,s);
-const clairvoyanceHalves=(m,d,s,a)=>d.ability==='せんりがん'&&m.category!=='status'&&!m.indirect&&effectiveType(m,d,s,a)<=1;
 const matchup=(m,d,s,a=null)=>{
  if(m.struggle)return 1;
  if(m.ohko)return d.types.includes('ice')?0:1;
@@ -58,36 +58,34 @@ export function damage(a,d,m,roll=100,critical=false,second=false,s=null){
  if(d.airborneMove!=null&&!s?.gravity&&!hitsAirborne(m))return 0;
  const e=matchup(m,d,s,a);
  if(!e)return 0;
- const reduced=clairvoyanceHalves(m,d,s,a);
- if(m.ohko)return reduced?Math.max(1,Math.floor(Math.max(d.hp,d.subHp??0)/2)):Math.max(d.hp,d.subHp??0);
- if(m.endeavor)return Math.floor(Math.max(0,d.hp-a.hp)*(reduced?.5:1));
- if(m.fixedDamage)return reduced?Math.max(1,Math.floor(m.fixedDamage/2)):m.fixedDamage;
+ if(m.ohko)return Math.max(d.hp,d.subHp??0);
+ if(m.endeavor)return Math.floor(Math.max(0,d.hp-a.hp));
+ if(m.fixedDamage)return m.fixedDamage;
  const i=m.category==='physical'?1:3;
  const attacker=m.foulPlay?{...d,item:a.item,ability:a.ability}:a;
  let attack=m.puppet?Math.max(...[1,3].map(k=>rankedStat({...d,item:a.item,ability:a.ability},k,critical&&(d.stages?.[k]??0)<0))):rankedStat(attacker,i,(d.ability==='てんねん'&&!m.foulPlay)||(a.ability==='てんねん'&&m.foulPlay)||critical&&(attacker.stages?.[i]??0)<0);
  if(i===1&&a.ability==='こんじょう'&&a.status)attack=Math.floor(attack*1.5);
  const defense=rankedStat(d,i+1,a.ability==='てんねん'||critical&&(d.stages?.[i+1]??0)>0);
  const basePower=m.storedPower?20+20*(a.stages.slice(1).reduce((sum,v)=>sum+Math.max(0,v),0)+Math.max(0,a.accuracyStage??0)+Math.max(0,a.evasionStage??0)):m.power;
- const boostedPower=m.facade&&['burn','poison','toxic','paralysis'].includes(a.status)?basePower*2:m.liquidControl&&d.status?basePower*2:m.knockOff&&d.item?Math.floor(basePower*1.5):basePower;
+ const boostedPower=m.facade&&['burn','poison','toxic','paralysis'].includes(a.status)?basePower*2:m.liquidControl&&d.status?basePower*2:m.knockOff&&d.item?Math.floor(basePower*1.5):m.acrobatics&&!a.item?basePower*2:basePower;
  const fieldPower=s?.psychicTerrain&&m.type==='psychic'&&grounded(a,s)?roundHalfDown(boostedPower,5325,4096):boostedPower;
  const airbornePower=d.airborneMove!=null&&!s?.gravity&&['かぜおこし','たつまき'].includes(m.name)?fieldPower*2:fieldPower;
- const power=a.item==='neverMeltIce'&&m.type==='ice'?roundHalfDown(airbornePower,4915,4096):airbornePower;
+ const power=activeItem(a)==='neverMeltIce'&&m.type==='ice'?roundHalfDown(airbornePower,4915,4096):airbornePower;
  let value=Math.floor(Math.floor(22*power*(m.latePower&&second?2:1)*attack/defense)/50)+2;
  if(critical)value=roundHalfDown(value,3,2);
  value=Math.floor(value*roll/100);
  if(!m.struggle&&a.types.includes(m.type))value=roundHalfDown(value,3,2);
  value=Math.floor(value*e);
- if(a.status==='burn'&&m.category==='physical'&&!m.facade&&a.ability!=='こんじょう')value=roundHalfDown(value,1,2);
+ if(a.status==='burn'&&m.category==='physical'&&!m.facade&&!['こんじょう','やつあたり'].includes(a.ability))value=roundHalfDown(value,1,2);
  if(!critical&&(i===1?d.reflect:d.lightScreen)>0)value=roundHalfDown(value,1,2);
- if(a.item==='orb')value=roundHalfDown(value,5324,4096);
- if(reduced)value=Math.floor(value/2);
- return Math.max(1,value);
+ if(activeItem(a)==='orb')value=roundHalfDown(value,5324,4096);
+  return Math.max(1,value);
 }
-export const accuracyChance=(m,a,d,s)=>{if(m.alwaysHit||m.struggle)return 100;if(m.ohko)return a.types.includes('ice')?30:20;const stage=Math.max(-6,Math.min(6,(d.ability==='てんねん'?0:a.accuracyStage??0)-(a.ability==='てんねん'?0:d.evasionStage??0)));return Math.min(100,m.accuracy*(stage>=0?3+stage:3)/(stage>=0?3:3-stage)*(s?.gravity?5/3:1)*(d.item==='brightPowder'?.9:1))};
+export const accuracyChance=(m,a,d,s)=>{if(m.alwaysHit||m.struggle)return 100;if(m.ohko)return a.types.includes('ice')?30:20;const stage=Math.max(-6,Math.min(6,(d.ability==='てんねん'?0:a.accuracyStage??0)-(a.ability==='てんねん'?0:d.evasionStage??0)));return Math.min(100,m.accuracy*(stage>=0?3+stage:3)/(stage>=0?3:3-stage)*(s?.gravity?5/3:1)*(activeItem(d)==='brightPowder'?.9:1))};
 const criticalChance=(m,a)=>[1/24,1/8,1/2,1][Math.max(0,Math.min(3,(a.critRank??0)+(m.critStage??(m.name==='サイコカッター'?1:0))))];
 export function startSequence(ids,enemy=roster.map(c=>c.id).sort(()=>Math.random()-.5).slice(0,3),preview=null,{cpuBuilds={},playerBuilds={},pvp=false}={}){
  const label=side=>pvp?(side===0?'A：':'B：'):side===1?'相手の':'';
- const s={preview,teams:[makeTeam(ids,playerBuilds),makeTeam(enemy,cpuBuilds)],active:[0,0],switchStreak:[0,0],turn:1,logs:['バトル開始！'],winner:null,psychicTerrain:0,gravity:0,trickRoom:0,stealthRock:[false,false]};
+ const s={preview,teams:[makeTeam(ids,playerBuilds),makeTeam(enemy,cpuBuilds)],active:[0,0],switchStreak:[0,0],turn:1,logs:['バトル開始！'],winner:null,psychicTerrain:0,gravity:0,trickRoom:0,magicRoom:0,stealthRock:[false,false]};
  // Both leads have already been revealed, even if neither triggers an
  // entry ability that would otherwise produce a new battle snapshot.
  for(const team of s.teams)team[0].seen=true;
@@ -110,11 +108,11 @@ export function startSequence(ids,enemy=roster.map(c=>c.id).sort(()=>Math.random
   }if(c.ability==='ふゆう'){c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};s.logs.push(`${label(side)}${c.name}は宙に浮いている！`);steps.push({state:structuredClone(s),delay:950,sound:'activate',ability});continue}if(c.ability!=='サイコメイカー'||s.psychicTerrain)continue;
   c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};s.logs.push(`${label(side)}${c.name}のサイコメイカー！`);
   steps.push({state:structuredClone(s),delay:950,sound:'activate',ability});
-  s.psychicTerrain=c.item==='terrain'?8:5;s.logs.push('サイコフィールドが広がった！');
+  s.psychicTerrain=activeItem(c)==='terrain'?8:5;s.logs.push('サイコフィールドが広がった！');
   steps.push({state:structuredClone(s),delay:850,ability});
  }
  if(s.psychicTerrain)for(const side of [0,1]){
-  const c=s.teams[side][0];if(c.item!=='psychicSeed'||c.stages[4]>=6)continue;
+  const c=s.teams[side][0];if(activeItem(c)!=='psychicSeed'||c.stages[4]>=6)continue;
   c.revealedItem='psychicSeed';const itemNotice={side,name:c.name,item:items.psychicSeed.name};
   s.logs.push(`${label(side)}${c.name}のサイコシード！`);steps.push({state:structuredClone(s),delay:950,sound:'activate',itemNotice});
   c.item=null;c.stages[4]++;s.logs.push(`${label(side)}${c.name}の特防が上がった！`);steps.push({state:structuredClone(s),delay:850,sound:'up',itemNotice,statNotice:{side,stat:'特防',delta:1}});
@@ -123,9 +121,9 @@ export function startSequence(ids,enemy=roster.map(c=>c.id).sort(()=>Math.random
 }
 export function start(ids){return startSequence(ids).at(-1).state}
 export const hitLimit=(s,m)=>m.multiHit==='fainted'?s.teams.flat().filter(c=>c.hp<=0).length:m.multiHit==='silver'?6:m.multiHit==='rock'?5:m.multiHit==='double'?2:1;
-export const minimumHits=(s,a,m)=>m.multiHit==='silver'&&a.item!=='dice'?1:m.multiHit==='rock'?(a.item==='dice'?5:2):hitLimit(s,m);
+export const minimumHits=(s,a,m)=>m.multiHit==='silver'&&activeItem(a)!=='dice'?1:m.multiHit==='rock'?(activeItem(a)==='dice'?5:2):hitLimit(s,m);
 // Expected successful hits conditional on the first hit connecting.
-export const expectedHits=(s,a,m,d=null)=>m.multiHit==='silver'?Array.from({length:6},(_,i)=>(a.item==='dice'?1:(6-i)/6)*Math.pow((d?accuracyChance(m,a,d,s):m.accuracy)/100,i)).reduce((x,y)=>x+y,0):m.multiHit==='rock'?(a.item==='dice'?5:3):hitLimit(s,m);
+export const expectedHits=(s,a,m,d=null)=>m.multiHit==='silver'?Array.from({length:6},(_,i)=>(activeItem(a)==='dice'?1:(6-i)/6)*Math.pow((d?accuracyChance(m,a,d,s):m.accuracy)/100,i)).reduce((x,y)=>x+y,0):m.multiHit==='rock'?(activeItem(a)==='dice'?5:3):hitLimit(s,m);
 export const isTrapped=(s,side)=>{const c=s.teams[side][s.active[side]],other=s.teams[1-side][s.active[1-side]];return c.hp>0&&(c.airborneMove!=null||c.rampageMove!=null||other.hp>0&&((other.ability==='しせんゆうどう'&&other.gazeUntil>=s.turn)||!!c.trappedBy&&!c.types.includes('ghost')&&c.trappedBy===other.id))};
 // Estimate damage against the possible level-50 HP and relevant defense spreads.
 export const canSwapStatus=(a,d)=>!!a.status&&(!d.status||a.status==='toxic'&&d.status==='poison');
@@ -134,12 +132,12 @@ export function negativeStages(a){
  return [...a.stages.slice(1).map((value,i)=>({key:'stages',index:i+1,value,label:['攻撃','防御','特攻','特防','素早さ'][i]})),...['accuracyStage','evasionStage'].map((key,i)=>({key,index:null,value:a[key]??0,label:['命中率','回避率'][i]}))].filter(x=>x.value<0);
 }
 export function damageRange(s,a,d,m){
- const visible=d.revealedAbility||d.ability==='せんりがん'?d:{...d,ability:null};
+ const visible=d.revealedAbility?d:{...d,ability:null};
  const e=terrainBlocked(s,m,visible)?0:matchup(m,visible,s,a);
  const hits=hitLimit(s,m);
  if(m.ignite&&terrainBlocked(s,m,visible))return {label:'無効',min:0,max:0};
  if(m.category==='status')return (m.soundMove&&a.silenced>0||a.taunted>0||m.sleep&&!!d.status||m.freezeStatus&&(!!d.status||d.types.includes('ice')||d.subHp>0)||m.paralyze&&(!!d.status||d.types.includes('electric')||!e)||m.toxic&&(!!d.status||d.types.includes('poison')||d.types.includes('steel'))||m.yawn&&(!!d.status||d.drowsy>0)||(m.recover||m.rest)&&a.hp>=a.maxHp||m.amnesia&&a.stages[4]>=6||m.swapStages&&!canBeneficialSwap(a,d)||m.substitute&&(a.subHp||a.hp<=Math.max(1,Math.floor(a.maxHp/4)))||m.disable&&(d.lastMove==null||d.lastMove<0||d.disableTurns>0||!d.moves[d.lastMove]||!(d.pp[d.lastMove]>0))||m.baton&&!s.teams.some(t=>t.includes(a)&&t.some(c=>c!==a&&c.hp>0))||m.visionTransfer&&(!negativeStages(a).length||d.subHp>0)||m.agility&&a.stages[5]>=6||m.calmMind&&a.stages[3]>=6&&a.stages[4]>=6||m.encore&&(d.lastMove==null||d.lastMove<0||d.encoreTurns>0||!d.moves[d.lastMove]||d.moves[d.lastMove].encore||!(d.pp[d.lastMove]>0))||m.parting&&(!s.teams.some(t=>t.includes(a)&&t.some(c=>c!==a&&c.hp>0))||d.stages[1]<=-6&&d.stages[3]<=-6)||m.stealthRock&&s.stealthRock?.[1-s.teams.findIndex(t=>t.includes(a))]||m.gravity&&s.gravity>0||m.swordsDance&&a.stages[1]>=6||m.dragonDance&&a.stages[1]>=6&&a.stages[5]>=6||m.dance&&a.stages[1]>=6&&a.critRank>=3)?{label:'失敗',min:0,max:0}:{label:'変化',min:null,max:null};
- const label=e===0?'無効':clairvoyanceHalves(m,visible,s,a)?'せんりがん半減':e>=4?'かなり抜群':e>1?'抜群':e<=.25?'かなり半減':e<1?'半減':'';
+ const label=e===0?'無効':e>=4?'かなり抜群':e>1?'抜群':e<=.25?'かなり半減':e<1?'半減':'';
  if(m.fakeOut&&a.firstTurn===false)return {label:'失敗',min:0,max:0};
  if(!hits||(m.soundMove&&a.silenced>0))return {label:'失敗',min:0,max:0};
  if(!e)return {label:'無効',min:0,max:0};
@@ -151,16 +149,16 @@ export function damageRange(s,a,d,m){
  return {label,min:Math.floor(damage(a,low,m,85,criticalChance(m,a)===1,false,s)*(m.multiHit==='rock'?minimumHits(s,a,m):1)*100/low.stats[0]),max:Math.floor(damage(a,high,m,100,criticalChance(m,a)===1,false,s)*(m.multiHit==='rock'?5:1)*100/high.stats[0])};
 }
 const isDisabled=(c,i)=>i>=0&&c.disableTurns>0&&c.disabledMove===i;
-export const canUseMove=(c,i)=>!isDisabled(c,i)&&(c.rampageMove!=null?i===c.rampageMove&&!!c.moves[i]:c.airborneMove!=null?i===c.airborneMove&&!!c.moves[i]:i===-1?!c.moves.some((m,k)=>canUseMove(c,k)):!!c.moves[i]&&(c.pp?.[i]??c.moves[i].pp)>0&&!((c.item==='vest'||c.taunted>0)&&c.moves[i].category==='status')&&(!items[c.item]?.choice||c.lockedMove==null||c.lockedMove===i)&&(!(c.encoreTurns>0)||c.encoreMove===i));
+export const canUseMove=(c,i)=>!isDisabled(c,i)&&(c.rampageMove!=null?i===c.rampageMove&&!!c.moves[i]:c.airborneMove!=null?i===c.airborneMove&&!!c.moves[i]:i===-1?!c.moves.some((m,k)=>canUseMove(c,k)):!!c.moves[i]&&(c.pp?.[i]??c.moves[i].pp)>0&&!((activeItem(c)==='vest'||c.taunted>0)&&c.moves[i].category==='status')&&(!items[activeItem(c)]?.choice||c.lockedMove==null||c.lockedMove===i)&&(!(c.encoreTurns>0)||c.encoreMove===i));
 const moveScore=(s,a,d,m)=>{
  if(m.fakeOut&&a.firstTurn===false||m.bounce&&s.gravity||terrainBlocked(s,m,d)||m.category==='status'||m.soundMove&&a.silenced>0||!accuracyChance(m,a,d,s))return 0;
  if(m.sucker&&!d.moves.some((other,i)=>other.category!=='status'&&canUseMove(d,i))&&!canUseMove(d,-1))return 0;
- return damage(a,d,m,100,criticalChance(m,a)===1,rankedStat(a,5)<rankedStat(d,5),s)*(['rock','silver'].includes(m.multiHit)?expectedHits(s,a,m,d):hitLimit(s,m))*((m.ohko||m.multiHit==='silver'||d.item==='brightPowder')?accuracyChance(m,a,d,s)/100:1)*(m.bounce&&a.airborneMove==null?.5:1);
+ return damage(a,d,m,100,criticalChance(m,a)===1,rankedStat(a,5)<rankedStat(d,5),s)*(['rock','silver'].includes(m.multiHit)?expectedHits(s,a,m,d):hitLimit(s,m))*((m.ohko||m.multiHit==='silver'||activeItem(d)==='brightPowder')?accuracyChance(m,a,d,s)/100:1)*(m.bounce&&a.airborneMove==null?.5:1);
 };
 const movePriority=m=>m?.priority??(m?.name==='かげうち'?1:0);
 // A move which affects the user or field can still resolve if the opposing
 // active character fainted earlier in this turn (e.g. Rocky Helmet recoil).
-const noTargetNeeded=m=>m.category==='status'&&!!(m.recover||m.rest||m.substitute||m.swordsDance||m.dragonDance||m.dance||m.calmMind||m.amnesia||m.agility||m.protect||m.gravity||m.trickRoom||m.baton||m.stealthRock||m.reflect||m.lightScreen||m.perishSong);
+const noTargetNeeded=m=>m.category==='status'&&!!(m.recover||m.rest||m.substitute||m.swordsDance||m.dragonDance||m.dance||m.calmMind||m.amnesia||m.agility||m.protect||m.gravity||m.trickRoom||m.magicRoom||m.baton||m.stealthRock||m.reflect||m.lightScreen||m.perishSong);
 // Priority is insurance against a faster foe or its own priority attack.
 // Check the public roster rather than the hidden opponent loadout.
 export function needsPriority(s,a,d){
@@ -172,7 +170,7 @@ export function guaranteedKO(s,a,d,m){
  if(m.fakeOut&&a.firstTurn===false||m.bounce&&a.airborneMove==null||m.bounce&&s.gravity||d.airborneMove!=null&&!s.gravity&&!hitsAirborne(m)||m.category==='status'||m.contact&&d.ability==='げんし'||!hitLimit(s,m)||terrainBlocked(s,m,d)||!matchup(m,d,s,a)||m.soundMove&&a.silenced>0||accuracyChance(m,a,d,s)<100)return false;
  if(m.sucker&&!d.moves.some((other,i)=>other.category!=='status'&&canUseMove(d,i))&&!canUseMove(d,-1))return false;
  const dealt=damage(a,d,m,85,criticalChance(m,a)===1,false,s);
- let hp=d.hp,item=d.item;
+ let hp=d.hp,item=activeItem(d);
  for(let i=0;i<minimumHits(s,a,m);i++){
   if(item==='sash'&&hp===d.maxHp&&dealt>=hp){hp=1;item=null}
   else hp=Math.max(0,hp-dealt);
@@ -201,9 +199,9 @@ export function guaranteedFinish(s,side){
   const m=a.moves[i];
   if(!canUseMove(a,i)||m.category==='status'||m.sucker&&replies.some(n=>n.category==='status'))continue;
   if(!replies.every(n=>movePriority(m)>movePriority(n)||movePriority(m)===movePriority(n)&&speed>0))continue;
-  if(d.subHp&&!m.soundMove||m.contact&&d.item==='helmet')continue;
+  if(d.subHp&&!m.soundMove||m.contact&&activeItem(d)==='helmet')continue;
   // A recoil or residual KO of our own last character is not a proven win.
-  if(s.teams[side].filter(c=>c.hp>0).length===1&&(a.status==='burn'||a.status==='poison'||a.status==='toxic'||a.item==='orb'&&a.hp<=Math.max(1,Math.floor(a.maxHp/10))||m.recoil))continue;
+  if(s.teams[side].filter(c=>c.hp>0).length===1&&(a.status==='burn'||a.status==='poison'||a.status==='toxic'||activeItem(a)==='orb'&&a.hp<=Math.max(1,Math.floor(a.maxHp/10))||m.recoil))continue;
   if(guaranteedKO(s,a,d,m))return {kind:'move',index:i};
  }
  return null;
@@ -271,7 +269,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       return;
     }
     if(c.ability==='ふゆう'){emit(null,650);c.revealedAbility=true;emit(`${name(c,side)}は宙に浮いている！`,950,'activate',{side,name:c.name,ability:c.ability});if(n.gravity>0)emit(`${name(c,side)}は重力の効果で地面に落とされた！`,850);return}
-    if(c.ability==='サイコメイカー'){if(n.psychicTerrain>0)return;emit(null,650);c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};emit(`${name(c,side)}のサイコメイカー！`,950,'activate',ability);n.psychicTerrain=c.item==='terrain'?8:5;emit('サイコフィールドが広がった！',850,null,ability);return}
+    if(c.ability==='サイコメイカー'){if(n.psychicTerrain>0)return;emit(null,650);c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};emit(`${name(c,side)}のサイコメイカー！`,950,'activate',ability);n.psychicTerrain=activeItem(c)==='terrain'?8:5;emit('サイコフィールドが広がった！',850,null,ability);return}
     if(c.ability!=='まじょのあかし'||n.teams[side].filter(x=>x.hp>0).length!==1||c.hp<=0)return;
     c.revealedAbility=true;
     const ability={side,name:c.name,ability:c.ability};
@@ -284,7 +282,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   const activateItem=(c,side,item,message)=>{emit(null,item==='sitrus'?750:350);c.revealedItem=item;const notice=itemNotice(c,side,item);emit(message??`${name(c,side)}の${items[item].name}！`,950,'activate',null,notice);return notice};
   const psychicSeeds=()=>{
     if(!n.psychicTerrain)return;
-    for(const side of [0,1]){const c=current(side);if(c.hp<=0||c.item!=='psychicSeed'||c.stages[4]>=6)continue;
+    for(const side of [0,1]){const c=current(side);if(c.hp<=0||activeItem(c)!=='psychicSeed'||c.stages[4]>=6)continue;
       const notice=activateItem(c,side,'psychicSeed');c.item=null;c.stages[4]++;
       emit(`${name(c,side)}の特防が上がった！`,850,'up',null,notice,{side,stat:'特防',delta:1});
     }
@@ -292,12 +290,12 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   n.stealthRock=[...(s.stealthRock??[false,false])];
   const onEntry=side=>{const c=current(side);c.firstTurn=true;c.seen=true;if(n.stealthRock[side]&&c.hp>0){c.hp=Math.max(0,c.hp-Math.max(1,Math.floor(c.maxHp*effectiveness('rock',c.types)/8)));emit(`${name(c,side)}にとがった岩が突き刺さった！`,850,'hit');berry(c,side);faint(c,side)}if(c.hp>0){entryAbility(side);psychicSeeds()}};
   const wakeBerry=(c,side)=>{
-    if(c.hp<=0||c.item!=='chesto'||c.status!=='sleep')return;
+    if(c.hp<=0||activeItem(c)!=='chesto'||c.status!=='sleep')return;
     const notice=activateItem(c,side,'chesto');c.item=null;c.status=null;c.sleepTurns=0;
     emit(`${name(c,side)}は目を覚ました！`,850,null,null,notice);
   };
   const heal=(c,side,amount,item)=>{if(c.hp<=0||c.hp>=c.maxHp)return;const notice=activateItem(c,side,item);if(item==='sitrus')c.item=null;c.hp=Math.min(c.maxHp,c.hp+Math.max(1,amount));emit(`${name(c,side)}は${items[item].name}でHPを回復した！`,850,'heal',null,notice)};
-  const berry=(c,side)=>{if(c.item==='sitrus'&&c.hp>0&&c.hp*2<=c.maxHp)heal(c,side,Math.floor(c.maxHp/4),'sitrus')};
+  const berry=(c,side)=>{if(activeItem(c)==='sitrus'&&c.hp>0&&c.hp*2<=c.maxHp)heal(c,side,Math.floor(c.maxHp/4),'sitrus')};
   const resetStages=c=>{c.stages=[0,0,0,0,0,0];c.lockedMove=null;c.airborneMove=null;c.rampageMove=null;c.rampageTurns=0;c.lastMove=null;c.encoreTurns=0;c.encoreMove=null;c.disableTurns=0;c.disabledMove=null;c.silenced=0;c.critRank=0;c.accuracyStage=0;c.evasionStage=0;c.confusion=0;c.drowsy=0;c.protectStreak=0;c.protectTurn=0;c.subHp=0;c.substituteAttempts=0;c.toxicCounter=0;c.taunted=0;c.perishCount=0;c.trappedBy=null};
   const reserves=side=>n.teams[side].map((c,i)=>i).filter(i=>i!==n.active[side]&&n.teams[side][i].hp>0);
   const pickReserve=(side,freeEntry=false)=>{const list=reserves(side);if(!options.exactActions&&!options.pvp&&side===1&&freeEntry&&current(side).id==='nanoka'&&current(0).id==='hanna'&&current(0).hp>0){const foe=current(0);const j=list.find(i=>{const q=n.teams[side][i];return q.id==='noa'&&q.moves.some((m,k)=>m.name==='アクアジェット'&&canUseMove(q,k)&&guaranteedKO(n,q,foe,m));});if(j!==undefined)return j;}const chosen=(side===1?options.cpuChooseSwitch??options.chooseSwitch:options.chooseSwitch)?.(n,side,list,{freeEntry});return list.includes(chosen)?chosen:list[0]};
@@ -375,7 +373,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(!landing&&!rampaging&&a.encoreTurns>0&&act.kind==='move'&&(act.index!==a.encoreMove||!canUseMove(a,act.index))){act={kind:'move',index:canUseMove(a,a.encoreMove)?a.encoreMove:-1};actions[side]=act}
     const m=act.index===-1?struggle:a.moves[act.index];if(m?.category==='status'&&a.taunted>0){emit(`${name(a,side)}はちょうはつされて、${m.name}が出せない！`);continue}if(!m||!landing&&!canUseMove(a,act.index))continue;
     if(d.hp<=0&&!noTargetNeeded(m)){emit('相手がいないため技を出せなかった！',850);continue}
-    if(act.index!==-1&&!landing&&!rampaging){a.pp[act.index]--;if(items[a.item]?.choice)a.lockedMove=act.index;}
+    if(act.index!==-1&&!landing&&!rampaging){a.pp[act.index]--;if(items[activeItem(a)]?.choice)a.lockedMove=act.index;}
     a.lastMove=act.index;
     if(m.substitute)a.substituteAttempts=(a.substituteAttempts??0)+1;
     if(act.index!==-1&&!a.revealedMoves.includes(act.index))a.revealedMoves.push(act.index);
@@ -490,6 +488,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       d.drowsy=2;emit(`${name(d,1-side)}は眠気をもよおした！`,850);continue;
     }
     if(m.trickRoom){if(n.trickRoom){n.trickRoom=0;emit('時空のゆがみが元に戻った！')}else{n.trickRoom=5;emit('時空がゆがみ始めた！')}continue}
+     if(m.magicRoom){n.magicRoom=n.magicRoom?0:5;for(const c of n.teams.flat())c.itemsSuppressed=!!n.magicRoom;emit(n.magicRoom?'不思議な空間が広がり、持ち物の効果がなくなった！':'マジックルームが解除され、持ち物の効果が戻った！');continue}
     if(m.disable){
       const i=d.lastMove;
       if(i==null||i<0||d.disableTurns>0||!d.moves[i]||!(d.pp[i]>0)){emit('しかし上手く決まらなかった！');continue}
@@ -540,7 +539,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       const delta=Math.min(1,3-a.critRank);if(delta>0){a.critRank+=delta;emit(`${name(a,side)}の急所ランクが上がった！`,850,'up',null,null,{side,stat:'急所',delta})}continue;
     }
     if(m.sucker&&(side!==order[0]||actions[1-side].kind!=='move'||current(1-side).moves[actions[1-side].index]?.category==='status')){emit('しかし上手く決まらなかった！');continue}
-    const limit=m.multiHit==='silver'?(a.item==='dice'?6:1+integer(6)):m.multiHit==='rock'?(a.item==='dice'?5:[2,2,2,3,3,3,4,5][integer(8)]):hitLimit(n,m);
+    const limit=m.multiHit==='silver'?(activeItem(a)==='dice'?6:1+integer(6)):m.multiHit==='rock'?(activeItem(a)==='dice'?5:[2,2,2,3,3,3,4,5][integer(8)]):hitLimit(n,m);
     if(m.soundMove&&a.silenced>0){emit(`${name(a,side)}は音の技が出せない！`);continue}
     if(!limit){emit('しかし上手く決まらなかった！');continue}
     const e=matchup(m,d,n,a);
@@ -554,28 +553,25 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     }
     if(m.type==='ground'&&d.ability==='ふゆう'&&!n.gravity){d.revealedAbility=true;emit(`${name(d,1-side)}のふゆう！`,950,'activate',{side:1-side,name:d.name,ability:d.ability})}
     if(e===0){emit(`${name(d,1-side)}には効果がないようだ…`);continue}
-    if(clairvoyanceHalves(m,d,n,a)&&!d.revealedAbility){
-      d.revealedAbility=true;
-      emit(`${name(d,1-side)}のせんりがん！`,950,'activate',{side:1-side,name:d.name,ability:d.ability});
-    }
+
     if(m.endeavor&&d.hp<=a.hp){emit('しかし上手く決まらなかった！');continue;}
     // Reveal offensive held items when their effect contributes to a hit.
     // Only announce the first successful hit that reveals the held item.
-    const powerItem=!m.struggle&&!m.ohko&&!m.fixedDamage&&!m.endeavor&&(a.item==='band'&&atkIndex===1||a.item==='specs'&&atkIndex===3||a.item==='neverMeltIce'&&m.type==='ice')?a.item:null;
+    const powerItem=!m.struggle&&!m.ohko&&!m.fixedDamage&&!m.endeavor&&(activeItem(a)==='band'&&atkIndex===1||activeItem(a)==='specs'&&atkIndex===3||activeItem(a)==='neverMeltIce'&&m.type==='ice')?a.item:null;
     let hits=0,totalDamage=0,subDamage=0,bodyHits=0;
     for(let i=0;i<limit&&d.hp>0&&a.hp>0;i++){
       if((!['double','rock'].includes(m.multiHit)||i===0)&&!pct(accuracyChance(m,a,d,n))){if(!hits||m.multiHit==='silver')emit('しかし外れてしまった！');break}
       if(i===0&&m.contact&&d.ability==='げんし'&&coin(.2)){d.revealedAbility=true;emit(`${name(d,1-side)}のげんし！`,950,'activate',{side:1-side,name:d.name,ability:d.ability});emit(`${name(d,1-side)}は攻撃をかわした！`);break}
-      if(i===0&&a.ability==='こんじょう'&&a.status&&m.category==='physical'&&!a.revealedAbility){a.revealedAbility=true;emit(`${name(a,side)}のこんじょう！`,950,'activate',{side,name:a.name,ability:a.ability})}
+      if(i===0&&['こんじょう','やつあたり'].includes(a.ability)&&a.status&&m.category==='physical'&&!a.revealedAbility){a.revealedAbility=true;emit(`${name(a,side)}の${a.ability}！`,950,'activate',{side,name:a.name,ability:a.ability})}
       if(i===0&&powerItem&&a.revealedItem!==powerItem)activateItem(a,side,powerItem,`${items[powerItem].name}の効果で威力が増した！`);
-      if(i===0&&!m.ohko&&!m.fixedDamage&&!m.endeavor&&m.category==='special'&&d.item==='vest'&&d.revealedItem!=='vest')activateItem(d,1-side,'vest','とつげきチョッキの効果でダメージが抑えられた！');
+      if(i===0&&!m.ohko&&!m.fixedDamage&&!m.endeavor&&m.category==='special'&&activeItem(d)==='vest'&&d.revealedItem!=='vest')activateItem(d,1-side,'vest','とつげきチョッキの効果でダメージが抑えられた！');
       const critical=!m.ohko&&!m.fixedDamage&&!m.endeavor&&coin(criticalChance(m,a));
       const roll=85+integer(16);
       const dealt=damage(a,d,m,roll,critical,side===order[1]&&actions[1-side].kind==='move',n);
       if(d.subHp&&!m.soundMove){hits++;subDamage+=Math.min(dealt,d.subHp);d.subHp=Math.max(0,d.subHp-dealt);emit(d.subHp?'身代わりが攻撃を受けた！':'身代わりが消えた！',850,attackSound(m));continue}
       if(d.subHp&&bodyHits===0&&m.soundMove)emit('音技は身代わりをすり抜けた！',850)
       bodyHits++;
-      const sash=d.item==='sash'&&d.hp===d.maxHp&&dealt>=d.hp;
+      const sash=activeItem(d)==='sash'&&d.hp===d.maxHp&&dealt>=d.hp;
       totalDamage+=sash?d.hp-1:Math.min(d.hp,dealt);
       hits++;
       if(sash){
@@ -588,18 +584,19 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       }else{
         d.hp=Math.max(0,d.hp-dealt);
         // Finish the HP-bar drop before showing a threshold-triggered berry.
-        const berryReady=d.item==='sitrus'&&d.hp>0&&d.hp*2<=d.maxHp;
+        const berryReady=activeItem(d)==='sitrus'&&d.hp>0&&d.hp*2<=d.maxHp;
         emit(null,berryReady?750:400,attackSound(m));
         if(critical)emit('急所に当たった！');
       }
       berry(d,1-side);
-      if(m.contact&&d.item==='helmet'&&a.hp>0){
+      if(m.contact&&activeItem(d)==='helmet'&&a.hp>0){
        const notice=activateItem(d,1-side,'helmet');
        a.hp=Math.max(0,a.hp-Math.max(1,Math.floor(a.maxHp/6)));
        emit(`${name(a,side)}はゴツゴツメットでダメージを受けた！`,850,'hit',null,notice);
       }
     }
     if(!hits)continue;
+     if(bodyHits&&m.revealItem){if(d.item){d.revealedItem=d.item;emit(`${name(d,1-side)}の持ち物は${items[d.item]?.name??'不明な持ち物'}だった！`)}else emit(`${name(d,1-side)}は持ち物を持っていなかった！`)}
     if(e>=4)emit('効果はかなり抜群だ！');
     else if(e>1)emit('効果は抜群だ！');
     else if(e<=.25)emit('効果はかなりいまひとつだ！');
@@ -664,7 +661,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       recoilKO=a.hp===0;
     }
     if(m.struggle&&a.hp>0){a.hp=Math.max(0,a.hp-Math.max(1,Math.floor(a.maxHp/4)));emit(`${name(a,side)}は反動でHPが減った！`,850);faint(a,side)}
-    if(a.item==='orb'&&!m.struggle&&a.hp>0){
+    if(activeItem(a)==='orb'&&!m.struggle&&a.hp>0){
       const notice=activateItem(a,side,'orb');
       a.hp=Math.max(0,a.hp-Math.max(1,Math.floor(a.maxHp/10)));
       emit(`${name(a,side)}はいのちのたまでHPが減った！`,850,null,null,notice);
@@ -687,7 +684,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   const endSpeed=rankedStat(current(0),5)-rankedStat(current(1),5);
   const endOrder=endSpeed>0?[0,1]:endSpeed<0?[1,0]:coin(.5)?[0,1]:[1,0];
   if(alive(0)&&alive(1)){
-    for(const side of endOrder){const c=current(side);if(c.item==='leftovers'||c.item==='blackSludge'&&c.types.includes('poison'))heal(c,side,Math.floor(c.maxHp/16),c.item);else if(c.item==='blackSludge'&&c.hp>0){const notice=activateItem(c,side,'blackSludge');c.hp=Math.max(0,c.hp-Math.max(1,Math.floor(c.maxHp/8)));emit(`${name(c,side)}はくろいヘドロでダメージを受けた！`,850,'poison',null,notice);faint(c,side)}}
+    for(const side of endOrder){const c=current(side);if(activeItem(c)==='leftovers'||activeItem(c)==='blackSludge'&&c.types.includes('poison'))heal(c,side,Math.floor(c.maxHp/16),c.item);else if(activeItem(c)==='blackSludge'&&c.hp>0){const notice=activateItem(c,side,'blackSludge');c.hp=Math.max(0,c.hp-Math.max(1,Math.floor(c.maxHp/8)));emit(`${name(c,side)}はくろいヘドロでダメージを受けた！`,850,'poison',null,notice);faint(c,side)}}
   }
   for(const side of endOrder){const c=current(side);if(c.hp>0&&c.status==='burn'){c.hp=Math.max(0,c.hp-Math.max(1,Math.floor(c.maxHp/16)));emit(`${name(c,side)}はやけどのダメージを受けた！`,850,'burn');faint(c,side)}}
   for(const side of endOrder){
@@ -711,6 +708,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   }
   if(n.psychicTerrain>0&&!--n.psychicTerrain)emit('サイコフィールドが消えた！');
   if(n.trickRoom>0&&!--n.trickRoom)emit('時空のゆがみが元に戻った！');
+   if(n.magicRoom>0&&!--n.magicRoom){for(const c of n.teams.flat())c.itemsSuppressed=false;emit('マジックルームが消え、持ち物の効果が戻った！')}
   if(n.gravity>0&&!--n.gravity)emit('重力が元に戻った！');
   for(const side of endOrder){
     const c=current(side);if(c.hp<=0)continue;
@@ -733,7 +731,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(v!==null){setStage(v,stage(v)-1);emit(`${name(c,side)}の${labels[v]}が下がった！`,850,'down',ability,null,{side,stat:labels[v],delta:-1})}
   }
   for(const side of endOrder){
-    const c=current(side),ailment=items[c.item]?.ailment;
+    const c=current(side),ailment=items[activeItem(c)]?.ailment;
     if(c.hp<=0||c.status||!ailment||!alive(1-side))continue;
     if(ailment==='burn'&&c.types.includes('fire')||ailment==='toxic'&&(c.types.includes('poison')||c.types.includes('steel')))continue;
     const notice=activateItem(c,side,c.item);c.status=ailment;c.drowsy=0;c.toxicCounter=0;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {roster,struggle} from '../src/data.js';
 import {learnableMoves,normalizeLoadout,removeRetiredMoves} from '../src/build-loadout.js';
 import {calculateTrainingStats} from '../src/training.js';
-import {makeTeam,startSequence,resolveSequence,damage,canUseMove,damageRange} from '../src/battle.js';
+import {makeTeam,startSequence,resolveSequence,damage,canUseMove,damageRange,rankedStat} from '../src/battle.js';
 import {cpuVariants} from '../src/cpu-core.js';
 const coco=roster.find(c=>c.id==='coco');
 const get=(id,name)=>{const m=learnableMoves(roster.find(c=>c.id===id)).find(m=>m.name===name);assert(m,id+' '+name);return m};
@@ -14,7 +14,7 @@ function fixture(id='noa',own=['がむしゃら','かげうち','みがわり','
  return startSequence(['coco'],[id],null,{pvp:true,playerBuilds:{coco:{item,moves:own.map(n=>get('coco',n))}},cpuBuilds:{[id]:{item:enemyItem,moves:foe.map(n=>get(id,n))}}}).at(-1).state;
 }
 test('normal HP restored and HP training matters',()=>{
- assert.deepEqual(coco.base,[65,75,60,48,60,80]);assert.equal(coco.fixedHp,undefined);assert.equal(coco.ability,'せんりがん');
+ assert.deepEqual(coco.base,[65,75,60,48,60,80]);assert.equal(coco.fixedHp,undefined);assert.equal(coco.ability,'やつあたり');
  for(let h=0;h<=32;h++){const points=[h,0,0,0,0,32],nature=[100,100,100,90,100,110];const hp=140+h;assert.equal(calculateTrainingStats(coco,{points,nature})[0],hp);const c=team('coco',{points,nature});assert.equal(c.hp,hp);assert.equal(c.maxHp,hp);assert.equal(c.stats[0],hp);assert.equal(c.stats[5],145);}
 
 });
@@ -25,32 +25,31 @@ test('S80 Coco no longer outspeeds max-speed Hiro even with Speed-boost nature',
  assert.equal(hiroFast.stats[5],147);
  assert(cocoFast.stats[5]<hiroFast.stats[5]);
 });
-test('all 18 attacking types: neutral and resisted damage halved, weakness unchanged',()=>{
- const d=team('coco'),a=team('ema',{ability:null});
- for(const type of ['normal','fire','water','electric','grass','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy']){
-  const m={name:type,type,category:'physical',power:80,accuracy:100};
-  const raw=damage(a,{...d,ability:null},m),actual=damage(a,d,m);
-  const weak=['ground','bug','ghost','dark'].includes(type);
-  assert.equal(actual,weak?raw:Math.max(1,Math.floor(raw/2)),type);
- }
- const neutral={name:'neutral',type:'normal',category:'physical',power:80};
- assert.equal(damage({...a,ability:'むこせい'},d,neutral),Math.floor(damage({...a,ability:'むこせい'},{...d,ability:null},neutral)/2));
- assert(damage(a,d,struggle)>0);
- assert.equal(damage(a,d,{type:'ghost',category:'special',fixedDamage:50}),50);
- assert.equal(damage(a,d,{type:'normal',category:'physical',fixedDamage:50}),25);
- assert.equal(damage(a,d,{type:'ice',category:'special',ohko:true}),Math.floor(d.hp/2));
- const indirect={...neutral,indirect:true};
- assert.equal(damage(a,d,indirect),damage(a,{...d,ability:null},indirect));
-
+test('Coco attack and speed double during status, without burn damage reduction',()=>{
+ const c=team('coco',{item:null}),d=team('noa',{item:null}),move=get('coco','つじぎり');
+ const base=damage(c,d,move,100,false,false);
+ const baseAtk=rankedStat(c,1),baseSpeed=rankedStat(c,5);
+ c.status='burn';
+ assert.equal(rankedStat(c,1),baseAtk*2);
+ assert.equal(rankedStat(c,5),baseSpeed*2);
+ assert(damage(c,d,move,100,false,false)>=base*1.9);
+ c.status='poison';assert.equal(rankedStat(c,1),baseAtk*2);
+ c.status=null;assert.equal(rankedStat(c,5),baseSpeed);
 });
-test('Noa attack is halved, Nanoka ghost coverage remains effective',()=>{
- const s=fixture('noa',['がむしゃら'],['ムーンフォース']),before=s.teams[0][0].hp;
- const n=play(s);assert(n.teams[0][0].hp>0&&n.teams[0][0].hp<before);
- assert.equal(n.teams[0][0].revealedAbility,true);
- assert(n.logs.some(l=>l.includes('せんりがん！')));
- const c=team('coco'),nanoka=team('nanoka'),ghost=get('nanoka','かげぬい');
- assert.equal(damage(nanoka,c,ghost),damage(nanoka,{...c,ability:null},ghost));
-
+test('Coco no longer halves neutral damage and Clairvoyance is an attacking move',()=>{
+ const d=team('coco',{item:null}),a=team('ema',{ability:null,item:null});
+ const move={name:'normal',type:'normal',category:'physical',power:80,accuracy:100};
+ assert.equal(damage(a,d,move),damage(a,{...d,ability:null},move));
+ const vision=get('coco','せんりがん');
+ assert.equal(vision.type,'psychic');assert.equal(vision.category,'special');
+ assert.equal(vision.power,90);assert.equal(vision.accuracy,100);
+ assert(vision.revealItem);
+ assert(damage(a,d,struggle)>0);
+});
+test('Clairvoyance reveals the held item after a damaging hit',()=>{
+ const s=fixture('noa',['せんりがん'],['ドわすれ'],null,'leftovers');
+ const n=play(s);assert.equal(n.teams[1][0].revealedItem,'leftovers');
+ assert(n.logs.some(l=>l.includes('持ち物はたべのこし')));
 });
 test('Endeavor HP difference, ghost immunity, Protect, substitute',()=>{
  for(const hp of [1,2,50]){let s=fixture('noa',['がむしゃら'],['めいそう']);s.teams[0][0].hp=hp;let n=play(s);assert.equal(n.teams[1][0].hp,hp);assert.equal(n.teams[0][0].hp,hp);}
@@ -70,7 +69,7 @@ test('Leftovers heals normally but does not perpetually fund substitute',()=>{
  s=play(s);assert.equal(s.teams[0][0].subHp,0);assert.equal(s.teams[0][0].hp,hp-cost+recovery);
  const before=s.teams[0][0].hp;s=play(s);assert(s.teams[0][0].hp<before);
 });
-test('Stealth Rock, poison and sound bypass defensive ability',()=>{
+test('Stealth Rock, poison and sound have ordinary effects',()=>{
  let s=startSequence(['ema','coco'],['noa'],null,{playerBuilds:{coco:{item:null}},cpuBuilds:{noa:{moves:[get('noa','まもる')],item:null}}}).at(-1).state;
  s.stealthRock[0]=true;const hp=s.teams[0][1].maxHp;
  let n=resolveSequence(s,{kind:'switch',index:1},()=>.5,{pvp:true,opponentAction:action(0)}).at(-1).state;
@@ -94,15 +93,16 @@ test('Disable respects Protect, excludes Struggle, handles choice lock',()=>{
  const d=team('hiro',{item:'band',moves:[get('hiro','ドリルライナー'),get('hiro','まもる')]});d.lockedMove=0;d.disabledMove=0;d.disableTurns=3;assert(canUseMove(d,-1));
 });
 test('only retired move slot removed, CPU sets legal',()=>{
- const party={ids:['coco'],loadouts:{coco:{ability:'きまぐれ',item:'leftovers',moves:['せんりがん','つけあがる','みがわり','まもる']}}};
- const repaired=removeRetiredMoves(party);assert.deepEqual(repaired.party.loadouts.coco.moves,[null,'つけあがる','みがわり','まもる']);assert.equal(repaired.removed.length,1);assert.equal(normalizeLoadout(coco,repaired.party.loadouts.coco).ability,'せんりがん');
+ const party={ids:['coco'],loadouts:{coco:{ability:'せんりがん',item:'leftovers',moves:['サンダーキック','つけあがる','みがわり','まもる']}}};
+ const repaired=removeRetiredMoves(party);assert.deepEqual(repaired.party.loadouts.coco.moves,[null,'つけあがる','みがわり','まもる']);assert.equal(repaired.removed.length,1);assert.equal(normalizeLoadout(coco,repaired.party.loadouts.coco).ability,'やつあたり');
  for(const name of ['がむしゃら','かなしばり','かげうち','まもる','みがわり','なまける','つけあがる'])get('coco',name);
- assert(!learnableMoves(coco).some(m=>m.name==='せんりがん'));
+ assert(learnableMoves(coco).some(m=>m.name==='せんりがん'));
+  for(const name of ['つじぎり','アクロバット'])get('coco',name);
  assert(cpuVariants('coco').every(c=>c.moves.length===4&&c.moves.every(Boolean)));
 });
-test('damage preview reflects Clairvoyance reduction',()=>{
+test('damage preview uses normal effectiveness',()=>{
  let s=fixture();const a=s.teams[1][0],d=s.teams[0][0];const preview=damageRange(s,a,d,a.moves[0]);
- assert.equal(preview.label,'せんりがん半減');assert(preview.min>0);
+ assert.notEqual(preview.label,'せんりがん半減');assert(preview.min>0);
  assert(damageRange(s,team('sherry'),d,get('sherry','じしん')).min>0);
 });
 
@@ -117,4 +117,45 @@ test('Struggle now deals reduced damage and still causes recoil; switching clear
  n=resolveSequence(s,action(0),()=>.5,{pvp:true,opponentAction:{kind:'switch',index:1}}).at(-1).state;
  assert.equal(n.teams[1][0].disableTurns,0);assert.equal(n.teams[1][0].disabledMove,null);
 
+});
+
+test('Acrobatics doubles base power only when actually holding no item',()=>{
+ const c=team('coco',{item:null}),d=team('noa',{item:null});
+ const move=get('coco','アクロバット');
+ const free=damage(c,d,move,100,false,false);
+ const held=damage({...c,item:'leftovers'},d,move,100,false,false);
+ assert(free>held*1.8);
+});
+test('Magic Room suppresses held item effects and can be canceled',()=>{
+ const move=get('margo','マジックルーム');
+ const rock=get('margo','ステルスロック');
+ assert(move.magicRoom&&rock.stealthRock);
+ const s=startSequence(['margo'],['hiro'],null,{pvp:true,playerBuilds:{margo:{item:'leftovers',moves:[move]}},cpuBuilds:{hiro:{item:'scarf',moves:[get('hiro','まもる')]}}}).at(-1).state;
+ const m=s.teams[0][0],h=s.teams[1][0];m.hp-=20;
+ assert(rankedStat(h,5)>h.stats[5]);
+ let n=play(s);
+ assert.equal(n.magicRoom,4);
+ assert.equal(n.teams[0][0].hp,m.hp);
+ assert.equal(n.teams[1][0].item,'scarf');
+ assert.equal(rankedStat(n.teams[1][0],5),h.stats[5]);
+ assert(n.teams.flat().every(c=>c.itemsSuppressed));
+ n=play(n);
+ assert.equal(n.magicRoom,0);
+ assert.equal(n.teams[1][0].itemsSuppressed,false);
+ assert(rankedStat(n.teams[1][0],5)>h.stats[5]);
+});
+
+test('Margo learns both priority moves, with Psychic Terrain blocking grounded targets',()=>{
+ const shadow=get('margo','かげうち'),sucker=get('margo','ふいうち');
+ assert.equal(shadow.type,'ghost');assert.equal(shadow.power,40);assert.equal(shadow.priority,1);
+ assert.equal(sucker.type,'dark');assert.equal(sucker.power,70);assert.equal(sucker.priority,1);assert.equal(sucker.sucker,true);
+ const s=startSequence(['margo'],['hiro'],null,{pvp:true,playerBuilds:{margo:{item:null,moves:[shadow,sucker]}},cpuBuilds:{hiro:{item:null,moves:[get('hiro','ひかきぼう')]}}}).at(-1).state;
+ assert(s.psychicTerrain>0);
+ const hp=s.teams[1][0].hp;
+ const shielded=play(s,0,0);
+ assert.equal(shielded.teams[1][0].hp,hp);
+ assert(shielded.logs.some(t=>t.includes('サイコフィールドに守られた')));
+ const cleared=structuredClone(s);cleared.psychicTerrain=0;
+ const hit=play(cleared,1,0);
+ assert(hit.teams[1][0].hp<hp);
 });

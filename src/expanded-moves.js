@@ -292,7 +292,7 @@ export function expandLearnset(c,original){
   noa:'フリーズドライ れいとうビーム ギガドレイン',
   reia:'はたきおとす ふいうち つばめがえし じしん',
   arisa:'ワイルドボルト はたきおとす ブレイブバード',
-  coco:'かげうち じゃれつく どくづき ワイルドボルト とんぼがえり',
+  coco:'かげうち じゃれつく どくづき ワイルドボルト とんぼがえり シザークロス きゅうけつ むしのやいば とびかかる',
   meruru:'シャドーボール ドレインキッス なみのり'
  };
  for(const name of featured[c.id].split(' '))add(lookup(name));

@@ -314,6 +314,7 @@ export function expandLearnset(c,original){
  if(c.id==='meruru')map.set('ぜったいれいど',{name:'ぜったいれいど',type:'ice',category:'special',power:0,accuracy:30,pp:8,contact:false,ohko:true,description:'一撃必殺技。命中すると相手をひんしにする。こおりタイプには無効。'});
  if(c.id==='coco'){
   for(const move of expandedCatalog.filter(m=>m.type==='electric'&&m.category!=='status'))map.set(move.name,move);
+  map.set('ボルテッカー',{name:'ボルテッカー',type:'electric',category:'physical',power:120,accuracy:100,pp:24,contact:true,recoil:1/3,paralysisChance:10,description:'与えたダメージの1/3の反動を受ける。10%の確率で相手をまひ状態にする。'});
   for(const name of cocoRemovedMoves)map.delete(name);
   map.set('かなしばり',status('かなしばり','normal',20,'相手が最後に使った技を4ターン封じる。交代で解除される。',{disable:true}));
   map.set('でんじは',status('でんじは','electric',20,'相手をまひ状態にする。じめん・でんきタイプには無効。',{paralyze:true},90));

@@ -4,7 +4,7 @@ export const makeTeam=(ids,builds={})=>ids.map(id=>{const c={...roster.find(x=>x
 const activeItem=c=>c.itemsSuppressed?null:c.item;
 export function rankedStat(c,index,ignore=false){
  const stage=ignore?0:Math.max(-6,Math.min(6,Math.trunc(c.stages?.[index]??0)));
- const value=Math.max(1,Math.floor(c.stats[index]*(stage>=0?2+stage:2)/(stage>=0?2:2-stage)))*(index===1&&c.ability==='ちからもち'?2:1)*((index===1||index===5)&&c.ability==='やつあたり'&&c.status?2:1);
+ const value=Math.max(1,Math.floor(c.stats[index]*(stage>=0?2+stage:2)/(stage>=0?2:2-stage)))*(index===1&&c.ability==='ちからもち'?2:1)*(index===1&&c.ability==='やつあたり'&&c.status?2:1);
  const modified=items[activeItem(c)]?.stat===index?Math.floor(value*1.5):value;
  return index===5&&c.status==='paralysis'?Math.max(1,Math.floor(modified/2)):modified;
 }

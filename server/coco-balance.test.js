@@ -175,7 +175,8 @@ test('Margo learns both priority moves, with Psychic Terrain blocking grounded t
  assert.equal(shadow.type,'ghost');assert.equal(shadow.power,40);assert.equal(shadow.priority,1);
  assert.equal(sucker.type,'dark');assert.equal(sucker.power,70);assert.equal(sucker.priority,1);assert.equal(sucker.sucker,true);
  const s=startSequence(['margo'],['hiro'],null,{pvp:true,playerBuilds:{margo:{item:null,moves:[shadow,sucker]}},cpuBuilds:{hiro:{item:null,moves:[get('hiro','ひかきぼう')]}}}).at(-1).state;
- assert(s.psychicTerrain>0);
+ // Margo now has Prankster rather than automatic Psychic Surge; set the field for this priority-specific test.
+ s.psychicTerrain=5;
  const hp=s.teams[1][0].hp;
  const shielded=play(s,0,0);
  assert.equal(shielded.teams[1][0].hp,hp);

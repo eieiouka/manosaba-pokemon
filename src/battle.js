@@ -373,7 +373,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(!landing&&!rampaging&&a.encoreTurns>0&&act.kind==='move'&&(act.index!==a.encoreMove||!canUseMove(a,act.index))){act={kind:'move',index:canUseMove(a,a.encoreMove)?a.encoreMove:-1};actions[side]=act}
     const m=act.index===-1?struggle:a.moves[act.index];if(m?.category==='status'&&a.taunted>0){emit(`${name(a,side)}はちょうはつされて、${m.name}が出せない！`);continue}if(!m||!landing&&!canUseMove(a,act.index))continue;
     if(d.hp<=0&&!noTargetNeeded(m)){emit('相手がいないため技を出せなかった！',850);continue}
-    if(act.index!==-1&&!landing&&!rampaging){a.pp[act.index]--;if(items[a.item]?.choice)a.lockedMove=act.index;}
+    if(act.index!==-1&&!landing&&!rampaging){a.pp[act.index]--;if(items[activeItem(a)]?.choice)a.lockedMove=act.index;}
     a.lastMove=act.index;
     if(m.substitute)a.substituteAttempts=(a.substituteAttempts??0)+1;
     if(act.index!==-1&&!a.revealedMoves.includes(act.index))a.revealedMoves.push(act.index);
@@ -562,7 +562,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     for(let i=0;i<limit&&d.hp>0&&a.hp>0;i++){
       if((!['double','rock'].includes(m.multiHit)||i===0)&&!pct(accuracyChance(m,a,d,n))){if(!hits||m.multiHit==='silver')emit('しかし外れてしまった！');break}
       if(i===0&&m.contact&&d.ability==='げんし'&&coin(.2)){d.revealedAbility=true;emit(`${name(d,1-side)}のげんし！`,950,'activate',{side:1-side,name:d.name,ability:d.ability});emit(`${name(d,1-side)}は攻撃をかわした！`);break}
-      if(i===0&&['こんじょう','やつあたり'].includes(a.ability)&&a.status&&m.category==='physical'&&!a.revealedAbility){a.revealedAbility=true;emit(`${name(a,side)}のこんじょう！`,950,'activate',{side,name:a.name,ability:a.ability})}
+      if(i===0&&['こんじょう','やつあたり'].includes(a.ability)&&a.status&&m.category==='physical'&&!a.revealedAbility){a.revealedAbility=true;emit(`${name(a,side)}の${a.ability}！`,950,'activate',{side,name:a.name,ability:a.ability})}
       if(i===0&&powerItem&&a.revealedItem!==powerItem)activateItem(a,side,powerItem,`${items[powerItem].name}の効果で威力が増した！`);
       if(i===0&&!m.ohko&&!m.fixedDamage&&!m.endeavor&&m.category==='special'&&activeItem(d)==='vest'&&d.revealedItem!=='vest')activateItem(d,1-side,'vest','とつげきチョッキの効果でダメージが抑えられた！');
       const critical=!m.ohko&&!m.fixedDamage&&!m.endeavor&&coin(criticalChance(m,a));

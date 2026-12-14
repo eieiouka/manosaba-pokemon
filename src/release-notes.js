@@ -2,6 +2,9 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:35,date:'2026-12-14',title:'沢渡ココのやつあたりの倍率を訂正',changes:[
+  '特性「やつあたり」は状態異常時に攻撃2倍・素早さ1.5倍になります。やけどによる物理火力低下は引き続き無視します。種族値と習得技は変更ありません。'
+ ]},
  {id:34,date:'2026-12-14',title:'沢渡ココの種族値とやつあたりを変更',changes:[
   '沢渡ココの種族値をHP70・攻撃150・防御10・特攻10・特防10・素早さ150（合計400）に変更しました。',
   '特性「やつあたり」は状態異常時に攻撃1.5倍・素早さ2倍になります。やけどによる物理火力低下は引き続き無視します。習得技は変更ありません。'

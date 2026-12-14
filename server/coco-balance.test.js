@@ -15,24 +15,25 @@ function fixture(id='noa',own=['がむしゃら','かげうち','みがわり','
  return startSequence(['coco'],[id],null,{pvp:true,playerBuilds:{coco:{item,moves:own.map(n=>get('coco',n))}},cpuBuilds:{[id]:{item:enemyItem,moves:foe.map(n=>get(id,n))}}}).at(-1).state;
 }
 test('normal HP restored and HP training matters',()=>{
- assert.deepEqual(coco.base,[65,104,60,48,60,80]);assert.equal(coco.fixedHp,undefined);assert.equal(coco.ability,'やつあたり');
- for(let h=0;h<=32;h++){const points=[h,0,0,0,0,32],nature=[100,100,100,90,100,110];const hp=140+h;assert.equal(calculateTrainingStats(coco,{points,nature})[0],hp);const c=team('coco',{points,nature});assert.equal(c.hp,hp);assert.equal(c.maxHp,hp);assert.equal(c.stats[0],hp);assert.equal(c.stats[5],145);}
+ assert.deepEqual(coco.base,[80,110,80,80,80,100]);assert.equal(coco.fixedHp,undefined);assert.equal(coco.ability,'やつあたり');
+ for(let h=0;h<=32;h++){const points=[h,0,0,0,0,32],nature=[100,100,100,90,100,110];const hp=155+h;assert.equal(calculateTrainingStats(coco,{points,nature})[0],hp);const c=team('coco',{points,nature});assert.equal(c.hp,hp);assert.equal(c.maxHp,hp);assert.equal(c.stats[0],hp);assert.equal(c.stats[5],167);}
 
 });
-test('S80 Coco no longer outspeeds max-speed Hiro even with Speed-boost nature',()=>{
+test('S100 Coco uses its trained Speed without a status multiplier',()=>{
  const cocoFast=team('coco',{points:[0,0,2,0,32,32],nature:[100,100,100,90,100,110]});
- const hiroFast=team('hiro',{points:[2,32,0,0,0,32],nature:[100,110,100,90,100,100]});
- assert.equal(cocoFast.stats[5],145);
- assert.equal(hiroFast.stats[5],147);
- assert(cocoFast.stats[5]<hiroFast.stats[5]);
+ assert.equal(cocoFast.stats[5],167);
+ assert.equal(rankedStat(cocoFast,5),167);
+ cocoFast.status='burn';assert.equal(rankedStat(cocoFast,5),167);
+ cocoFast.status='poison';assert.equal(rankedStat(cocoFast,5),167);
+ cocoFast.status='paralysis';assert.equal(rankedStat(cocoFast,5),83);
 });
-test('Coco attack and speed double during status, without burn damage reduction',()=>{
+test('Coco attack doubles during status but speed is unchanged, without burn damage reduction',()=>{
  const c=team('coco',{item:null}),d=team('noa',{item:null}),move=get('coco','つじぎり');
  const base=damage(c,d,move,100,false,false);
  const baseAtk=rankedStat(c,1),baseSpeed=rankedStat(c,5);
  c.status='burn';
  assert.equal(rankedStat(c,1),baseAtk*2);
- assert.equal(rankedStat(c,5),baseSpeed*2);
+ assert.equal(rankedStat(c,5),baseSpeed);
  assert(damage(c,d,move,100,false,false)>=base*1.9);
  c.status='poison';assert.equal(rankedStat(c,1),baseAtk*2);
  c.status=null;assert.equal(rankedStat(c,5),baseSpeed);
@@ -206,4 +207,14 @@ test('Flame Orb updates both damage previews and actual physical hits on the fol
   const special={name:'special test',type:'psychic',category:'special',power:120,accuracy:100};
   assert.equal(damage(a,d,special),damage(dryA,dryD,special));
  }
+});
+
+test('Volt Tackle is exclusive to Coco and KOs H32 B2 Sherry at minimum roll after burn',()=>{
+ const m=get('coco','ボルテッカー');
+ assert.equal(m.type,'electric');assert.equal(m.category,'physical');assert.equal(m.power,120);assert.equal(m.accuracy,100);assert.equal(m.pp,24);assert.equal(m.recoil,1/3);assert.equal(m.paralysisChance,10);assert.equal(m.contact,true);
+ assert(roster.filter(c=>c.id!=='coco').every(c=>!learnableMoves(c).some(x=>x.name===m.name)));
+ const a=team('coco',{item:'flameOrb',points:[2,32,0,0,0,32],nature:[100,110,100,90,100,100]}),d=team('sherry',{item:null,points:[32,32,2,0,0,0],nature:[100,110,100,90,100,100]});
+ a.status='burn';assert(damage(a,d,m,85)>=d.maxHp);
+ const s=fixture('sherry',['ボルテッカー'],['つるぎのまい']);const before=s.teams[0][0].hp;const targetBefore=s.teams[1][0].hp;const n=play(s);const dealt=targetBefore-n.teams[1][0].hp;
+ assert(dealt>0);assert.equal(n.teams[0][0].hp,before-Math.max(1,Math.round(dealt/3)));
 });

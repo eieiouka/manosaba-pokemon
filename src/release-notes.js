@@ -2,6 +2,9 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:39,date:'2026-12-14',title:'ヘドロばくだんの追加効果を修正',changes:[
+  '「ヘドロばくだん」で相手を30%の確率でどく状態にする処理が抜けていたため修正しました。威力90・命中100は変更ありません。'
+ ]},
  {id:38,date:'2026-12-14',title:'沢渡ココの種族値を調整',changes:[
   '沢渡ココのHP・攻撃・防御・特攻・特防・素早さの種族値をすべて80（合計480）に変更しました。特性と習得技に変更はありません。'
  ]},

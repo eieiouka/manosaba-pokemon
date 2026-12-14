@@ -164,6 +164,7 @@ const originalEffects={
  }
 };
 const officialEffects={
+ "ヘドロばくだん":{"poisonChance":30,"description":"30%の確率で相手をどく状態にする。"},
  "あしばらい":{"lowerSpeedChance":100,"description":"相手の素早さを必ず1段階下げる。"},
  "ドラゴンダイブ":{"flinchChance":20,"description":"20%の確率で相手をひるませる。"},
  "りゅうのいぶき":{"paralysisChance":30,"description":"30%の確率で相手をまひ状態にする。"},

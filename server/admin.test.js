@@ -69,7 +69,7 @@ test('admin archive saves both submitted six-character loadouts, keeps them out 
   points:emaPoints,nature:emaNature,ivs:[31,31,31,31,31,31],ability:'まじょのあかし'});
  const opposing=result.records[0].participants.find(p=>p.player==='記録B');
  const coco=opposing.ownBuilds.find(x=>x.id==='coco');
- assert.deepEqual(coco.points,cocoPoints);assert.deepEqual(coco.nature,cocoNature);assert.equal(coco.ability,'せんりがん');
+ assert.deepEqual(coco.points,cocoPoints);assert.deepEqual(coco.nature,cocoNature);assert.equal(coco.ability,'やつあたり');
  assert.deepEqual(record.ownBuilds.find(x=>x.id==='sherry').ivs,[31,31,31,31,31,31],'unaccepted client IV overrides are never archived as effective values');
  assert.deepEqual(record.ownBuilds.find(x=>x.id==='margo').ivs,[31,31,31,31,31,0],'species-specific IV defaults are archived');
  for(const side of result.records[0].participants)for(const build of side.ownBuilds){

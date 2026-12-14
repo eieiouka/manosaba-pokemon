@@ -63,7 +63,7 @@ function ratingView(m,i){
 function battleView(s,i){return {
    turn:s.turn,own:s.teams[i],ownActive:s.active[i],enemy:publicCharacter(active(s,1-i)),
    enemySeen:s.teams[1-i].filter(c=>c.seen).map(publicCharacter),logs:s.logs.slice(-50).map(log=>localize(log,i)),
-   psychicTerrain:s.psychicTerrain,gravity:s.gravity,trickRoom:s.trickRoom,magicRoom:s.magicRoom??0,stealthRock:s.stealthRock,
+   psychicTerrain:s.psychicTerrain,mistyTerrain:s.mistyTerrain??0,gravity:s.gravity,trickRoom:s.trickRoom,magicRoom:s.magicRoom??0,stealthRock:s.stealthRock,
    reflect:[0,1].map(j=>active(s,j).reflect??0),lightScreen:[0,1].map(j=>active(s,j).lightScreen??0),pending:!!s.pendingSwitch
  }}
 function retainAnimation(m,steps){m.animation={id:(m.animation?.id??0)+1,steps};}

@@ -2,6 +2,10 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:31,date:'2026-12-14',title:'沢渡ココの「せんりがん」を変更',changes:[
+  '沢渡ココの「せんりがん」をエスパータイプの変化技に変更しました。優先度+4、PP10（最大16）で、まもると同じ防御効果に加え、成功時に相手の持ち物が分かります。',
+  'まもるとの連続使用も成功率が下がります。従来のダメージ・防御と特防を下げる効果は廃止しました。'
+ ]},
  {id:30,date:'2026-12-14',title:'沢渡ココの攻撃力と習得技・連続技の命中率を調整',changes:[
   '沢渡ココの攻撃種族値を75から104に変更しました。',
   '沢渡ココから「とんぼがえり」「シザークロス」を削除しました。保存済みの構築では該当する技枠のみ自動的に空欄にし、ほかの技・持ち物・育成は維持します。',

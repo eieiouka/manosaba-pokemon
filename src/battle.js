@@ -406,7 +406,9 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       const streak=(a.protectTurn??0)===n.turn-1?a.protectStreak??0:0;
       if(streak&&!coin(Math.pow(1/3,streak))){a.protectStreak=0;emit('しかし上手く決まらなかった！');continue}
       a.protectStreak=streak+1;a.protectTurn=n.turn;
-      emit(`${name(a,side)}は守りの体勢に入った！`,850,'protect');continue;
+      emit(`${name(a,side)}は守りの体勢に入った！`,850,'protect');
+      if(m.revealItem&&d.hp>0){if(d.item){d.revealedItem=d.item;emit(`${name(d,1-side)}の持ち物は${items[d.item]?.name??'不明な持ち物'}だった！`)}else emit(`${name(d,1-side)}は持ち物を持っていなかった！`)}
+      continue;
     }
     if(d.protectTurn===n.turn&&(m.category!=='status'||m.toxic||m.yawn||m.sleep||m.freezeStatus||m.paralyze||m.confuse||m.taunt||m.swapStages||m.visionTransfer||m.ignite||m.parting||m.memento||m.encore||m.disable||m.strengthSap)){
       emit(`${name(d,1-side)}は攻撃から身を守った！`,850);continue;

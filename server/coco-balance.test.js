@@ -42,14 +42,20 @@ test('Coco no longer halves neutral damage and Clairvoyance is an attacking move
  assert.equal(damage(a,d,move),damage(a,{...d,ability:null},move));
  const vision=get('coco','せんりがん');
  assert.equal(vision.type,'psychic');assert.equal(vision.category,'special');
- assert.equal(vision.power,90);assert.equal(vision.accuracy,100);
+ assert.equal(vision.power,120);assert.equal(vision.accuracy,100);
+ assert.equal(vision.lowerDefChance,100);assert.equal(vision.lowerSpDChance,100);
  assert(vision.revealItem);
  assert(damage(a,d,struggle)>0);
 });
 test('Clairvoyance reveals the held item after a damaging hit',()=>{
- const s=fixture('noa',['せんりがん'],['ドわすれ'],null,'leftovers');
+ const s=fixture('noa',['せんりがん'],['あくび'],null,'leftovers');
  const n=play(s);assert.equal(n.teams[1][0].revealedItem,'leftovers');
  assert(n.logs.some(l=>l.includes('持ち物はたべのこし')));
+ assert(n.teams[1][0].hp>0,'target survives so both drops can be observed');
+ assert.equal(n.teams[1][0].stages[2],-1,'Defense drops one stage');
+ assert.equal(n.teams[1][0].stages[4],-1,'Sp. Def drops one stage');
+ assert(n.logs.some(l=>l.includes('防御が下がった')));
+ assert(n.logs.some(l=>l.includes('特防が下がった')));
 });
 test('Endeavor HP difference, ghost immunity, Protect, substitute',()=>{
  for(const hp of [1,2,50]){let s=fixture('noa',['がむしゃら'],['めいそう']);s.teams[0][0].hp=hp;let n=play(s);assert.equal(n.teams[1][0].hp,hp);assert.equal(n.teams[0][0].hp,hp);}

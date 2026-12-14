@@ -108,11 +108,11 @@ export function startSequence(ids,enemy=roster.map(c=>c.id).sort(()=>Math.random
   }if(c.ability==='ふゆう'){c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};s.logs.push(`${label(side)}${c.name}は宙に浮いている！`);steps.push({state:structuredClone(s),delay:950,sound:'activate',ability});continue}if(c.ability!=='サイコメイカー'||s.psychicTerrain)continue;
   c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};s.logs.push(`${label(side)}${c.name}のサイコメイカー！`);
   steps.push({state:structuredClone(s),delay:950,sound:'activate',ability});
-  s.psychicTerrain=c.item==='terrain'?8:5;s.logs.push('サイコフィールドが広がった！');
+  s.psychicTerrain=activeItem(c)==='terrain'?8:5;s.logs.push('サイコフィールドが広がった！');
   steps.push({state:structuredClone(s),delay:850,ability});
  }
  if(s.psychicTerrain)for(const side of [0,1]){
-  const c=s.teams[side][0];if(c.item!=='psychicSeed'||c.stages[4]>=6)continue;
+  const c=s.teams[side][0];if(activeItem(c)!=='psychicSeed'||c.stages[4]>=6)continue;
   c.revealedItem='psychicSeed';const itemNotice={side,name:c.name,item:items.psychicSeed.name};
   s.logs.push(`${label(side)}${c.name}のサイコシード！`);steps.push({state:structuredClone(s),delay:950,sound:'activate',itemNotice});
   c.item=null;c.stages[4]++;s.logs.push(`${label(side)}${c.name}の特防が上がった！`);steps.push({state:structuredClone(s),delay:850,sound:'up',itemNotice,statNotice:{side,stat:'特防',delta:1}});
@@ -121,9 +121,9 @@ export function startSequence(ids,enemy=roster.map(c=>c.id).sort(()=>Math.random
 }
 export function start(ids){return startSequence(ids).at(-1).state}
 export const hitLimit=(s,m)=>m.multiHit==='fainted'?s.teams.flat().filter(c=>c.hp<=0).length:m.multiHit==='silver'?6:m.multiHit==='rock'?5:m.multiHit==='double'?2:1;
-export const minimumHits=(s,a,m)=>m.multiHit==='silver'&&a.item!=='dice'?1:m.multiHit==='rock'?(a.item==='dice'?5:2):hitLimit(s,m);
+export const minimumHits=(s,a,m)=>m.multiHit==='silver'&&activeItem(a)!=='dice'?1:m.multiHit==='rock'?(activeItem(a)==='dice'?5:2):hitLimit(s,m);
 // Expected successful hits conditional on the first hit connecting.
-export const expectedHits=(s,a,m,d=null)=>m.multiHit==='silver'?Array.from({length:6},(_,i)=>(a.item==='dice'?1:(6-i)/6)*Math.pow((d?accuracyChance(m,a,d,s):m.accuracy)/100,i)).reduce((x,y)=>x+y,0):m.multiHit==='rock'?(a.item==='dice'?5:3):hitLimit(s,m);
+export const expectedHits=(s,a,m,d=null)=>m.multiHit==='silver'?Array.from({length:6},(_,i)=>(activeItem(a)==='dice'?1:(6-i)/6)*Math.pow((d?accuracyChance(m,a,d,s):m.accuracy)/100,i)).reduce((x,y)=>x+y,0):m.multiHit==='rock'?(activeItem(a)==='dice'?5:3):hitLimit(s,m);
 export const isTrapped=(s,side)=>{const c=s.teams[side][s.active[side]],other=s.teams[1-side][s.active[1-side]];return c.hp>0&&(c.airborneMove!=null||c.rampageMove!=null||other.hp>0&&((other.ability==='しせんゆうどう'&&other.gazeUntil>=s.turn)||!!c.trappedBy&&!c.types.includes('ghost')&&c.trappedBy===other.id))};
 // Estimate damage against the possible level-50 HP and relevant defense spreads.
 export const canSwapStatus=(a,d)=>!!a.status&&(!d.status||a.status==='toxic'&&d.status==='poison');
@@ -153,7 +153,7 @@ export const canUseMove=(c,i)=>!isDisabled(c,i)&&(c.rampageMove!=null?i===c.ramp
 const moveScore=(s,a,d,m)=>{
  if(m.fakeOut&&a.firstTurn===false||m.bounce&&s.gravity||terrainBlocked(s,m,d)||m.category==='status'||m.soundMove&&a.silenced>0||!accuracyChance(m,a,d,s))return 0;
  if(m.sucker&&!d.moves.some((other,i)=>other.category!=='status'&&canUseMove(d,i))&&!canUseMove(d,-1))return 0;
- return damage(a,d,m,100,criticalChance(m,a)===1,rankedStat(a,5)<rankedStat(d,5),s)*(['rock','silver'].includes(m.multiHit)?expectedHits(s,a,m,d):hitLimit(s,m))*((m.ohko||m.multiHit==='silver'||d.item==='brightPowder')?accuracyChance(m,a,d,s)/100:1)*(m.bounce&&a.airborneMove==null?.5:1);
+ return damage(a,d,m,100,criticalChance(m,a)===1,rankedStat(a,5)<rankedStat(d,5),s)*(['rock','silver'].includes(m.multiHit)?expectedHits(s,a,m,d):hitLimit(s,m))*((m.ohko||m.multiHit==='silver'||activeItem(d)==='brightPowder')?accuracyChance(m,a,d,s)/100:1)*(m.bounce&&a.airborneMove==null?.5:1);
 };
 const movePriority=m=>m?.priority??(m?.name==='かげうち'?1:0);
 // A move which affects the user or field can still resolve if the opposing
@@ -199,9 +199,9 @@ export function guaranteedFinish(s,side){
   const m=a.moves[i];
   if(!canUseMove(a,i)||m.category==='status'||m.sucker&&replies.some(n=>n.category==='status'))continue;
   if(!replies.every(n=>movePriority(m)>movePriority(n)||movePriority(m)===movePriority(n)&&speed>0))continue;
-  if(d.subHp&&!m.soundMove||m.contact&&d.item==='helmet')continue;
+  if(d.subHp&&!m.soundMove||m.contact&&activeItem(d)==='helmet')continue;
   // A recoil or residual KO of our own last character is not a proven win.
-  if(s.teams[side].filter(c=>c.hp>0).length===1&&(a.status==='burn'||a.status==='poison'||a.status==='toxic'||a.item==='orb'&&a.hp<=Math.max(1,Math.floor(a.maxHp/10))||m.recoil))continue;
+  if(s.teams[side].filter(c=>c.hp>0).length===1&&(a.status==='burn'||a.status==='poison'||a.status==='toxic'||activeItem(a)==='orb'&&a.hp<=Math.max(1,Math.floor(a.maxHp/10))||m.recoil))continue;
   if(guaranteedKO(s,a,d,m))return {kind:'move',index:i};
  }
  return null;
@@ -269,7 +269,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       return;
     }
     if(c.ability==='ふゆう'){emit(null,650);c.revealedAbility=true;emit(`${name(c,side)}は宙に浮いている！`,950,'activate',{side,name:c.name,ability:c.ability});if(n.gravity>0)emit(`${name(c,side)}は重力の効果で地面に落とされた！`,850);return}
-    if(c.ability==='サイコメイカー'){if(n.psychicTerrain>0)return;emit(null,650);c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};emit(`${name(c,side)}のサイコメイカー！`,950,'activate',ability);n.psychicTerrain=c.item==='terrain'?8:5;emit('サイコフィールドが広がった！',850,null,ability);return}
+    if(c.ability==='サイコメイカー'){if(n.psychicTerrain>0)return;emit(null,650);c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};emit(`${name(c,side)}のサイコメイカー！`,950,'activate',ability);n.psychicTerrain=activeItem(c)==='terrain'?8:5;emit('サイコフィールドが広がった！',850,null,ability);return}
     if(c.ability!=='まじょのあかし'||n.teams[side].filter(x=>x.hp>0).length!==1||c.hp<=0)return;
     c.revealedAbility=true;
     const ability={side,name:c.name,ability:c.ability};
@@ -282,7 +282,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   const activateItem=(c,side,item,message)=>{emit(null,item==='sitrus'?750:350);c.revealedItem=item;const notice=itemNotice(c,side,item);emit(message??`${name(c,side)}の${items[item].name}！`,950,'activate',null,notice);return notice};
   const psychicSeeds=()=>{
     if(!n.psychicTerrain)return;
-    for(const side of [0,1]){const c=current(side);if(c.hp<=0||c.item!=='psychicSeed'||c.stages[4]>=6)continue;
+    for(const side of [0,1]){const c=current(side);if(c.hp<=0||activeItem(c)!=='psychicSeed'||c.stages[4]>=6)continue;
       const notice=activateItem(c,side,'psychicSeed');c.item=null;c.stages[4]++;
       emit(`${name(c,side)}の特防が上がった！`,850,'up',null,notice,{side,stat:'特防',delta:1});
     }
@@ -290,12 +290,12 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   n.stealthRock=[...(s.stealthRock??[false,false])];
   const onEntry=side=>{const c=current(side);c.firstTurn=true;c.seen=true;if(n.stealthRock[side]&&c.hp>0){c.hp=Math.max(0,c.hp-Math.max(1,Math.floor(c.maxHp*effectiveness('rock',c.types)/8)));emit(`${name(c,side)}にとがった岩が突き刺さった！`,850,'hit');berry(c,side);faint(c,side)}if(c.hp>0){entryAbility(side);psychicSeeds()}};
   const wakeBerry=(c,side)=>{
-    if(c.hp<=0||c.item!=='chesto'||c.status!=='sleep')return;
+    if(c.hp<=0||activeItem(c)!=='chesto'||c.status!=='sleep')return;
     const notice=activateItem(c,side,'chesto');c.item=null;c.status=null;c.sleepTurns=0;
     emit(`${name(c,side)}は目を覚ました！`,850,null,null,notice);
   };
   const heal=(c,side,amount,item)=>{if(c.hp<=0||c.hp>=c.maxHp)return;const notice=activateItem(c,side,item);if(item==='sitrus')c.item=null;c.hp=Math.min(c.maxHp,c.hp+Math.max(1,amount));emit(`${name(c,side)}は${items[item].name}でHPを回復した！`,850,'heal',null,notice)};
-  const berry=(c,side)=>{if(c.item==='sitrus'&&c.hp>0&&c.hp*2<=c.maxHp)heal(c,side,Math.floor(c.maxHp/4),'sitrus')};
+  const berry=(c,side)=>{if(activeItem(c)==='sitrus'&&c.hp>0&&c.hp*2<=c.maxHp)heal(c,side,Math.floor(c.maxHp/4),'sitrus')};
   const resetStages=c=>{c.stages=[0,0,0,0,0,0];c.lockedMove=null;c.airborneMove=null;c.rampageMove=null;c.rampageTurns=0;c.lastMove=null;c.encoreTurns=0;c.encoreMove=null;c.disableTurns=0;c.disabledMove=null;c.silenced=0;c.critRank=0;c.accuracyStage=0;c.evasionStage=0;c.confusion=0;c.drowsy=0;c.protectStreak=0;c.protectTurn=0;c.subHp=0;c.substituteAttempts=0;c.toxicCounter=0;c.taunted=0;c.perishCount=0;c.trappedBy=null};
   const reserves=side=>n.teams[side].map((c,i)=>i).filter(i=>i!==n.active[side]&&n.teams[side][i].hp>0);
   const pickReserve=(side,freeEntry=false)=>{const list=reserves(side);if(!options.exactActions&&!options.pvp&&side===1&&freeEntry&&current(side).id==='nanoka'&&current(0).id==='hanna'&&current(0).hp>0){const foe=current(0);const j=list.find(i=>{const q=n.teams[side][i];return q.id==='noa'&&q.moves.some((m,k)=>m.name==='アクアジェット'&&canUseMove(q,k)&&guaranteedKO(n,q,foe,m));});if(j!==undefined)return j;}const chosen=(side===1?options.cpuChooseSwitch??options.chooseSwitch:options.chooseSwitch)?.(n,side,list,{freeEntry});return list.includes(chosen)?chosen:list[0]};
@@ -488,6 +488,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       d.drowsy=2;emit(`${name(d,1-side)}は眠気をもよおした！`,850);continue;
     }
     if(m.trickRoom){if(n.trickRoom){n.trickRoom=0;emit('時空のゆがみが元に戻った！')}else{n.trickRoom=5;emit('時空がゆがみ始めた！')}continue}
+     if(m.magicRoom){n.magicRoom=n.magicRoom?0:5;for(const c of n.teams.flat())c.itemsSuppressed=!!n.magicRoom;emit(n.magicRoom?'不思議な空間が広がり、持ち物の効果がなくなった！':'マジックルームが解除され、持ち物の効果が戻った！');continue}
     if(m.disable){
       const i=d.lastMove;
       if(i==null||i<0||d.disableTurns>0||!d.moves[i]||!(d.pp[i]>0)){emit('しかし上手く決まらなかった！');continue}
@@ -538,7 +539,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       const delta=Math.min(1,3-a.critRank);if(delta>0){a.critRank+=delta;emit(`${name(a,side)}の急所ランクが上がった！`,850,'up',null,null,{side,stat:'急所',delta})}continue;
     }
     if(m.sucker&&(side!==order[0]||actions[1-side].kind!=='move'||current(1-side).moves[actions[1-side].index]?.category==='status')){emit('しかし上手く決まらなかった！');continue}
-    const limit=m.multiHit==='silver'?(a.item==='dice'?6:1+integer(6)):m.multiHit==='rock'?(a.item==='dice'?5:[2,2,2,3,3,3,4,5][integer(8)]):hitLimit(n,m);
+    const limit=m.multiHit==='silver'?(activeItem(a)==='dice'?6:1+integer(6)):m.multiHit==='rock'?(activeItem(a)==='dice'?5:[2,2,2,3,3,3,4,5][integer(8)]):hitLimit(n,m);
     if(m.soundMove&&a.silenced>0){emit(`${name(a,side)}は音の技が出せない！`);continue}
     if(!limit){emit('しかし上手く決まらなかった！');continue}
     const e=matchup(m,d,n,a);
@@ -552,28 +553,25 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     }
     if(m.type==='ground'&&d.ability==='ふゆう'&&!n.gravity){d.revealedAbility=true;emit(`${name(d,1-side)}のふゆう！`,950,'activate',{side:1-side,name:d.name,ability:d.ability})}
     if(e===0){emit(`${name(d,1-side)}には効果がないようだ…`);continue}
-    if(clairvoyanceHalves(m,d,n,a)&&!d.revealedAbility){
-      d.revealedAbility=true;
-      emit(`${name(d,1-side)}のせんりがん！`,950,'activate',{side:1-side,name:d.name,ability:d.ability});
-    }
+
     if(m.endeavor&&d.hp<=a.hp){emit('しかし上手く決まらなかった！');continue;}
     // Reveal offensive held items when their effect contributes to a hit.
     // Only announce the first successful hit that reveals the held item.
-    const powerItem=!m.struggle&&!m.ohko&&!m.fixedDamage&&!m.endeavor&&(a.item==='band'&&atkIndex===1||a.item==='specs'&&atkIndex===3||activeItem(a)==='neverMeltIce'&&m.type==='ice')?a.item:null;
+    const powerItem=!m.struggle&&!m.ohko&&!m.fixedDamage&&!m.endeavor&&(activeItem(a)==='band'&&atkIndex===1||activeItem(a)==='specs'&&atkIndex===3||activeItem(a)==='neverMeltIce'&&m.type==='ice')?a.item:null;
     let hits=0,totalDamage=0,subDamage=0,bodyHits=0;
     for(let i=0;i<limit&&d.hp>0&&a.hp>0;i++){
       if((!['double','rock'].includes(m.multiHit)||i===0)&&!pct(accuracyChance(m,a,d,n))){if(!hits||m.multiHit==='silver')emit('しかし外れてしまった！');break}
       if(i===0&&m.contact&&d.ability==='げんし'&&coin(.2)){d.revealedAbility=true;emit(`${name(d,1-side)}のげんし！`,950,'activate',{side:1-side,name:d.name,ability:d.ability});emit(`${name(d,1-side)}は攻撃をかわした！`);break}
-      if(i===0&&a.ability==='こんじょう'&&a.status&&m.category==='physical'&&!a.revealedAbility){a.revealedAbility=true;emit(`${name(a,side)}のこんじょう！`,950,'activate',{side,name:a.name,ability:a.ability})}
+      if(i===0&&['こんじょう','やつあたり'].includes(a.ability)&&a.status&&m.category==='physical'&&!a.revealedAbility){a.revealedAbility=true;emit(`${name(a,side)}のこんじょう！`,950,'activate',{side,name:a.name,ability:a.ability})}
       if(i===0&&powerItem&&a.revealedItem!==powerItem)activateItem(a,side,powerItem,`${items[powerItem].name}の効果で威力が増した！`);
-      if(i===0&&!m.ohko&&!m.fixedDamage&&!m.endeavor&&m.category==='special'&&d.item==='vest'&&d.revealedItem!=='vest')activateItem(d,1-side,'vest','とつげきチョッキの効果でダメージが抑えられた！');
+      if(i===0&&!m.ohko&&!m.fixedDamage&&!m.endeavor&&m.category==='special'&&activeItem(d)==='vest'&&d.revealedItem!=='vest')activateItem(d,1-side,'vest','とつげきチョッキの効果でダメージが抑えられた！');
       const critical=!m.ohko&&!m.fixedDamage&&!m.endeavor&&coin(criticalChance(m,a));
       const roll=85+integer(16);
       const dealt=damage(a,d,m,roll,critical,side===order[1]&&actions[1-side].kind==='move',n);
       if(d.subHp&&!m.soundMove){hits++;subDamage+=Math.min(dealt,d.subHp);d.subHp=Math.max(0,d.subHp-dealt);emit(d.subHp?'身代わりが攻撃を受けた！':'身代わりが消えた！',850,attackSound(m));continue}
       if(d.subHp&&bodyHits===0&&m.soundMove)emit('音技は身代わりをすり抜けた！',850)
       bodyHits++;
-      const sash=d.item==='sash'&&d.hp===d.maxHp&&dealt>=d.hp;
+      const sash=activeItem(d)==='sash'&&d.hp===d.maxHp&&dealt>=d.hp;
       totalDamage+=sash?d.hp-1:Math.min(d.hp,dealt);
       hits++;
       if(sash){
@@ -586,18 +584,19 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       }else{
         d.hp=Math.max(0,d.hp-dealt);
         // Finish the HP-bar drop before showing a threshold-triggered berry.
-        const berryReady=d.item==='sitrus'&&d.hp>0&&d.hp*2<=d.maxHp;
+        const berryReady=activeItem(d)==='sitrus'&&d.hp>0&&d.hp*2<=d.maxHp;
         emit(null,berryReady?750:400,attackSound(m));
         if(critical)emit('急所に当たった！');
       }
       berry(d,1-side);
-      if(m.contact&&d.item==='helmet'&&a.hp>0){
+      if(m.contact&&activeItem(d)==='helmet'&&a.hp>0){
        const notice=activateItem(d,1-side,'helmet');
        a.hp=Math.max(0,a.hp-Math.max(1,Math.floor(a.maxHp/6)));
        emit(`${name(a,side)}はゴツゴツメットでダメージを受けた！`,850,'hit',null,notice);
       }
     }
     if(!hits)continue;
+     if(bodyHits&&m.revealItem){if(d.item){d.revealedItem=d.item;emit(`${name(d,1-side)}の持ち物は${items[d.item]?.name??'不明な持ち物'}だった！`)}else emit(`${name(d,1-side)}は持ち物を持っていなかった！`)}
     if(e>=4)emit('効果はかなり抜群だ！');
     else if(e>1)emit('効果は抜群だ！');
     else if(e<=.25)emit('効果はかなりいまひとつだ！');
@@ -662,7 +661,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       recoilKO=a.hp===0;
     }
     if(m.struggle&&a.hp>0){a.hp=Math.max(0,a.hp-Math.max(1,Math.floor(a.maxHp/4)));emit(`${name(a,side)}は反動でHPが減った！`,850);faint(a,side)}
-    if(a.item==='orb'&&!m.struggle&&a.hp>0){
+    if(activeItem(a)==='orb'&&!m.struggle&&a.hp>0){
       const notice=activateItem(a,side,'orb');
       a.hp=Math.max(0,a.hp-Math.max(1,Math.floor(a.maxHp/10)));
       emit(`${name(a,side)}はいのちのたまでHPが減った！`,850,null,null,notice);
@@ -685,7 +684,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   const endSpeed=rankedStat(current(0),5)-rankedStat(current(1),5);
   const endOrder=endSpeed>0?[0,1]:endSpeed<0?[1,0]:coin(.5)?[0,1]:[1,0];
   if(alive(0)&&alive(1)){
-    for(const side of endOrder){const c=current(side);if(c.item==='leftovers'||c.item==='blackSludge'&&c.types.includes('poison'))heal(c,side,Math.floor(c.maxHp/16),c.item);else if(c.item==='blackSludge'&&c.hp>0){const notice=activateItem(c,side,'blackSludge');c.hp=Math.max(0,c.hp-Math.max(1,Math.floor(c.maxHp/8)));emit(`${name(c,side)}はくろいヘドロでダメージを受けた！`,850,'poison',null,notice);faint(c,side)}}
+    for(const side of endOrder){const c=current(side);if(activeItem(c)==='leftovers'||activeItem(c)==='blackSludge'&&c.types.includes('poison'))heal(c,side,Math.floor(c.maxHp/16),c.item);else if(activeItem(c)==='blackSludge'&&c.hp>0){const notice=activateItem(c,side,'blackSludge');c.hp=Math.max(0,c.hp-Math.max(1,Math.floor(c.maxHp/8)));emit(`${name(c,side)}はくろいヘドロでダメージを受けた！`,850,'poison',null,notice);faint(c,side)}}
   }
   for(const side of endOrder){const c=current(side);if(c.hp>0&&c.status==='burn'){c.hp=Math.max(0,c.hp-Math.max(1,Math.floor(c.maxHp/16)));emit(`${name(c,side)}はやけどのダメージを受けた！`,850,'burn');faint(c,side)}}
   for(const side of endOrder){
@@ -709,6 +708,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   }
   if(n.psychicTerrain>0&&!--n.psychicTerrain)emit('サイコフィールドが消えた！');
   if(n.trickRoom>0&&!--n.trickRoom)emit('時空のゆがみが元に戻った！');
+   if(n.magicRoom>0&&!--n.magicRoom){for(const c of n.teams.flat())c.itemsSuppressed=false;emit('マジックルームが消え、持ち物の効果が戻った！')}
   if(n.gravity>0&&!--n.gravity)emit('重力が元に戻った！');
   for(const side of endOrder){
     const c=current(side);if(c.hp<=0)continue;
@@ -731,7 +731,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(v!==null){setStage(v,stage(v)-1);emit(`${name(c,side)}の${labels[v]}が下がった！`,850,'down',ability,null,{side,stat:labels[v],delta:-1})}
   }
   for(const side of endOrder){
-    const c=current(side),ailment=items[c.item]?.ailment;
+    const c=current(side),ailment=items[activeItem(c)]?.ailment;
     if(c.hp<=0||c.status||!ailment||!alive(1-side))continue;
     if(ailment==='burn'&&c.types.includes('fire')||ailment==='toxic'&&(c.types.includes('poison')||c.types.includes('steel')))continue;
     const notice=activateItem(c,side,c.item);c.status=ailment;c.drowsy=0;c.toxicCounter=0;

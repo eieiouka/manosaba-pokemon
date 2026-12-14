@@ -316,6 +316,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
    <div className="online-field"><strong>ターン {b.turn}</strong>
     {b.psychicTerrain>0&&<span>サイコフィールド {b.psychicTerrain}T</span>}
     {b.trickRoom>0&&<span>トリックルーム {b.trickRoom}T</span>}
+     {b.magicRoom>0&&<span>マジックルーム {b.magicRoom}T（持ち物無効）</span>}
     {b.gravity>0&&<span>じゅうりょく {b.gravity}T</span>}
     {[state.side,1-state.side].map(i=><React.Fragment key={i}>
      {b.reflect?.[i]>0&&<span>{i===state.side?'自分':'相手'}のリフレクター {b.reflect[i]}T</span>}

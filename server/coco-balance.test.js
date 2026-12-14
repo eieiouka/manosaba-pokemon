@@ -14,7 +14,7 @@ function fixture(id='noa',own=['がむしゃら','かげうち','みがわり','
  return startSequence(['coco'],[id],null,{pvp:true,playerBuilds:{coco:{item,moves:own.map(n=>get('coco',n))}},cpuBuilds:{[id]:{item:enemyItem,moves:foe.map(n=>get(id,n))}}}).at(-1).state;
 }
 test('normal HP restored and HP training matters',()=>{
- assert.deepEqual(coco.base,[65,75,60,48,60,80]);assert.equal(coco.fixedHp,undefined);assert.equal(coco.ability,'やつあたり');
+ assert.deepEqual(coco.base,[65,104,60,48,60,80]);assert.equal(coco.fixedHp,undefined);assert.equal(coco.ability,'やつあたり');
  for(let h=0;h<=32;h++){const points=[h,0,0,0,0,32],nature=[100,100,100,90,100,110];const hp=140+h;assert.equal(calculateTrainingStats(coco,{points,nature})[0],hp);const c=team('coco',{points,nature});assert.equal(c.hp,hp);assert.equal(c.maxHp,hp);assert.equal(c.stats[0],hp);assert.equal(c.stats[5],145);}
 
 });
@@ -105,6 +105,17 @@ test('only retired move slot removed, CPU sets legal',()=>{
  assert(learnableMoves(coco).some(m=>m.name==='せんりがん'));
   for(const name of ['つじぎり','アクロバット'])get('coco',name);
  assert(cpuVariants('coco').every(c=>c.moves.length===4&&c.moves.every(Boolean)));
+});
+test('Coco loses U-turn and X-Scissor while existing saved slots are repaired',()=>{
+ for(const name of ['とんぼがえり','シザークロス'])assert(!learnableMoves(coco).some(m=>m.name===name),name);
+ const saved={ids:['coco'],loadouts:{coco:{item:'flameOrb',ability:'やつあたり',moves:['とんぼがえり','つじぎり','シザークロス','せんりがん']}}};
+ const {party,removed}=removeRetiredMoves(saved);
+ assert.deepEqual(removed.map(x=>x.move),['とんぼがえり','シザークロス']);
+ assert.deepEqual(party.loadouts.coco.moves,[null,'つじぎり',null,'せんりがん']);
+ assert.equal(party.loadouts.coco.item,'flameOrb');
+ assert.equal(party.loadouts.coco.ability,'やつあたり');
+ assert.deepEqual(party.updateRemovedSlots.coco,[0,2]);
+ assert(learnableMoves(roster.find(c=>c.id==='hiro')).some(m=>m.name==='とんぼがえり'));
 });
 test('damage preview uses normal effectiveness',()=>{
  let s=fixture();const a=s.teams[1][0],d=s.teams[0][0];const preview=damageRange(s,a,d,a.moves[0]);

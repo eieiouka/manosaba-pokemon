@@ -72,7 +72,7 @@ const themes={ema:['fire','psychic','dark','ghost','water'],sherry:['normal','gr
 const utility={ema:'めいそう ちょうはつ あくび アンコール',sherry:'つるぎのまい ちょうはつ ステルスロック こうそくいどう',hanna:'つるぎのまい こうそくいどう ちょうはつ こうごうせい',hiro:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',margo:'トリックルーム すてゼリフ ちょうはつ さいみんじゅつ じゅうりょく めいそう あくび',nanoka:'つるぎのまい こうそくいどう ちょうはつ ステルスロック あやしいひかり',anan:'どくどく あくび ちょうはつ あやしいひかり ドわすれ さいみんじゅつ',miria:'めいそう ドわすれ こうそくいどう じこさいせい あくび',noa:'ドわすれ あくび めいそう ちょうはつ',reia:'つるぎのまい こうそくいどう ちょうはつ ステルスロック',arisa:'つるぎのまい こうそくいどう バトンタッチ ちょうはつ',coco:'ちょうはつ あやしいひかり めいそう ドわすれ こうそくいどう',meruru:'めいそう ドわすれ こうそくいどう あやしいひかり'};
 // Ema's curated learnset; intentionally not padded to 50. Other characters keep their own move data.
 export const emaRemovedMoves=new Set(["こんじょうアタック","おとあらし","エコーショット","かえんバースト","ねっとう","シャドーボール","イカサマ","かみくだく","バークアウト","メガトンキック","メガトンパンチ","フェアリーブレード","ようせいのつばさ","チャームボイス"]);
-export const cocoRemovedMoves=new Set(['サンダーキック','ワイルドボルト']);
+export const cocoRemovedMoves=new Set(['サンダーキック','ワイルドボルト','とんぼがえり','シザークロス']);
 export const noaRemovedMoves=new Set(['リーフバースト','クラブハンマー','アクアテール']);
 export const arisaRemovedMoves=new Set(['ブレイブバード']);
 export const nanokaRemovedMoves=new Set(['かみなりパンチ','ゴーストインパクト','ゴーストラッシュ']);
@@ -292,7 +292,7 @@ export function expandLearnset(c,original){
   noa:'フリーズドライ れいとうビーム ギガドレイン',
   reia:'はたきおとす ふいうち つばめがえし じしん',
   arisa:'ワイルドボルト はたきおとす ブレイブバード',
-  coco:'かげうち じゃれつく どくづき ワイルドボルト とんぼがえり シザークロス',
+  coco:'かげうち じゃれつく どくづき ワイルドボルト',
   meruru:'シャドーボール ドレインキッス なみのり'
  };
  for(const name of featured[c.id].split(' '))add(lookup(name));

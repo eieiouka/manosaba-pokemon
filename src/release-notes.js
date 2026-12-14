@@ -2,6 +2,10 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:37,date:'2026-12-14',title:'フィールド技の習得対象を拡大',changes:[
+  'エスパータイプの魔法少女（宝生マーゴ・沢渡ココ）と氷上メルルが「サイコフィールド」を習得できます。',
+  '城ケ崎ノア・桜羽エマ・氷上メルルが「ミストフィールド」を習得しました。宝生マーゴも引き続き両方を習得できます。従来の習得技は維持します。'
+ ]},
  {id:36,date:'2026-12-14',title:'宝生マーゴにフィールド技を追加',changes:[
   '宝生マーゴが「サイコフィールド」「ミストフィールド」を習得しました。地面にいる魔法少女への先制技を防ぐサイコフィールド、状態異常・混乱を防ぎドラゴン技の威力を半減するミストフィールドを使い分けられます。',
   'フィールドは5ターン、グランドコート所持時は8ターン持続し、新しいフィールドで上書きされます。'

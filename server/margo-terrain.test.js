@@ -24,3 +24,11 @@ test('Misty Terrain prevents Flame Orb activation but does not cure existing bur
  const n=play(s,0,0);assert.equal(n.teams[1][0].status,null);
  n.teams[1][0].status='burn';const next=play(n,2,0);assert.equal(next.teams[1][0].status,'burn');
 });
+
+test('Terrain grants follow psychic typing and explicit Misty Terrain and Meruru exceptions',()=>{
+ for(const c of roster){
+  const pool=learnableMoves(c);
+  assert.equal(pool.some(m=>m.psychicTerrain),c.types.includes('psychic')||c.id==='meruru',c.id+' psychic');
+  assert.equal(pool.some(m=>m.mistyTerrain),['margo','ema','noa','meruru'].includes(c.id),c.id+' misty');
+ }
+});

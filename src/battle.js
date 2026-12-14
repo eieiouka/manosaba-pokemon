@@ -158,7 +158,7 @@ const moveScore=(s,a,d,m)=>{
  if(m.sucker&&!d.moves.some((other,i)=>other.category!=='status'&&canUseMove(d,i))&&!canUseMove(d,-1))return 0;
  return damage(a,d,m,100,criticalChance(m,a)===1,rankedStat(a,5)<rankedStat(d,5),s)*(['rock','silver'].includes(m.multiHit)?expectedHits(s,a,m,d):hitLimit(s,m))*((m.ohko||m.multiHit==='silver'||activeItem(d)==='brightPowder')?accuracyChance(m,a,d,s)/100:1)*(m.bounce&&a.airborneMove==null?.5:1);
 };
-const movePriority=m=>m?.priority??(m?.name==='かげうち'?1:0);
+const movePriority=(m,a)=>((m?.priority??(m?.name==='かげうち'?1:0))+(a?.ability==='いたずらごころ'&&m?.category==='status'?1:0));
 // A move which affects the user or field can still resolve if the opposing
 // active character fainted earlier in this turn (e.g. Rocky Helmet recoil).
 const noTargetNeeded=m=>m.category==='status'&&!!(m.recover||m.rest||m.substitute||m.swordsDance||m.dragonDance||m.dance||m.calmMind||m.amnesia||m.agility||m.protect||m.gravity||m.trickRoom||m.magicRoom||m.baton||m.stealthRock||m.reflect||m.lightScreen||m.perishSong);
@@ -338,7 +338,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   if(!pending)for(const side of [0,1]){const c=current(side);if(c.rampageMove!=null)actions[side]={kind:'move',index:c.rampageMove}}
   if(!pending&&options.opponentAction){const x=actions[1];if(x.kind==='switch'&&(isTrapped(n,1)||!reserves(1).includes(x.index))||x.kind==='move'&&!canUseMove(current(1),x.index))return []}
   if(!pending)n.switchStreak=actions.map((act,side)=>act.kind==='switch'?(s.switchStreak?.[side]??0)+1:0);
-  const priority=side=>actions[side].kind==='switch'?6:movePriority(current(side).moves[actions[side].index]);
+  const priority=side=>actions[side].kind==='switch'?6:movePriority(current(side).moves[actions[side].index],current(side));
   const difference=priority(0)-priority(1)||(rankedStat(current(0),5)-rankedStat(current(1),5))*(n.trickRoom&&actions.every(x=>x.kind==='move')?-1:1);
   const order=pending?.order??(difference>0?[0,1]:difference<0?[1,0]:coin(.5)?[0,1]:[1,0]);
   if(!pending&&actions.every(x=>x.kind==='move')&&priority(0)===0&&priority(1)===0){
@@ -381,6 +381,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     if(m.substitute)a.substituteAttempts=(a.substituteAttempts??0)+1;
     if(act.index!==-1&&!a.revealedMoves.includes(act.index))a.revealedMoves.push(act.index);
     emit(`${name(a,side)}の${m.name}！`,850);
+    if(a.ability==='いたずらごころ'&&m.category==='status'&&d.types.includes('dark')&&!noTargetNeeded(m)&&!m.perishSong&&!m.reflect&&!m.lightScreen){emit(`${name(d,1-side)}にはいたずらごころの技が効かなかった！`);continue;}
     if(m.fakeOut&&!firstTurn){emit('しかし上手く決まらなかった！');continue}
     if(a.status==='freeze'&&selfThawMoves.has(m.name)){a.status=null;a.freezeBlocks=0;emit(`${m.name}の効果で、氷が解けた！`,850);}
     if(terrainBlocked(n,m,d)){emit('サイコフィールドに守られた！');continue}

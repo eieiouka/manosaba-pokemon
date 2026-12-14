@@ -283,6 +283,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
   {b&&<>
    <div className="online-field"><strong>ターン {b.turn}</strong>
     {b.psychicTerrain>0&&<span>サイコフィールド {b.psychicTerrain}T</span>}
+     {b.mistyTerrain>0&&<span>ミストフィールド {b.mistyTerrain}T</span>}
     {b.trickRoom>0&&<span>トリックルーム {b.trickRoom}T</span>}
      {b.magicRoom>0&&<span>マジックルーム {b.magicRoom}T（持ち物無効）</span>}
     {b.gravity>0&&<span>じゅうりょく {b.gravity}T</span>}

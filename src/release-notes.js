@@ -2,6 +2,10 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:36,date:'2026-12-14',title:'宝生マーゴにフィールド技を追加',changes:[
+  '宝生マーゴが「サイコフィールド」「ミストフィールド」を習得しました。地面にいる魔法少女への先制技を防ぐサイコフィールド、状態異常・混乱を防ぎドラゴン技の威力を半減するミストフィールドを使い分けられます。',
+  'フィールドは5ターン、グランドコート所持時は8ターン持続し、新しいフィールドで上書きされます。'
+ ]},
  {id:35,date:'2026-12-14',title:'沢渡ココのやつあたりの倍率を訂正',changes:[
   '特性「やつあたり」は状態異常時に攻撃2倍・素早さ1.5倍になります。やけどによる物理火力低下は引き続き無視します。種族値と習得技は変更ありません。'
  ]},

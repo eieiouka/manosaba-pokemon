@@ -2,6 +2,9 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:38,date:'2026-12-14',title:'沢渡ココの種族値を調整',changes:[
+  '沢渡ココのHP・攻撃・防御・特攻・特防・素早さの種族値をすべて80（合計480）に変更しました。特性と習得技に変更はありません。'
+ ]},
  {id:37,date:'2026-12-14',title:'フィールド技の習得対象を拡大',changes:[
   'エスパータイプの魔法少女（宝生マーゴ・沢渡ココ）と氷上メルルが「サイコフィールド」を習得できます。',
   '城ケ崎ノア・桜羽エマ・氷上メルルが「ミストフィールド」を習得しました。宝生マーゴも引き続き両方を習得できます。従来の習得技は維持します。'

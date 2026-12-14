@@ -37,26 +37,29 @@ test('Coco attack and speed double during status, without burn damage reduction'
  c.status='poison';assert.equal(rankedStat(c,1),baseAtk*2);
  c.status=null;assert.equal(rankedStat(c,5),baseSpeed);
 });
-test('Coco no longer halves neutral damage and Clairvoyance is an attacking move',()=>{
+test('Coco no longer halves neutral damage and Clairvoyance is a protection move',()=>{
  const d=team('coco',{item:null}),a=team('ema',{ability:null,item:null});
  const move={name:'normal',type:'normal',category:'physical',power:80,accuracy:100};
  assert.equal(damage(a,d,move),damage(a,{...d,ability:null},move));
  const vision=get('coco','せんりがん');
- assert.equal(vision.type,'psychic');assert.equal(vision.category,'special');
- assert.equal(vision.power,120);assert.equal(vision.accuracy,100);
- assert.equal(vision.lowerDefChance,100);assert.equal(vision.lowerSpDChance,100);
+ assert.equal(vision.type,'psychic');assert.equal(vision.category,'status');
+ assert.equal(vision.power,0);assert.equal(vision.accuracy,100);assert.equal(vision.pp,16);assert.equal(vision.priority,4);assert(vision.protect);
+ assert.equal(vision.lowerDefChance,undefined);assert.equal(vision.lowerSpDChance,undefined);
  assert(vision.revealItem);
  assert(damage(a,d,struggle)>0);
 });
-test('Clairvoyance reveals the held item after a damaging hit',()=>{
- const s=fixture('noa',['せんりがん'],['あくび'],null,'leftovers');
- const n=play(s);assert.equal(n.teams[1][0].revealedItem,'leftovers');
+test('Clairvoyance protects, reveals held item and activates Flame Orb without damage or stat drops',()=>{
+ const s=fixture('noa',['せんりがん','まもる'],['ムーンフォース'],'flameOrb','leftovers');
+ const n=play(s),a=n.teams[0][0],d=n.teams[1][0];
+ assert.equal(a.hp,s.teams[0][0].hp);assert.equal(a.status,'burn');
+ assert.equal(d.hp,s.teams[1][0].hp);assert.equal(d.revealedItem,'leftovers');
  assert(n.logs.some(l=>l.includes('持ち物はたべのこし')));
- assert(n.teams[1][0].hp>0,'target survives so both drops can be observed');
- assert.equal(n.teams[1][0].stages[2],-1,'Defense drops one stage');
- assert.equal(n.teams[1][0].stages[4],-1,'Sp. Def drops one stage');
- assert(n.logs.some(l=>l.includes('防御が下がった')));
- assert(n.logs.some(l=>l.includes('特防が下がった')));
+ assert.equal(d.stages[2],0);assert.equal(d.stages[4],0);
+ const again=play(n,1,0);assert(again.teams[0][0].hp<a.hp);assert.equal(again.teams[0][0].protectStreak,0);
+ const reverse=play(s,1,0);assert.equal(reverse.teams[1][0].revealedItem,null);
+ const failed=play(reverse,0,0);assert.equal(failed.teams[1][0].revealedItem,null);assert(failed.teams[0][0].hp<reverse.teams[0][0].hp);
+ const empty=play(fixture('noa',['せんりがん'],['ムーンフォース']));
+ assert(empty.logs.some(l=>l.includes('持ち物を持っていなかった')));
 });
 test('Endeavor HP difference, ghost immunity, Protect, substitute',()=>{
  for(const hp of [1,2,50]){let s=fixture('noa',['がむしゃら'],['めいそう']);s.teams[0][0].hp=hp;let n=play(s);assert.equal(n.teams[1][0].hp,hp);assert.equal(n.teams[0][0].hp,hp);}
@@ -200,7 +203,7 @@ test('Flame Orb updates both damage previews and actual physical hits on the fol
   }
   const hit=play(n,1,0),normal=play(dry,1,0);
   assert(d.hp-hit.teams[1][0].hp>d.hp-normal.teams[1][0].hp,name+' actual damage');
-  const special=get('coco','せんりがん');
+  const special={name:'special test',type:'psychic',category:'special',power:120,accuracy:100};
   assert.equal(damage(a,d,special),damage(dryA,dryD,special));
  }
 });

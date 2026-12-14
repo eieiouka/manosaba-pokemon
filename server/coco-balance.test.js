@@ -70,8 +70,11 @@ test('Endeavor HP difference, ghost immunity, Protect, substitute',()=>{
  s=fixture();s.teams[1][0].hp=1;n=play(s);assert.equal(n.teams[1][0].hp,1);
 
 });
-test('Focus Sash survives one weak hit',()=>{
- const n=play(fixture('nanoka',['かげうち'],['かげぬい'],'sash'));assert.equal(n.teams[0][0].hp,1);assert.equal(n.teams[0][0].item,null);
+test('Focus Sash survives one otherwise lethal hit',()=>{
+ const s=fixture('nanoka',['かげうち'],['かげぬい'],'sash');
+ const target=s.teams[0][0],attacker=s.teams[1][0];attacker.stats[1]*=2;
+ assert(damage(attacker,target,attacker.moves[0],85)>=target.maxHp);
+ const n=play(s);assert.equal(n.teams[0][0].hp,1);assert.equal(n.teams[0][0].item,null);
  const end=play(n);assert.equal(end.teams[0][0].hp,0);
 });
 test('Leftovers heals normally but does not perpetually fund substitute',()=>{

@@ -144,3 +144,18 @@ test('Magic Room suppresses held item effects and can be canceled',()=>{
  assert.equal(n.teams[1][0].itemsSuppressed,false);
  assert(rankedStat(n.teams[1][0],5)>h.stats[5]);
 });
+
+test('Margo learns both priority moves, with Psychic Terrain blocking grounded targets',()=>{
+ const shadow=get('margo','かげうち'),sucker=get('margo','ふいうち');
+ assert.equal(shadow.type,'ghost');assert.equal(shadow.power,40);assert.equal(shadow.priority,1);
+ assert.equal(sucker.type,'dark');assert.equal(sucker.power,70);assert.equal(sucker.priority,1);assert.equal(sucker.sucker,true);
+ const s=startSequence(['margo'],['hiro'],null,{pvp:true,playerBuilds:{margo:{item:null,moves:[shadow,sucker]}},cpuBuilds:{hiro:{item:null,moves:[get('hiro','ひかきぼう')]}}}).at(-1).state;
+ assert(s.psychicTerrain>0);
+ const hp=s.teams[1][0].hp;
+ const shielded=play(s,0,0);
+ assert.equal(shielded.teams[1][0].hp,hp);
+ assert(shielded.logs.some(t=>t.includes('サイコフィールドに守られた')));
+ const cleared=structuredClone(s);cleared.psychicTerrain=0;
+ const hit=play(cleared,1,0);
+ assert(hit.teams[1][0].hp<hp);
+});

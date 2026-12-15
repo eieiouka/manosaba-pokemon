@@ -2,6 +2,9 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:43,date:'2026-12-16',title:'蓮見レイアの種族値を調整',changes:[
+  '蓮見レイアの種族値をHP84・攻撃106・防御87・特攻59・特防84・素早さ121（合計541）に変更。黒部ナノカの素早さ種族値122を1だけ下回ります。'
+ ]},
  {id:42,date:'2026-12-16',title:'蓮見レイアの特性を選択式に変更',changes:[
   '蓮見レイアは「しせんゆうどう」と「じしんかじょう」から特性を選択できます。じしんかじょうは自分の攻撃技で相手を倒すたびに攻撃が1段階上がります。'
  ]},

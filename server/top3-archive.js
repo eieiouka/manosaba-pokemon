@@ -13,12 +13,12 @@ const allowed=new Set(['move','switch']);
 export function battleSnapshot(state){
  if(!state)return null;
  return {turn:state.turn,active:[...state.active],winner:state.winner,
-  terrain:state.psychicTerrain??0,gravity:state.gravity??0,trickRoom:state.trickRoom??0,
+  terrain:state.psychicTerrain??0,mistyTerrain:state.mistyTerrain??0,grassyTerrain:state.grassyTerrain??0,magicRoom:state.magicRoom??0,spikes:[...(state.spikes??[0,0])],toxicSpikes:[...(state.toxicSpikes??[0,0])],gravity:state.gravity??0,trickRoom:state.trickRoom??0,
   stealthRock:[...(state.stealthRock??[])],
   teams:state.teams.map(team=>team.map(c=>({
    id:c.id,hp:c.hp,maxHp:c.maxHp,status:c.status??null,
    item:c.item??null,ability:c.ability??null,stages:[...(c.stages??[])],
-   pp:[...(c.pp??[])],fainted:!!c.fainted,
+   pp:[...(c.pp??[])],fainted:!!c.fainted,faintCount:c.faintCount??0,
    substitute:c.subHp??0,drowsy:!!c.drowsy,taunted:!!c.taunted,
    confusion:!!c.confusion,reflect:c.reflect??0,lightScreen:c.lightScreen??0
   })))};
@@ -79,3 +79,4 @@ export function isTop3Match(rankProfiles,match,eliteNames=[]){
  return !!match.top3AtStart||match.profileCards.some(p=>current.has(p?.nickname))||
   trackedPlayersInMatch(match).length>0;
 }
+

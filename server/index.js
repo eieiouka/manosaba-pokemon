@@ -52,7 +52,7 @@ const publicCharacter=c=>({
  id:c.id,name:c.name,short:c.short,types:c.types,color:c.color,hpPercent:Math.ceil(100*c.hp/c.maxHp),
  status:c.status,airborne:c.airborneMove!=null,confusion:!!c.confusion,stages:c.stages,substitute:!!c.subHp,drowsy:!!c.drowsy,taunted:!!c.taunted,disableTurns:c.disableTurns??0,disabledMoveName:c.disableTurns>0?c.moves[c.disabledMove]?.name??null:null,
  ability:c.revealedAbility?c.ability:null,item:c.revealedItem??null,activeItem:c.revealedItem&&c.item===c.revealedItem?c.item:null,
- moves:c.revealedMoves.map(j=>c.moves[j]?.name).filter(Boolean),fainted:!!c.fainted,
+ moves:c.revealedMoves.map(j=>c.moves[j]?.name).filter(Boolean),fainted:!!c.fainted,faintCount:c.faintCount??0,
  reflect:c.reflect??0,lightScreen:c.lightScreen??0,perishCount:c.perishCount??0,critRank:c.critRank,accuracyStage:c.accuracyStage,evasionStage:c.evasionStage
 });
 const localize=(log,i)=>log.replaceAll('A：',i===0?'自分の':'相手の').replaceAll('B：',i===1?'自分の':'相手の');
@@ -64,7 +64,7 @@ function ratingView(m,i){
 function battleView(s,i){return {
    turn:s.turn,own:s.teams[i],ownActive:s.active[i],enemy:publicCharacter(active(s,1-i)),
    enemySeen:s.teams[1-i].filter(c=>c.seen).map(publicCharacter),logs:s.logs.slice(-50).map(log=>localize(log,i)),
-   psychicTerrain:s.psychicTerrain,mistyTerrain:s.mistyTerrain??0,gravity:s.gravity,trickRoom:s.trickRoom,magicRoom:s.magicRoom??0,stealthRock:s.stealthRock,
+   psychicTerrain:s.psychicTerrain,mistyTerrain:s.mistyTerrain??0,grassyTerrain:s.grassyTerrain??0,spikes:s.spikes??[0,0],toxicSpikes:s.toxicSpikes??[0,0],deathCount:s.teams.flat().reduce((sum,c)=>sum+Math.max(c.faintCount??0,c.hp<=0?1:0),0),gravity:s.gravity,trickRoom:s.trickRoom,magicRoom:s.magicRoom??0,stealthRock:s.stealthRock,
    reflect:[0,1].map(j=>active(s,j).reflect??0),lightScreen:[0,1].map(j=>active(s,j).lightScreen??0),pending:!!s.pendingSwitch
  }}
 function retainAnimation(m,steps){m.animation={id:(m.animation?.id??0)+1,steps};}
@@ -431,3 +431,4 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   if(persistent)void store.initialize().catch(e=>console.error('Profile startup restore failed',e.message));
  });
 }
+

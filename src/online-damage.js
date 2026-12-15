@@ -15,10 +15,11 @@ export function onlineDamageRange(state,m){
  d.item=p.activeItem??null;d.revealedItem=d.item;
  d.types=p.types??species.types;d.stages=p.stages??[0,0,0,0,0,0];
  d.status=p.status??null;d.reflect=p.reflect??b.reflect?.[1-state.side]??0;d.lightScreen=p.lightScreen??b.lightScreen?.[1-state.side]??0;
- d.airborneMove=p.airborne?0:null;d.hp=Math.ceil(d.maxHp*(p.hpPercent??100)/100);
+ d.airborneMove=p.airborne?0:null;d.subHp=p.substitute?Math.floor(d.maxHp/4):0;d.itemsSuppressed=!!b.magicRoom;d.faintCount=p.faintCount??0;d.hp=Math.ceil(d.maxHp*(p.hpPercent??100)/100);
  if(m.endeavor&&d.fixedHp==null){if(p.types?.includes('ghost')&&a.ability!=='むこせい'&&d.ability!=='むこせい')return {label:'無効',min:0,max:0};return {label:'HP差',min:null,max:null};}
  const enemyTeam=[d,...(b.enemySeen??[]).filter(c=>c.id!==p.id).map(c=>({hp:c.fainted?0:1}))];
  const teams=state.side===1?[enemyTeam,b.own]:[b.own,enemyTeam];
- const field={teams,active:state.side===1?[0,b.ownActive]:[b.ownActive,0],psychicTerrain:b.psychicTerrain??0,mistyTerrain:b.mistyTerrain??0,gravity:b.gravity??0,trickRoom:b.trickRoom??0,stealthRock:b.stealthRock??[false,false]};
+ const field={teams,active:state.side===1?[0,b.ownActive]:[b.ownActive,0],psychicTerrain:b.psychicTerrain??0,mistyTerrain:b.mistyTerrain??0,grassyTerrain:b.grassyTerrain??0,spikes:b.spikes??[0,0],toxicSpikes:b.toxicSpikes??[0,0],deathCount:b.deathCount,magicRoom:b.magicRoom??0,gravity:b.gravity??0,trickRoom:b.trickRoom??0,stealthRock:b.stealthRock??[false,false]};
  return damageRange(field,a,d,m);
 }
+

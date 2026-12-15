@@ -77,9 +77,9 @@ export const noaRemovedMoves=new Set(['リーフバースト','クラブハン�
 export const arisaRemovedMoves=new Set(['ブレイブバード']);
 export const nanokaRemovedMoves=new Set(['かみなりパンチ','ゴーストインパクト','ゴーストラッシュ']);
 export const sherryRemovedMoves=new Set(['ストーンエッジ','いわなだれ','きあいストレート','あしばらい','フェアリーブレード','かみなりパンチ']);
-// Hanna has neither powder moves nor positive-priority moves (including Protect).
+// Hanna regains only Sleep Powder and Stun Spore; positive-priority moves remain retired.
 // Match the effect as well as the name, so expanding the catalog cannot re-add them.
-export const hannaForbiddenMove=m=>!!m&&(Number(m.priority)>0||!!m.sucker||['かげうち','ふいうち'].includes(m.name)||/(?:こな|ごな|粉|ほうし|胞子)/u.test(m.name));
+export const hannaForbiddenMove=m=>!!m&&(Number(m.priority)>0||!!m.sucker||['かげうち','ふいうち'].includes(m.name)||(!['ねむりごな','しびれごな'].includes(m.name)&&/(?:こな|ごな|粉|ほうし|胞子)/u.test(m.name)));
 const sherryCoverage=['アイスパンチ'];
 export const retiredMoves=new Set(["ようせいのつばさ","チャームボイス","ゴーストインパクト","ゴーストラッシュ","おとあらし"]);
 const emaMoveNames=["まじょごろし","マジカルフレイム","ハイパーボイス","あくのはどう","まもる","みがわり","ねむる","ムーンフォース","めいそう","ちょうはつ","あくび","アンコール","たいあたり","でんこうせっか","のしかかり","ひっかく","きりさく","たたきつける","スピードスター","スターキャノン","りんしょう","じゃれつく","マジカルシャイン","ドレインキッス","ようせいのひかり","だいもんじ","かえんほうしゃ","ねっぷう","ひのこ","サイコキネシス","みらいのひかり","サイコブラスト","サイケこうせん","ねんりき","アシストパワー","ダークバースト","おんがえし","はどうだん","きあいだま","エナジーボール","ギガドレイン","10まんボルト","でんげきは","みずのはどう","なみのり","れいとうビーム","からげんき"];
@@ -336,3 +336,4 @@ export function expandLearnset(c,original){
  }
  return [...map.values()].filter(m=>!retiredMoves.has(m.name)&&(c.id!=='hanna'||!hannaForbiddenMove(m))).map(officialMove);
 }
+

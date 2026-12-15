@@ -5,7 +5,7 @@ import {makeTeam,resolveSequence,canUseMove,isTrapped,damage,hitLimit,expectedHi
 export function seededRandom(seed=1){let x=seed>>>0;return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296}}
 const active=(s,i)=>s.teams[i][s.active[i]];
 const priority=m=>m?.priority??(m?.name==='かげうち'?1:0);
-const ground=(c,s)=>!!s.gravity||(!c.types.includes('flying')&&c.ability!=='ふゆう');
+const ground=(c,s)=>!!s.gravity||(!c.types.includes('flying')&&c.ability!=='ふゆう'&&(c.itemsSuppressed||c.item!=='balloon'));
 const crit=(a,m)=>(a.critRank??0)+(m.critStage??(m.name==='サイコカッター'?1:0))>=3;
 export function legalActions(s,side){
  const a=active(s,side),out=[];
@@ -131,6 +131,9 @@ export function rankActions(s,side){
     if(m.recover&&a.id==='anan'&&d.id==='reia'&&isTrapped(s,side)&&a.hp<a.maxHp)v=2;
     if(m.recover&&a.id==='anan'&&d.id==='hiro'&&a.hp<a.maxHp*.65&&incoming<a.hp)v=1.2;
     if(m.stealthRock&&!s.stealthRock?.[1-side]&&s.teams[1-side].filter(c=>c.hp>0).length>1)v=.65;
+    if(m.spikes&&(s.spikes?.[1-side]??0)<3&&s.teams[1-side].filter(c=>c.hp>0).length>1)v=.6;
+    if(m.toxicSpikes&&(s.toxicSpikes?.[1-side]??0)<2&&s.teams[1-side].filter(c=>c.hp>0).length>1)v=.6;
+    if(m.shellSmash&&a.stages[5]<4&&a.hp>a.maxHp*.6)v=.9;
     if(m.yawn&&!d.status&&!d.drowsy)v=.45;
     if(m.paralyze&&!d.status&&!d.types.includes('electric')&&!d.types.includes('ground'))v=.55;
     if(m.disable&&!d.disableTurns&&d.lastMove>=0&&d.pp[d.lastMove]>0&&d.moves[d.lastMove]?.category!=='status'&&damage(d,a,d.moves[d.lastMove],100,false,false,s)>0)v=.85;
@@ -267,9 +270,9 @@ function equilibrium(payoff,iterations=48){
 export function createSearchContext({seed=1,beam=3,cacheEntries=50000,valueFn=evaluate}={}){
  return {seed:seed>>>0,beam,cacheEntries,valueFn,cache:new Map(),nodes:0,hits:0};
 }
-const dynamicKeys=['id','firstTurn','hp','maxHp','item','ability','stats','stages','pp','lockedMove','lastMove','encoreTurns','encoreMove','critRank','accuracyStage','evasionStage','status','sleepTurns','freezeBlocks','toxicCounter','drowsy','protectStreak','protectTurn','clairvoyanceTurn','lastClairvoyanceBlockedTurn','clairvoyant','subHp','substituteAttempts','confusion','taunted','trappedBy','gazeUntil','silenced','revivalUsed','fainted','reflect','lightScreen','perishCount'];
+const dynamicKeys=['id','firstTurn','hp','maxHp','item','ability','stats','stages','pp','lockedMove','lastMove','encoreTurns','encoreMove','critRank','accuracyStage','evasionStage','status','sleepTurns','freezeBlocks','toxicCounter','drowsy','protectStreak','protectTurn','clairvoyanceTurn','lastClairvoyanceBlockedTurn','clairvoyant','subHp','substituteAttempts','confusion','taunted','trappedBy','gazeUntil','silenced','revivalUsed','fainted','faintCount','itemsSuppressed','reflect','lightScreen','perishCount'];
 function positionKey(s){
- return JSON.stringify([s.turn,s.active,s.switchStreak??[0,0],s.winner,s.psychicTerrain,s.gravity,s.trickRoom,s.stealthRock,s.speedObservation??null,s.speedObservations??null,s.pendingSwitch??null,s.teams.map(t=>t.map(c=>[c.moves.map(m=>m.name),...dynamicKeys.map(k=>c[k])]))]);
+ return JSON.stringify([s.turn,s.active,s.switchStreak??[0,0],s.winner,s.psychicTerrain,s.mistyTerrain,s.grassyTerrain,s.magicRoom,s.gravity,s.trickRoom,s.stealthRock,s.spikes,s.toxicSpikes,s.speedObservation??null,s.speedObservations??null,s.pendingSwitch??null,s.teams.map(t=>t.map(c=>[c.moves.map(m=>m.name),...dynamicKeys.map(k=>c[k])]))]);
 }
 function positionSeed(key,seed){
  let h=(2166136261^seed)>>>0;for(let i=0;i<key.length;i++)h=Math.imul(h^key.charCodeAt(i),16777619);return h>>>0;
@@ -360,7 +363,7 @@ export function cpuView(s){
 // Forecast likely opposing attacks, while retaining a chance of every legal
 // switch, setup move and counter-read. The old damage policy is a useful prior.
 function opposingDamageAction(s){
- return chooseCpu({...s,teams:[s.teams[1],s.teams[0]],active:[s.active[1],s.active[0]],stealthRock:[...(s.stealthRock??[false,false])].reverse()});
+ return chooseCpu({...s,teams:[s.teams[1],s.teams[0]],active:[s.active[1],s.active[0]],stealthRock:[...(s.stealthRock??[false,false])].reverse(),spikes:[...(s.spikes??[0,0])].reverse(),toxicSpikes:[...(s.toxicSpikes??[0,0])].reverse()});
 }
 
 // Estimate the next-turn initiative, including the chance of acting before a KO.
@@ -442,3 +445,4 @@ export function chooseRoleSelection(opponents,available){
  const value=.65*scores.reduce((a,b)=>a+b,0)/scores.length+.35*Math.min(...scores);if(!best||value>best.value)best={value,ids:[lead,...t.filter(i=>i!==lead)].map(i=>ids[i])};
  }return best?.ids??ids.slice(0,3);
 }
+

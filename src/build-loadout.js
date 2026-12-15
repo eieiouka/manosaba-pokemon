@@ -21,15 +21,40 @@ const additions={
  miria:[extra('ちからをすいとる','grass','status',0,100,10,'相手の攻撃実数値に応じてHPを回復し、相手の攻撃を1段階下げる。',{strengthSap:true})],
  arisa:[fakeOut,existing('インファイト'),extra('フレアドライブ','fire','physical',120,100,15,'与えたダメージの1/3の反動を受ける。10%の確率で相手をやけどにする。',{recoil:1/3,burnChance:10})],
 };
+const requestedGrants=[
+ [c=>c.types.includes('psychic'),extra('トリック','psychic','status',0,100,10,'自分と相手の持ち物を入れ替える。',{swapItems:true})],
+ [c=>c.types.includes('dark')||['hiro','reia','anan'].includes(c.id),extra('すりかえ','dark','status',0,100,10,'自分と相手の持ち物を入れ替える。',{swapItems:true})],
+ [c=>c.types.includes('dark')||['hiro','reia'].includes(c.id),extra('どろぼう','dark','physical',60,100,25,'自分が持ち物を持たないとき、相手の持ち物を奪う。',{stealItem:true})],
+ [c=>['reia','coco','arisa'].includes(c.id),extra('からをやぶる','normal','status',0,100,15,'防御・特防を1段階下げ、攻撃・特攻・素早さを2段階上げる。',{shellSmash:true})],
+ [c=>c.id==='hiro',extra('ふいうち','dark','physical',70,100,5,'優先度+1。相手が攻撃技を選んだときだけ成功する。',{priority:1,sucker:true})],
+ [c=>c.id==='margo',extra('ワイドフォース','psychic','special',80,100,10,'サイコフィールド中、地面にいる自分が使うと威力が1.5倍になる。',{expandingForce:true})],
+ [c=>['margo','anan'].includes(c.id),extra('どくびし','poison','status',0,100,20,'相手の場に毒の針を設置。地面にいる相手は交代時にどく、2層でもうどくになる。',{toxicSpikes:true})],
+ [c=>['sherry','hiro','nanoka','reia'].includes(c.id),extra('まきびし','ground','status',0,100,20,'相手の場に針を最大3層設置。地面にいる相手に交代時ダメージ。',{spikes:true})],
+ [c=>c.id==='reia',additions.margo.find(m=>m.stealthRock)],
+ [c=>['reia','ema','margo'].includes(c.id),extra('アンコール','normal','status',0,100,5,'相手が最後に使った技を3ターン固定する。',{encore:true})],
+ [c=>c.id==='hanna',extra('ねむりごな','grass','status',0,75,15,'相手を眠らせる。くさタイプには無効。',{sleep:true,powder:true})],
+ [c=>c.id==='hanna',extra('しびれごな','grass','status',0,75,30,'相手をまひさせる。くさ・でんきタイプには無効。',{paralyze:true,powder:true})],
+];
 export function learnableMoves(character){
  const pool=expandLearnset(character,[...new Map([...character.moves,...common.map(existing),...(additions[character.id]??[]),...(coreMoveOptions[character.id]??[])].filter(m=>m&&m.name!=='くろいきり'&&m.name!=='黒い霧'&&!m.haze).map(m=>[m.name,m])).values()]);
  // Explicit terrain grants do not replace any existing move in the curated or capped pools.
  const grants=additions.margo.filter(m=>m.psychicTerrain&&(character.types.includes('psychic')||character.id==='meruru')||m.mistyTerrain&&['margo','noa','ema','meruru'].includes(character.id));
  for(const m of grants)if(!pool.some(x=>x.name===m.name))pool.push(m);
+ for(const [eligible,m] of requestedGrants)if(eligible(character)){
+  const i=pool.findIndex(x=>x.name===m.name);
+  if(i<0)pool.push(m);else pool[i]={...pool[i],...m};
+ }
  return pool.map(m=>selfThawMoves.has(m.name)?{...m,description:(m.description??'')+' 自分がこおり状態でも使用でき、氷を解かす。'}:m);
 }
 export function abilityOptions(character){
- return [{name:character.ability,description:character.abilityDescription}];
+ const choices=[{name:character.ability,description:character.abilityDescription}];
+ const prankster={name:'いたずらごころ',description:'変化技の優先度が1上がる。相手のあくタイプを対象とする変化技は無効。'};
+ const extraAbilities={
+  margo:[{name:'サイコメイカー',description:'場に出るとサイコフィールドを5ターン展開する。'}],
+  ema:[prankster,{name:'ミストメーカー',description:'場に出るとミストフィールドを5ターン展開する。'}],
+  hanna:[{name:'グラスメーカー',description:'場に出るとグラスフィールドを5ターン展開する。地面にいる魔法少女のくさ技を1.3倍にし、毎ターンHPを1/16回復させる。'}]
+ };
+ return [...choices,...(extraAbilities[character.id]??[])];
 }
 export function itemOptions(){
  return [{id:null,name:'持ち物なし',description:'持ち物を持っていません。'},...Object.entries(items).map(([id,item])=>({id,...item}))];
@@ -111,3 +136,4 @@ export function configuredMoves(character,loadout){
  const pool=learnableMoves(character);
  return normalizeLoadout(character,loadout).moves.map(name=>name===null?null:pool.find(m=>m.name===name));
 }
+

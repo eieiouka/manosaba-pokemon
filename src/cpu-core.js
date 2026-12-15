@@ -75,7 +75,7 @@ const alternatives={
  margo:[
   ['低速砲台','specs','slow','サイコキネシス あくのはどう ムーンフォース ボルトチェンジ'],
   ['眠り誘導','helmet','guard','げんわくのこえ サイコキネシス イカサマ すてゼリフ'],
-  ['瞑想吸収','leftovers','guard','めいそう ドレインキッス サイコキネシス あくのはどう'],
+  ['瞑想吸収','leftovers','guard','めいそう ワイドフォース サイコキネシス あくのはどう'],
   ['時空反転','sitrus','slow','トリックルーム サイコキネシス イカサマ ムーンフォース'],
   ['特殊受け','vest','tank','サイコキネシス バークアウト イカサマ ボルトチェンジ']
  ],
@@ -148,3 +148,4 @@ export function cpuVariants(id){
  })];
 }
 export function partyBuilds(party){return Object.fromEntries(party.map(c=>[c.id,c]));}
+

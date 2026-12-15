@@ -315,7 +315,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
   {b&&<>
    <div className="online-field"><strong>ターン {b.turn}</strong>
     {b.psychicTerrain>0&&<span>サイコフィールド {b.psychicTerrain}T</span>}
-     {b.mistyTerrain>0&&<span>ミストフィールド {b.mistyTerrain}T</span>}
+     {b.mistyTerrain>0&&<span>ミストフィールド {b.mistyTerrain}T</span>}{b.grassyTerrain>0&&<span>グラスフィールド {b.grassyTerrain}T</span>}
     {b.trickRoom>0&&<span>トリックルーム {b.trickRoom}T</span>}
      {b.magicRoom>0&&<span>マジックルーム {b.magicRoom}T（持ち物無効）</span>}
     {b.gravity>0&&<span>じゅうりょく {b.gravity}T</span>}
@@ -323,7 +323,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
      {b.reflect?.[i]>0&&<span>{i===state.side?'自分':'相手'}のリフレクター {b.reflect[i]}T</span>}
      {b.lightScreen?.[i]>0&&<span>{i===state.side?'自分':'相手'}のひかりのかべ {b.lightScreen[i]}T</span>}
     </React.Fragment>)}
-    {b.stealthRock?.[state.side]&&<span>自陣に岩</span>}
+    {b.stealthRock?.[state.side]&&<span>自陣に岩</span>}{b.spikes?.[state.side]>0&&<span>自陣まきびし {b.spikes[state.side]}層</span>}{b.spikes?.[1-state.side]>0&&<span>相手まきびし {b.spikes[1-state.side]}層</span>}{b.toxicSpikes?.[state.side]>0&&<span>自陣どくびし {b.toxicSpikes[state.side]}層</span>}{b.toxicSpikes?.[1-state.side]>0&&<span>相手どくびし {b.toxicSpikes[1-state.side]}層</span>}
     {b.stealthRock?.[1-state.side]&&<span>相手側に岩</span>}
    </div>
    <div className={'online-versus'+(b.psychicTerrain>0?' online-psychic-field':'')}>
@@ -389,3 +389,4 @@ export function OnlineBattle({saved,onTitle,onBuild}){
   {exitPrompt&&createPortal(<div className="info-backdrop" onClick={()=>setExitPrompt(null)}><section role="alertdialog" aria-modal="true" aria-label={exitPrompt==='surrender'?'降参の確認':'退出の確認'} className="info-dialog surrender-dialog online-exit-dialog" onClick={e=>e.stopPropagation()}><div className="info-heading"><h2>{exitPrompt==='surrender'?'降参しますか？':'サーバーに接続できません'}</h2></div><p>{exitPrompt==='surrender'?'降参すると、この対戦は敗北になります。':'退出が届かない場合は切断扱いになります。タイトルに戻りますか？'}</p><div className="surrender-actions"><button type="button" className="ghost" onClick={()=>setExitPrompt(null)}>キャンセル</button><button type="button" className="surrender-confirm" onClick={()=>leave(exitPrompt==='retry')}>{exitPrompt==='surrender'?'降参する':'タイトルに戻る'}</button></div></section></div>,document.body)}
  </main>
 }
+

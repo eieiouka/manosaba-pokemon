@@ -46,10 +46,10 @@ assert.equal(emaPool.find(m=>m.name==='れいとうビーム').freezeChance,10);
 assert.deepEqual(normalizeLoadout(ema,{moves:['メガトンキック','メガトンパンチ','フェアリーブレード','まもる']}).moves,[null,null,null,'まもる']);
 const witch=emaPool.find(m=>m.name==='まじょごろし');
  assert.equal(witch.power,50);
- assert.equal(witch.accuracy,80);
+ assert.equal(witch.accuracy,95);
  assert.equal(witch.multiHit,'fainted');
  const nano=roster.find(c=>c.id==='nanoka');
- assert.equal(learnableMoves(nano).find(m=>m.name==='シルバーバレット').accuracy,80);
+ assert.equal(learnableMoves(nano).find(m=>m.name==='シルバーバレット').accuracy,95);
  const returnMove=emaPool.find(m=>m.name==='おんがえし');
 assert.equal(returnMove.power,100);
 assert.equal(returnMove.accuracy,100);
@@ -190,3 +190,4 @@ for(const [id,names] of [['coco',['サンダーキック','ワイルドボルト
  const c=roster.find(c=>c.id===id);
  assert.deepEqual(normalizeLoadout(c,{moves:names}).moves,id==='coco'?[null,null,'でんじは',null]:[null,null,null,null]);
 }
+

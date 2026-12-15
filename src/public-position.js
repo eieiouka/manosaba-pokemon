@@ -26,7 +26,7 @@ function estimate(id,seen){
   ['sash','dice'].includes(best.item)?best.item:null;
  const [c]=makeTeam([id],{[id]:{points:best.points,nature:best.nature,ivs:best.ivs,moves,item}});
  if(!seen)return c;
- c.seen=true;
+ c.seen=true;if(seen.revealedAbility)c.ability=seen.ability;
  c.revealedMoves=known.map((_,i)=>i);
  known.forEach((slot,i)=>{c.pp[i]=seen.pp[slot]});
  const index=slot=>slot===-1?-1:known.includes(slot)?known.indexOf(slot):null;
@@ -46,7 +46,7 @@ function estimate(id,seen){
  for(const field of visibleFields)if(seen[field]!==undefined)c[field]=seen[field];
  return c;
 }
-const visibleFields=['firstTurn','revealedAbility','revivalUsed','fainted','status','stages',
+const visibleFields=['firstTurn','revealedAbility','revivalUsed','fainted','faintCount','itemsSuppressed','status','stages',
  'toxicCounter','freezeBlocks','drowsy','protectStreak','protectTurn','clairvoyanceTurn',
  'lastClairvoyanceBlockedTurn','clairvoyant','substituteAttempts','critRank',
  'accuracyStage','evasionStage','taunted','trappedBy','gazeUntil','encoreTurns',
@@ -75,7 +75,8 @@ export function publicPosition(s,side=1){
  // Expose only enough to choose a replacement, never a pending command.
  const pendingSwitch=p?{reason:p.reason,side:p.side,sides:p.sides,next:p.next}:null;
  return structuredClone({teams,active,preview,pendingSwitch,turn:s.turn,winner:s.winner,
-  logs:s.logs??[],switchStreak:s.switchStreak??[0,0],stealthRock:s.stealthRock,psychicTerrain:s.psychicTerrain,mistyTerrain:s.mistyTerrain??0,
+  logs:s.logs??[],switchStreak:s.switchStreak??[0,0],stealthRock:s.stealthRock,psychicTerrain:s.psychicTerrain,mistyTerrain:s.mistyTerrain??0,grassyTerrain:s.grassyTerrain??0,spikes:s.spikes??[0,0],toxicSpikes:s.toxicSpikes??[0,0],magicRoom:s.magicRoom??0,
   gravity:s.gravity,trickRoom:s.trickRoom,speedObservation:s.speedObservation,
   speedObservations:s.speedObservations});
 }
+

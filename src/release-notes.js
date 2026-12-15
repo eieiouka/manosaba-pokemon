@@ -2,6 +2,9 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:42,date:'2026-12-16',title:'蓮見レイアの特性を選択式に変更',changes:[
+  '蓮見レイアは「しせんゆうどう」と「じしんかじょう」から特性を選択できます。じしんかじょうは自分の攻撃技で相手を倒すたびに攻撃が1段階上がります。'
+ ]},
  {id:41,date:'2026-12-16',title:'特性選択・技・持ち物を大幅拡張',changes:[
   '宝生マーゴは「いたずらごころ」「サイコメイカー」、桜羽エマは「まじょのあかし」「いたずらごころ」「ミストメーカー」、遠野ハンナは「ふゆう」「グラスメーカー」から特性を選べます。桜羽エマの「まじょのあかし」は素早さ2段階上昇に変更。',
   '沢渡ココの種族値をすべて70に変更。蓮見レイアの種族値を85/105/85/60/85/85に強化。氷上メルルの素早さ種族値は123（黒部ナノカは122）。',

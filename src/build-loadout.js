@@ -50,6 +50,7 @@ export function abilityOptions(character){
  const choices=[{name:character.ability,description:character.abilityDescription}];
  const prankster={name:'いたずらごころ',description:'変化技の優先度が1上がる。相手のあくタイプを対象とする変化技は無効。'};
  const extraAbilities={
+  reia:[{name:'じしんかじょう',description:'自分の攻撃技で相手を倒すたびに、攻撃が1段階上がる。'}],
   margo:[{name:'サイコメイカー',description:'場に出るとサイコフィールドを5ターン展開する。'}],
   ema:[prankster,{name:'ミストメーカー',description:'場に出るとミストフィールドを5ターン展開する。'}],
   hanna:[{name:'グラスメーカー',description:'場に出るとグラスフィールドを5ターン展開する。地面にいる魔法少女のくさ技を1.3倍にし、毎ターンHPを1/16回復させる。'}]

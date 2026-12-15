@@ -2,6 +2,9 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:40,date:'2026-12-16',title:'特性の採用率を追加',changes:[
+  '「強いポケモンを見る」のキャラ別詳細に特性の採用率を追加しました。過去の対戦は保存済みの構築から復元し、未記録の特性は集計対象外とします。'
+ ]},
  {id:39,date:'2026-12-14',title:'ヘドロばくだんの追加効果を修正',changes:[
   '「ヘドロばくだん」で相手を30%の確率でどく状態にする処理が抜けていたため修正しました。威力90・命中100は変更ありません。'
  ]},
@@ -209,3 +212,4 @@ export function markReleaseSeen(storage,id){
   return true;
  }catch{return false}
 }
+

@@ -6,7 +6,7 @@ import {request} from './profile.jsx';
 import './usage.css';
 
 const percent=v=>v==null?'—':Number(v).toFixed(1)+'%';
-const emptyRow=id=>({id,included:0,selected:0,inclusionRate:null,selectionRate:null,moves:[],moveSamples:0,legacyMoves:[],legacyMoveSamples:0,itemSamples:0,items:[]});
+const emptyRow=id=>({id,included:0,selected:0,inclusionRate:null,selectionRate:null,moves:[],moveSamples:0,legacyMoves:[],legacyMoveSamples:0,itemSamples:0,items:[],abilitySamples:0,abilities:[]});
 export function completeUsageRows(data){
  const rows=new Map((data?.characters??[]).map(row=>{
   if(row.moveSamples===undefined)return [row.id,{...row,moves:[],moveSamples:0,legacyMoves:row.moves??[],legacyMoveSamples:row.selected??0}];
@@ -23,6 +23,9 @@ function MoveUsageDialog({species,row,onClose}){
  return createPortal(<dialog ref={dialog} className="info-dialog usage-move-dialog" aria-labelledby="usage-detail-title" onCancel={e=>{e.preventDefault();onClose()}}>
  <div className="info-heading"><h2 id="usage-detail-title">{species.name}</h2><button type="button" className="ghost" onClick={onClose}>閉じる</button></div>
  <div className="usage-detail-title"><Portrait c={species}/><div><Rate label="選出率" value={row.selectionRate}/><Rate label="構築採用率" value={row.inclusionRate}/><p className="usage-note">選出 {row.selected} 回</p></div></div>
+ <h3>特性の採用率</h3><p className="usage-note">選出時に設定していた特性の割合（集計対象 {row.abilitySamples??0} / {row.selected} 回）。特性が発動しなかった対戦も含みます。</p>
+ {(row.abilities??[]).length?row.abilities.map(ability=><div className="usage-move" key={ability.name}><span>{ability.name}</span><strong>{percent(ability.rate)}</strong><div className="usage-track"><div style={{width:ability.rate+'%'}}/></div><small>{ability.count} / {row.abilitySamples} 対戦</small></div>):<p className="usage-note">特性の集計データがまだありません。</p>}
+ {(row.abilitySamples??0)<row.selected&&<p className="usage-note">特性が未記録の対戦は割合の母数から除外しています。</p>}
  <h3>よく使われる持ち物</h3><p className="usage-note">選出時に持っていた持ち物の割合（集計対象 {row.itemSamples??0} 回）。対戦中に消費したものも含みます。</p>
  {(row.items??[]).length?row.items.map((item,i)=><div className="usage-move" key={item.id??'none'}><span>{i+1}. {item.name}</span><strong>{percent(item.rate)}</strong><div className="usage-track"><div style={{width:item.rate+'%'}}/></div><small>{item.count} / {row.itemSamples} 対戦</small></div>):<p className="usage-note">持ち物の集計データがまだありません。</p>}
  <h3>技の採用率</h3><p className="usage-note">選出したキャラが覚えていた技の割合。使わなかった技も含みます（集計対象 {row.moveSamples??0} 回）。</p>
@@ -50,7 +53,7 @@ export function UsagePage({onTitle}){
   <div className="usage-summary"><div><strong>{data?.matches??'—'}</strong> / 100戦の使用率 ／ 全{roster.length}人</div><button className="ghost" type="button" disabled={loading} onClick={()=>setReload(n=>n+1)}>更新</button></div>
   {loading&&<p role="status" className="usage-note">使用率を読み込み中…</p>}
   {error&&<p role="alert">{error}</p>}
-  <p className="usage-note">今回の集計方式への変更後に完了したランク戦のうち、直近最大100戦だけを集計します。以前の累計使用率は混ぜません。選出率順で、キャラを押すと技・持ち物の採用率も確認できます。{data?.matches===0?'（新しい集計の対象試合はまだありません）':''}</p>
+  <p className="usage-note">今回の集計方式への変更後に完了したランク戦のうち、直近最大100戦だけを集計します。以前の累計使用率は混ぜません。選出率順で、キャラを押すと特性・技・持ち物の採用率も確認できます。{data?.matches===0?'（新しい集計の対象試合はまだありません）':''}</p>
   <div className="usage-grid" aria-label="全キャラクターの使用率">
   {rows.map((row,i)=>{const c=roster.find(x=>x.id===row.id);return <button key={c.id} type="button" className="usage-character" aria-haspopup="dialog" onClick={()=>setActive(c.id)}>
    <span className="usage-rank">{data?.matches?i+1:'—'}</span><Portrait c={c}/><strong className="usage-char-name">{c.name}</strong>
@@ -60,3 +63,4 @@ export function UsagePage({onTitle}){
   {species&&selected&&<MoveUsageDialog species={species} row={selected} onClose={()=>setActive(null)}/>}
  </main>;
 }
+

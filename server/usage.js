@@ -9,6 +9,19 @@ const empty=()=>({version:1,matches:0,since:null,updatedAt:null,characters:{}});
 const validTeam=(team,length)=>Array.isArray(team)&&team.length===length&&new Set(team).size===length&&team.every(id=>ids.has(id));
 const count=n=>Number.isSafeInteger(n)&&n>=0;
 const noItem='__none__';
+const noAbility='__none__';
+// Historical names are intentionally not checked against today's ability list.
+const validAbility=value=>value===null||typeof value==='string'&&value.length>0&&value.length<=80&&
+ ![noAbility,'__proto__','constructor','prototype'].includes(value);
+const validAbilityKey=key=>key===noAbility||validAbility(key);
+function countAbility(row,ability){
+ if(!validAbility(ability))return;
+ const key=ability??noAbility;
+ row.abilitySamples=(row.abilitySamples??0)+1;
+ row.abilities??={};
+ row.abilities[key]=(Object.hasOwn(row.abilities,key)?row.abilities[key]:0)+1;
+}
+const startingAbility=(build,character)=>Object.hasOwn(build??{},'ability')?build.ability:character.ability;
 const itemIdValid=id=>id===noItem||(typeof id==='string'&&id.length>0&&id.length<=80&&/^[a-zA-Z0-9_-]+$/.test(id));
 export function validateUsage(value){
  if(value===undefined)return;
@@ -21,6 +34,7 @@ export function validateUsage(value){
     new Set(team.selected.map(c=>c.id)).size!==3||team.selected.some(c=>
      !c||!ids.has(c.id)||!team.preview.includes(c.id)||
      !(c.item===null||c.item===undefined||itemIdValid(c.item))||
+     !(c.ability===undefined||validAbility(c.ability))||
      !Array.isArray(c.moves)||c.moves.length>4||new Set(c.moves).size!==c.moves.length||
      c.moves.some(n=>typeof n!=='string'||!n||n.length>80)))))throw Error('Invalid recent usage window');
  }
@@ -29,6 +43,9 @@ export function validateUsage(value){
   if(Object.entries(row.moves).some(([name,n])=>!name||name.length>80||!count(n)||n>row.selected))throw Error('Invalid move usage');
   if(row.moveSamples!==undefined||row.adoptedMoves!==undefined){
    if(!count(row.moveSamples)||row.moveSamples>row.selected||!row.adoptedMoves||typeof row.adoptedMoves!=='object'||Array.isArray(row.adoptedMoves)||Object.entries(row.adoptedMoves).some(([name,n])=>!name||name.length>80||!count(n)||n>row.moveSamples))throw Error('Invalid move adoption');
+  }
+  if(row.abilitySamples!==undefined||row.abilities!==undefined){
+   if(!count(row.abilitySamples)||row.abilitySamples>row.selected||!row.abilities||typeof row.abilities!=='object'||Array.isArray(row.abilities)||Object.entries(row.abilities).some(([key,n])=>!validAbilityKey(key)||!count(n))||Object.values(row.abilities).reduce((a,b)=>a+b,0)!==row.abilitySamples)throw Error('Invalid ability usage');
   }
   // Old snapshots have no item counts. Their selections must not dilute the new rates.
   if(row.itemSamples!==undefined||row.items!==undefined){
@@ -49,7 +66,8 @@ export function recordUsage(previous,match,finishedAt){
   const build=match.players[side].party?.builds?.[c.id];
   const item=Object.hasOwn(c,'initialItem')?c.initialItem:build?.item;
   const equipped=build?.moves??c.moves;
-  return {id:c.id,item:item===null||typeof item==='string'&&Object.hasOwn(items,item)?item:undefined,
+  const ability=startingAbility(build,c);
+  return {id:c.id,...(validAbility(ability)?{ability}:{}),item:item===null||typeof item==='string'&&Object.hasOwn(items,item)?item:undefined,
    moves:Array.isArray(equipped)?[...new Set(equipped.map(m=>m?.name).filter(n=>typeof n==='string'&&n.length>0&&n.length<=80))].slice(0,4):[]};
  })}))};
  next.recent100=[...(previous?.recent100??[]),usageSample(entry)].slice(-USAGE_WINDOW_MATCHES);
@@ -60,6 +78,7 @@ export function recordUsage(previous,match,finishedAt){
    const entry=row(c.id);entry.selected++;
    // Count the starting held item even when consumed, knocked off, or never revealed.
    const build=match.players[side].party?.builds?.[c.id];
+   countAbility(entry,startingAbility(build,c));
    const initial=Object.hasOwn(c,'initialItem')?c.initialItem:build?.item;
    if(initial===null||(typeof initial==='string'&&Object.hasOwn(items,initial))){
     const id=initial??noItem;
@@ -84,6 +103,8 @@ export function usageView(value){
  return {matches:data.matches,samples,since:data.since,updatedAt:data.updatedAt,historicalMatches:data.historicalMatches??0,excludedHistoricalMatches:data.excludedHistoricalMatches??0,characters:roster.map(c=>{
   const row=data.characters[c.id]??{included:0,selected:0,moves:{}};
   return {id:c.id,included:row.included,selected:row.selected,inclusionRate:percent(row.included,samples),selectionRate:percent(row.selected,samples),
+   abilitySamples:row.abilitySamples??0,
+   abilities:Object.entries(row.abilities??{}).map(([key,n])=>({name:key===noAbility?'特性なし':key,count:n,rate:percent(n,row.abilitySamples??0)})).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'ja')),
    itemSamples:row.itemSamples??0,
    items:Object.entries(row.items??{}).map(([id,n])=>({id:id===noItem?null:id,name:id===noItem?'持ち物なし':items[id]?.name??id,count:n,rate:percent(n,row.itemSamples??0)})).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'ja')),
    legacyMoveSamples:data.unreconciledUsage?null:Math.max(0,row.selected-(row.moveSamples??0)),
@@ -107,6 +128,7 @@ export function usageWindowView(value){
   for(const c of team.selected){
    const r=row(c.id);
    r.selected++;
+   countAbility(r,c.ability);
    if(c.item===null||typeof c.item==='string'){
     const key=c.item??noItem;
     r.itemSamples=(r.itemSamples??0)+1;
@@ -147,7 +169,32 @@ export function restoreRecentUsageWindow(previous,players,excludedMatchIds=[]){
  }
  const recent=[...unique.values()].sort((a,b)=>a.finishedAt-b.finishedAt||
   String(a.id??'').localeCompare(String(b.id??''))).slice(-USAGE_WINDOW_MATCHES);
- return JSON.stringify(recent)===JSON.stringify(existing.recent100??[])?previous:{...existing,recent100:recent};
+ const enriched=restoreRecordedAbilities(recent,players,excluded);
+ return JSON.stringify(enriched)===JSON.stringify(existing.recent100??[])?previous:{...existing,recent100:enriched};
+}
+
+// Enrich only matching, real match-time records. A single retained player
+// history is sufficient for that side; an ambiguous mirror must agree on
+// the ability. Never overwrite an already-recorded ability with today's default.
+function restoreRecordedAbilities(samples,players,excluded){
+ const byTime=new Map();
+ for(const player of Object.values(players))for(const row of player.history??[]){
+  if(row.mode!=='ranked'||row.reason==='アップデート'||excluded.has(row.id)||row.turns<1||
+    !validTeam(row.ownTeam,6)||!validTeam(row.ownSelection,3)||!Array.isArray(row.ownBuilds))continue;
+  const list=byTime.get(row.finishedAt)??[];list.push(row);byTime.set(row.finishedAt,list);
+ }
+ return samples.map(sample=>({...sample,teams:sample.teams.map(team=>{
+  const selected=team.selected.map(c=>c.id);
+  const matching=(byTime.get(sample.finishedAt)??[]).filter(row=>
+   (!sample.id||row.id===sample.id)&&row.ownTeam.join(',')===team.preview.join(',')&&
+   row.ownSelection.every(id=>selected.includes(id)));
+  if(!sample.id&&new Set(matching.map(row=>row.id)).size!==1)return team;
+  return {...team,selected:team.selected.map(c=>{
+   if(validAbility(c.ability))return c;
+   const values=matching.map(row=>row.ownBuilds.find(b=>b.id===c.id)?.ability);
+   return values.length&&values.every(v=>validAbility(v)&&v===values[0])?{...c,ability:values[0]}:c;
+  })};
+ })}));
 }
 
 // Reconstruct only records with both sides' genuine submitted loadouts.
@@ -161,7 +208,7 @@ function historicalPairs(players){
 }
 function archiveMatch(pair){
  if(!pair.every(r=>Array.isArray(r.ownBuilds)&&r.ownBuilds.length===6&&r.ownBuilds.every((b,i)=>b.id===r.ownTeam[i]&&Array.isArray(b.moves)&&b.moves.length<=4&&b.moves.every(n=>typeof n==='string')&&(b.item===null||Object.hasOwn(items,b.item)))))return null;
- return {id:pair[0].id,rated:true,players:pair.map(r=>({party:{ids:r.ownTeam,builds:Object.fromEntries(r.ownBuilds.map(b=>[b.id,{moves:b.moves.map(name=>({name})),item:b.item}]))}})),selections:pair.map(r=>r.ownSelection),state:{teams:pair.map(r=>r.ownSelection.map(id=>({id,initialItem:r.ownBuilds.find(b=>b.id===id).item,moves:r.ownBuilds.find(b=>b.id===id).moves.map(name=>({name}))})))}};
+ return {id:pair[0].id,rated:true,players:pair.map(r=>({party:{ids:r.ownTeam,builds:Object.fromEntries(r.ownBuilds.map(b=>[b.id,{moves:b.moves.map(name=>({name})),item:b.item,...(validAbility(b.ability)?{ability:b.ability}:{})}]))}})),selections:pair.map(r=>r.ownSelection),state:{teams:pair.map(r=>r.ownSelection.map(id=>({id,initialItem:r.ownBuilds.find(b=>b.id===id).item,moves:r.ownBuilds.find(b=>b.id===id).moves.map(name=>({name}))})))}};
 }
 function sameTotals(data,pairs){
  if(pairs.length!==data.matches)return false;
@@ -212,3 +259,4 @@ export function backfillUsage(previous,players){
  next.historyBackfilled=true;next.recoveryFiltered=true;
  return next;
 }
+

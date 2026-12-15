@@ -79,7 +79,7 @@ test('previous selection-only backfill is removed without discarding original us
  const legacy=structuredClone(saved);
  delete legacy.usage.recoveryFiltered;
  legacy.usage.historyBackfilled=true;legacy.usage.historicalMatches=1;
- for(const row of Object.values(legacy.usage.characters)){delete row.moveSamples;delete row.adoptedMoves;delete row.itemSamples;delete row.items}
+ for(const row of Object.values(legacy.usage.characters)){delete row.moveSamples;delete row.adoptedMoves;delete row.itemSamples;delete row.items;delete row.abilitySamples;delete row.abilities}
  legacy.usage.characters.ema.moves={'ムーンフォース':1};
  const data=createProfiles(legacy).usage(),ema=data.characters.find(c=>c.id==='ema');
  assert.equal(data.matches,2);assert.equal(data.excludedHistoricalMatches,0);
@@ -142,3 +142,4 @@ test('recover 100 real old battles instead of showing only the 15 post-change ba
  assert.equal(old.usage.recent100.length,100);
  assert.deepEqual(createProfiles(structuredClone(old)).usage(),recent);
 });
+

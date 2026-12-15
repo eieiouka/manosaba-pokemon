@@ -8,7 +8,7 @@ import {opponentNickname} from './nickname-display.js';
 import {encodePartyBundle,decodePartyBundle} from './party-sync.js';
 import {rankOf,nextRating,ratingFloor,START_RATING} from '../src/ladder.js';
 import {HISTORY_LIMIT,excludedMatch,historyRecord,historyView,adminHistoryView,validHistory,trimHistories} from './history.js';
-import {validateUsage,recordUsage,usageWindowView,backfillUsage,restoreRecentUsageWindow} from './usage.js';
+import {validateUsage,recordUsage,usageWindowView,publicUsageWindowView,adminAbilityUsageView,backfillUsage,restoreRecentUsageWindow} from './usage.js';
 import {COCO_VOID_BATCH} from './match-voids.js';
 
 export class ProfileError extends Error{
@@ -255,6 +255,6 @@ export function createProfiles(data=null,save=()=>{}){
   }))};
  };
  const scoutCandidates=()=>Object.values(db.players).filter(p=>scoutQualification(p).qualified).map(p=>p.nickname);
- return {get,register,settle,history,avoids,preferredAvoidWaiter,setAvoided,adminUsers,adminHistory,adminParties,getPartySync,savePartySync,scoutCandidates,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>usageWindowView(db.usage)};
+ return {get,register,settle,history,avoids,preferredAvoidWaiter,setAvoided,adminUsers,adminHistory,adminParties,getPartySync,savePartySync,scoutCandidates,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>publicUsageWindowView(db.usage),adminAbilityUsage:()=>adminAbilityUsageView(db.usage)};
 }
 

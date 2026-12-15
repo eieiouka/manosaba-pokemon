@@ -145,8 +145,18 @@ async function exportYOrkieyHistory(){
 }
 $('yorkieyHistoryExport').onclick=exportYOrkieyHistory;
 
-function logout(){generation++;clearInterval(interval);interval=null;password='';$('dashboard').hidden=true;$('login').hidden=false;$('password').value='';$('users').replaceChildren();$('records').replaceChildren();$('metrics').replaceChildren();$('archives').replaceChildren();status('ログアウトしました')}
-async function refresh(){const jobs=await Promise.allSettled([loadLive(),loadUsers(),loadHistory(),loadTop3Archives()]);const rejected=jobs.find(j=>j.status==='rejected');if(rejected)fail(rejected.reason);else status('')}
+async function loadAbilityUsage(){
+ const data=await api('ability-usage');
+ $('abilityUsageSummary').textContent=data.matches+'戦の集計';
+ const rows=data.characters.flatMap(c=>c.abilities.map(a=>{
+  const tr=el('tr');
+  for(const value of [characters[c.id]||c.id,a.name+(a.current?'':'（旧）'),a.count+' / '+c.abilitySamples,a.rate.toFixed(1)+'%'])tr.append(el('td',value));
+  return tr;
+ }));
+ $('abilityUsageRows').replaceChildren(...rows);
+}
+function logout(){generation++;clearInterval(interval);interval=null;password='';$('dashboard').hidden=true;$('login').hidden=false;$('password').value='';$('users').replaceChildren();$('records').replaceChildren();$('metrics').replaceChildren();$('abilityUsageRows').replaceChildren();$('abilityUsageSummary').textContent='';$('archives').replaceChildren();status('ログアウトしました')}
+async function refresh(){const jobs=await Promise.allSettled([loadLive(),loadUsers(),loadHistory(),loadAbilityUsage(),loadTop3Archives()]);const rejected=jobs.find(j=>j.status==='rejected');if(rejected)fail(rejected.reason);else status('')}
 $('loginForm').onsubmit=async e=>{e.preventDefault();password=$('password').value;$('password').value='';generation++;status('認証中…');try{await loadLive();$('login').hidden=true;$('dashboard').hidden=false;status('');await refresh();if(password){clearInterval(interval);interval=setInterval(()=>loadLive().catch(fail),10000)}}catch(e){password='';fail(e)}};
 $('logout').onclick=logout;$('refresh').onclick=refresh;
 $('searchForm').onsubmit=e=>{e.preventDefault();query=$('query').value;userOffset=0;loadUsers().catch(fail)};
@@ -187,3 +197,4 @@ $('archivePrompt').onclick=async()=>{
  const prompt='添付したまのさばポケモンの対戦JSONを分析してください。双方の登録6人、選出3人、全員の育成ポイント・性格補正・特性・持ち物・技、各ターンの選択と発動ログ、HPと状態変化を根拠に、上位プレイヤーの勝ち筋・選出傾向・負け筋・対策・理想6人構築とその育成、標準選出3人と代替選出を提案してください。対戦の母数とバイアスを明示し、記録されていない試合や勝因を推測で断定しないでください。';
  try{await navigator.clipboard.writeText(prompt);status('AI解析用の依頼文をコピーしました')}catch(e){fail(e)}
 };
+

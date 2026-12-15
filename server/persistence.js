@@ -201,7 +201,7 @@ export function openPersistence(send=fetch,{retryClock=Date.now,claimWriter=fals
    res.writeHead(valid?204:403,{'Cache-Control':'no-store'});res.end();return true;
   }
   if(path==='/health')res.setHeader('X-Profile-Storage',!ready?'idle':failed?'retry':pending?'saving':'ready');
-  if(req.method==='POST'&&(path==='/profile'||path==='/avoid-opponent'||path==='/queue'||path==='/history'||path==='/transfer/create'||path==='/transfer/redeem'||path==='/party-sync/load'||path==='/party-sync/save')||req.method==='GET'&&(path==='/admin/users'||path==='/admin/history'||path==='/admin/parties'||path==='/usage'||path==='/leaderboard')){
+  if(req.method==='POST'&&(path==='/profile'||path==='/avoid-opponent'||path==='/queue'||path==='/history'||path==='/transfer/create'||path==='/transfer/redeem'||path==='/party-sync/load'||path==='/party-sync/save')||req.method==='GET'&&(path==='/admin/users'||path==='/admin/history'||path==='/admin/parties'||path==='/admin/ability-usage'||path==='/usage'||path==='/leaderboard')){
    if(!ready){
     try{await initialize()}catch(e){console.error('Profile restore failed',e.message);throw e}
    }
@@ -224,3 +224,4 @@ export function openPersistence(send=fetch,{retryClock=Date.now,claimWriter=fals
  const listMatchArchives=async cursor=>(await request({action:'match-archive-list',cursor}));
  return {profiles,initialize,handlePersistence,archiveMatch,readMatchArchive,listMatchArchives,flush:async()=>{if(pending)await run();return !pending}};
 }
+

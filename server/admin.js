@@ -53,7 +53,7 @@ export function createAdmin({password='',profiles,handlePersistence,flush,live,r
   }
   failures.delete(ip);
   if(url.pathname==='/admin/live')return json(200,{...live(),characters:Object.fromEntries(roster.map(c=>[c.id,c.short]))});
-  if(!['/admin/users','/admin/history','/admin/parties','/admin/top3-archives'].includes(url.pathname))return json(404,{error:'not found'});
+  if(!['/admin/users','/admin/history','/admin/parties','/admin/ability-usage','/admin/top3-archives'].includes(url.pathname))return json(404,{error:'not found'});
   try{
    if(url.pathname==='/admin/top3-archives'){
     if(!listMatchArchives||!readMatchArchive)return json(503,{error:'対戦アーカイブが利用できません'});
@@ -70,8 +70,10 @@ export function createAdmin({password='',profiles,handlePersistence,flush,live,r
    const offset=Math.max(0,Math.min(500000,Math.trunc(Number(url.searchParams.get('offset'))||0)));
    const q=(url.searchParams.get('q')||'').slice(0,100);
    const nickname=(url.searchParams.get('nickname')||'').slice(0,100);
+   if(url.pathname==='/admin/ability-usage')return json(200,profiles.adminAbilityUsage());
    return json(200,url.pathname==='/admin/users'?profiles.adminUsers({q,offset}):
     url.pathname==='/admin/parties'?profiles.adminParties({nickname,offset}):profiles.adminHistory({nickname,offset}));
   }catch(e){return json(e?.status===404?404:503,{error:e?.status===404?'ユーザーが見つかりません':'戦績を読み込めませんでした'})}
  };
 }
+

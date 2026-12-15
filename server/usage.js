@@ -1,4 +1,5 @@
 import {roster,items} from '../src/data.js';
+import {currentAbilityUsage,currentAbilityNames} from '../src/ability-usage.js';
 
 const ids=new Set(roster.map(c=>c.id));
 export const USAGE_WINDOW_MATCHES=100;
@@ -146,6 +147,19 @@ export function usageWindowView(value){
   windowStartedAt:matches[0]?.finishedAt??null};
 }
 
+
+export function publicUsageWindowView(value){
+ const view=usageWindowView(value);
+ return {...view,characters:view.characters.map(currentAbilityUsage)};
+}
+export function adminAbilityUsageView(value){
+ const view=usageWindowView(value);
+ return {matches:view.matches,characters:view.characters.map(row=>{
+  const allowed=currentAbilityNames(row.id);
+  return {id:row.id,selected:row.selected,abilitySamples:row.abilitySamples,
+   abilities:row.abilities.map(a=>({...a,current:allowed.has(a.name)}))};
+ })};
+}
 
 /**
  * Restore real historical ranked selections, items, and moves without

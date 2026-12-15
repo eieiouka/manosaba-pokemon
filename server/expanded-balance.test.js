@@ -19,7 +19,7 @@ test('all requested grants and abilities are normalized, and balance targets mat
  }
  for(const [id,ms] of Object.entries({anan:['すりかえ','どくびし'],margo:['ワイドフォース','どくびし','アンコール'],reia:['からをやぶる','まきびし','ステルスロック','アンコール'],coco:['からをやぶる'],arisa:['からをやぶる'],hiro:['ふいうち','まきびし'],sherry:['まきびし'],nanoka:['まきびし'],ema:['アンコール'],hanna:['ねむりごな','しびれごな']}))for(const n of ms)get(id,n);
  assert.deepEqual(species('coco').base,[70,70,70,70,70,70]);assert(species('meruru').base[5]>species('nanoka').base[5]);
- for(const [id,options] of Object.entries({margo:['いたずらごころ','サイコメイカー'],ema:['まじょのあかし','いたずらごころ','ミストメーカー'],hanna:['ふゆう','グラスメーカー']})){assert.deepEqual(abilityOptions(species(id)).map(a=>a.name),options);for(const ability of options)assert.equal(normalizeLoadout(species(id),{ability}).ability,ability)}
+ for(const [id,options] of Object.entries({reia:['しせんゆうどう','じしんかじょう'],margo:['いたずらごころ','サイコメイカー'],ema:['まじょのあかし','いたずらごころ','ミストメーカー'],hanna:['ふゆう','グラスメーカー']})){assert.deepEqual(abilityOptions(species(id)).map(a=>a.name),options);for(const ability of options)assert.equal(normalizeLoadout(species(id),{ability}).ability,ability)}
  assert.equal(get('ema','まじょごろし').accuracy,95);assert.equal(get('nanoka','シルバーバレット').accuracy,95);
  assert.deepEqual(new Set(Object.values(items).filter(i=>i.resistType).map(i=>i.resistType)),new Set(Object.keys(types)));
 });
@@ -67,4 +67,15 @@ test('Witch Kill counts Hiro fainting twice after actual revival',()=>{
  s=play(s,swap(1)); // force replacement after Hiro revives
  // switch back to Hiro; opponent attack faints him a second time
  s=play(s,swap(0));assert.equal(s.teams[0][0].hp,0);assert.equal(s.teams[0][0].faintCount,2);assert.equal(hitLimit(s,get('ema','まじょごろし')),2);
+});
+
+test('Reia Moxie triggers for direct KOs once, respects the rank cap and not residual KOs',()=>{
+ const ability='じしんかじょう';
+ let s=start([build('reia',[hit,wait],{ability}),build('coco',[wait])],[build('hiro',[wait],{ability:null}),build('noa',[wait]),build('ema',[wait])]);
+ assert(!isTrapped(s,1));
+ assert.equal(s.teams[0][0].abilityDescription,abilityOptions(species('reia')).find(a=>a.name===ability).description);
+ s.teams[1][0].hp=1;s=play(s);assert.equal(s.teams[0][0].stages[1],1);assert(s.teams[0][0].revealedAbility);
+ s=play(s,move(),swap(1));s.teams[1][1].hp=1;s=play(s);assert.equal(s.teams[0][0].stages[1],2);
+ s=play(s,move(),swap(2));s.teams[1][2].hp=1;s.teams[0][0].stages[1]=6;s=play(s);assert.equal(s.teams[0][0].stages[1],6);
+ s=start([build('reia',[wait],{ability})],[build('noa',[wait])]);s.teams[1][0].hp=1;s.teams[1][0].status='poison';s=play(s);assert.equal(s.teams[0][0].stages[1],2);assert.equal(s.teams[0][0].revealedAbility,false);
 });

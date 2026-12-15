@@ -728,6 +728,9 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       n.winner=side;n.turn++;
       emit(null,0,options.pvp?undefined:side===0?'victory':'defeat');return steps;
     }
+    if(a.ability==='じしんかじょう'&&a.hp>0&&d.hp===0&&bodyHits>0&&totalDamage>0&&a.stages[1]<6){
+      a.revealedAbility=true;const ability={side,name:a.name,ability:a.ability};emit(`${name(a,side)}のじしんかじょう！`,950,'activate',ability);a.stages[1]++;emit(`${name(a,side)}の攻撃が上がった！`,850,'up',ability,null,{side,stat:'攻撃',delta:1});
+    }
     wakeBerry(a,side);wakeBerry(d,1-side);berry(a,side);
     if(bodyHits&&d.hp>0&&a.hp>0&&activeItem(d)==='redCard'&&reserves(side).length){activateItem(d,1-side,'redCard');d.item=null;const list=reserves(side);switchTo(side,list[integer(list.length)]);continue}
     if(m.pivot&&a.hp>0&&reserves(side).length&&alive(1-side)){

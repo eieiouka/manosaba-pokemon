@@ -79,3 +79,9 @@ test('Reia Moxie triggers for direct KOs once, respects the rank cap and not res
  s=play(s,move(),swap(2));s.teams[1][2].hp=1;s.teams[0][0].stages[1]=6;s=play(s);assert.equal(s.teams[0][0].stages[1],6);
  s=start([build('reia',[wait],{ability})],[build('noa',[wait])]);s.teams[1][0].hp=1;s.teams[1][0].status='poison';s=play(s);assert.equal(s.teams[0][0].stages[1],2);assert.equal(s.teams[0][0].revealedAbility,false);
 });
+
+test('Reia has natural base values and is just below Nanoka at equal maximum Speed training',()=>{
+ assert.deepEqual(species('reia').base,[84,106,87,59,84,121]);
+ assert.equal(species('reia').base[5],species('nanoka').base[5]-1);
+ const [r,n]=makeTeam(['reia','nanoka']);assert.equal(r.stats[5],n.stats[5]-1);
+});

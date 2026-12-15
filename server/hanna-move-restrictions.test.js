@@ -10,13 +10,13 @@ test('Hanna loses every positive-priority and other powder move, including Sucke
  const moves=learnableMoves(hanna);
  assert(moves.length>20);
  assert(moves.every(m=>!hannaForbiddenMove(m)), 'no forbidden move can enter Hanna learnset');
- for(const name of ['ふいうち','かげうち','でんこうせっか','マッハパンチ','ねこだまし','まもる']){
+ for(const name of ['ふいうち','かげうち','でんこうせっか','マッハパンチ','ねこだまし','まもる','ねむりごな']){
   assert(!moves.some(m=>m.name===name),name+' must not be learnable');
  }
  assert(moves.some(m=>m.name==='ブレイブバード'),'Brave Bird must remain');
  assert(moves.some(m=>m.name==='こうごうせい'),'non-powder support remains');
  assert(moves.some(m=>m.name==='リーフブレード'),'signature normal attacks remain');
- assert.deepEqual(normalizeLoadout(hanna,{moves:['ねむりごな','しびれごな','かげうち','まもる']}).moves,['ねむりごな','しびれごな',null,null]);
+ assert.deepEqual(normalizeLoadout(hanna,{moves:['ねむりごな','しびれごな','かげうち','まもる']}).moves,[null,'しびれごな',null,null]);
 });
 
 test('other characters keep their own priority moves',()=>{
@@ -28,18 +28,18 @@ test('other characters keep their own priority moves',()=>{
 
 test('existing Hanna party loses only retired slots and remains server-playable',()=>{
  const raw={ids:['hanna','sherry','ema','hiro','margo','nanoka'],loadouts:{
-  hanna:{item:'sash',moves:['ねむりごな','ふいうち','かげうち','ブレイブバード']}
+  hanna:{item:'sash',moves:['ねむりごな','しびれごな','かげうち','ブレイブバード']}
  }};
  assert.equal(hasUnavailableSelection(raw),true);
  const {party,removed}=removeRetiredMoves(raw);
- assert.deepEqual(removed.map(m=>m.move),['ふいうち','かげうち']);
- assert.deepEqual(party.loadouts.hanna.moves,['ねむりごな',null,null,'ブレイブバード']);
- assert.deepEqual([...party.updateRemovedSlots.hanna].sort(),[1,2]);
+ assert.deepEqual(removed.map(m=>m.move),['ねむりごな','かげうち']);
+ assert.deepEqual(party.loadouts.hanna.moves,[null,'しびれごな',null,'ブレイブバード']);
+ assert.deepEqual([...party.updateRemovedSlots.hanna].sort(),[0,2]);
  assert.equal(hasUnavailableSelection(party),false);
  const prepared=normalizeParty(party);
- assert.deepEqual(prepared.builds.hanna.moves.map(m=>m.name),['ねむりごな','ブレイブバード']);
+ assert.deepEqual(prepared.builds.hanna.moves.map(m=>m.name),['しびれごな','ブレイブバード']);
  assert.equal(prepared.builds.hanna.item,'sash');
  const direct=normalizeParty(raw);
- assert.deepEqual(direct.builds.hanna.moves.map(m=>m.name),['ねむりごな','ブレイブバード']);
+ assert.deepEqual(direct.builds.hanna.moves.map(m=>m.name),['しびれごな','ブレイブバード']);
 });
 

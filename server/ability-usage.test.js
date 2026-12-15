@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {recordUsage,restoreRecentUsageWindow,usageWindowView,validateUsage} from './usage.js';
+import {recordUsage,restoreRecentUsageWindow,usageWindowView,publicUsageWindowView,adminAbilityUsageView,validateUsage} from './usage.js';
 const left=['coco','margo','noa','ema','hiro','sherry'],right=['anan','arisa','hanna','miria','reia','nanoka'];
 const teams=[left,right],selection=teams.map(t=>t.slice(0,3));
 const makeMatch=(id,ability,other='いたずらごころ')=>{
@@ -61,4 +61,17 @@ test('reconstructed ranked matches retain historical abilities and expired/exclu
  for(let i=0;i<100;i++)rolled=recordUsage(rolled,makeMatch('new-'+i,'やつあたり'),20+i);
  assert.equal(usageWindowView(rolled).matches,100);
  assert.deepEqual(view(rolled,'coco').abilities,[{name:'やつあたり',count:100,rate:100}]);
+});
+
+test('retired ability names and counts stay in admin statistics, not public statistics',()=>{
+ const old=recordUsage(undefined,makeMatch('old','せんりがん','サイコメイカー'),10);
+ const data=recordUsage(old,makeMatch('new','やつあたり'),20);
+ const publicCoco=publicUsageWindowView(data).characters.find(c=>c.id==='coco');
+ assert.equal(publicCoco.selected,2);
+ assert.equal(publicCoco.abilitySamples,1);
+ assert.deepEqual(publicCoco.abilities,[{name:'やつあたり',count:1,rate:100}]);
+ const privateCoco=adminAbilityUsageView(data).characters.find(c=>c.id==='coco');
+ assert.equal(privateCoco.abilitySamples,2);
+ assert.deepEqual(privateCoco.abilities.map(a=>[a.name,a.count,a.rate,a.current]).sort(),[['せんりがん',1,50,false],['やつあたり',1,50,true]]);
+ assert.equal(data.recent100[0].teams[0].selected[0].ability,'せんりがん');
 });

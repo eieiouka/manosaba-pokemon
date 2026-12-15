@@ -23,6 +23,9 @@ test('admin protects user records, does not expose account keys and has a read-o
  const auth={Authorization:'Bearer test-admin-password-123'};
  assert.equal((await fetch(root+'/admin/users')).status,401);
  assert.equal((await fetch(root+'/admin/history')).status,401);
+ assert.equal((await fetch(root+'/admin/ability-usage')).status,401);
+ const abilityStats=await (await fetch(root+'/admin/ability-usage',{headers:auth})).json();
+ assert.equal(abilityStats.matches,0);assert.equal(abilityStats.characters.length,13);
  assert.equal((await fetch(root+'/admin/live',{headers:auth,method:'POST'})).status,405);
  const users=await (await fetch(root+'/admin/users',{headers:auth})).json();
  assert.equal(users.users[0].nickname,'試験ユーザー');assert(!JSON.stringify(users).includes(key));
@@ -159,3 +162,4 @@ test('admin saved parties are authenticated, read-only, retain exact training an
  assert(!JSON.stringify(profiles.adminUsers()).includes('training'));
  assert(!JSON.stringify(profiles.history(key)).includes('training'));
 });
+

@@ -7,7 +7,7 @@ import {opponentNickname} from './nickname-display.js';
 import {encodePartyBundle,decodePartyBundle} from './party-sync.js';
 import {rankOf,nextRating,ratingFloor,START_RATING} from '../src/ladder.js';
 import {HISTORY_LIMIT,excludedMatch,historyRecord,historyView,adminHistoryView,validHistory,trimHistories} from './history.js';
-import {validateUsage,recordUsage,usageWindowView,backfillUsage,restoreRecentUsageWindow} from './usage.js';
+import {validateUsage,recordUsage,usageWindowView,publicUsageWindowView,adminAbilityUsageView,backfillUsage,restoreRecentUsageWindow} from './usage.js';
 
 export class ProfileError extends Error{
  constructor(message,status=400){super(message);this.status=status}
@@ -193,5 +193,6 @@ export function createProfiles(data=null,save=()=>{}){
    bundle:player.partySync?decodePartyBundle(player.partySync):null
   }))};
  };
- return {get,register,settle,history,adminUsers,adminHistory,adminParties,getPartySync,savePartySync,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>usageWindowView(db.usage)};
+ return {get,register,settle,history,adminUsers,adminHistory,adminParties,getPartySync,savePartySync,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>publicUsageWindowView(db.usage),adminAbilityUsage:()=>adminAbilityUsageView(db.usage)};
 }
+

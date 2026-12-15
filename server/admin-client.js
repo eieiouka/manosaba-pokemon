@@ -57,8 +57,18 @@ async function loadHistory(){
   for(const value of ['ターン：'+r.turns,'レート：'+r.ratingBefore+' → '+r.ratingAfter,'使用構築：'+team(r.ownTeam),'自分の選出：'+team(r.ownSelection),'相手の構築：'+team(r.opponentTeam),'相手の確認できた選出：'+team(r.opponentSelection)])details.append(el('p',value));for(const side of r.participants??[r])appendBuilds(details,side);return details;
  }):[el('p','対戦記録はありません。')]));pager('history',data.offset,data.total);
 }
-function logout(){generation++;clearInterval(interval);interval=null;password='';$('dashboard').hidden=true;$('login').hidden=false;$('password').value='';$('users').replaceChildren();$('records').replaceChildren();$('metrics').replaceChildren();status('ログアウトしました')}
-async function refresh(){const jobs=await Promise.allSettled([loadLive(),loadUsers(),loadHistory()]);const rejected=jobs.find(j=>j.status==='rejected');if(rejected)fail(rejected.reason);else status('')}
+async function loadAbilityUsage(){
+ const data=await api('ability-usage');
+ $('abilityUsageSummary').textContent=data.matches+'戦の集計';
+ const rows=data.characters.flatMap(c=>c.abilities.map(a=>{
+  const tr=el('tr');
+  for(const value of [characters[c.id]||c.id,a.name+(a.current?'':'（旧）'),a.count+' / '+c.abilitySamples,a.rate.toFixed(1)+'%'])tr.append(el('td',value));
+  return tr;
+ }));
+ $('abilityUsageRows').replaceChildren(...rows);
+}
+function logout(){generation++;clearInterval(interval);interval=null;password='';$('dashboard').hidden=true;$('login').hidden=false;$('password').value='';$('users').replaceChildren();$('records').replaceChildren();$('metrics').replaceChildren();$('abilityUsageRows').replaceChildren();$('abilityUsageSummary').textContent='';status('ログアウトしました')}
+async function refresh(){const jobs=await Promise.allSettled([loadLive(),loadUsers(),loadHistory(),loadAbilityUsage()]);const rejected=jobs.find(j=>j.status==='rejected');if(rejected)fail(rejected.reason);else status('')}
 $('loginForm').onsubmit=async e=>{e.preventDefault();password=$('password').value;$('password').value='';generation++;status('認証中…');try{await loadLive();$('login').hidden=true;$('dashboard').hidden=false;status('');await refresh();if(password){clearInterval(interval);interval=setInterval(()=>loadLive().catch(fail),10000)}}catch(e){password='';fail(e)}};
 $('logout').onclick=logout;$('refresh').onclick=refresh;
 $('searchForm').onsubmit=e=>{e.preventDefault();query=$('query').value;userOffset=0;loadUsers().catch(fail)};
@@ -67,3 +77,4 @@ $('usersNext').onclick=()=>{userOffset+=50;loadUsers().catch(fail)};
 $('allHistory').onclick=()=>{nickname='';historyOffset=0;loadHistory().catch(fail)};
 $('historyPrev').onclick=()=>{historyOffset=Math.max(0,historyOffset-50);loadHistory().catch(fail)};
 $('historyNext').onclick=()=>{historyOffset+=50;loadHistory().catch(fail)};
+

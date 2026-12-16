@@ -2,6 +2,9 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:45,date:'2026-12-16',title:'蓮見レイアの専用技を変更',changes:[
+  '蓮見レイアの「きりさくレイピア」をはがね物理・威力70の2回連続攻撃に変更。自分の防御・特防を下げる効果はなくなり、命中100・PPは据え置きです。'
+ ]},
  {id:44,date:'2026-12-16',title:'桜羽エマ・黒部ナノカの強化と特性・技の調整',changes:[
   '宝生マーゴから「いたずらごころ」を削除。今後は「サイコメイカー」のみとなります。',
   '遠野ハンナから「ねむりごな」を削除。「しびれごな」は引き続き使用できます。',

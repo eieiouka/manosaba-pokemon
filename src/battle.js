@@ -163,7 +163,7 @@ export function damageRange(s,a,d,m){
  const i=m.category==='physical'?2:4;
  const target=invested=>({...d,ability:visible.ability,item:d.revealedItem===d.item?d.item:null,stats:d.base.map((v,k)=>k===0?(d.fixedHp??v+75+(invested?32:0)):k===i?(invested?Math.floor((v+52)*1.1):v+20):(m.foulPlay&&k===1||m.puppet&&(k===1||k===3))&&!invested?Math.floor((v+52)*1.1):v+20)});
  const low=target(true),high=target(false);
- return {label,min:Math.floor(damage(a,low,m,85,criticalChance(m,a)===1,false,s)*(m.multiHit==='rock'?minimumHits(s,a,m):1)*100/low.stats[0]),max:Math.floor(damage(a,high,m,100,criticalChance(m,a)===1,false,s)*(m.multiHit==='rock'?5:1)*100/high.stats[0])};
+ return {label,min:Math.floor(damage(a,low,m,85,criticalChance(m,a)===1,false,s)*(['rock','double'].includes(m.multiHit)?minimumHits(s,a,m):1)*100/low.stats[0]),max:Math.floor(damage(a,high,m,100,criticalChance(m,a)===1,false,s)*(['rock','double'].includes(m.multiHit)?hits:1)*100/high.stats[0])};
 }
 const isDisabled=(c,i)=>i>=0&&c.disableTurns>0&&c.disabledMove===i;
 export const canUseMove=(c,i)=>!isDisabled(c,i)&&(c.rampageMove!=null?i===c.rampageMove&&!!c.moves[i]:c.airborneMove!=null?i===c.airborneMove&&!!c.moves[i]:i===-1?!c.moves.some((m,k)=>canUseMove(c,k)):!!c.moves[i]&&(c.pp?.[i]??c.moves[i].pp)>0&&!((activeItem(c)==='vest'||c.taunted>0)&&c.moves[i].category==='status')&&(!items[activeItem(c)]?.choice||c.lockedMove==null||c.lockedMove===i)&&(!(c.encoreTurns>0)||c.encoreMove===i));

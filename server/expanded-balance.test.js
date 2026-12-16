@@ -17,9 +17,9 @@ test('all requested grants and abilities are normalized, and balance targets mat
   if(c.types.includes('psychic'))assert(pool.some(m=>m.name==='トリック'&&m.swapItems));
   if(c.types.includes('dark')||['hiro','reia'].includes(c.id))for(const n of ['すりかえ','どろぼう'])assert(pool.some(m=>m.name===n));
  }
- for(const [id,ms] of Object.entries({anan:['すりかえ','どくびし'],margo:['ワイドフォース','どくびし','アンコール'],reia:['からをやぶる','まきびし','ステルスロック','アンコール'],coco:['からをやぶる'],arisa:['からをやぶる'],hiro:['ふいうち','まきびし'],sherry:['まきびし'],nanoka:['まきびし'],ema:['アンコール'],hanna:['ねむりごな','しびれごな']}))for(const n of ms)get(id,n);
+ for(const [id,ms] of Object.entries({anan:['すりかえ','どくびし'],margo:['ワイドフォース','どくびし','アンコール'],reia:['からをやぶる','まきびし','ステルスロック','アンコール'],coco:['からをやぶる'],arisa:['からをやぶる'],hiro:['ふいうち','まきびし'],sherry:['まきびし'],nanoka:['まきびし'],ema:['アンコール'],hanna:['しびれごな']}))for(const n of ms)get(id,n);
  assert.deepEqual(species('coco').base,[70,70,70,70,70,70]);assert(species('meruru').base[5]>species('nanoka').base[5]);
- for(const [id,options] of Object.entries({reia:['しせんゆうどう','じしんかじょう'],margo:['いたずらごころ','サイコメイカー'],ema:['まじょのあかし','いたずらごころ','ミストメーカー'],hanna:['ふゆう','グラスメーカー']})){assert.deepEqual(abilityOptions(species(id)).map(a=>a.name),options);for(const ability of options)assert.equal(normalizeLoadout(species(id),{ability}).ability,ability)}
+ for(const [id,options] of Object.entries({reia:['しせんゆうどう','じしんかじょう'],margo:['サイコメイカー'],ema:['まじょのあかし','いたずらごころ','ミストメーカー'],hanna:['ふゆう','グラスメーカー']})){assert.deepEqual(abilityOptions(species(id)).map(a=>a.name),options);for(const ability of options)assert.equal(normalizeLoadout(species(id),{ability}).ability,ability)}
  assert.equal(get('ema','まじょごろし').accuracy,95);assert.equal(get('nanoka','シルバーバレット').accuracy,95);
  assert.deepEqual(new Set(Object.values(items).filter(i=>i.resistType).map(i=>i.resistType)),new Set(Object.keys(types)));
 });
@@ -54,7 +54,7 @@ test('trick, thief, balloon, lens, belt and resistance berries work',()=>{
  s=start([build('hiro',[fire])],[build('hanna',[{...wait,recover:false}],{item:'occa'})]);s=play(s);assert.equal(s.teams[1][0].item,null);
 });
 test('status, HP, PP and pinch berries activate; red card forces a legal reserve',()=>{
- let s=start([build('hanna',['ねむりごな'])],[build('hiro',[wait],{item:'lum'})]);s=play(s);assert.equal(s.teams[1][0].status,null);assert.equal(s.teams[1][0].item,null);
+ let s=start([build('margo',['さいみんじゅつ'])],[build('hiro',[wait],{item:'lum'})]);s=play(s);assert.equal(s.teams[1][0].status,null);assert.equal(s.teams[1][0].item,null);
  s=start([build('hanna',['しびれごな'])],[build('hiro',[wait],{item:'cheri'})]);s=play(s);assert.equal(s.teams[1][0].status,null);assert.equal(s.teams[1][0].item,null);
  s=start([build('hiro',[{...wait,recover:false}],{item:'oran'})],[build('noa',[{...wait,recover:false}])]);s.teams[0][0].hp=20;s=play(s);assert.equal(s.teams[0][0].hp,30);assert.equal(s.teams[0][0].item,null);
  s=start([build('hiro',[hit],{item:'leppa'})],[build('noa',[wait])]);s.teams[0][0].pp[0]=1;s=play(s);assert.equal(s.teams[0][0].pp[0],10);assert.equal(s.teams[0][0].item,null);

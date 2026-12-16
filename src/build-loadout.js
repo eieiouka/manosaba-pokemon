@@ -22,6 +22,13 @@ const additions={
  arisa:[fakeOut,existing('インファイト'),extra('フレアドライブ','fire','physical',120,100,15,'与えたダメージの1/3の反動を受ける。10%の確率で相手をやけどにする。',{recoil:1/3,burnChance:10})],
 };
 const requestedGrants=[
+ [c=>c.id==='ema',existing('あさのひかり')],
+ [c=>c.id==='ema',extra('でんじは','electric','status',0,90,20,'相手をまひ状態にする。じめん・でんきタイプには無効。',{paralyze:true})],
+ [c=>['ema','nanoka'].includes(c.id),extra('かげぶんしん','normal','status',0,100,15,'自分の回避率を1段階上げる。',{evasionBoost:1})],
+ [c=>['ema','nanoka'].includes(c.id),extra('ちいさくなる','normal','status',0,100,10,'自分の回避率を2段階上げる。',{evasionBoost:2})],
+ [c=>c.id==='nanoka',extra('くさわけ','grass','physical',50,100,20,'命中すると自分の素早さを1段階上げる。',{selfSpeedUp:true})],
+ [c=>c.id==='ema',extra('こうそくいどう','psychic','status',0,100,30,'自分の素早さを2段階上げる。',{agility:true})],
+ [c=>c.id==='ema',extra('あまえる','fairy','status',0,100,20,'相手の攻撃を2段階下げる。',{charm:true})],
  [c=>c.types.includes('psychic'),extra('トリック','psychic','status',0,100,10,'自分と相手の持ち物を入れ替える。',{swapItems:true})],
  [c=>c.types.includes('dark')||['hiro','reia','anan'].includes(c.id),extra('すりかえ','dark','status',0,100,10,'自分と相手の持ち物を入れ替える。',{swapItems:true})],
  [c=>c.types.includes('dark')||['hiro','reia'].includes(c.id),extra('どろぼう','dark','physical',60,100,25,'自分が持ち物を持たないとき、相手の持ち物を奪う。',{stealItem:true})],
@@ -32,7 +39,6 @@ const requestedGrants=[
  [c=>['sherry','hiro','nanoka','reia'].includes(c.id),extra('まきびし','ground','status',0,100,20,'相手の場に針を最大3層設置。地面にいる相手に交代時ダメージ。',{spikes:true})],
  [c=>c.id==='reia',additions.margo.find(m=>m.stealthRock)],
  [c=>['reia','ema','margo'].includes(c.id),extra('アンコール','normal','status',0,100,5,'相手が最後に使った技を3ターン固定する。',{encore:true})],
- [c=>c.id==='hanna',extra('ねむりごな','grass','status',0,75,15,'相手を眠らせる。くさタイプには無効。',{sleep:true,powder:true})],
  [c=>c.id==='hanna',extra('しびれごな','grass','status',0,75,30,'相手をまひさせる。くさ・でんきタイプには無効。',{paralyze:true,powder:true})],
 ];
 export function learnableMoves(character){
@@ -51,7 +57,6 @@ export function abilityOptions(character){
  const prankster={name:'いたずらごころ',description:'変化技の優先度が1上がる。相手のあくタイプを対象とする変化技は無効。'};
  const extraAbilities={
   reia:[{name:'じしんかじょう',description:'自分の攻撃技で相手を倒すたびに、攻撃が1段階上がる。'}],
-  margo:[{name:'サイコメイカー',description:'場に出るとサイコフィールドを5ターン展開する。'}],
   ema:[prankster,{name:'ミストメーカー',description:'場に出るとミストフィールドを5ターン展開する。'}],
   hanna:[{name:'グラスメーカー',description:'場に出るとグラスフィールドを5ターン展開する。地面にいる魔法少女のくさ技を1.3倍にし、毎ターンHPを1/16回復させる。'}]
  };

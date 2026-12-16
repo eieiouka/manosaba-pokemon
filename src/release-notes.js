@@ -2,6 +2,9 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:46,date:'2026-12-16',title:'桜羽エマに回復技を追加',changes:[
+  '桜羽エマが「あさのひかり」を習得しました。自分の最大HPの半分を回復する変化技です。'
+ ]},
  {id:45,date:'2026-12-16',title:'蓮見レイアの専用技を変更',changes:[
   '蓮見レイアの「きりさくレイピア」をはがね物理・威力70の2回連続攻撃に変更。自分の防御・特防を下げる効果はなくなり、命中100・PPは据え置きです。'
  ]},

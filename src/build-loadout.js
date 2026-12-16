@@ -22,6 +22,7 @@ const additions={
  arisa:[fakeOut,existing('インファイト'),extra('フレアドライブ','fire','physical',120,100,15,'与えたダメージの1/3の反動を受ける。10%の確率で相手をやけどにする。',{recoil:1/3,burnChance:10})],
 };
 const requestedGrants=[
+ [c=>c.id==='ema',existing('あさのひかり')],
  [c=>c.id==='ema',extra('でんじは','electric','status',0,90,20,'相手をまひ状態にする。じめん・でんきタイプには無効。',{paralyze:true})],
  [c=>['ema','nanoka'].includes(c.id),extra('かげぶんしん','normal','status',0,100,15,'自分の回避率を1段階上げる。',{evasionBoost:1})],
  [c=>['ema','nanoka'].includes(c.id),extra('ちいさくなる','normal','status',0,100,10,'自分の回避率を2段階上げる。',{evasionBoost:2})],

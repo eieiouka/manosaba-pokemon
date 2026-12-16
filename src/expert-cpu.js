@@ -4,7 +4,7 @@ import {publicPosition} from './public-position.js';
 import {roster,items,struggle,effectiveness,selfThawMoves} from './data.js';
 import {cpuVariants} from './cpu-core.js';
 import {damage,hitLimit,expectedHits,rankedStat,canUseMove,makeTeam,resolveSequence,publicSpeedOrder,accuracyChance} from './battle.js';
-import {seededRandom,legalActions,rankActions,chooseReserve} from './ai.js';
+import {seededRandom,legalActions,rankActions,chooseReserve,sleepProtected} from './ai.js';
 
 const current=(s,i)=>s.teams[i][s.active[i]];
 const sets=new Map();
@@ -64,12 +64,13 @@ function strength(s,side){
   if(c.status==='poison'||c.status==='toxic')v-=.24+.06*Math.min(5,c.toxicCounter||0);
   if(c.status==='sleep')v-=.22*Math.min(2,c.sleepTurns);
   if(c.status==='freeze')v-=.48;
-  if(!active){if(s.stealthRock[side])v-=.085*effectiveness('rock',c.types);continue}
+  if(!active){if(s.stealthRock[side])v-=.085*effectiveness('rock',c.types);if(s.stickyWeb?.[side]&&!s.trickRoom&&(s.gravity||!c.types.includes('flying')&&c.ability!=='ふゆう'&&(c.itemsSuppressed||c.item!=='balloon')))v-=.08;continue}
   if(c.perishCount)v-=c.perishCount===1?1.4:.21;
-  if(c.drowsy&&!c.status)v-=.33;
+  if(c.drowsy&&!c.status&&!sleepProtected(s,c))v-=.33;
   if(c.confusion>0)v-=.12;
   if(c.subHp)v+=.40;
   if(c.reflect)v+=.13;if(c.lightScreen)v+=.13;
+  if(c.aquaRing)v+=.1;
   const physical=c.moves.some(m=>m.category==='physical'),special=c.moves.some(m=>m.category==='special');
   v+=.16*Math.min(3,(physical?c.stages[1]:0)+(special?c.stages[3]:0));
   v+=.065*(c.stages[2]+c.stages[4])+.08*c.stages[5]+.09*c.critRank+.09*c.evasionStage;
@@ -122,7 +123,7 @@ function pressure(s,side,actions){
  const attacks=actions.filter(x=>x.kind==='move'&&(x.index<0||a.moves[x.index]?.category!=='status'));
  const ratio=attacks.reduce((best,x)=>Math.max(best,hit(s,a,d,x.index<0?struggle:a.moves[x.index])/Math.max(1,d.hp)),0);
  const incoming=d.moves.reduce((best,m,i)=>canUseMove(d,i)?Math.max(best,hit(s,d,a,m)):best,0);
- const emergency=a.perishCount===1||a.status==='sleep'&&a.sleepTurns>0||a.status==='freeze'||a.drowsy===1;
+ const emergency=a.perishCount===1||a.status==='sleep'&&a.sleepTurns>0||a.status==='freeze'||a.drowsy===1&&!sleepProtected(s,a);
  const streak=s.switchStreak?.[side]??0;
  const canFight=ratio>=.18&&!emergency;
  const dangerous=incoming>=a.hp&&rankedStat(a,5)<=rankedStat(d,5)&&ratio<1;
@@ -176,7 +177,9 @@ export function expertAction(state,side=1,rng=Math.random,{samples=28,budget=300
   // the simulated comparison. Do not reward raw damage that never lands.
   const bonus=m&&m.category!=='status'?.07*Math.min(1,hit(s,own,current(s,1-side),m)/Math.max(1,current(s,1-side).hp)):0;
   const cost=a.kind==='switch'&&!p.emergency?(p.dangerous?.045:.09)+(p.canFight?.06:0)+Math.min(.36,.12*p.streak):0;
-  return {a,score:totals[i]/Math.max(1,rounds)+bonus-cost};
+  const blockedSleep=m&&(m.rest&&sleepProtected(s,own)||(m.sleep||m.yawn)&&sleepProtected(s,current(s,1-side)));
+  return {a,score:totals[i]/Math.max(1,rounds)+bonus-cost-(blockedSleep?.15:0)};
  });
  return results.sort((x,y)=>y.score-x.score)[0].a;
 }
+

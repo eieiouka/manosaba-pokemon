@@ -19,7 +19,8 @@ export function onlineDamageRange(state,m){
  if(m.endeavor&&d.fixedHp==null){if(p.types?.includes('ghost')&&a.ability!=='むこせい'&&d.ability!=='むこせい')return {label:'無効',min:0,max:0};return {label:'HP差',min:null,max:null};}
  const enemyTeam=[d,...(b.enemySeen??[]).filter(c=>c.id!==p.id).map(c=>({hp:c.fainted?0:1}))];
  const teams=state.side===1?[enemyTeam,b.own]:[b.own,enemyTeam];
- const field={teams,active:state.side===1?[0,b.ownActive]:[b.ownActive,0],psychicTerrain:b.psychicTerrain??0,mistyTerrain:b.mistyTerrain??0,grassyTerrain:b.grassyTerrain??0,spikes:b.spikes??[0,0],toxicSpikes:b.toxicSpikes??[0,0],deathCount:b.deathCount,magicRoom:b.magicRoom??0,gravity:b.gravity??0,trickRoom:b.trickRoom??0,stealthRock:b.stealthRock??[false,false]};
+ const field={teams,active:state.side===1?[0,b.ownActive]:[b.ownActive,0],psychicTerrain:b.psychicTerrain??0,mistyTerrain:b.mistyTerrain??0,grassyTerrain:b.grassyTerrain??0,electricTerrain:b.electricTerrain??0,stickyWeb:b.stickyWeb??[false,false],spikes:b.spikes??[0,0],toxicSpikes:b.toxicSpikes??[0,0],deathCount:b.deathCount,magicRoom:b.magicRoom??0,gravity:b.gravity??0,trickRoom:b.trickRoom??0,stealthRock:b.stealthRock??[false,false]};
  return damageRange(field,a,d,m);
 }
+
 

@@ -26,7 +26,7 @@ function estimate(id,seen){
   ['sash','dice'].includes(best.item)?best.item:null;
  const [c]=makeTeam([id],{[id]:{points:best.points,nature:best.nature,ivs:best.ivs,moves,item}});
  if(!seen)return c;
- c.seen=true;if(seen.revealedAbility)c.ability=seen.ability;
+ c.seen=true;if(seen.revealedAbility){c.ability=seen.ability;c.abilityDescription=seen.abilityDescription;}
  c.revealedMoves=known.map((_,i)=>i);
  known.forEach((slot,i)=>{c.pp[i]=seen.pp[slot]});
  const index=slot=>slot===-1?-1:known.includes(slot)?known.indexOf(slot):null;
@@ -44,13 +44,19 @@ function estimate(id,seen){
  c.sleepTurns=seen.status==='sleep'?1:0;
  c.confusion=seen.confusion>0?2:0;
  for(const field of visibleFields)if(seen[field]!==undefined)c[field]=seen[field];
+ // Skill Swap discloses both abilities. Only copy the original ability after
+ // that public exchange, never a hidden starting ability from the build.
+ if(seen.revealedAbility&&seen.originalAbility!==undefined){
+  c.originalAbility=seen.originalAbility;c.originalAbilityDescription=seen.originalAbilityDescription;
+ }
  return c;
 }
 const visibleFields=['firstTurn','revealedAbility','revivalUsed','fainted','faintCount','itemsSuppressed','status','stages',
  'toxicCounter','freezeBlocks','drowsy','protectStreak','protectTurn','clairvoyanceTurn',
  'lastClairvoyanceBlockedTurn','clairvoyant','substituteAttempts','critRank',
  'accuracyStage','evasionStage','taunted','trappedBy','gazeUntil','encoreTurns',
- 'disableTurns','silenced','reflect','lightScreen','perishCount'];
+ 'disableTurns','silenced','reflect','lightScreen','perishCount','torment','tormentPending','aquaRing',
+ 'previousMoveFailed','moveFailedThisTurn'];
 
 export function publicPosition(s,side=1){
  const foe=1-side,team=s.teams[foe],lead=team[s.active[foe]];
@@ -75,8 +81,9 @@ export function publicPosition(s,side=1){
  // Expose only enough to choose a replacement, never a pending command.
  const pendingSwitch=p?{reason:p.reason,side:p.side,sides:p.sides,next:p.next}:null;
  return structuredClone({teams,active,preview,pendingSwitch,turn:s.turn,winner:s.winner,
-  logs:s.logs??[],switchStreak:s.switchStreak??[0,0],stealthRock:s.stealthRock,psychicTerrain:s.psychicTerrain,mistyTerrain:s.mistyTerrain??0,grassyTerrain:s.grassyTerrain??0,spikes:s.spikes??[0,0],toxicSpikes:s.toxicSpikes??[0,0],magicRoom:s.magicRoom??0,
+  logs:s.logs??[],switchStreak:s.switchStreak??[0,0],stealthRock:s.stealthRock,psychicTerrain:s.psychicTerrain,mistyTerrain:s.mistyTerrain??0,grassyTerrain:s.grassyTerrain??0,electricTerrain:s.electricTerrain??0,stickyWeb:s.stickyWeb??[false,false],spikes:s.spikes??[0,0],toxicSpikes:s.toxicSpikes??[0,0],magicRoom:s.magicRoom??0,
   gravity:s.gravity,trickRoom:s.trickRoom,speedObservation:s.speedObservation,
   speedObservations:s.speedObservations});
 }
+
 

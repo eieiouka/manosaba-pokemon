@@ -250,6 +250,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     if(flush&&!await flush())return json(503,{error:'集計データの保存を確認中です。再度お試しください。'});
     return json(200,profiles.usage());
    }
+   if(path==='/presence'&&req.method==='GET')return json(200,{total:presence.counts().connected});
    let body={};
    if(req.method==='POST'){
     const chunks=[];let length=0;
@@ -263,7 +264,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    }
    if(path==='/presence'&&req.method==='POST'){
     if(!presence.update(body))return json(400,{error:'不正な接続情報'});
-    return json(200,{ok:true});
+    return json(200,{ok:true,total:presence.counts().connected});
    }
    if(path==='/avoid-opponent'&&req.method==='POST'){
     const result=profiles.setAvoided(body.profileKey,body.matchId,body.avoid);

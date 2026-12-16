@@ -2,6 +2,10 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:47,date:'2026-12-17',title:'マッチング待機中にCPU戦',changes:[
+  '対人戦の待機画面に「待ちながらCPU戦」を追加しました。任意でCPU戦を遊びながら、マッチングを継続できます。',
+  '対戦相手が見つかるとCPU戦を終了し、対人戦の選出画面に自動で切り替わります。CPU戦から待機画面に戻っても、マッチングは継続します。'
+ ]},
  {id:46,date:'2026-12-16',title:'桜羽エマに回復技を追加',changes:[
   '桜羽エマが「あさのひかり」を習得しました。自分の最大HPの半分を回復する変化技です。'
  ]},
@@ -236,5 +240,6 @@ export function markReleaseSeen(storage,id){
   return true;
  }catch{return false}
 }
+
 
 

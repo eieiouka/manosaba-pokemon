@@ -20,6 +20,9 @@ main.online-screen{position:relative;top:auto;left:auto;transform:none;width:100
 .online-lobby input::placeholder{letter-spacing:0;color:#b1a7c6}
 .online-wait{display:grid;justify-items:center;gap:15px;text-align:center;padding:40px 0}
 .online-wait h2{font-size:23px}
+.online-practice-choice{display:grid;justify-items:center;gap:12px;max-width:420px;margin-top:8px}
+.online-practice-choice .primary{min-width:220px}
+.online-screen .online-match-found{margin-top:12px;padding:10px 12px;border:1px solid #72608c;border-radius:10px;background:#29223e;color:#f4d68d}
 .online-roster{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:8px 0}
 .online-reserves{grid-template-columns:repeat(3,minmax(0,1fr))}
 .online-roster button,.online-controls button,.online-moves button{background:#262337;border:1px solid #5b5271;border-radius:10px;padding:8px 3px;min-width:0;position:relative;font-size:14px}
@@ -154,3 +157,4 @@ main.online-screen{position:relative;top:auto;left:auto;transform:none;width:100
 .online-stage-list{display:flex;flex-wrap:wrap;gap:3px 9px;margin-top:4px;font-size:12px;line-height:1.3}
 .online-stage{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 @media(max-width:680px){.online-stage-list{font-size:11px;gap:3px 6px}}
+

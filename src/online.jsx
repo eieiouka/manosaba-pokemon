@@ -75,7 +75,7 @@ function RatingResult({state}){
  </div>
 }
 
-export function OnlineBattle({saved,onTitle,onBuild}){
+export function OnlineBattle({saved,onTitle,onBuild,CpuBattle}){
  const [profile,setProfile]=useState(readProfile);
  const [exitPrompt,setExitPrompt]=useState(null);
  const [opponentOpen,setOpponentOpen]=useState(false),[inspectMove,setInspectMove]=useState(null);
@@ -85,6 +85,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
  const playback=useRef({key:null,timer:null,running:false});
  const stopPlayback=()=>{clearTimeout(playback.current.timer);playback.current.running=false;setFrame(null)};
  const [state,setState]=useState({phase:getToken()?'restoring':isPartyReady(saved)?'lobby':'no-party'});
+ const [practice,setPractice]=useState(false);
  const [selected,setSelected]=useState([]),[code,setCode]=useState(''),[error,setError]=useState(''),[updateRequired,setUpdateRequired]=useState(false),[removedMoves,setRemovedMoves]=useState([]),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now()),[tab,setTab]=useState('move');
  const token=useRef(getToken()),alive=useRef(false),inFlight=useRef(false),latest=useRef(null),leaving=useRef(false),offset=useRef(0);
  const accept=data=>{
@@ -98,6 +99,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
   if(data.selected&&Array.isArray(data.selection))setSelected(data.selection);
   if(data.profile&&(!prev?.profile||prev.revision!==data.revision)){cacheProfile(data.profile);setProfile(data.profile)}
   latest.current=data;
+  if(data.phase!=='queue')setPractice(false);
   setState(data);
   const batch=data.animation,key=batch&&data.matchId+':'+batch.id;
   if(batch?.frames?.length&&key!==playback.current.key){
@@ -122,9 +124,9 @@ export function OnlineBattle({saved,onTitle,onBuild}){
  const fail=e=>{
   if(!alive.current||leaving.current)return;
   if(e.status===401){
-   token.current=null;remember(null);stopPlayback();setState({phase:'expired'});
+   token.current=null;remember(null);stopPlayback();setPractice(false);setState({phase:'expired'});
   }
-  if(e.code==='UPDATE_REQUIRED'){setError('');setUpdateRequired(true);return}
+  if(e.code==='UPDATE_REQUIRED'){setPractice(false);setError('');setUpdateRequired(true);return}
   setError(e.message);
  };
  useEffect(()=>{
@@ -148,7 +150,7 @@ export function OnlineBattle({saved,onTitle,onBuild}){
  },[]);
  const join=async matchCode=>{
   if(inFlight.current)return;
-  unlockAttackAudio();inFlight.current=true;setError('');setState({phase:'connecting'});
+  unlockAttackAudio();inFlight.current=true;setPractice(false);setError('');setState({phase:'connecting'});
   try{
    const health=await request('/health',null,undefined,90000);
    if(leaving.current||!alive.current)return;
@@ -225,6 +227,10 @@ export function OnlineBattle({saved,onTitle,onBuild}){
  const act=(kind,index)=>send('/action',{action:{kind,index}});
  const switchTab=b?.pending||tab==='switch';
  const phase=animating?'battle':state.phase;
+ const startPractice=()=>{
+  if(!CpuBattle||!alive.current||!token.current||leaving.current||inFlight.current||latest.current?.phase!=='queue')return;
+  unlockAttackAudio();setPractice(true);
+ };
  useEffect(()=>{
   if(phase!=='finished'||!state.result||state.result.winner===2)return;
   const key=state.matchId??'current-match';
@@ -233,7 +239,10 @@ export function OnlineBattle({saved,onTitle,onBuild}){
   playAttackSound(state.result.winner===state.side?'victory':'defeat');
  },[phase,state.matchId,state.result?.winner,state.side]);
  const screen=useRef(null);
- useEffect(()=>{screen.current.scrollTop=0},[phase]);
+ useEffect(()=>{if(screen.current)screen.current.scrollTop=0},[phase,practice]);
+ // Keep this component mounted: /state is both matchmaking and its heartbeat.
+ // Replacing only the displayed screen lets a match interrupt CPU play at once.
+ if(practice&&phase==='queue'&&CpuBattle)return <CpuBattle saved={saved} onTitle={()=>setPractice(false)} waitingForMatch queueError={error}/>;
  return <main ref={screen} className="online-screen">
   <header>
    <h1>オンライン対戦</h1>
@@ -269,8 +278,13 @@ export function OnlineBattle({saved,onTitle,onBuild}){
    <h2>{phase==='restoring'?'対戦に復帰中…':phase==='connecting'?'サーバーに接続中…':'対戦相手を探しています'}</h2>
    {phase==='connecting'&&<p>サーバーの起動に1分ほどかかる場合があります。</p>}
    {phase==='queue'&&<p>{state.code?'合言葉　'+state.code:'ランダム対戦'}</p>}
+   {phase==='queue'&&CpuBattle&&<div className="online-practice-choice">
+    <button type="button" className="primary" onClick={startPractice} disabled={busy||leaving.current||removedMoves.length>0}>待ちながらCPU戦</button>
+    <p>CPU戦をしながら待つこともできます。相手が見つかると、自動で対人戦の選出画面に切り替わります。</p>
+   </div>}
   </section>}
   {phase==='selection'&&<>
+   <p className="online-match-found" role="status">対戦相手が見つかりました。対戦する3人を選んでください。</p>
    <h2>相手のパーティ</h2>
    <div className="online-roster">{state.preview[1-state.side].map(id=><Mini key={id} id={id}/>)}</div>
    <h2>自分のパーティ　{selected.length} / 3</h2>
@@ -324,4 +338,5 @@ export function OnlineBattle({saved,onTitle,onBuild}){
   {exitPrompt&&createPortal(<div className="info-backdrop" onClick={()=>setExitPrompt(null)}><section role="alertdialog" aria-modal="true" aria-label={exitPrompt==='surrender'?'降参の確認':'退出の確認'} className="info-dialog surrender-dialog online-exit-dialog" onClick={e=>e.stopPropagation()}><div className="info-heading"><h2>{exitPrompt==='surrender'?'降参しますか？':'サーバーに接続できません'}</h2></div><p>{exitPrompt==='surrender'?'降参すると、この対戦は敗北になります。':'退出が届かない場合は切断扱いになります。タイトルに戻りますか？'}</p><div className="surrender-actions"><button type="button" className="ghost" onClick={()=>setExitPrompt(null)}>キャンセル</button><button type="button" className="surrender-confirm" onClick={()=>leave(exitPrompt==='retry')}>{exitPrompt==='surrender'?'降参する':'タイトルに戻る'}</button></div></section></div>,document.body)}
  </main>
 }
+
 

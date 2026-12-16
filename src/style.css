@@ -10,6 +10,13 @@
 .preview-top .mini{min-width:0;font-size:12px;white-space:nowrap}
 .preview-top .mini .portrait{width:min(100%,44px);height:44px;margin-bottom:2px}
 .preview-top+.section-heading{margin-top:16px;margin-bottom:10px}
+.cpu-header-actions{display:flex;gap:5px;align-items:center}
+.cpu-queue-screen header{gap:8px}
+.cpu-queue-screen header h1{font-size:22px;letter-spacing:.02em}
+.cpu-queue-screen .cpu-queue-status{margin-top:3px;font-size:12px;line-height:1.4;color:#cfc4e5}
+.cpu-queue-screen .cpu-queue-status[role=alert]{color:#ffbdc2}
+.cpu-queue-screen .cpu-header-actions{justify-content:flex-end;flex-wrap:wrap}
+@media(max-width:680px){.cpu-queue-screen header{flex-wrap:wrap}.cpu-queue-screen header>div:first-child{flex-basis:100%}.cpu-queue-screen .cpu-header-actions{width:100%}}
  
 
 /* Uniform fixed-ratio game screen (920 × 640, scaled as a whole). */
@@ -542,3 +549,4 @@ main.title-screen.title-portrait{width:390px;height:700px;padding:20px 14px 20px
 .update-notice-release li+li{margin-top:8px}
 .update-notice-ok{display:block;width:100%;margin-top:20px}
 @media(max-width:480px){.update-notice-dialog{padding:16px}.update-notice-release ul{font-size:13px}}
+

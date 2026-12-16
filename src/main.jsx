@@ -169,7 +169,7 @@ function playerParty(saved){
   return {...c,...training,stats:calculateTrainingStats(c,training),ability:loadout.ability,item:loadout.item,moves:configuredMoves(c,loadout).filter(Boolean)};
  });
 }
-function BattleApp({onTitle,saved,onCpuActive}){
+function BattleApp({onTitle,saved,onCpuActive,waitingForMatch=false,queueError=''}){
  const [gameScale,setGameScale]=useState(1);
  const [info,setInfo]=useState(null);
  const closeInfo=useCallback(()=>setInfo(null),[]);
@@ -178,31 +178,44 @@ function BattleApp({onTitle,saved,onCpuActive}){
  const [parties,setParties]=useState(()=>[playerParty(saved),strongParty()]);
  const [selected,setSelected]=useState([]),[battle,setBattle]=useState(null),[tab,setTab]=useState('move');
  const cpuActive=!!battle&&battle.winner===null;
- useEffect(()=>{onCpuActive(cpuActive);return()=>onCpuActive(false)},[cpuActive,onCpuActive]);
+ useEffect(()=>{onCpuActive?.(cpuActive);return()=>onCpuActive?.(false)},[cpuActive,onCpuActive]);
  const toggle=id=>setSelected(s=>s.includes(id)?s.filter(x=>x!==id):s.length<3?[...s,id]:s);
  const [busy,setBusy]=useState(false);
  const [abilityNotice,setAbilityNotice]=useState(null);
  const [itemNotice,setItemNotice]=useState(null);
  const [statNotice,setStatNotice]=useState(null);
- const busyRef=useRef(false),playbackTimer=useRef(null),cpuThinkRef=useRef(null);
- const prepareCpu=state=>{
-  if(!canPrepareCpu(state)){cpuThinkRef.current=null;return;}
-  if(cpuThinkRef.current?.state!==state)cpuThinkRef.current={state,promise:chooseForBattle(state)};
- };
- useEffect(()=>()=>clearTimeout(playbackTimer.current),[]);
+ const busyRef=useRef(false),playbackTimer=useRef(null),cpuThinkRef=useRef(null),alive=useRef(false),generation=useRef(0);
+ const cancelCpu=useCallback(()=>{cpuThinkRef.current?.controller.abort();cpuThinkRef.current=null},[]);
+ const stopBattleWork=useCallback(()=>{generation.current++;clearTimeout(playbackTimer.current);cancelCpu()},[cancelCpu]);
+ const prepareCpu=useCallback(state=>{
+  if(!alive.current||!canPrepareCpu(state)){cancelCpu();return;}
+  if(cpuThinkRef.current?.state!==state){
+   cancelCpu();
+   const controller=new AbortController();
+   cpuThinkRef.current={state,controller,promise:chooseForBattle(state,{signal:controller.signal})};
+  }
+ },[cancelCpu]);
+ // A match may arrive during CPU thinking or an animation. Stop both before
+ // the online selection is displayed, including work that resolves later.
+ useLayoutEffect(()=>{alive.current=true;return()=>{alive.current=false;stopBattleWork()}},[stopBattleWork]);
  useEffect(()=>{
   if(!busy)prepareCpu(battle);
- },[battle,busy]);
+ },[battle,busy,prepareCpu]);
  const act=async(action)=>{
-  if(busyRef.current||!battle)return;
+  if(!alive.current||busyRef.current||!battle)return;
+  const run=++generation.current;
   unlockAttackAudio();
   busyRef.current=true;setBusy(true);
-  const cpuAction=battle.pendingSwitch||!battle.teams[0][battle.active[0]].hp?undefined:await (cpuThinkRef.current?.state===battle?cpuThinkRef.current.promise:chooseForBattle(battle));
+  const needsCpu=!battle.pendingSwitch&&battle.teams[0][battle.active[0]].hp>0;
+  if(needsCpu)prepareCpu(battle);
+  const cpuAction=needsCpu?await cpuThinkRef.current?.promise:undefined;
+  if(!alive.current||generation.current!==run)return;
   const steps=resolveSequence(battle,action,Math.random,{opponentAction:cpuAction?{kind:cpuAction.kind,index:cpuAction.index}:undefined,cpuChooseSwitch:expertReserve,exactActions:true});
   if(!steps.length){busyRef.current=false;setBusy(false);return;}
   prepareCpu(steps.at(-1).state);
   busyRef.current=true;setBusy(true);if(canPrepareCpu(battle))setTab('move');
   const play=i=>{
+   if(!alive.current||generation.current!==run)return;
    if(i>=steps.length){if(canPrepareCpu(steps.at(-1).state))setTab('move');busyRef.current=false;setBusy(false);setAbilityNotice(null);setItemNotice(null);setStatNotice(null);return}
    // Retain the switch panel during Hiro's revival before pendingSwitch is set.
    if(!steps[i].state.teams[0][steps[i].state.active[0]].hp||steps[i].state.pendingSwitch)setTab('switch');
@@ -212,18 +225,19 @@ function BattleApp({onTitle,saved,onCpuActive}){
   };
   play(0);
  };
- const beginBattle=useCallback(ids=>{if(battle||busyRef.current||ids.length!==3)return;closeInfo();unlockAttackAudio();busyRef.current=true;setBusy(true);const preview=parties.map(p=>p.map(c=>c.id));const steps=startSequence(ids,draftTeam(preview[0],parties[1]),preview,{playerBuilds:partyBuilds(parties[0]),cpuBuilds:partyBuilds(parties[1])});prepareCpu(steps.at(-1).state);const play=i=>{if(i>=steps.length){setAbilityNotice(null);setItemNotice(null);setStatNotice(null);busyRef.current=false;setBusy(false);return}const step=steps[i];setBattle(step.state);setAbilityNotice(step.ability??null);setItemNotice(step.itemNotice??null);setStatNotice(step.statNotice??null);if(step.sound)playAttackSound(step.sound);playbackTimer.current=setTimeout(()=>play(i+1),step.delay)};play(0)},[parties,battle,closeInfo]);
+ const beginBattle=useCallback(ids=>{if(!alive.current||battle||busyRef.current||ids.length!==3)return;const run=++generation.current;closeInfo();unlockAttackAudio();busyRef.current=true;setBusy(true);const preview=parties.map(p=>p.map(c=>c.id));const steps=startSequence(ids,draftTeam(preview[0],parties[1]),preview,{playerBuilds:partyBuilds(parties[0]),cpuBuilds:partyBuilds(parties[1])});prepareCpu(steps.at(-1).state);const play=i=>{if(!alive.current||generation.current!==run)return;if(i>=steps.length){setAbilityNotice(null);setItemNotice(null);setStatNotice(null);busyRef.current=false;setBusy(false);return}const step=steps[i];setBattle(step.state);setAbilityNotice(step.ability??null);setItemNotice(step.itemNotice??null);setStatNotice(step.statNotice??null);if(step.sound)playAttackSound(step.sound);playbackTimer.current=setTimeout(()=>play(i+1),step.delay)};play(0)},[parties,battle,closeInfo,prepareCpu]);
  const expireSelection=useCallback(()=>{const ids=parties[0].slice(0,3).map(c=>c.id);if(busyRef.current||battle)return;setSelected(ids);beginBattle(ids)},[parties,battle,beginBattle]);
  const surrender=()=>{
   closeInfo();if(!battle||busyRef.current||battle.winner!==null)return;
-  cpuThinkRef.current=null;
+  stopBattleWork();
   setBattle({...battle,winner:1,pendingSwitch:null,logs:[...battle.logs,'降参しました。']});
   unlockAttackAudio();playAttackSound('defeat');
  };
- const reset=()=>{setInfo(null);setParties([playerParty(saved),strongParty()]);setBattle(null);setSelected([]);setTab('move')};
+ const reset=()=>{stopBattleWork();busyRef.current=false;setBusy(false);setInfo(null);setParties([playerParty(saved),strongParty()]);setBattle(null);setSelected([]);setTab('move')};
+ const returnToTitle=()=>{stopBattleWork();onTitle()};
  const active=battle?.teams.map((t,i)=>t[battle.active[i]]);
  const trapped=!!battle&&!battle.pendingSwitch&&isTrapped(battle,0);
- return <main style={{'--game-scale':gameScale}}> <header><div><div className="eyebrow">MANOSABA POKEMON</div><h1>まのさばポケモン</h1></div><div style={{display:"flex",gap:5,alignItems:"center"}}><button type="button" className="badge surrender-button" style={{padding:"7px 8px"}} disabled={busy||battle?.winner!=null} onClick={()=>battle?setInfo({surrender:true}):onTitle()}>{battle?'降参':'戻る'}</button><button className="badge help-button" onClick={()=>setInfo({})}>How to play</button></div></header>
+ return <main className={waitingForMatch?'cpu-queue-screen':undefined} style={{'--game-scale':gameScale}}> <header><div><div className="eyebrow">{waitingForMatch?'マッチング待機中 · CPU戦':'MANOSABA POKEMON'}</div><h1>{waitingForMatch?'対戦相手を探しています':'まのさばポケモン'}</h1>{waitingForMatch&&<p className="cpu-queue-status" role={queueError?'alert':'status'}>{queueError?'接続を確認中です。自動で再接続します。':'相手が見つかると、自動で対人戦に切り替わります。'}</p>}</div><div className="cpu-header-actions">{waitingForMatch&&<button type="button" className="badge" onClick={returnToTitle}>待機画面に戻る</button>}{(!waitingForMatch||battle)&&<button type="button" className="badge surrender-button" style={{padding:"7px 8px"}} disabled={busy||battle?.winner!=null} onClick={()=>battle?setInfo({surrender:true}):returnToTitle()}>{battle?'降参':'戻る'}</button>}<button className="badge help-button" onClick={()=>setInfo({})}>How to play</button></div></header>
  {!battle?<><SelectionTimer onExpire={expireSelection}/><div className="preview-top">
  <section className="enemy"><div><h3>CPUのパーティ</h3></div><div className="enemy-list">{parties[1].map(c=><div className="mini" key={c.id}><Portrait c={c} onInspect={c=>inspect(c,true)}/><span>{c.short}</span></div>)}</div></section></div>
  
@@ -231,7 +245,7 @@ function BattleApp({onTitle,saved,onCpuActive}){
  <div className="selection-bar" style={{justifyContent:'flex-end'}}><button className="primary" disabled={selected.length!==3||busy} onClick={()=>beginBattle(selected)}>対戦開始</button></div>
  </>:<><div className={"arena"+(battle.psychicTerrain>0?" psychic-field":"")} style={{marginTop:10}}>{(battle.psychicTerrain>0||battle.mistyTerrain>0||battle.grassyTerrain>0||battle.spikes?.some(Boolean)||battle.toxicSpikes?.some(Boolean)||battle.gravity>0||battle.trickRoom>0||battle.magicRoom>0)&&<div className="field-indicators">{battle.psychicTerrain>0&&<span className="field-psychic">サイコフィールド <strong>{battle.psychicTerrain}</strong>ターン</span>}{battle.mistyTerrain>0&&<span className="field-gravity">ミストフィールド <strong>{battle.mistyTerrain}</strong>ターン</span>}{battle.grassyTerrain>0&&<span className="field-gravity">グラスフィールド <strong>{battle.grassyTerrain}</strong>ターン</span>}{[0,1].map(side=><React.Fragment key={side}>{battle.spikes?.[side]>0&&<span>{side===0?'自陣':'相手側'}まきびし {battle.spikes[side]}層</span>}{battle.toxicSpikes?.[side]>0&&<span>{side===0?'自陣':'相手側'}どくびし {battle.toxicSpikes[side]}層</span>}</React.Fragment>)}{battle.trickRoom>0&&<span className="field-gravity">トリックルーム <strong>{battle.trickRoom}</strong>ターン</span>}{battle.magicRoom>0&&<span className="field-gravity">マジックルーム <strong>{battle.magicRoom}</strong>ターン（持ち物無効）</span>}{battle.gravity>0&&<span className="field-gravity">じゅうりょく <strong>{battle.gravity}</strong>ターン</span>}</div>}{[1,0].map(side=>{const c=active[side];return <div className={'fighter side'+side} key={side}><div className="fighter-info"><h2>{c.name} {c.reflect>0&&<small> 物理壁 {c.reflect}</small>}{c.lightScreen>0&&<small> 特殊壁 {c.lightScreen}</small>}{c.perishCount>0&&<small> ほろび {c.perishCount}</small>}{c.airborneMove!=null&&<small> 空中</small>}{c.status==='paralysis'&&<small style={{color:'#f9df69'}}> まひ</small>}{c.status==='burn'&&<small style={{color:'#ff9870'}}>やけど</small>}{c.status==='poison'&&<small style={{color:'#c689e9'}}> どく</small>}{c.status==='toxic'&&<small style={{color:'#c689e9'}}> もうどく</small>}{c.drowsy>0&&<small style={{color:'#c9b5fb'}}> ねむけ</small>}{c.status==='freeze'&&<small style={{color:'#9ed9ef'}} title="行動時に25%で解凍。2回動けなかった後は必ず解凍。自己解凍技も使用可能。"> こおり</small>}{c.status==='sleep'&&<small style={{color:'#c9b5fb'}}> ねむり</small>}{c.confusion>0&&<small style={{color:'#f9df69'}}> 混乱</small>}{c.encoreTurns>0&&<small style={{color:'#f9df69'}}> アンコール {c.encoreTurns}T</small>}{c.disableTurns>0&&<small style={{color:'#f9df69'}}> かなしばり {c.disableTurns}T</small>}{c.taunted>0&&<small style={{color:'#f9df69'}}> 挑発 {c.taunted}T</small>}{c.subHp>0&&<small style={{color:'#a8dfc0'}}> 身代わり</small>}</h2><div className="fighter-meta"><div className="type-list">{c.types.map(t=><Type key={t} type={t}/>)}</div><div className="hp-number">HP {side===1?`${Math.ceil(c.hp/c.maxHp*100)}%`:`${c.hp} / ${c.maxHp}`}</div></div><div className="hp" key={c.id}><div style={{width:(c.hp/c.maxHp*100)+'%',background:c.hp/c.maxHp<.25?'#e26a6a':c.hp/c.maxHp<.5?'#e0b45d':'#69cf9c'}}/></div></div><div className="battle-portrait-wrap"><Portrait c={c.subHp>0?{...c,id:'substitute'}:c} fainted={!!c.fainted} onInspect={()=>inspect(c,side===1)}/><AilmentEffect status={c.status} fainted={c.hp<=0} /><StealthRockEffect active={battle.stealthRock?.[side]}/></div>{abilityNotice?.side===side&&<div className="ability-notice" role="status"><small>{c.name}の特性</small><strong>{abilityNotice.ability}</strong></div>}{itemNotice?.side===side&&<div className="ability-notice item-notice" role="status"><small>{c.name}の持ち物</small><strong>{itemNotice.item}</strong></div>}{statNotice?.side===side&&<div className={'stat-notice '+(statNotice.delta>0?'stage-up':'stage-down')} role="status"><span>{statNotice.stat}</span><span className="stat-notice-arrows">{(statNotice.delta>0?'▲':'▼').repeat(Math.abs(statNotice.delta))}</span></div>}</div>})}</div>
  <div className="log battle-log"><span aria-live="polite">{battle.logs.at(-1)}</span></div>
- {battle.winner!==null&&!busy?<section className="result"><h2>{battle.winner===0?'勝利！':'敗北…'}</h2><p>バトル終了</p><div className="result-actions"><button className="primary" onClick={reset}>再戦</button><button className="ghost" onClick={onTitle}>タイトルに戻る</button><button className="ghost" onClick={()=>setInfo({enemyParty:true})}>相手の構築</button></div></section>:<section className="actions"><div className="tabs"><button className={tab==='move'?'on':''} disabled={busy||!active[0].hp||!!battle.pendingSwitch} onClick={()=>setTab('move')}>技を選ぶ</button><button className={tab==='switch'||!active[0].hp||battle.pendingSwitch?'on':''} disabled={busy||trapped} onClick={()=>setTab('switch')}>交代</button><BattleTimer busy={busy} turn={battle.turn}/><button type="button" className="opponent-party-button" onClick={()=>setInfo({enemyParty:true})}>相手の構築</button></div>
+ {battle.winner!==null&&!busy?<section className="result"><h2>{battle.winner===0?'勝利！':'敗北…'}</h2><p>{waitingForMatch?'CPU戦終了・マッチングは継続中です':'バトル終了'}</p><div className="result-actions"><button className="primary" onClick={reset}>再戦</button><button className="ghost" onClick={returnToTitle}>{waitingForMatch?'待機画面に戻る':'タイトルに戻る'}</button><button className="ghost" onClick={()=>setInfo({enemyParty:true})}>相手の構築</button></div></section>:<section className="actions"><div className="tabs"><button className={tab==='move'?'on':''} disabled={busy||!active[0].hp||!!battle.pendingSwitch} onClick={()=>setTab('move')}>技を選ぶ</button><button className={tab==='switch'||!active[0].hp||battle.pendingSwitch?'on':''} disabled={busy||trapped} onClick={()=>setTab('switch')}>交代</button><BattleTimer busy={busy} turn={battle.turn}/><button type="button" className="opponent-party-button" onClick={()=>setInfo({enemyParty:true})}>相手の構築</button></div>
  {!active[0].hp||battle.pendingSwitch||tab==='switch'?<><p>{active[0].hp?'交代する魔法少女を選択':'次に戦う魔法少女を選択'}</p><div className="switches">{battle.teams[0].map((c,i)=><button key={c.id} aria-disabled={busy||trapped||!c.hp||i===battle.active[0]} onClick={()=>{if(!busy&&!trapped&&c.hp&&i!==battle.active[0])act({kind:'switch',index:i})}}><Portrait c={c} fainted={!!c.fainted} onInspect={inspect}/><strong>{c.short}</strong><small className="switch-hp-number">{c.hp}/{c.maxHp} HP</small><div className="hp switch-hp" role="meter" aria-label="HP" aria-valuemin={0} aria-valuemax={c.maxHp} aria-valuenow={c.hp}><div style={{width:(c.hp/c.maxHp*100)+'%',background:c.hp/c.maxHp<.25?'#e26a6a':c.hp/c.maxHp<.5?'#e0b45d':'#69cf9c'}}/></div><span className={"held-item"+(!c.item?" spent":"")}>{items[c.item??c.initialItem]?.name??"持ち物なし"}</span></button>)}</div></>:<div className="moves">{(active[0].moves.some((m,i)=>canUseMove(active[0],i))?active[0].moves:[struggle]).map((m,k)=>{const i=m.struggle?-1:k;return <MoveButton key={active[0].id+':'+m.name} m={m} pp={active[0].pp?.[i]??m.pp} range={damageRange(battle,active[0],active[1],m)} disabled={busy} locked={!canUseMove(active[0],i)} onUse={()=>act({kind:'move',index:i})} onInspect={move=>setInfo({move})}/>})}</div>}</section>}
  </>}
  {info?.surrender?<SurrenderModal onConfirm={surrender} onClose={closeInfo}/>:info?.enemyParty&&battle?<OpponentPartyModal battle={battle} party={parties[1]} onClose={closeInfo}/>:info&&<InfoModal item={info.item} move={info.move} character={battle&&info.character?(battle.teams[info.opponent?1:0].find(c=>c.id===info.character.id)??info.character):info.character} onClose={closeInfo} inBattle={!!battle} opponent={info.opponent}/>}
@@ -399,7 +413,7 @@ function App(){
  const enterBattle=mode=>{const {party:saved,removed}=repairSavedParty();if(removed.length){setRemovedNotice({removed,mode});return}if(savedPartyNeedsUpdate()){setUpdateRequired(true);return}if(!isPartyReady(saved)){setBuildRequired(true);return}if(mode==='battle')setCpuParty(saved);setScreen(mode)};
  const enterBuilder=()=>{setBuildRequired(false);const {removed}=repairSavedParty();if(removed.length){setRemovedNotice({removed,mode:'builder'});return}setScreen('builder')};
  if(screen==='battle'&&isPartyReady(cpuParty))return <BattleApp onTitle={title} saved={cpuParty} onCpuActive={setCpuActive}/>;
- if(screen==='online')return <OnlineBattle saved={readSavedParty()} onTitle={title} onBuild={()=>setScreen('builder')}/>;
+ if(screen==='online')return <OnlineBattle saved={readSavedParty()} onTitle={title} onBuild={()=>setScreen('builder')} CpuBattle={BattleApp}/>;
  if(screen==='builder')return <><TeamBuilder key={cloudSync.epoch} onTitle={title}/>{syncStatus}</>;
  if(screen==='ranking')return <Leaderboard onTitle={title}/>;
  if(screen==='usage')return <><UsagePage onTitle={title}/>{syncStatus}</>;
@@ -428,4 +442,5 @@ function UpdateNotice(){
  </dialog>,document.body);
 }
 createRoot(document.getElementById('root')).render(<><App/><UpdateNotice/></>);
+
 

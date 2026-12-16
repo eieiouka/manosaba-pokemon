@@ -13,4 +13,6 @@ jobs:
           node-version: '24'
       - run: npm install
       - run: npm run test:pvp
+      - run: npm run test:matchmaking-cpu
       - run: npm run build
+

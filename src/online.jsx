@@ -25,7 +25,7 @@ function Mini({id,item,showItem=false}){
 }
 function Fighter({c,own,stealthRock=false,notice,hitEffect,frameKey}){
  const hp=own?Math.ceil(c.hp/c.maxHp*100):c.hpPercent;
- const effects=[ailments[c.status],(c.airborne||c.airborneMove!=null)&&'空中',c.confusion>0&&'混乱',(c.substitute||c.subHp)>0&&'身代わり',c.drowsy>0&&'ねむけ',c.taunted>0&&'ちょうはつ',c.disableTurns>0&&'かなしばり '+c.disableTurns+'T',c.perishCount>0&&'ほろび '+c.perishCount].filter(Boolean);
+ const effects=[ailments[c.status],(c.airborne||c.airborneMove!=null)&&'空中',c.confusion>0&&'混乱',(c.substitute||c.subHp)>0&&'身代わり',c.drowsy>0&&'ねむけ',c.taunted>0&&'ちょうはつ',c.torment&&'いちゃもん',c.aquaRing&&'アクアリング',c.disableTurns>0&&'かなしばり '+c.disableTurns+'T',c.perishCount>0&&'ほろび '+c.perishCount].filter(Boolean);
  const stages=[...(c.stages??[0,0,0,0,0,0]).slice(1,6),c.accuracyStage??0,c.evasionStage??0,c.critRank??0];
  const labels=['攻撃','防御','特攻','特防','素早さ','命中率','回避率','急所'];
  return <div className={'online-fighter'+(own?' online-own':'')}>
@@ -299,7 +299,7 @@ export function OnlineBattle({saved,onTitle,onBuild,CpuBattle,visitorCount=null}
   {b&&<>
    <div className="online-field"><strong>ターン {b.turn}</strong>
     {b.psychicTerrain>0&&<span>サイコフィールド {b.psychicTerrain}T</span>}
-     {b.mistyTerrain>0&&<span>ミストフィールド {b.mistyTerrain}T</span>}{b.grassyTerrain>0&&<span>グラスフィールド {b.grassyTerrain}T</span>}
+     {b.mistyTerrain>0&&<span>ミストフィールド {b.mistyTerrain}T</span>}{b.grassyTerrain>0&&<span>グラスフィールド {b.grassyTerrain}T</span>}{b.electricTerrain>0&&<span>エレキフィールド {b.electricTerrain}T</span>}
     {b.trickRoom>0&&<span>トリックルーム {b.trickRoom}T</span>}
      {b.magicRoom>0&&<span>マジックルーム {b.magicRoom}T（持ち物無効）</span>}
     {b.gravity>0&&<span>じゅうりょく {b.gravity}T</span>}
@@ -307,7 +307,7 @@ export function OnlineBattle({saved,onTitle,onBuild,CpuBattle,visitorCount=null}
      {b.reflect?.[i]>0&&<span>{i===state.side?'自分':'相手'}のリフレクター {b.reflect[i]}T</span>}
      {b.lightScreen?.[i]>0&&<span>{i===state.side?'自分':'相手'}のひかりのかべ {b.lightScreen[i]}T</span>}
     </React.Fragment>)}
-    {b.stealthRock?.[state.side]&&<span>自陣に岩</span>}{b.spikes?.[state.side]>0&&<span>自陣まきびし {b.spikes[state.side]}層</span>}{b.spikes?.[1-state.side]>0&&<span>相手まきびし {b.spikes[1-state.side]}層</span>}{b.toxicSpikes?.[state.side]>0&&<span>自陣どくびし {b.toxicSpikes[state.side]}層</span>}{b.toxicSpikes?.[1-state.side]>0&&<span>相手どくびし {b.toxicSpikes[1-state.side]}層</span>}
+    {b.stealthRock?.[state.side]&&<span>自陣に岩</span>}{b.stickyWeb?.[state.side]&&<span>自陣ねばねばネット</span>}{b.stickyWeb?.[1-state.side]&&<span>相手ねばねばネット</span>}{b.spikes?.[state.side]>0&&<span>自陣まきびし {b.spikes[state.side]}層</span>}{b.spikes?.[1-state.side]>0&&<span>相手まきびし {b.spikes[1-state.side]}層</span>}{b.toxicSpikes?.[state.side]>0&&<span>自陣どくびし {b.toxicSpikes[state.side]}層</span>}{b.toxicSpikes?.[1-state.side]>0&&<span>相手どくびし {b.toxicSpikes[1-state.side]}層</span>}
     {b.stealthRock?.[1-state.side]&&<span>相手側に岩</span>}
    </div>
    <div className={'online-versus'+(b.psychicTerrain>0?' online-psychic-field':'')}>
@@ -340,5 +340,6 @@ export function OnlineBattle({saved,onTitle,onBuild,CpuBattle,visitorCount=null}
   {exitPrompt&&createPortal(<div className="info-backdrop" onClick={()=>setExitPrompt(null)}><section role="alertdialog" aria-modal="true" aria-label={exitPrompt==='surrender'?'降参の確認':'退出の確認'} className="info-dialog surrender-dialog online-exit-dialog" onClick={e=>e.stopPropagation()}><div className="info-heading"><h2>{exitPrompt==='surrender'?'降参しますか？':'サーバーに接続できません'}</h2></div><p>{exitPrompt==='surrender'?'降参すると、この対戦は敗北になります。':'退出が届かない場合は切断扱いになります。タイトルに戻りますか？'}</p><div className="surrender-actions"><button type="button" className="ghost" onClick={()=>setExitPrompt(null)}>キャンセル</button><button type="button" className="surrender-confirm" onClick={()=>leave(exitPrompt==='retry')}>{exitPrompt==='surrender'?'降参する':'タイトルに戻る'}</button></div></section></div>,document.body)}
  </main>
 }
+
 
 

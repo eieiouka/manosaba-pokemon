@@ -75,6 +75,7 @@ export const emaRemovedMoves=new Set(["こんじょうアタック","おとあ�
 export const cocoRemovedMoves=new Set(['サンダーキック','ワイルドボルト','とんぼがえり','シザークロス']);
 export const noaRemovedMoves=new Set(['リーフバースト','クラブハンマー','アクアテール']);
 export const arisaRemovedMoves=new Set(['ブレイブバード']);
+export const ananRemovedMoves=new Set(['イカサマ']);
 export const nanokaRemovedMoves=new Set(['かみなりパンチ','ゴーストインパクト','ゴーストラッシュ']);
 export const sherryRemovedMoves=new Set(['ストーンエッジ','いわなだれ','きあいストレート','あしばらい','フェアリーブレード','かみなりパンチ']);
 // Hanna retains only Stun Spore among powder moves; positive-priority moves remain retired.
@@ -325,7 +326,10 @@ export function expandLearnset(c,original){
   for(const name of arisaRemovedMoves)map.delete(name);
   map.set('とびはねる',{name:'とびはねる',type:'flying',category:'physical',power:85,accuracy:85,pp:8,contact:true,bounce:true,paralysisChance:30,description:'1ターン目に空中へ飛び上がり、2ターン目に攻撃する。空中ではほとんどの技を受けない。30%の確率で相手をまひさせる。じゅうりょく中は使えない。'});
  }
- if(c.id==='anan')map.set('ナイトヘッド',{name:'ナイトヘッド',type:'ghost',category:'special',power:0,accuracy:100,pp:24,contact:false,fixedDamage:50,description:'相手に自分のレベルと同じ50の固定ダメージを与える。ノーマルタイプには無効。'});
+ if(c.id==='anan'){
+  for(const name of ananRemovedMoves)map.delete(name);
+  map.set('ナイトヘッド',{name:'ナイトヘッド',type:'ghost',category:'special',power:0,accuracy:100,pp:24,contact:false,fixedDamage:50,description:'相手に自分のレベルと同じ50の固定ダメージを与える。ノーマルタイプには無効。'});
+ }
  if(c.id==='nanoka'){
   for(const name of nanokaRemovedMoves)map.delete(name);
   const sweep=lookup('あしばらい');if(!map.has(sweep.name))map.set(sweep.name,sweep);
@@ -336,4 +340,5 @@ export function expandLearnset(c,original){
  }
  return [...map.values()].filter(m=>!retiredMoves.has(m.name)&&(c.id!=='hanna'||!hannaForbiddenMove(m))).map(officialMove);
 }
+
 

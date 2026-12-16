@@ -5,7 +5,8 @@ import {makeTeam,resolveSequence,canUseMove,isTrapped,damage,hitLimit,expectedHi
 export function seededRandom(seed=1){let x=seed>>>0;return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296}}
 const active=(s,i)=>s.teams[i][s.active[i]];
 const priority=m=>m?.priority??(m?.name==='かげうち'?1:0);
-const ground=(c,s)=>!!s.gravity||(!c.types.includes('flying')&&c.ability!=='ふゆう'&&(c.itemsSuppressed||c.item!=='balloon'));
+const ground=(c,s)=>!!s.gravity||(c.airborneMove==null&&!c.types.includes('flying')&&c.ability!=='ふゆう'&&(c.itemsSuppressed||c.item!=='balloon'));
+export const sleepProtected=(s,c)=>!!(s.electricTerrain||s.mistyTerrain)&&ground(c,s);
 const crit=(a,m)=>(a.critRank??0)+(m.critStage??(m.name==='サイコカッター'?1:0))>=3;
 export function legalActions(s,side){
  const a=active(s,side),out=[];
@@ -28,7 +29,7 @@ function bestHit(s,a,d){
 }
 function ananSafe(s,d,c,freeEntry=false){if(!c||c.hp<=0)return false;const foe={...d,stages:d.stages.map((v,i)=>i===1?Math.max(-6,v-1):v)};const hit=Math.max(0,...foe.moves.map((m,i)=>canUseMove(foe,i)&&m.category!=='status'?damage(foe,c,m,100,crit(foe,m),false,s)*hitLimit(s,m):0));return hit*(freeEntry?1:2)<c.hp&&hit<c.maxHp*.5;}
 function nanokaSetup(s,side,actions){const a=active(s,side),d=active(s,1-side);if(a.id!=='nanoka'||d.hp<=0)return null;const hit=Math.max(0,...d.moves.map((m,i)=>canUseMove(d,i)&&m.category!=='status'?damage(d,a,m,100,crit(d,m),false,s)*hitLimit(s,m):0));const berry=a.item==='sitrus'&&hit<a.hp&&a.hp-hit<=a.maxHp/2?Math.floor(a.maxHp/4):0;if(hit>=a.hp||hit*2>=a.hp+berry)return null;const rock=actions.find(x=>x.kind==='move'&&a.moves[x.index]?.stealthRock&&!s.stealthRock?.[1-side]&&s.teams[1-side].filter(c=>c.hp>0).length>1);return rock??(s.turn<=5&&d.item?actions.find(x=>x.kind==='move'&&a.moves[x.index]?.knockOff):null)??(d.id==='noa'?actions.find(x=>x.kind==='move'&&a.moves[x.index]?.pivot):null);}
-function ananPressure(s,side,actions){const a=active(s,side),d=active(s,1-side);if(a.id!=='anan'||d.hp<=0||d.status||d.drowsy||a.taunted)return null;const hit=Math.max(0,...d.moves.map((m,i)=>canUseMove(d,i)&&m.category!=='status'?damage(d,a,m,100,crit(d,m),false,s)*hitLimit(s,m):0));if(hit*2>=a.hp||hit>a.maxHp*.5)return null;const immune=d.types.includes('poison')||d.types.includes('steel');return actions.find(x=>x.kind==='move'&&(immune?a.moves[x.index]?.yawn:a.moves[x.index]?.toxic));}
+function ananPressure(s,side,actions){const a=active(s,side),d=active(s,1-side);if(a.id!=='anan'||d.hp<=0||d.status||d.drowsy||a.taunted||s.mistyTerrain&&ground(d,s))return null;const hit=Math.max(0,...d.moves.map((m,i)=>canUseMove(d,i)&&m.category!=='status'?damage(d,a,m,100,crit(d,m),false,s)*hitLimit(s,m):0));if(hit*2>=a.hp||hit>a.maxHp*.5)return null;const immune=d.types.includes('poison')||d.types.includes('steel');if(immune&&sleepProtected(s,d))return null;return actions.find(x=>x.kind==='move'&&(immune?a.moves[x.index]?.yawn:a.moves[x.index]?.toxic));}
 function preferredAnanEntry(s,side,actions,hypotheses=[s]){const own=active(s,side),d=active(s,1-side);if(own.id==='anan'||['reia','meruru','coco','miria'].includes(d.id))return null;return actions.find(a=>a.kind==='switch'&&s.teams[side][a.index].id==='anan'&&hypotheses.every(h=>ananSafe(h,active(h,1-side),h.teams[side][a.index])));}
 function reserveValue(s,side,i,context={}){
  const a=s.teams[side][i],d=active(s,1-side);if(d.hp<=0)return a.hp/a.maxHp+(a.id==='ema'&&s.teams[side].filter(c=>c.hp>0).length>1?-.6:0);
@@ -64,7 +65,7 @@ function material(s,side){
  return s.teams[side].reduce((v,c,i)=>{
  if(c.hp<=0)return v;
  const on=i===s.active[side],fraction=c.hp/c.maxHp+(on&&!c.clairvoyant?(c.subHp??0)/c.maxHp:0);
- return v+0.65+fraction+(c.item==='sash'&&c.hp===c.maxHp?.12:0)+(c.ability==='しにもどり'&&!c.revivalUsed?.24:0)-(c.status==='burn'?.10:0)-(c.status==='sleep'||c.status==='freeze'?.13:0)-(c.status==='poison'?.12:0)-(c.status==='toxic'?.13+.035*Math.min(5,c.toxicCounter??0):0)-(on&&c.drowsy>0?.16:0)-(on&&c.confusion>0?.18:0)-(on&&c.taunted>0&&c.moves.some(m=>m.dance||m.swordsDance||m.dragonDance||m.calmMind||m.confuse||m.gravity)?.09:0)+(on?.07*(c.evasionStage??0)+.035*(c.accuracyStage??0)+.085*(c.stages[1]+c.stages[3])+.035*(c.stages[2]+c.stages[4]+c.stages[5])+.045*(c.critRank??0):0);
+ return v+0.65+fraction+(c.item==='sash'&&c.hp===c.maxHp?.12:0)+(c.ability==='しにもどり'&&!c.revivalUsed?.24:0)-(c.status==='burn'?.10:0)-(c.status==='sleep'||c.status==='freeze'?.13:0)-(c.status==='poison'?.12:0)-(c.status==='toxic'?.13+.035*Math.min(5,c.toxicCounter??0):0)-(on&&c.drowsy>0&&!sleepProtected(s,c)?.16:0)-(on&&c.confusion>0?.18:0)-(on&&c.taunted>0&&c.moves.some(m=>m.dance||m.swordsDance||m.dragonDance||m.calmMind||m.bulkUp||m.confuse||m.gravity)?.09:0)+(on?.07*(c.evasionStage??0)+.035*(c.accuracyStage??0)+.085*(c.stages[1]+c.stages[3])+.035*(c.stages[2]+c.stages[4]+c.stages[5])+.045*(c.critRank??0)+(c.aquaRing?.07:0):0);
  },0);
 }
 export function evaluate(s){
@@ -72,6 +73,7 @@ export function evaluate(s){
  const a=active(s,0),b=active(s,1);
  let v=material(s,0)-material(s,1);
  for(const side of [0,1])if(s.stealthRock?.[side])v+=(side===0?-1:1)*s.teams[side].reduce((sum,c,i)=>sum+(i!==s.active[side]&&c.hp>0?Math.min(1,effectiveness('rock',c.types)/8):0),0)*.6;
+ for(const side of [0,1])if(s.stickyWeb?.[side]&&!s.trickRoom)v+=(side===0?-1:1)*s.teams[side].filter((c,i)=>i!==s.active[side]&&c.hp>0&&ground(c,s)).length*.08;
  if(a.hp>0&&b.hp>0){
   v+=.17*(Math.min(1,bestHit(s,a,b)/b.hp)-Math.min(1,bestHit(s,b,a)/a.hp));
   v+=.18*initiative(s,0);
@@ -95,6 +97,58 @@ function terrainValue(s,side){
  }
  return duration*benefit;
 }
+// New utility moves compete with attacking only when their effect helps this position.
+function utilityScore(s,side,a,d,m,best,incoming){
+ const friends=s.teams[side].filter(c=>c.hp>0),reserves=s.teams[1-side].filter((c,i)=>c.hp>0&&i!==s.active[1-side]);
+ if(m.bulkUp)return d.ability!=='てんねん'&&best<d.hp&&incoming<a.hp*.6&&
+  (a.stages[1]<6&&a.moves.some(t=>t.category==='physical'&&!t.foulPlay)||a.stages[2]<6&&d.moves.some(t=>t.category==='physical'))?.55+Math.min(.3,best/Math.max(1,d.hp)):-1;
+ if(m.aquaRing)return !a.aquaRing&&a.status!=='toxic'&&a.hp>a.maxHp*.4&&incoming<a.hp*.4&&best<d.hp?.3+(incoming<a.maxHp*.2?.1:0)+(a.moves.some(t=>t.protect)?.1:0):-1;
+ if(m.stickyWeb)return !s.stickyWeb?.[1-side]&&!s.trickRoom&&reserves.some(c=>ground(c,s))&&incoming<a.hp&&best<d.hp?.45+.1*reserves.filter(c=>ground(c,s)).length:-1;
+ if(m.electricTerrain){
+  if(s.electricTerrain||incoming>=a.hp||best>=d.hp)return -1;
+  const field={...s,psychicTerrain:0,mistyTerrain:0,grassyTerrain:0,electricTerrain:5};
+  const electric=c=>ground(c,field)&&c.moves.some(t=>t.type==='electric'&&t.category!=='status');
+  const boost=(bestHit(field,a,d)-best)/Math.max(1,d.hp)-(bestHit(field,d,a)-incoming)/Math.max(1,a.hp);
+  const safety=ground(a,s)&&!s.mistyTerrain&&(a.drowsy>0||d.moves.some(t=>t.sleep||t.yawn))?.35:0;
+  const recovery=ground(d,s)&&d.moves.some(t=>t.rest)?.2:0;
+  const gain=boost+safety+recovery+.08*(friends.filter(electric).length-s.teams[1-side].filter(c=>c.hp>0&&electric(c)).length)-(ground(a,s)&&a.moves.some(t=>t.rest)?.2:0);
+  return gain>0?.3+Math.min(.65,gain):-1;
+ }
+ if(!(m.lowerDefense||m.lowerSpDefense||m.lowerAttack||m.forceSwitch||m.skillSwap||m.torment))return null;
+ if(m.soundMove&&a.silenced>0||d.airborneMove!=null&&!s.gravity||s.psychicTerrain&&priority(m)>0&&ground(d,s))return -1;
+ if(m.lowerDefense||m.lowerSpDefense||m.lowerAttack){
+  const index=m.lowerDefense?2:m.lowerSpDefense?4:1,amount=m.lowerDefense||m.lowerSpDefense||m.lowerAttack;
+  if(d.stages[index]<=-6||d.subHp&&!m.soundMove||incoming>=a.hp||best>=d.hp)return -1;
+  const lowered={...d,stages:d.stages.map((v,i)=>i===index?Math.max(-6,v-amount):v)};
+  const gain=m.lowerAttack?Math.max(0,...friends.map(c=>(bestHit(s,d,c)-bestHit(s,lowered,c))/Math.max(1,c.hp)*(c===a?1:.4))):
+   Math.max(0,...friends.map(c=>(bestHit(s,c,lowered)-bestHit(s,c,d))/Math.max(1,d.hp)*(c===a?1:.4)));
+  return gain>0?(.3+Math.min(.55,gain*1.5))*accuracyChance(m,a,d,s)/100:-1;
+ }
+ if(m.forceSwitch){
+  if(!reserves.length||incoming>=a.hp)return -1;
+  const boosts=d.stages.slice(1).reduce((sum,x)=>sum+Math.max(0,x),0)+Math.max(0,d.evasionStage??0);
+  const hazards=Number(!!s.stealthRock?.[1-side])+(s.spikes?.[1-side]??0)+(s.toxicSpikes?.[1-side]??0)+Number(!!s.stickyWeb?.[1-side]);
+  return boosts||d.subHp||hazards?.3+Math.min(1.2,.18*boosts)+(d.subHp?.3:0)+.1*hazards:-1;
+ }
+ if(m.skillSwap){
+  if(a.ability===d.ability)return -1;
+  const ours={...a,ability:d.ability},theirs={...d,ability:a.ability};
+  const futureHit=bestHit(s,theirs,ours),first=(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)>0;
+  if((first?futureHit:incoming)>=a.hp)return -1;
+  const passive=(c,ability,team)=>ability==='ちゆのまほう'?.25+(c.status?.15:0):ability==='しにもどり'&&!c.revivalUsed&&team.some(t=>t!==c&&t.hp>0)?.2:0;
+  const gain=(bestHit(s,ours,theirs)-best)/Math.max(1,d.hp)+(incoming-futureHit)/Math.max(1,a.hp)+
+   passive(a,d.ability,friends)-passive(a,a.ability,friends)+passive(d,d.ability,s.teams[1-side])-passive(d,a.ability,s.teams[1-side]);
+  return gain>.03?.3+Math.min(.9,gain):-1;
+ }
+ if(m.torment){
+  const last=d.lastMove>=0?d.moves[d.lastMove]:null;
+  if(d.torment||!last||incoming>=a.hp)return -1;
+  const locked=d.encoreTurns>0||!d.itemsSuppressed&&['band','specs','scarf'].includes(d.item)&&d.lockedMove!=null;
+  const pressure=last.recover||last.rest||last.category!=='status'&&attackValue(s,d,a,last)>a.maxHp*.2;
+  return locked||pressure?.35+(locked?.5:0):-1;
+ }
+ return null;
+}
 export function rankActions(s,side){
  const a=active(s,side),d=active(s,1-side),actions=legalActions(s,side);
  const best=bestHit(s,a,d),incoming=bestHit(s,d,a);
@@ -102,7 +156,7 @@ export function rankActions(s,side){
  const ranked=[];
  for(const x of actions){
   let v;
-  if(x.kind==='switch'){v=reserveValue(s,side,x.index)-reserveValue(s,side,s.active[side])-.35;if(a.drowsy===1)v+=.65;const target=s.teams[side][x.index];if(isWallCoreTeam(s.teams[side])){if(a.id==='anan'&&d.id==='reia'&&target.id==='noa')v+=1.2;else if(target.id==='nanoka'&&d.id==='meruru')v+=1.2;else if(target.id==='noa'&&d.id==='coco'&&d.ability!=='せんりがん')v+=1.2;else if(target.id==='anan'&&!['reia','meruru','coco'].includes(d.id)&&ananSafe(s,d,target))v+=d.id==='anan'?2.0:1.2;}if(best>=d.hp)v-=.8}
+  if(x.kind==='switch'){v=reserveValue(s,side,x.index)-reserveValue(s,side,s.active[side])-.35;if(a.drowsy===1&&!sleepProtected(s,a))v+=.65;const target=s.teams[side][x.index];if(isWallCoreTeam(s.teams[side])){if(a.id==='anan'&&d.id==='reia'&&target.id==='noa')v+=1.2;else if(target.id==='nanoka'&&d.id==='meruru')v+=1.2;else if(target.id==='noa'&&d.id==='coco'&&d.ability!=='せんりがん')v+=1.2;else if(target.id==='anan'&&!['reia','meruru','coco'].includes(d.id)&&ananSafe(s,d,target))v+=d.id==='anan'?2.0:1.2;}if(best>=d.hp)v-=.8}
   else{
    const m=x.index<0?struggle:a.moves[x.index];
    if(m.category==='status'){
@@ -120,7 +174,7 @@ export function rankActions(s,side){
     if(m.protect&&a.ability==='かそく'&&a.stages[5]<6&&a.protectTurn!==s.turn-1)v=.55;
     if(m.protect&&d.status==='toxic'&&a.protectTurn!==s.turn-1&&incoming>0)v=.45+Math.min(.5,(d.toxicCounter??0)*.09);
     if(m.amnesia&&a.stages[4]<5&&d.moves.some(m=>m.category==='special')&&incoming<a.hp*.65)v=.5;
-    if(m.rest){
+    if(m.rest&&!sleepProtected(s,a)){
      const first=(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)>0;
      if(a.id==='noa'&&d.id==='coco'&&d.ability!=='せんりがん'){
       const threat=Math.max(0,...d.moves.map((t,i)=>canUseMove(d,i)&&t.category!=='status'?damage(d,a,t,100,crit(d,t),first,s)*hitLimit(s,t):0));
@@ -136,18 +190,19 @@ export function rankActions(s,side){
     if(m.spikes&&(s.spikes?.[1-side]??0)<3&&s.teams[1-side].filter(c=>c.hp>0).length>1)v=.6;
     if(m.toxicSpikes&&(s.toxicSpikes?.[1-side]??0)<2&&s.teams[1-side].filter(c=>c.hp>0).length>1)v=.6;
     if(m.shellSmash&&a.stages[5]<4&&a.hp>a.maxHp*.6)v=.9;
-    if(m.yawn&&!d.status&&!d.drowsy)v=.45;
+    if(m.yawn&&!d.status&&!d.drowsy&&!sleepProtected(s,d))v=.45;
     if(m.paralyze&&!d.status&&!d.types.includes('electric')&&!d.types.includes('ground'))v=.55;
     if(m.disable&&!d.disableTurns&&d.lastMove>=0&&d.pp[d.lastMove]>0&&d.moves[d.lastMove]?.category!=='status'&&damage(d,a,d.moves[d.lastMove],100,false,false,s)>0)v=.85;
      if(m.encore&&d.lastMove!=null&&d.lastMove>=0&&!d.encoreTurns&&d.moves[d.lastMove]?.category==='status'&&d.pp[d.lastMove]>0)v=.9;
-    if(m.sleep&&!d.status&&!(m.soundMove&&a.silenced>0))v=.75;
+    if(m.sleep&&!d.status&&!sleepProtected(s,d)&&!(m.soundMove&&a.silenced>0))v=.75;
     if(m.freezeStatus&&!d.status&&!d.types.includes('ice')&&!d.subHp&&!d.moves.some((q,i)=>selfThawMoves.has(q.name)&&canUseMove(d,i)))v=.75*m.accuracy/100;
     if(m.trickRoom&&!s.trickRoom&&rankedStat(a,5)<rankedStat(d,5))v=.45;
     if(m.parting&&s.teams[side].some((c,i)=>i!==s.active[side]&&c.hp>0)&&!(m.soundMove&&a.silenced>0)&&(d.stages[1]>-6||d.stages[3]>-6))v=.5;
     if(m.gravity&&!s.gravity&&s.psychicTerrain>2&&s.teams[side].some(c=>c.id==='hanna'&&c.hp>0))v=.55;
     if(m.confuse&&!d.confusion&&!(m.soundMove&&a.silenced>0)&&s.teams[side].some((c,i)=>i!==s.active[side]&&c.hp>0))v=.55*Math.min(1,m.accuracy/100*(s.gravity?5/3:1));
     if(m.taunt&&!d.taunted&&a.id==='anan'&&d.id==='anan')v=1.1;
-    else if(m.taunt&&!d.taunted&&d.moves.some(t=>t.dance||t.swordsDance||t.dragonDance||t.calmMind||t.evasionBoost||t.gravity))v=.35;
+    else if(m.taunt&&!d.taunted&&d.moves.some(t=>t.dance||t.swordsDance||t.dragonDance||t.calmMind||t.bulkUp||t.evasionBoost||t.gravity))v=.35;
+    const utility=utilityScore(s,side,a,d,m,best,incoming);if(utility!==null)v=utility;
    }else{const dmg=attackValue(s,a,d,m);v=dmg/Math.max(1,d.hp);if(a.id==='noa'&&['reia','coco'].includes(d.id)&&d.ability!=='せんりがん'&&m.name==='ねっとう')v+=.65;if(a.id==='noa'&&d.id!=='coco'&&m.pivot&&s.teams[side].some(c=>c.id==='anan'&&ananSafe(s,d,c,(rankedStat(a,5)-rankedStat(d,5))*(s.trickRoom?-1:1)<0)))v+=.65;if(a.id==='nanoka'&&m.knockOff&&d.item&&s.turn<=5)v+=.25;if(priorityFinishers.size)v=Math.min(1,v);if(priorityFinishers.has(x.index)||preferPriority&&dmg>=d.hp&&priority(m)>0)v+=.7;
     if(m.ignite&&dmg>0)v+=(!d.status&&!d.types.includes('fire')&&!d.subHp?.65:0)+(a.stages[1]<6?.3:0);
     if(m.swapStages){const weights=[0,.15,.1,.15,.1,.1];const gain=d.stages.reduce((sum,x,i)=>sum+Math.max(0,x-a.stages[i])*weights[i],0)+.08*['accuracyStage','evasionStage','critRank'].reduce((sum,key)=>sum+Math.max(0,(d[key]??0)-(a[key]??0)),0);const status=(canSwapStatus(a,d)?.35:0)+['confusion','drowsy','taunted','silenced'].reduce((sum,key)=>sum+.12*Math.max(0,(a[key]??0)-(d[key]??0)),0);if(gain+status>0)v+=.15+gain+status;}
@@ -170,7 +225,7 @@ export function rankActions(s,side){
 function predictedFreeEntry(s,side,index){
  if(cocoEntrySafe(s,side,index))return true;
  const d=active(s,1-side),ranked=rankActions(s,1-side),top=ranked[0];if(!top)return false;
- const harmless=x=>x.action.kind==='switch'||(()=>{const m=d.moves[x.action.index];return m?.category==='status'&&!m.toxic&&!m.yawn&&!m.sleep&&!m.freezeStatus&&!m.paralyze&&!m.confuse&&!m.taunt&&!m.encore;})();
+ const harmless=x=>x.action.kind==='switch'||(()=>{const m=d.moves[x.action.index];return m?.category==='status'&&!m.toxic&&!m.yawn&&!m.sleep&&!m.freezeStatus&&!m.paralyze&&!m.confuse&&!m.taunt&&!m.encore&&!m.lowerAttack&&!m.lowerDefense&&!m.lowerSpDefense&&!m.forceSwitch&&!m.skillSwap&&!m.torment;})();
  if(!harmless(top))return false;
  const bestThreat=Math.max(-Infinity,...ranked.filter(x=>!harmless(x)).map(x=>x.score));
  return top.score>=bestThreat+.40;
@@ -272,9 +327,9 @@ function equilibrium(payoff,iterations=48){
 export function createSearchContext({seed=1,beam=3,cacheEntries=50000,valueFn=evaluate}={}){
  return {seed:seed>>>0,beam,cacheEntries,valueFn,cache:new Map(),nodes:0,hits:0};
 }
-const dynamicKeys=['id','firstTurn','hp','maxHp','item','ability','stats','stages','pp','lockedMove','lastMove','encoreTurns','encoreMove','critRank','accuracyStage','evasionStage','status','sleepTurns','freezeBlocks','toxicCounter','drowsy','protectStreak','protectTurn','clairvoyanceTurn','lastClairvoyanceBlockedTurn','clairvoyant','subHp','substituteAttempts','confusion','taunted','trappedBy','gazeUntil','silenced','revivalUsed','fainted','faintCount','itemsSuppressed','reflect','lightScreen','perishCount'];
+const dynamicKeys=['id','firstTurn','hp','maxHp','item','ability','stats','stages','pp','lockedMove','lastMove','encoreTurns','encoreMove','critRank','accuracyStage','evasionStage','status','sleepTurns','freezeBlocks','toxicCounter','drowsy','protectStreak','protectTurn','clairvoyanceTurn','lastClairvoyanceBlockedTurn','clairvoyant','subHp','substituteAttempts','confusion','taunted','trappedBy','gazeUntil','silenced','revivalUsed','fainted','faintCount','itemsSuppressed','reflect','lightScreen','perishCount','aquaRing','torment','tormentPending','originalAbility','previousMoveFailed','moveFailedThisTurn'];
 function positionKey(s){
- return JSON.stringify([s.turn,s.active,s.switchStreak??[0,0],s.winner,s.psychicTerrain,s.mistyTerrain,s.grassyTerrain,s.magicRoom,s.gravity,s.trickRoom,s.stealthRock,s.spikes,s.toxicSpikes,s.speedObservation??null,s.speedObservations??null,s.pendingSwitch??null,s.teams.map(t=>t.map(c=>[c.moves.map(m=>m.name),...dynamicKeys.map(k=>c[k])]))]);
+ return JSON.stringify([s.turn,s.active,s.switchStreak??[0,0],s.winner,s.psychicTerrain,s.mistyTerrain,s.grassyTerrain,s.electricTerrain,s.magicRoom,s.gravity,s.trickRoom,s.stealthRock,s.spikes,s.toxicSpikes,s.stickyWeb,s.speedObservation??null,s.speedObservations??null,s.pendingSwitch??null,s.teams.map(t=>t.map(c=>[c.moves.map(m=>m.name),...dynamicKeys.map(k=>c[k])]))]);
 }
 function positionSeed(key,seed){
  let h=(2166136261^seed)>>>0;for(let i=0;i<key.length;i++)h=Math.imul(h^key.charCodeAt(i),16777619);return h>>>0;
@@ -365,7 +420,7 @@ export function cpuView(s){
 // Forecast likely opposing attacks, while retaining a chance of every legal
 // switch, setup move and counter-read. The old damage policy is a useful prior.
 function opposingDamageAction(s){
- return chooseCpu({...s,teams:[s.teams[1],s.teams[0]],active:[s.active[1],s.active[0]],stealthRock:[...(s.stealthRock??[false,false])].reverse(),spikes:[...(s.spikes??[0,0])].reverse(),toxicSpikes:[...(s.toxicSpikes??[0,0])].reverse()});
+ return chooseCpu({...s,teams:[s.teams[1],s.teams[0]],active:[s.active[1],s.active[0]],stealthRock:[...(s.stealthRock??[false,false])].reverse(),spikes:[...(s.spikes??[0,0])].reverse(),toxicSpikes:[...(s.toxicSpikes??[0,0])].reverse(),stickyWeb:[...(s.stickyWeb??[false,false])].reverse()});
 }
 
 // Estimate the next-turn initiative, including the chance of acting before a KO.
@@ -447,4 +502,5 @@ export function chooseRoleSelection(opponents,available){
  const value=.65*scores.reduce((a,b)=>a+b,0)/scores.length+.35*Math.min(...scores);if(!best||value>best.value)best={value,ids:[lead,...t.filter(i=>i!==lead)].map(i=>ids[i])};
  }return best?.ids??ids.slice(0,3);
 }
+
 

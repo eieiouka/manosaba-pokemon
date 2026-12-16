@@ -12,6 +12,7 @@ main.online-screen{position:relative;top:auto;left:auto;transform:none;width:100
 .online-screen .primary:disabled,.online-screen .online-reserves button:disabled{opacity:.67}
 .online-time{font-variant-numeric:tabular-nums;color:#d2c0ff;white-space:nowrap}
 .online-time.urgent{color:#ff96a5}
+.online-screen .online-presence{margin-top:8px;text-align:right;color:#d7c9ee;font-size:13px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .online-lobby{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
 .online-lobby>*{display:flex;flex-direction:column;gap:10px;padding:20px;background:linear-gradient(140deg,#29223e,#201c30);border:1px solid #554964;border-radius:16px;min-width:0}
 .online-lobby h2,.online-wait h2{color:#f4d68d;margin:0}

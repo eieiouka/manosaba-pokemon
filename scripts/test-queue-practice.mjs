@@ -8,6 +8,7 @@ import {roster,types,colors,items,struggle} from '../src/data.js';
 import {isPartyReady} from '../src/build-storage.js';
 import {learnableMoves} from '../src/build-loadout.js';
 import {RELEASES} from '../src/release-notes.js';
+import {presenceText} from '../src/presence-count.js';
 
 // Render the production component with real React hooks. Only its imports at
 // UI/network boundaries are injected, so no browser or live PvP service is used.
@@ -79,7 +80,7 @@ async function mount(t,{restoredToken=null}={}){
  }
  const Empty=()=>null;
  const bindings={
-  React,useCallback,useEffect,useRef,useState,roster,types,colors,items,struggle,isPartyReady,RELEASES,
+  React,useCallback,useEffect,useRef,useState,roster,types,colors,items,struggle,isPartyReady,RELEASES,presenceText,
   sessionStorage:storage,Date:{now:()=>clock.now},
   setTimeout:clock.setTimeout,clearTimeout:clock.clearTimeout,setInterval:clock.setInterval,clearInterval:clock.clearInterval,
   document:{body:{}},createPortal:children=>children,

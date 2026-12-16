@@ -7,6 +7,7 @@ import {transformWithOxc} from 'vite';
 import {items,struggle} from '../src/data.js';
 import {startSequence as startEngine,makeTeam,canUseMove} from '../src/battle.js';
 import {canPrepareCpu} from '../src/cpu-request.js';
+import {presenceText} from '../src/presence-count.js';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const source=await readFile(new URL('../src/main.jsx',import.meta.url),'utf8');
@@ -28,7 +29,7 @@ function harness(){
  const opponent=makeTeam(['noa','ema','coco','hiro','sherry','nanoka']);
  const empty=()=>null;
  const bindings={
-  React,useState,useLayoutEffect,useEffect,useCallback,useRef,AbortController,
+  React,useState,useLayoutEffect,useEffect,useCallback,useRef,AbortController,presenceText,
   window:{innerWidth:920,innerHeight:640,addEventListener(){},removeEventListener(){}},
   playerParty:()=>player,strongParty:()=>opponent,canPrepareCpu,
   chooseForBattle(state,{signal}){

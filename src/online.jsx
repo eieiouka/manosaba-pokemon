@@ -8,6 +8,7 @@ import {roster,types,colors,items,struggle} from './data.js';
 import {PlayerProfile,profileKey,readProfile,cacheProfile,request} from './profile.jsx';
 import {isPartyReady} from './build-storage.js';
 import {RELEASES} from './release-notes.js';
+import {presenceText} from './presence-count.js';
 import './online.css';
 
 const key='manosaba-pvp-token';
@@ -76,7 +77,7 @@ function RatingResult({state}){
  </div>
 }
 
-export function OnlineBattle({saved,onTitle,onBuild,CpuBattle}){
+export function OnlineBattle({saved,onTitle,onBuild,CpuBattle,visitorCount=null}){
  const [profile,setProfile]=useState(readProfile);
  const [exitPrompt,setExitPrompt]=useState(null);
  const [opponentOpen,setOpponentOpen]=useState(false),[inspectMove,setInspectMove]=useState(null);
@@ -274,13 +275,14 @@ export function OnlineBattle({saved,onTitle,onBuild,CpuBattle}){
  useEffect(()=>{if(screen.current)screen.current.scrollTop=0},[phase,practice]);
  // Keep this component mounted: /state is both matchmaking and its heartbeat.
  // Replacing only the displayed screen lets a match interrupt CPU play at once.
- if(practice&&phase==='queue'&&CpuBattle)return <CpuBattle saved={saved} onTitle={()=>setPractice(false)} waitingForMatch queueError={error}/>;
+ if(practice&&phase==='queue'&&CpuBattle)return <CpuBattle saved={saved} onTitle={()=>setPractice(false)} waitingForMatch queueError={error} visitorCount={visitorCount}/>;
  return <main ref={screen} className="online-screen">
   <header>
    <h1>オンライン対戦</h1>
    {seconds!==null&&<strong className={'online-time'+(seconds<=10?' urgent':'')}>残り {seconds} 秒</strong>}
    <button type="button" className="ghost online-exit" onClick={quit} disabled={leaving.current}>{['battle','selection'].includes(phase)?'降参':['queue','connecting'].includes(phase)?'キャンセル':'戻る'}</button>
   </header>
+  {['lobby','connecting','queue'].includes(phase)&&<p className="online-presence" role="status">{presenceText(visitorCount)}</p>}
   {removedMoves.length>0&&<RemovedMovesModal removed={removedMoves} onClose={()=>setRemovedMoves([])}/>}
   {updateRequired&&<UpdateRequiredModal onClose={()=>setUpdateRequired(false)}/>}
   {error&&<p role="alert">{error}{token.current&&' 自動で再接続します。'}</p>}

@@ -40,6 +40,28 @@ const requestedGrants=[
  [c=>c.id==='reia',additions.margo.find(m=>m.stealthRock)],
  [c=>['reia','ema','margo'].includes(c.id),extra('アンコール','normal','status',0,100,5,'相手が最後に使った技を3ターン固定する。',{encore:true})],
  [c=>c.id==='hanna',extra('しびれごな','grass','status',0,75,30,'相手をまひさせる。くさ・でんきタイプには無効。',{paralyze:true,powder:true})],
+ [c=>c.id==='hanna',extra('つららおとし','ice','physical',85,90,10,'30%の確率で相手をひるませる。非接触技。',{flinchChance:30,contact:false})],
+ [c=>c.id==='arisa',extra('ビルドアップ','fighting','status',0,100,20,'自分の攻撃と防御を1段階ずつ上げる。',{bulkUp:true})],
+ [c=>c.id==='coco',extra('エレキフィールド','electric','status',0,100,10,'5ターンの間、地面にいる魔法少女のでんき技の威力を1.3倍にし、新たに眠ることを防ぐ。',{electricTerrain:true})],
+ [c=>c.id==='coco',extra('ほっぺすりすり','electric','physical',20,100,20,'命中すると相手をまひさせる。でんきタイプはまひしない。',{paralysisChance:100})],
+ [c=>['hanna','coco','anan','noa'].includes(c.id),extra('じたばた','normal','physical',20,100,15,'自分の残りHPが少ないほど威力が上がる。威力20～200。',{flail:true})],
+ [c=>c.id==='ema',extra('ソウルクラッシュ','fairy','physical',75,100,15,'相手の特攻を1段階下げる。',{lowerSpA:true})],
+ [c=>c.id==='sherry',extra('からてわり','fighting','physical',75,100,15,'相手側のリフレクター・ひかりのかべを壊してから攻撃する。',{brickBreak:true})],
+ [c=>c.id==='hanna',extra('ねばねばネット','bug','status',0,100,20,'相手の場に粘着質のネットを設置する。交代で出た地面にいる相手の素早さを1段階下げる。',{stickyWeb:true})],
+ [c=>c.id==='margo',extra('いやなおと','normal','status',0,85,40,'相手の防御を2段階下げる。音技なので身代わりを貫通する。',{lowerDefense:2,soundMove:true})],
+ [c=>c.id==='margo',extra('きんぞくおん','steel','status',0,85,40,'相手の特防を2段階下げる。音技なので身代わりを貫通する。',{lowerSpDefense:2,soundMove:true})],
+ [c=>c.id==='nanoka',extra('ロックブラスト','rock','physical',25,90,10,'2～5回連続で攻撃する非接触技。いかさまダイスを持つと5回に固定される。',{multiHit:'rock',contact:false})],
+ [c=>c.id==='nanoka',extra('タネマシンガン','grass','physical',25,100,30,'2～5回連続で攻撃する非接触技。いかさまダイスを持つと5回に固定される。',{multiHit:'rock',contact:false})],
+ [c=>c.id==='anan',extra('むしのていこう','bug','special',50,100,20,'相手の特攻を1段階下げる。',{lowerSpA:true})],
+ [c=>c.id==='anan',extra('ほえる','normal','status',0,100,20,'後攻になり、相手を控えとランダムに交代させる。まもる・身代わりを貫通する必中の音技。相手に控えがいないと失敗する。',{forceSwitch:true,soundMove:true,alwaysHit:true,priority:-6})],
+ [c=>c.id==='miria',extra('スキルスワップ','psychic','status',0,100,10,'自分と相手の特性を入れ替える。必中で身代わりを貫通する。交代すると元の特性に戻る。',{skillSwap:true,alwaysHit:true})],
+ [c=>c.id==='noa',extra('つぶらなひとみ','fairy','status',0,100,30,'優先度+1で相手の攻撃を1段階下げる。',{lowerAttack:1,priority:1})],
+ [c=>c.id==='noa',extra('アクアリング','water','status',0,100,20,'毎ターン終了時に最大HPの1/16を回復する。通常の交代で解除される。',{aquaRing:true})],
+ [c=>c.id==='noa',additions.margo.find(m=>m.memento)],
+ [c=>c.id==='reia',extra('むねんのつるぎ','fire','physical',90,100,10,'与えたダメージの半分だけHPを回復する。',{drain:.5})],
+ [c=>c.id==='arisa',extra('やけっぱち','fire','physical',75,100,10,'前のターンに技が失敗していると威力が2倍になる。',{failurePower:true})],
+ [c=>c.id==='arisa',extra('じだんだ','ground','physical',75,100,10,'前のターンに技が失敗していると威力が2倍になる。',{failurePower:true})],
+ [c=>c.id==='coco',extra('いちゃもん','dark','status',0,100,15,'相手が同じ技を続けて使えなくなる。身代わりを貫通し、相手が交代すると解除される。',{torment:true})],
 ];
 export function learnableMoves(character){
  const pool=expandLearnset(character,[...new Map([...character.moves,...common.map(existing),...(additions[character.id]??[]),...(coreMoveOptions[character.id]??[])].filter(m=>m&&m.name!=='くろいきり'&&m.name!=='黒い霧'&&!m.haze).map(m=>[m.name,m])).values()]);
@@ -56,6 +78,7 @@ export function abilityOptions(character){
  const choices=[{name:character.ability,description:character.abilityDescription}];
  const prankster={name:'いたずらごころ',description:'変化技の優先度が1上がる。相手のあくタイプを対象とする変化技は無効。'};
  const extraAbilities={
+  coco:[{name:'エレキメーカー',description:'場に出るとエレキフィールドを5ターン展開する。地面にいる魔法少女のでんき技を1.3倍にし、新たに眠ることを防ぐ。'}],
   reia:[{name:'じしんかじょう',description:'自分の攻撃技で相手を倒すたびに、攻撃が1段階上がる。'}],
   ema:[prankster,{name:'ミストメーカー',description:'場に出るとミストフィールドを5ターン展開する。'}],
   hanna:[{name:'グラスメーカー',description:'場に出るとグラスフィールドを5ターン展開する。地面にいる魔法少女のくさ技を1.3倍にし、毎ターンHPを1/16回復させる。'}]
@@ -142,4 +165,5 @@ export function configuredMoves(character,loadout){
  const pool=learnableMoves(character);
  return normalizeLoadout(character,loadout).moves.map(name=>name===null?null:pool.find(m=>m.name===name));
 }
+
 

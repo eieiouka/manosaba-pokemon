@@ -91,7 +91,7 @@ const alternatives={
   ['対特殊','vest','tank','ヘドロウェーブ バークアウト ギガドレイン あやつりにんぎょう'],
   ['催眠と回復','sitrus','tank','あくび ヘドロばくだん なまける シャドーボール'],
   ['毒の砲台','specs','tank','ヘドロウェーブ あくのはどう あやつりにんぎょう ギガドレイン'],
-  ['挑発と妨害','leftovers','guard','ちょうはつ どくどく ヘドロばくだん イカサマ']
+  ['挑発と妨害','leftovers','guard','ちょうはつ どくどく ヘドロばくだん むしのていこう']
  ],
  miria:[
   ['等倍突破','specs','cast','ハイパーボイス ねっとう ギガドレイン ムーンフォース'],
@@ -148,4 +148,5 @@ export function cpuVariants(id){
  })];
 }
 export function partyBuilds(party){return Object.fromEntries(party.map(c=>[c.id,c]));}
+
 

@@ -30,7 +30,7 @@ export function usePartySync(screen){
     const local=snapshot(),localText=serialize(local);
     const remote=await request('/party-sync/load',null,{profileKey:key},12000);
     if(!valid())return false;
-    if(serialize(snapshot())!==localText){queued.current=true;return false}
+    if(serialize(snapshot())!==localText){queued.current=true;if(choice)throw Error('同期中に端末内の構築が変更されました');return false}
     const hasLocal=partyBundleKeys().some(k=>localStorage.getItem(k)!==null);
     let {action,cloud}=preparePartySync({key,local,remote,hasLocal,choice});
     // Explicit local choice authorizes recovery from a regressed cloud revision.
@@ -78,7 +78,7 @@ export function usePartySync(screen){
      if(serialize(snapshot())!==localText){queued.current=true;return false}
      if(serialize(accepted)!==localText){
       // A server-normalized or stale response is not permission to discard edits.
-      setState({status:'conflict',local:snapshot(),remote:accepted});return false;
+      setState({status:'conflict',local:snapshot(),remote:accepted});if(choice)throw Error('サーバーが異なる構築を返しました。サーバーと端末のバージョンを確認してください。');return false;
      }
     }else if(rememberPartySync({key,bundle:cloud,revision:remote.revision}).stale)return retry();
     if(serialize(snapshot())===localText&&localStorage.getItem(dirtyKey)===localText)localStorage.removeItem(dirtyKey);
@@ -87,10 +87,11 @@ export function usePartySync(screen){
    }catch(e){
     if(attempt&&[400,404,409,413].includes(e.status))try{rejectPartySyncUpload({key,id:attempt.id})}catch{/* Keep the original error and local edits. */}
     if(valid()){
-     if(e.status===409){queued.current=true;setState({status:'checking'});}
+     if(e.status===409){queued.current=true;setState({status:'error',message:e.message});}
      else{loadedKey.current=key;setState({status:'error',message:e.message})}
     }
     // Keep local play available on network errors; never bypass a known conflict.
+    if(choice)throw e;
     return e.status!==409;
    }
   };

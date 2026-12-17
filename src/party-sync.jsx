@@ -127,6 +127,7 @@ export function PartySyncStatus({sync,screen}){
  const {state,run}=sync,[busy,setBusy]=useState(false),[choiceError,setChoiceError]=useState('');
  const choose=async choice=>{setBusy(true);setChoiceError('');try{if(!await run(choice))setChoiceError('同期できませんでした。時間をおいて再試行してください。')}catch(e){setChoiceError(e.message||'同期に失敗しました')}finally{setBusy(false)}};
  if(!['title','builder','usage'].includes(screen))return null;
+ if(state.status==='conflict'&&screen==='builder')return createPortal(<div className="party-sync-warning" role="status">共通構築との同期が保留されています。端末内で編集・保存できます。</div>,document.body);
  if(state.status==='conflict')return createPortal(<div className="info-backdrop party-sync-backdrop"><section className="info-dialog party-sync-dialog" role="alertdialog" aria-modal="true" aria-labelledby="party-sync-title">
   <h2 id="party-sync-title">構築を共通化する</h2><p>この端末と共通構築の内容が異なります。どちらを全端末で使いますか？</p>
   <div className="party-sync-choices"><BundleSummary bundle={state.local} label="この端末"/><BundleSummary bundle={state.remote} label="共通構築"/></div>

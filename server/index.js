@@ -266,6 +266,12 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     if(!presence.update(body))return json(400,{error:'不正な接続情報'});
     return json(200,{ok:true,total:presence.counts().connected});
    }
+   if(path==='/private-preset'&&req.method==='POST'){
+    const owner=profiles.get(body.profileKey);
+    if(owner?.nickname!=='計画性のないナノカちゃん')return json(403,{error:'利用できません'});
+    res.setHeader('Cache-Control','private, no-store');
+    return json(200,{builds:[{"id":"anan","moves":["あやつりにんぎょう","なまける","とんぼがえり","ヘドロウェーブ"],"item":"blackSludge","points":[32,0,2,32,0,0],"nature":[100,90,100,110,100,100],"ivs":[31,31,31,31,31,31],"ability":"せんのう"},{"id":"reia","moves":["きりさくレイピア","アンコール","からをやぶる","じしん"],"item":"sash","points":[32,32,0,0,0,0],"nature":[100,110,100,90,100,100],"ivs":[31,31,31,31,31,31],"ability":"しせんゆうどう"},{"id":"hiro","moves":["フレアドライブ","コメットパンチ","ドラゴンダイブ","ドリルライナー"],"item":"scarf","points":[2,32,0,0,0,32],"nature":[100,100,100,90,100,110],"ivs":[31,31,31,31,31,31],"ability":"しにもどり"},{"id":"ema","moves":["マジカルフレイム","アンコール","あさのひかり","あまえる"],"item":"leftovers","points":[32,0,31,0,0,3],"nature":[100,90,110,100,100,100],"ivs":[31,31,31,31,31,31],"ability":"いたずらごころ"},{"id":"noa","moves":["えきたいそうさ","おきみやげ","ドレインキッス","クイックターン"],"item":"helmet","points":[32,0,29,0,0,5],"nature":[100,90,110,100,100,100],"ivs":[31,31,31,31,31,31],"ability":"てんねん"},{"id":"margo","moves":["ステルスロック","げんわくのこえ","ムーンフォース","イカサマ"],"item":"terrain","points":[32,0,32,0,2,0],"nature":[100,90,110,100,100,100],"ivs":[31,31,31,31,31,0],"ability":"サイコメイカー"}]});
+   }
    if(path==='/avoid-opponent'&&req.method==='POST'){
     const result=profiles.setAvoided(body.profileKey,body.matchId,body.avoid);
     if(flush&&!await flush())return json(503,{error:'拒否設定を保存できませんでした。再度お試しください。'});

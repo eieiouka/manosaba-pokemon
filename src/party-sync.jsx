@@ -4,6 +4,7 @@ import {profileKey,readProfile,request} from './profile.jsx';
 import {exportPartyBundle,normalizePartyBundle,importPartyBundle,partyBundleKeys} from './build-storage.js';
 import {PARTY_SYNC_META_KEY,preparePartySync,beginPartySyncUpload,rejectPartySyncUpload,rememberPartySync,isPartySyncReplyStale} from './party-sync-meta.js';
 import './party-sync.css';
+const dirtyKey='manosaba-party-local-edit-v1';
 const backupKey='manosaba-party-sync-backup-v1';
 const snapshot=()=>normalizePartyBundle(exportPartyBundle());
 const serialize=b=>JSON.stringify(b);
@@ -32,6 +33,10 @@ export function usePartySync(screen){
     if(serialize(snapshot())!==localText){queued.current=true;return false}
     const hasLocal=partyBundleKeys().some(k=>localStorage.getItem(k)!==null);
     const {action,cloud}=preparePartySync({key,local,remote,hasLocal,choice});
+    const dirty=localStorage.getItem(dirtyKey)===localText;
+    if(action==='pull'&&dirty&&choice!=='remote'){
+     setState({status:'conflict',local,remote:cloud});return false;
+    }
     if(action==='retry')return retry();
     if(action==='conflict'){
      setState({status:'conflict',local,remote:cloud});return false;
@@ -67,6 +72,7 @@ export function usePartySync(screen){
       setState({status:'conflict',local:snapshot(),remote:accepted});return false;
      }
     }else if(rememberPartySync({key,bundle:cloud,revision:remote.revision}).stale)return retry();
+    if(serialize(snapshot())===localText&&localStorage.getItem(dirtyKey)===localText)localStorage.removeItem(dirtyKey);
     loadedKey.current=key;
     setState({status:'synced'});return true;
    }catch(e){
@@ -90,16 +96,17 @@ export function usePartySync(screen){
   if(!allowed())return;
   let debounce;
   const change=()=>{clearTimeout(debounce);debounce=setTimeout(()=>void run(),350)};
+  const localChange=()=>{try{localStorage.setItem(dirtyKey,serialize(snapshot()))}catch{}change()};
   const foreground=()=>{if(document.visibilityState!=='hidden')void run()};
   const storage=e=>{if(e.key===null||e.key==='manosaba-profile-key-v1'||e.key===PARTY_SYNC_META_KEY||partyBundleKeys().includes(e.key))change()};
-  window.addEventListener('manosaba-party-change',change);
+  window.addEventListener('manosaba-party-change',localChange);
   window.addEventListener('manosaba-profile-change',change);
   window.addEventListener('focus',foreground);
   window.addEventListener('storage',storage);
   document.addEventListener('visibilitychange',foreground);
   const timer=setInterval(foreground,10000);
   void run();
-  return()=>{clearInterval(timer);clearTimeout(debounce);window.removeEventListener('manosaba-party-change',change);window.removeEventListener('manosaba-profile-change',change);window.removeEventListener('focus',foreground);window.removeEventListener('storage',storage);document.removeEventListener('visibilitychange',foreground)};
+  return()=>{clearInterval(timer);clearTimeout(debounce);window.removeEventListener('manosaba-party-change',localChange);window.removeEventListener('manosaba-profile-change',change);window.removeEventListener('focus',foreground);window.removeEventListener('storage',storage);document.removeEventListener('visibilitychange',foreground)};
  },[enabled,screen,run]);
  return {state,epoch,run,hasLoaded};
 }
@@ -115,6 +122,6 @@ export function PartySyncStatus({sync,screen}){
   <div className="party-sync-actions"><button type="button" className="primary" disabled={busy} onClick={async()=>{setBusy(true);await run('local');setBusy(false)}}>この端末を使う</button><button type="button" className="ghost" disabled={busy} onClick={async()=>{setBusy(true);await run('remote');setBusy(false)}}>共通構築を使う</button></div>
   <p>変更は9枠すべてに適用されます。</p>
  </section></div>,document.body);
- if(state.status==='error'&&screen==='title')return createPortal(<div className="party-sync-warning" role="status">構築同期未完了（端末内は保存済み）<button type="button" className="ghost" onClick={()=>void run()}>再試行</button></div>,document.body);
+ if(state.status==='error')return createPortal(<div className="party-sync-warning" role="status">構築同期未完了（端末内は保存済み）<button type="button" className="ghost" onClick={()=>void run()}>再試行</button></div>,document.body);
  return null;
 }

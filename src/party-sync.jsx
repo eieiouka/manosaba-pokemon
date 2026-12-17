@@ -23,7 +23,7 @@ export function usePartySync(screen){
   const valid=()=>mounted.current&&profileKey()===key&&allowed();
   // A regressed server/load revision must not cause a tight retry loop. The
   // normal ten-second poll, focus or subsequent edit will check again.
-  const retry=()=>{queued.current=false;setState({status:'checking'});return false};
+  const retry=()=>{queued.current=false;setState({status:'error',message:'共通構築の更新番号が一致しません。端末内の構築は保持しています。'});return false};
   const work=async()=>{
    let attempt;
    try{
@@ -32,7 +32,16 @@ export function usePartySync(screen){
     if(!valid())return false;
     if(serialize(snapshot())!==localText){queued.current=true;return false}
     const hasLocal=partyBundleKeys().some(k=>localStorage.getItem(k)!==null);
-    const {action,cloud}=preparePartySync({key,local,remote,hasLocal,choice});
+    let {action,cloud}=preparePartySync({key,local,remote,hasLocal,choice});
+    // Explicit local choice authorizes recovery from a regressed cloud revision.
+    // Preserve the local bundle and old metadata before resetting the baseline.
+    if(action==='retry'&&choice==='local'){
+     localStorage.setItem(backupKey,localText);
+     const oldMeta=localStorage.getItem(PARTY_SYNC_META_KEY);
+     if(oldMeta!==null)localStorage.setItem(PARTY_SYNC_META_KEY+'-backup',oldMeta);
+     localStorage.removeItem(PARTY_SYNC_META_KEY);
+     ({action,cloud}=preparePartySync({key,local,remote,hasLocal,choice}));
+    }
     const dirty=localStorage.getItem(dirtyKey)===localText;
     if(action==='pull'&&dirty&&choice!=='remote'){
      setState({status:'conflict',local,remote:cloud});return false;
@@ -114,14 +123,15 @@ function BundleSummary({bundle,label}){
  return <div className="party-sync-choice-summary"><strong>{label}</strong>{bundle.slots.map(s=><div key={s.slot}>{s.name}：{s.party.ids.length}/6{s.slot===bundle.activeSlot?'（使用中）':''}</div>)}</div>;
 }
 export function PartySyncStatus({sync,screen}){
- const {state,run}=sync,[busy,setBusy]=useState(false);
+ const {state,run}=sync,[busy,setBusy]=useState(false),[choiceError,setChoiceError]=useState('');
+ const choose=async choice=>{setBusy(true);setChoiceError('');try{if(!await run(choice))setChoiceError('同期できませんでした。時間をおいて再試行してください。')}catch(e){setChoiceError(e.message||'同期に失敗しました')}finally{setBusy(false)}};
  if(!['title','builder','usage'].includes(screen))return null;
  if(state.status==='conflict')return createPortal(<div className="info-backdrop party-sync-backdrop"><section className="info-dialog party-sync-dialog" role="alertdialog" aria-modal="true" aria-labelledby="party-sync-title">
   <h2 id="party-sync-title">構築を共通化する</h2><p>この端末と共通構築の内容が異なります。どちらを全端末で使いますか？</p>
   <div className="party-sync-choices"><BundleSummary bundle={state.local} label="この端末"/><BundleSummary bundle={state.remote} label="共通構築"/></div>
-  <div className="party-sync-actions"><button type="button" className="primary" disabled={busy} onClick={async()=>{setBusy(true);await run('local');setBusy(false)}}>この端末を使う</button><button type="button" className="ghost" disabled={busy} onClick={async()=>{setBusy(true);await run('remote');setBusy(false)}}>共通構築を使う</button></div>
-  <p>変更は9枠すべてに適用されます。</p>
+  <div className="party-sync-actions"><button type="button" className="primary" disabled={busy} onClick={()=>void choose('local')}>{busy?'同期中…':'この端末を使う'}</button><button type="button" className="ghost" disabled={busy} onClick={()=>void choose('remote')}>共通構築を使う</button></div>
+  {choiceError&&<p role="alert">{choiceError}</p>}<p>変更は9枠すべてに適用されます。</p>
  </section></div>,document.body);
- if(state.status==='error')return createPortal(<div className="party-sync-warning" role="status">構築同期未完了（端末内は保存済み）<button type="button" className="ghost" onClick={()=>void run()}>再試行</button></div>,document.body);
+ if(state.status==='error')return createPortal(<div className="party-sync-warning" role="status">構築同期未完了（端末内は保存済み） {state.message}<button type="button" className="ghost" onClick={()=>void run()}>再試行</button></div>,document.body);
  return null;
 }

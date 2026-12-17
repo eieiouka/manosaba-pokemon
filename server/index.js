@@ -5,7 +5,7 @@ import {roster} from '../src/data.js';
 import {normalizeTraining} from '../src/training.js';
 import {normalizeTeamLoadouts,configuredMoves,hasUnavailableSelection,removeRetiredMoves,isUpdateRemovedSlot} from '../src/build-loadout.js';
 import {RELEASES} from '../src/release-notes.js';
-import {startSequence,resolveSequence,canUseMove,isTrapped} from '../src/battle.js';
+import {startSequence,resolveSequence,canUseMove,isTrapped,deathCount} from '../src/battle.js';
 import {createProfiles,ProfileError,profileView} from './profiles.js';
 import {RATING_POLICY_VERSION,MIN_RATING_WIN,MAX_RATING_LOSS} from './rating-policy.js';
 import {WIN_RATE_WINDOW} from './recent-results.js';
@@ -64,7 +64,7 @@ function ratingView(m,i){
 function battleView(s,i){return {
    turn:s.turn,own:s.teams[i],ownActive:s.active[i],enemy:publicCharacter(active(s,1-i)),
    enemySeen:s.teams[1-i].filter(c=>c.seen).map(publicCharacter),logs:s.logs.slice(-50).map(log=>localize(log,i)),
-   psychicTerrain:s.psychicTerrain,mistyTerrain:s.mistyTerrain??0,grassyTerrain:s.grassyTerrain??0,electricTerrain:s.electricTerrain??0,stickyWeb:s.stickyWeb??[false,false],spikes:s.spikes??[0,0],toxicSpikes:s.toxicSpikes??[0,0],deathCount:s.teams.flat().reduce((sum,c)=>sum+Math.max(c.faintCount??0,c.hp<=0?1:0),0),gravity:s.gravity,trickRoom:s.trickRoom,magicRoom:s.magicRoom??0,stealthRock:s.stealthRock,
+   psychicTerrain:s.psychicTerrain,mistyTerrain:s.mistyTerrain??0,grassyTerrain:s.grassyTerrain??0,electricTerrain:s.electricTerrain??0,stickyWeb:s.stickyWeb??[false,false],spikes:s.spikes??[0,0],toxicSpikes:s.toxicSpikes??[0,0],deathCount:deathCount(s),gravity:s.gravity,trickRoom:s.trickRoom,magicRoom:s.magicRoom??0,stealthRock:s.stealthRock,
    reflect:[0,1].map(j=>active(s,j).reflect??0),lightScreen:[0,1].map(j=>active(s,j).lightScreen??0),pending:!!s.pendingSwitch
  }}
 function retainAnimation(m,steps){m.animation={id:(m.animation?.id??0)+1,steps};}

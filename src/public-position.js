@@ -1,7 +1,7 @@
 // Estimate one playable position using the same information shown to a player.
 // Never copy a hidden character/build wholesale. A set is a prior, not a reveal.
 import {roster,items} from './data.js';
-import {makeTeam} from './battle.js';
+import {makeTeam,deathCount} from './battle.js';
 import {cpuVariants} from './cpu-core.js';
 
 const species=new Map(roster.map(c=>[c.id,c]));
@@ -80,7 +80,7 @@ export function publicPosition(s,side=1){
  // Pending actions in a mid-turn pivot contain the opponent's unplayed move.
  // Expose only enough to choose a replacement, never a pending command.
  const pendingSwitch=p?{reason:p.reason,side:p.side,sides:p.sides,next:p.next}:null;
- return structuredClone({teams,active,preview,pendingSwitch,turn:s.turn,winner:s.winner,
+ return structuredClone({teams,active,preview,pendingSwitch,turn:s.turn,winner:s.winner,deathCount:deathCount(s),
   logs:s.logs??[],switchStreak:s.switchStreak??[0,0],stealthRock:s.stealthRock,psychicTerrain:s.psychicTerrain,mistyTerrain:s.mistyTerrain??0,grassyTerrain:s.grassyTerrain??0,electricTerrain:s.electricTerrain??0,stickyWeb:s.stickyWeb??[false,false],spikes:s.spikes??[0,0],toxicSpikes:s.toxicSpikes??[0,0],magicRoom:s.magicRoom??0,
   gravity:s.gravity,trickRoom:s.trickRoom,speedObservation:s.speedObservation,
   speedObservations:s.speedObservations});

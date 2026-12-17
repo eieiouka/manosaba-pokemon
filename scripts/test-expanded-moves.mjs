@@ -45,7 +45,7 @@ assert(emaPool.filter(m=>m.category==='special').length>emaPool.filter(m=>m.cate
 assert.equal(emaPool.find(m=>m.name==='れいとうビーム').freezeChance,10);
 assert.deepEqual(normalizeLoadout(ema,{moves:['メガトンキック','メガトンパンチ','フェアリーブレード','まもる']}).moves,[null,null,null,'まもる']);
 const witch=emaPool.find(m=>m.name==='まじょごろし');
- assert.equal(witch.power,50);
+ assert.equal(witch.power,40);
  assert.equal(witch.accuracy,95);
  assert.equal(witch.multiHit,'fainted');
  const nano=roster.find(c=>c.id==='nanoka');

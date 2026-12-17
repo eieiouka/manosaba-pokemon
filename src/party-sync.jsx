@@ -37,6 +37,9 @@ export function usePartySync(screen){
      setState({status:'conflict',local,remote:cloud});return false;
     }
     if(action==='pull'){
+     // Never replace the live editor with a background cloud pull.
+     // Explicit conflict resolution remains available.
+     if(active.current==='builder'&&choice!=='remote'){setState({status:'checking'});return true;}
      if(!valid())return false;
      if(serialize(snapshot())!==localText){queued.current=true;return false}
      if(isPartySyncReplyStale({key,bundle:cloud,revision:remote.revision}))return retry();
@@ -59,7 +62,10 @@ export function usePartySync(screen){
      }
      if(!allowed())return true;
      if(serialize(snapshot())!==localText){queued.current=true;return false}
-     if(serialize(accepted)!==localText){importPartyBundle(accepted,localStorage);setEpoch(n=>n+1)}
+     if(serialize(accepted)!==localText){
+      // A server-normalized or stale response is not permission to discard edits.
+      setState({status:'conflict',local:snapshot(),remote:accepted});return false;
+     }
     }else if(rememberPartySync({key,bundle:cloud,revision:remote.revision}).stale)return retry();
     loadedKey.current=key;
     setState({status:'synced'});return true;
@@ -94,7 +100,7 @@ export function usePartySync(screen){
   const timer=setInterval(foreground,10000);
   void run();
   return()=>{clearInterval(timer);clearTimeout(debounce);window.removeEventListener('manosaba-party-change',change);window.removeEventListener('manosaba-profile-change',change);window.removeEventListener('focus',foreground);window.removeEventListener('storage',storage);document.removeEventListener('visibilitychange',foreground)};
- },[enabled,run]);
+ },[enabled,screen,run]);
  return {state,epoch,run,hasLoaded};
 }
 function BundleSummary({bundle,label}){

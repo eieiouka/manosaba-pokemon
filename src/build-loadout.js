@@ -26,7 +26,6 @@ const requestedGrants=[
  [c=>c.id==='ema',existing('あさのひかり')],
  [c=>c.id==='ema',extra('でんじは','electric','status',0,90,20,'相手をまひ状態にする。じめん・でんきタイプには無効。',{paralyze:true})],
  [c=>['ema','nanoka'].includes(c.id),extra('かげぶんしん','normal','status',0,100,15,'自分の回避率を1段階上げる。',{evasionBoost:1})],
- [c=>c.id==='nanoka',extra('ちいさくなる','normal','status',0,100,10,'自分の回避率を2段階上げる。',{evasionBoost:2})],
  [c=>c.id==='nanoka',extra('くさわけ','grass','physical',50,100,20,'命中すると自分の素早さを1段階上げる。',{selfSpeedUp:true})],
  [c=>c.id==='ema',extra('こうそくいどう','psychic','status',0,100,30,'自分の素早さを2段階上げる。',{agility:true})],
  [c=>c.id==='ema',extra('あまえる','fairy','status',0,100,20,'相手の攻撃を2段階下げる。',{charm:true})],

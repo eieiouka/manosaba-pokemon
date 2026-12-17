@@ -2,6 +2,10 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:49,date:'2026-12-17',title:'桜羽エマの「まじょごろし」を調整',changes:[
+  '桜羽エマの「まじょごろし」の威力を50から40に変更しました。命中率は1発ごとに95で、外した時点で攻撃を終了します。',
+  '攻撃回数を、敵味方で現在ひんしになっている人数に変更しました。二階堂ヒロが「しにもどり」で復活している間は数えず、再び倒れた場合も1人として数えます。'
+ ]},
  {id:48,date:'2026-12-17',title:'技と特性の追加・宝生マーゴの耐久調整',changes:[
   '遠野ハンナに「つららおとし」「じたばた」「ねばねばネット」を追加。',
   '紫藤アリサに「ビルドアップ」「やけっぱち」「じだんだ」を追加。',

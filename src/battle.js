@@ -140,7 +140,9 @@ export function startSequence(ids,enemy=roster.map(c=>c.id).sort(()=>Math.random
  return steps;
 }
 export function start(ids){return startSequence(ids).at(-1).state}
-export const deathCount=s=>s.deathCount??s.teams.flat().reduce((sum,c)=>sum+Math.max(c.faintCount??0,c.hp<=0?1:0),0);
+// Public/partial positions can supply the current number of fainted characters.
+// A revived character is alive again; historical faintCount is not hit count.
+export const deathCount=s=>s.deathCount??s.teams.flat().filter(c=>c.hp<=0).length;
 export const hitLimit=(s,m)=>m.multiHit==='fainted'?deathCount(s):m.multiHit==='silver'?6:m.multiHit==='rock'?5:m.multiHit==='double'?2:1;
 export const minimumHits=(s,a,m)=>m.multiHit==='silver'&&activeItem(a)!=='dice'?1:m.multiHit==='rock'?(activeItem(a)==='dice'?5:2):hitLimit(s,m);
 // Expected successful hits conditional on the first hit connecting.
@@ -351,7 +353,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   const pickReserve=(side,freeEntry=false)=>{const list=reserves(side);if(!options.exactActions&&!options.pvp&&side===1&&freeEntry&&current(side).id==='nanoka'&&current(0).id==='hanna'&&current(0).hp>0){const foe=current(0);const j=list.find(i=>{const q=n.teams[side][i];return q.id==='noa'&&q.moves.some((m,k)=>m.name==='アクアジェット'&&canUseMove(q,k)&&guaranteedKO(n,q,foe,m));});if(j!==undefined)return j;}const chosen=(side===1?options.cpuChooseSwitch??options.chooseSwitch:options.chooseSwitch)?.(n,side,list,{freeEntry});return list.includes(chosen)?chosen:list[0]};
   const clearSpeedObservation=()=>{n.speedObservation=null};
   const switchTo=(side,index,baton=false)=>{const old=current(side);emit(null,300);clearSpeedObservation();const pass=baton?{stages:[...old.stages],accuracyStage:old.accuracyStage,evasionStage:old.evasionStage,critRank:old.critRank,subHp:old.subHp,aquaRing:!!old.aquaRing}:null;if(current(1-side).trappedBy===old.id)current(1-side).trappedBy=null;resetStages(old);n.active[side]=index;if(pass)Object.assign(current(side),pass);emit(`${name(old,side)}を戻した！ ${name(current(side),side)}を繰り出した！`,1150,'switch');onEntry(side)};
-  const revive=side=>{const c=current(side);if(c.hp!==0||c.ability!=='しにもどり'||c.revivalUsed||!reserves(side).length)return false;c.revivalUsed=true;c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};emit(`${name(c,side)}のしにもどり！`,950,'activate',ability);c.hp=1;c.fainted=false;c.status=null;c.sleepTurns=0;c.freezeBlocks=0;resetStages(c);emit(`${name(c,side)}はHP1で復活した！`,850,'heal',ability);return true};
+  const revive=side=>{const c=current(side);if(c.hp!==0||c.ability!=='しにもどり'||c.revivalUsed||!reserves(side).length)return false;c.revivalUsed=true;c.revealedAbility=true;const ability={side,name:c.name,ability:c.ability};emit(`${name(c,side)}のしにもどり！`,950,'activate',ability);c.hp=1;c.fainted=false;if(n.deathCount!=null)n.deathCount=Math.max(0,n.deathCount-1);c.status=null;c.sleepTurns=0;c.freezeBlocks=0;resetStages(c);emit(`${name(c,side)}はHP1で復活した！`,850,'heal',ability);return true};
   const stopRampage=c=>{c.rampageMove=null;c.rampageTurns=0};
   const pending=n.pendingSwitch;
   if(options.pvp&&pending?.reason==='replacement'){

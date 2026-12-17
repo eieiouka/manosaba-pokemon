@@ -61,12 +61,12 @@ test('status, HP, PP and pinch berries activate; red card forces a legal reserve
  s=start([build('hiro',[{...wait,recover:false}],{item:'salac'})],[build('noa',[{...wait,recover:false}])]);s.teams[0][0].hp=1;s=play(s);assert.equal(s.teams[0][0].stages[5],1);
  s=start([build('hiro',[hit]),build('coco',[wait])],[build('noa',[wait],{item:'redCard'})]);s=play(s);assert.equal(s.active[0],1);assert.equal(s.teams[1][0].item,null);
 });
-test('Witch Kill counts Hiro fainting twice after actual revival',()=>{
+test('Witch Kill counts a revived Hiro only while he is currently fainted',()=>{
  let s=start([build('hiro',[wait]),build('ema',['まじょごろし'])],[build('coco',[{...hit,power:1000}])]);
- s.teams[0][0].hp=1;s=play(s);assert.equal(s.teams[0][0].hp,1);assert.equal(s.teams[0][0].faintCount,1);assert.equal(deathCount(s),1);assert.equal(s.pendingSwitch.reason,'replacement');
+ s.teams[0][0].hp=1;s=play(s);assert.equal(s.teams[0][0].hp,1);assert.equal(s.teams[0][0].faintCount,1);assert.equal(deathCount(s),0);assert.equal(s.pendingSwitch.reason,'replacement');
  s=play(s,swap(1)); // force replacement after Hiro revives
  // switch back to Hiro; opponent attack faints him a second time
- s=play(s,swap(0));assert.equal(s.teams[0][0].hp,0);assert.equal(s.teams[0][0].faintCount,2);assert.equal(hitLimit(s,get('ema','まじょごろし')),2);
+ s=play(s,swap(0));assert.equal(s.teams[0][0].hp,0);assert.equal(s.teams[0][0].faintCount,2);assert.equal(hitLimit(s,get('ema','まじょごろし')),1);
 });
 
 test('Reia Moxie triggers for direct KOs once, respects the rank cap and not residual KOs',()=>{

@@ -14,7 +14,7 @@ async function api(path,params={}){
  return data;
 }
 function fail(e){if(e.message!=='stale')status(e.message,true)}
-const metrics=[['connected','同時接続（概算）'],['cpuActive','CPU対戦中'],['cpuScreen','CPU戦画面'],['waiting','待機人数'],['rankedWaiting','ランク待機'],['privateWaiting','合言葉待機'],['guestWaiting','ゲスト待機'],['activeMatches','対人対戦組数'],['selectingMatches','選出中の組数'],['battlingMatches','対戦中の組数'],['onlinePlayers','対戦接続人数'],['building','構築中'],['title','タイトル画面']];
+const metrics=[['recent','滞在人数（10分）'],['connected','同時接続（概算）'],['cpuActive','CPU対戦中'],['cpuScreen','CPU戦画面'],['waiting','待機人数'],['rankedWaiting','ランク待機'],['privateWaiting','合言葉待機'],['guestWaiting','ゲスト待機'],['activeMatches','対人対戦組数'],['selectingMatches','選出中の組数'],['battlingMatches','対戦中の組数'],['onlinePlayers','対戦接続人数'],['building','構築中'],['title','タイトル画面']];
 async function loadLive(){
  const data=await api('live');characters=data.characters??{};
  $('metrics').replaceChildren(...metrics.map(([key,label])=>{const node=el('div',label);node.className='metric';node.append(el('b',data[key]??'—'));return node}));

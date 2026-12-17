@@ -5,9 +5,9 @@ const html=readFileSync(new URL('./admin.html',import.meta.url));
 const script=readFileSync(new URL('./admin-client.js',import.meta.url));
 const hash=s=>createHash('sha256').update(s).digest();
 const modes=new Set(['title','builder','cpu-screen','cpu','online','hidden']);
-export function createPresence(clock=Date.now,{ttl=45000,max=10000}={}){
+export function createPresence(clock=Date.now,{ttl=45000,recentMs=600000,max=10000}={}){
  const entries=new Map();
- const prune=()=>{const now=clock();for(const [id,p] of entries)if(now-p.at>=ttl)entries.delete(id)};
+ const prune=()=>{const now=clock();for(const [id,p] of entries)if(now-p.at>=Math.max(ttl,recentMs))entries.delete(id)};
  return {
   update(body){
    const {id,mode,seq}=body??{};
@@ -18,9 +18,13 @@ export function createPresence(clock=Date.now,{ttl=45000,max=10000}={}){
    entries.set(id,{mode,seq,at:clock()});return true;
   },
   counts(){
-   prune();const values=[...entries.values()].filter(p=>p.mode!=='hidden');
+   prune();
+   // Keep the dashboard's foreground counters independent of the public grace period.
+   const now=clock(),all=[...entries.values()];
+   const values=all.filter(p=>p.mode!=='hidden'&&now-p.at<ttl);
+   const recent=all.filter(p=>now-p.at<recentMs).length;
    const n=mode=>values.filter(p=>p.mode===mode).length;
-   return {connected:values.length,cpuActive:n('cpu'),cpuScreen:n('cpu')+n('cpu-screen'),building:n('builder'),title:n('title'),onlineScreen:n('online'),ttl};
+   return {recent,connected:values.length,cpuActive:n('cpu'),cpuScreen:n('cpu')+n('cpu-screen'),building:n('builder'),title:n('title'),onlineScreen:n('online'),ttl};
   }
  };
 }

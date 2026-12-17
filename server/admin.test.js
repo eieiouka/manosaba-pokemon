@@ -15,6 +15,28 @@ test('presence counts only active tabs and expires without collecting account id
  assert(p.update({id,mode:'cpu',seq:3}));now=45000;assert.equal(p.counts().connected,0);
  assert.equal(p.update({id:'bad',mode:'cpu',seq:1}),false);
 });
+test('public presence includes hidden tabs for ten minutes after the last accepted heartbeat',async t=>{
+ let now=0;
+ const server=createServer({clock:()=>now});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(()=>server.close());
+ const url='http://127.0.0.1:'+server.address().port+'/presence';
+ const total=async (mode,seq,id='12345678-1234-1234-1234-123456789abc')=>{
+  const response=await fetch(url,mode?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,mode,seq})}:{});
+  assert.equal(response.status,200);
+  return (await response.json()).total;
+ };
+ assert.equal(await total('title',1),1);
+ now=15000;assert.equal(await total('hidden',2),1);
+ now+=599999;assert.equal(await total('title',1),1);
+ now++;assert.equal(await total(),0);
+ assert.equal(await total('builder',3),1);
+ assert.equal(await total('hidden',4),1);
+ now+=500000;assert.equal(await total('online',5),1);
+ assert.equal(await total('cpu',1,'12345678-1234-1234-1234-123456789abd'),2);
+ now+=100000;assert.equal(await total(),2);
+ now+=500000;assert.equal(await total(),0);
+});
 test('admin protects user records, does not expose account keys and has a read-only live endpoint',async t=>{
  const profiles=createProfiles();const key='a'.repeat(64);profiles.register(key,'試験ユーザー');
  const server=createServer({profiles,adminPassword:'test-admin-password-123'});

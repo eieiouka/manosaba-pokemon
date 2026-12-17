@@ -13,7 +13,8 @@ import {draftTeam} from './cpu-draft.js';
 import {strongParty} from './strong-party.js';
 import {chooseForBattle} from './expert-request.js';
 import {expertReserve} from './expert-cpu.js';
-import {PlayerProfile} from './profile.jsx';
+import {PlayerProfile,profileKey,readProfile,request} from './profile.jsx';
+import {preparePreset} from './private-preset.js';
 import {usePresence} from './presence.js';
 import {presenceText} from './presence-count.js';
 import {usePartySync,PartySyncStatus} from './party-sync.jsx';
@@ -330,7 +331,7 @@ function PartySlotModal({slot,names,onRename,onSelect,onClose}){
   {editing!==null?<form className="party-name-form" onSubmit={finishRename}><label htmlFor="party-name-input">構築{editing}の名前</label><input id="party-name-input" key={editing} autoFocus value={draft} maxLength={PARTY_NAME_MAX_LENGTH} onChange={e=>setDraft(e.target.value)} placeholder={`構築${editing}`}/><small>空欄で初期名に戻ります。</small><div className="party-name-actions"><button type="button" className="ghost" onClick={()=>{setEditing(null);setRenameError('')}}>キャンセル</button><button type="submit" className="primary">保存</button></div>{renameError&&<p role="alert">{renameError}</p>}</form>:<p>切り替えると現在の編集内容を自動保存します。</p>}
  </dialog>,document.body);
 }
-function TeamBuilder({onTitle}){
+function TeamBuilder({onTitle,syncStatus}){
  const [slot,setSlot]=useState(readActivePartySlot);
  const [names,setNames]=useState(()=>Array.from({length:PARTY_SLOT_COUNT},(_,i)=>readPartyName(i+1)));
  const renameParty=(n,value)=>{const name=savePartyName(n,value);setNames(old=>old.map((v,i)=>i===n-1?name:v))};
@@ -338,6 +339,28 @@ function TeamBuilder({onTitle}){
  const [saved]=useState(()=>readSavedParty(undefined,slot));
  const savedSnapshot=useRef(saved);
  const [selected,setSelected]=useState(saved.ids),[notice,setNotice]=useState(''),[info,setInfo]=useState(null),[trainingById,setTrainingById]=useState(saved.training),[loadoutById,setLoadoutById]=useState(saved.loadouts);
+ const [preset,setPreset]=useState(null);
+ const ownerSlot=slot===1&&readProfile()?.nickname==='計画性のないナノカちゃん';
+ useEffect(()=>{
+  setPreset(null);
+  if(!ownerSlot)return;
+  let live=true;
+  const key=profileKey();
+  if(key)request('/private-preset',null,{profileKey:key},30000).then(data=>{
+   if(live&&profileKey()===key)setPreset({key,builds:data.builds});
+  }).catch(()=>{if(live)setNotice('専用構築の読み込みに失敗しました。構築画面を開き直してください')});
+  return ()=>{live=false};
+ },[ownerSlot]);
+ const applyPreset=()=>{
+  if(!ownerSlot||!preset||preset.key!==profileKey()||readActivePartySlot()!==1)return;
+  try{
+   const next=preparePreset(preset.builds,savedSnapshot.current);
+   const applied=saveParty(next,undefined,1);
+   savedSnapshot.current=applied;
+   setSelected(applied.ids);setTrainingById(applied.training);setLoadoutById(applied.loadouts);
+   setNotice('構築1に反映しました（端末保存済み）');
+  }catch{setNotice('構築を反映できません。技と保存容量を確認してください')}
+ };
  const measure=()=>{const width=window.innerWidth,height=window.innerHeight,portrait=width<=680&&width<height;return {portrait,scale:Math.min(1,width/(portrait?390:920),height/(portrait?700:640))}};
  const [layout,setLayout]=useState(measure);
  useLayoutEffect(()=>{const resize=()=>setLayout(measure());resize();window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize)},[]);
@@ -379,7 +402,7 @@ function TeamBuilder({onTitle}){
  const changeLoadout=next=>{if(!info?.character)return;setNotice('');setLoadoutById(old=>{if(next.item!==null&&heldItemOwners(selected,old,info.character.id).has(next.item))return old;return {...old,[info.character.id]:next}})};
  return <main className={'builder-screen'+(layout.portrait?' builder-portrait':'')} style={{'--builder-scale':layout.scale}}>
   <header className="builder-header"><div><div className="eyebrow">TEAM BUILDING</div><h1>構築を組む</h1></div><div className="builder-header-actions"><button className="badge help-button" onClick={()=>setInfo({})}>How to play</button><button className="ghost" onClick={onTitle}>タイトルに戻る</button></div></header>
-  <div className="builder-intro"><button type="button" className="builder-party-switch" aria-haspopup="dialog" onClick={()=>setInfo({partySlots:true})}><span className="current-party-name">{partyName}</span><span className="party-switch-label">切り替え ▾</span></button><span>6人を選択・技を長押しで変更</span><strong>{selected.length} / 6</strong></div>
+  <div className="builder-intro"><button type="button" className="builder-party-switch" aria-haspopup="dialog" onClick={()=>setInfo({partySlots:true})}><span className="current-party-name">{partyName}</span><span className="party-switch-label">切り替え ▾</span></button>{ownerSlot&&preset?<button type="button" className="ghost" style={{fontSize:12,padding:'6px 8px'}} disabled={syncStatus!=='synced'} onClick={applyPreset}>{syncStatus==='synced'?'アルラ構築を構築1に反映':'同期完了後に反映可能'}</button>:<span>6人を選択・技を長押しで変更</span>}<strong>{selected.length} / 6</strong></div>
   <div className="builder-slots">{Array.from({length:6},(_,i)=>{const c=roster.find(x=>x.id===selected[i]);const held=c?itemOptions().find(item=>item.id===normalizeLoadout(c,loadoutById[c.id]).item):null;return c?<div className="builder-slot filled" key={c.id}><BuilderPressButton className="builder-slot-character" onClick={()=>setInfo({character:c})} onHold={()=>toggle(c.id)} holdOnRelease aria-label={`${c.name}の能力確認（長押しで解除）`}><img src={`/characters/${c.id}.png`} alt=""/><div className="builder-slot-meta"><strong>{c.name}</strong><div className="type-list">{c.types.map(t=><Type key={t} type={t}/>)}</div></div><span className="builder-slot-index">{i+1}</span></BuilderPressButton><BuilderPressButton className={'builder-item'+(held.id===null?' empty':'')} onClick={()=>held.id===null?setInfo({character:c,itemPicker:true}):setInfo({item:held})} onHold={()=>setInfo({character:c,itemPicker:true})}>{held.name}</BuilderPressButton></div>:<div className="builder-slot" key={`empty-${i}`}>{i+1}</div>})}</div>
   <div className="builder-grid">{roster.map(c=>{const i=selected.indexOf(c.id);return <BuilderPressButton className={'builder-character'+(i>=0?' chosen':'')} key={c.id} aria-label={c.name} aria-pressed={i>=0} disabled={i<0&&selected.length===6} onClick={()=>i>=0?setInfo({character:c}):toggle(c.id)} onHold={i>=0?()=>toggle(c.id):undefined} holdOnRelease><img src={`/characters/${c.id}.png`} alt=""/><strong>{c.short}</strong></BuilderPressButton>})}</div>
   <div className="builder-save"><div className="builder-save-actions"><button type="button" className="ghost" onClick={()=>setInfo({resetBuild:true})}>構築リセット</button><button type="button" className="ghost builder-export-button" disabled={!selected.length} onClick={()=>setInfo({buildImage:true})}>画像で保存</button><button className="primary" onClick={save}>構築を保存</button></div><span role="status">{notice||(selected.length===6&&!readyToBattle?'6人全員の技を4つ選んでください':'')}</span></div>
@@ -416,7 +439,7 @@ function App(){
  const enterBuilder=()=>{setBuildRequired(false);const {removed}=repairSavedParty();if(removed.length){setRemovedNotice({removed,mode:'builder'});return}setScreen('builder')};
  if(screen==='battle'&&isPartyReady(cpuParty))return <BattleApp onTitle={title} saved={cpuParty} onCpuActive={setCpuActive}/>;
  if(screen==='online')return <OnlineBattle saved={readSavedParty()} onTitle={title} onBuild={()=>setScreen('builder')} CpuBattle={BattleApp} visitorCount={visitorCount}/>;
- if(screen==='builder')return <><TeamBuilder key={cloudSync.epoch} onTitle={title}/>{syncStatus}</>;
+ if(screen==='builder')return <><TeamBuilder syncStatus={cloudSync.state.status} key={cloudSync.epoch} onTitle={title}/>{syncStatus}</>;
  if(screen==='ranking')return <Leaderboard onTitle={title}/>;
  if(screen==='usage')return <><UsagePage onTitle={title}/>{syncStatus}</>;
  return <><TitleScreen visitorCount={visitorCount} onBuild={openBuild} openingBuild={openingBuild} onBattle={()=>enterBattle('battle')} onOnline={()=>enterBattle('online')} onUsage={()=>setScreen('usage')} onRanking={()=>setScreen('ranking')}/>{syncStatus}{removedNotice&&<RemovedMovesModal removed={removedNotice.removed} onClose={()=>{const mode=removedNotice.mode;setRemovedNotice(null);if(mode==='builder')enterBuilder();else enterBattle(mode)}}/>}{updateRequired&&<UpdateRequiredModal onClose={()=>setUpdateRequired(false)}/>}{buildRequired&&<BuildRequiredModal onClose={closeBuildRequired} onConfirm={enterBuilder}/>}</>;

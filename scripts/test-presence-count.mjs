@@ -11,7 +11,7 @@ const source=(await readFile(new URL('../src/presence.js',import.meta.url),'utf8
  .replace(/^import .*;\r?\n/gm,'').replace(/^export\s+/gm,'');
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 
-async function mount(t,mode='title'){
+async function mount(t,mode='title',env={}){
  const requests=[],intervals=new Map(),listeners=new Set(),renders=[];
  let timerId=0;
  const document={
@@ -21,7 +21,7 @@ async function mount(t,mode='title'){
  };
  const crypto={randomUUID:()=> '00000000-0000-4000-8000-000000000001'};
  const bindings={
-  useEffect,useState,crypto,globalThis:{crypto},document,
+  useEffect,useState,crypto,globalThis:{crypto,...env},document,
   setInterval(fn,delay){const id=++timerId;intervals.set(id,{fn,delay});return id},
   clearInterval:id=>intervals.delete(id),
   request(path,token,body,timeout){
@@ -118,4 +118,22 @@ test('unmount removes heartbeat listeners and rejects late callbacks and respons
  assert.equal(h.requests.length,1);
  assert.equal(h.renders.length,renders);
  assert.equal(h.renderer.toJSON(),null);
+});
+
+test('reload resumes the same tab and sequence, ordinary navigation ignores inherited storage',async t=>{
+ let saved;
+ const env={sessionStorage:{getItem:()=>saved,setItem:(_,v)=>{saved=v}},
+  performance:{getEntriesByType:()=>[{type:'reload'}]}};
+ const a=await mount(t,'builder',env);
+ a.document.visibilityState='hidden';
+ await act(async()=>{for(const ping of a.listeners)await Promise.resolve(void ping())});
+ assert.equal(a.requests[1].body.mode,'hidden');
+ await a.tick();assert.equal(a.requests.length,2);
+ await a.unmount();
+ const b=await mount(t,'title',env);
+ assert.equal(b.requests[0].body.id,a.requests[0].body.id);
+ assert.equal(b.requests[0].body.seq,3);
+ await b.unmount();
+ const c=await mount(t,'title',{...env,performance:{getEntriesByType:()=>[{type:'navigate'}]}});
+ assert.equal(c.requests[0].body.seq,1);
 });

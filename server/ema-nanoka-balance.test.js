@@ -13,8 +13,9 @@ const turn=(s,index=0,other=move(),rng=()=>.5)=>resolveSequence(s,move(index),rn
 const own=s=>s.teams[0][0],foe=s=>s.teams[1][0];
 test('Ema stats and specified moves, Nanoka moves, Margo migrated ability and Hanna powder restrictions',()=>{
  assert.deepEqual(species('ema').base,[93,72,88,98,100,75]);
- for(const n of ['でんじは','かげぶんしん','ちいさくなる','こうそくいどう','めいそう','あまえる'])get('ema',n);
- for(const n of ['かげぶんしん','ちいさくなる','くさわけ'])get('nanoka',n);
+ for(const n of ['でんじは','かげぶんしん','こうそくいどう','めいそう','あまえる'])get('ema',n);
+ for(const n of ['かげぶんしん','くさわけ'])get('nanoka',n);
+ for(const id of ['ema','nanoka'])assert(!learnableMoves(species(id)).some(m=>m.name==='ちいさくなる'));
  assert.deepEqual(abilityOptions(species('margo')).map(a=>a.name),['サイコメイカー']);
  assert.equal(normalizeLoadout(species('margo'),{ability:'いたずらごころ'}).ability,'サイコメイカー');
  assert.equal(start('margo',[wait]).psychicTerrain,5);
@@ -22,14 +23,16 @@ test('Ema stats and specified moves, Nanoka moves, Margo migrated ability and Ha
  assert(get('hanna','しびれごな').paralyze);
 });
 test('Evasion self-buffs work against Dark types with Prankster and cap at +6, driving hit chance and resetting on switch',()=>{
- let s=start('ema',['かげぶんしん','ちいさくなる'],'margo',[wait],'いたずらごころ');
+ // Minimize was retired from both learnsets; inject a +2 evasion move to retain engine coverage.
+ const evasionBoost2={name:'テスト回避上昇',type:'normal',category:'status',power:0,accuracy:100,pp:10,evasionBoost:2};
+ let s=start('ema',['かげぶんしん',evasionBoost2],'margo',[wait],'いたずらごころ');
  s=turn(s);assert.equal(own(s).evasionStage,1);
  s=turn(s,1);assert.equal(own(s).evasionStage,3);
  s=turn(s,1);s=turn(s,1);s=turn(s,1);assert.equal(own(s).evasionStage,6);
  assert.equal(accuracyChance({accuracy:100},foe(s),own(s),s),100/3);
  s=resolveSequence(s,{kind:'switch',index:1},()=>.5,{pvp:true,exactActions:true,opponentAction:move()}).at(-1).state;
  assert.equal(s.teams[0][0].evasionStage,0);
- s=start('nanoka',['ちいさくなる']);s=turn(s);assert.equal(own(s).evasionStage,2);
+ s=start('nanoka',[evasionBoost2]);s=turn(s);assert.equal(own(s).evasionStage,2);
 });
 test('Trailblaze only raises speed on a successful hit',()=>{
  const t=get('nanoka','くさわけ');

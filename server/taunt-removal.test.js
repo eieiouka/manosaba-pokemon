@@ -44,3 +44,21 @@ test('Retired Taunt slots are cleared without changing the rest of the stored pa
  assert(!hasUnavailableSelection(party));
  assert.equal(removeRetiredMoves(party).removed.length,0);
 });
+
+test('Ema loses Encore but Margo keeps it; saved slots and CPU sets remain legal',()=>{
+ const ema=species('ema'),encore=learnableMoves(species('margo')).find(m=>m.encore);
+ assert(encore);
+ const isEncore=m=>m.encore||m.name==='アンコール';
+ assert(!learnableMoves(ema).some(isEncore));
+ assert(!learnableMoves({...ema,moves:[...ema.moves,encore]}).some(isEncore));
+ for(const v of cpuVariants('ema'))assert(v.moves.length===4&&v.moves.every(m=>m&&!isEncore(m)));
+ const ids=['ema','reia','hiro','sherry','noa','coco'];
+ const loadouts=Object.fromEntries(ids.map(id=>[id,{moves:species(id).moves.map(m=>m.name),item:null,ability:species(id).ability}]));
+ loadouts.ema={...loadouts.ema,item:'scarf',moves:['まじょごろし','アンコール','ちょうはつ','ムーンフォース']};
+ const raw={ids,loadouts,training:{ema:{points:[2,0,0,32,0,32]}}};
+ const {party,removed}=removeRetiredMoves(raw);
+ assert.deepEqual(removed.map(x=>[x.id,x.move,x.slot]),[['ema','アンコール',1],['ema','ちょうはつ',2]]);
+ assert.deepEqual(party.loadouts.ema,{...raw.loadouts.ema,moves:['まじょごろし',null,null,'ムーンフォース']});
+ assert.deepEqual(party.training,raw.training);
+ assert.deepEqual(normalizeParty(raw).builds.ema.moves.map(m=>m.name),['まじょごろし','ムーンフォース']);
+});

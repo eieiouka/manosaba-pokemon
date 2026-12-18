@@ -22,7 +22,8 @@ for(const moves of [
 assert(!makeTeam(['reia'])[0].moves.some(m=>m.encore));
 console.log('Reia Encore removed from default and learnable moves; existing builds preserved.');
 
-for(const id of ['ema','margo'])assert(learnableMoves(roster.find(c=>c.id===id)).some(m=>m.name==='アンコール'));
+assert(learnableMoves(roster.find(c=>c.id==='margo')).some(m=>m.name==='アンコール'));
+assert(!learnableMoves(roster.find(c=>c.id==='ema')).some(m=>m.name==='アンコール'));
 const original={ids:['reia'],loadouts:{reia:{moves:['きりさくレイピア','アンコール','つるぎのまい','インファイト'],item:'orb',ability:reia.ability}},training:{reia:[2,32,0,0,0,32]}};
 const {party,removed}=removeRetiredMoves(original);
 assert.deepEqual(party.loadouts.reia.moves,['きりさくレイピア',null,'つるぎのまい','インファイト']);
@@ -33,8 +34,7 @@ assert.equal(party.loadouts.reia.ability,original.loadouts.reia.ability);
 assert.deepEqual(removed.map(x=>[x.id,x.move,x.slot]),[['reia','アンコール',1]]);
 const values=new Map();const storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
 markReleaseSeen(storage,49);
-assert.equal(RELEASES[0].id,50);
-assert.match(RELEASES[0].changes.join(' '),/蓮見レイアから「アンコール」を削除/);
-assert.deepEqual(pendingReleases(storage).map(r=>r.id),[50]);
-markReleaseSeen(storage,50);assert.deepEqual(pendingReleases(storage),[]);
+assert.match(RELEASES.find(r=>r.id===50).changes.join(' '),/蓮見レイアから「アンコール」を削除/);
+assert(pendingReleases(storage).some(r=>r.id===50));
+markReleaseSeen(storage,RELEASES[0].id);assert.deepEqual(pendingReleases(storage),[]);
 console.log('Other Encore users, saved slot cleanup and one-time release notice verified.');

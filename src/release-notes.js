@@ -2,6 +2,9 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:53,date:'2026-12-19',title:'桜羽エマの習得技を調整',changes:[
+  '桜羽エマから「アンコール」を削除しました。保存済みの構築では該当する技枠のみ自動的に空欄にし、ほかの技・持ち物・育成は維持します。'
+ ]},
  {id:52,date:'2026-12-19',title:'蓮見レイア・桜羽エマの習得技を調整',changes:[
   '蓮見レイアと桜羽エマから「ちょうはつ」を削除しました。保存済みの構築では該当する技枠のみ自動的に空欄にし、ほかの技・持ち物・育成は維持します。'
  ]},

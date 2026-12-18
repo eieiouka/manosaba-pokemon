@@ -30,11 +30,11 @@ test('terrain ability choices, replacement, duration, speed and expanding force'
  s=start([build('ema',[wait])],[build('hiro',[wait])]);assert.equal(s.teams[0][0].stages[5],2);assert.equal(s.teams[0][0].stages[3],0);
  s=start([build('hanna',[wait],{ability:'グラスメーカー'})],[build('hiro',[wait])]);assert.equal(s.grassyTerrain,5);const c=s.teams[0][0];c.hp-=30;c.moves=[{...wait,recover:false}];const next=play(s);assert.equal(next.teams[0][0].hp,c.hp+Math.floor(c.maxHp/16));assert.equal(next.grassyTerrain,4);
 });
-test('Shell Smash stages, persistent gaze and switching exemptions',()=>{
- let s=start([build('reia',['からをやぶる',wait]),build('coco',[wait])],[build('noa',[wait]),build('hiro',[wait])]);assert(isTrapped(s,1));s=play(s);assert.deepEqual(s.teams[0][0].stages,[0,2,-1,2,-1,2]);for(let i=0;i<3;i++)s=play(s,move(1));assert(isTrapped(s,1));assert.equal(resolveSequence(s,move(1),()=>.5,{pvp:true,opponentAction:swap(1)}).length,0);
- s=play(s,swap(1));assert(!isTrapped(s,1));
- s=start([build('reia',[wait]),build('coco',[wait])],[build('nanoka',[wait]),build('hiro',[wait])]);assert(!isTrapped(s,1));
- s=start([build('reia',[wait]),build('coco',[wait])],[build('noa',['クイックターン']),build('hiro',[wait])]);s=play(s);assert.equal(s.pendingSwitch?.reason,'pivot');s=play(s,swap(1));assert.equal(s.active[1],1);
+test('Shell Smash stages, entry-only gaze and switching exemptions',()=>{
+ let s=start([build('coco',[wait]),build('reia',['からをやぶる',wait])],[build('noa',[wait]),build('hiro',[wait])]);assert(!isTrapped(s,1));s=play(s,swap(1));assert(isTrapped(s,1));s=play(s);assert.deepEqual(s.teams[0][1].stages,[0,2,-1,2,-1,2]);for(let i=0;i<3;i++)s=play(s,move(1));assert(isTrapped(s,1));assert.equal(resolveSequence(s,move(1),()=>.5,{pvp:true,opponentAction:swap(1)}).length,0);
+ s=play(s,swap(0));assert(!isTrapped(s,1));
+ s=start([build('coco',[wait]),build('reia',[wait])],[build('nanoka',[wait]),build('hiro',[wait])]);s=play(s,swap(1));assert(!isTrapped(s,1));
+ s=start([build('coco',[wait]),build('reia',[wait])],[build('noa',['クイックターン']),build('hiro',[wait])]);s=play(s,swap(1));assert.equal(s.pendingSwitch?.reason,'pivot');s=play(s,swap(1));assert.equal(s.active[1],1);assert(!isTrapped(s,1));
 });
 test('stacked Spikes and Toxic Spikes affect grounded switch-ins; poison types absorb',()=>{
  let s=start([build('hiro',['まきびし',wait]),build('margo',['どくびし',wait])],[build('noa',[wait]),build('ema',[wait]),build('anan',[wait])]);

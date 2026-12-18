@@ -2,6 +2,10 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:51,date:'2026-12-19',title:'蓮見レイアの特性「しせんゆうどう」を調整',changes:[
+  '蓮見レイアの「しせんゆうどう」は、先発では発動せず、交代や死に出しで場に出た時に相手の通常交代を封じるよう変更しました。',
+  '双方が同時に交代する場合は、両者の交代完了後に発動し、新しく場に出た相手を拘束します。ゴーストタイプ・交代技による脱出は従来どおりです。どちらかが場を離れると解除されます。'
+ ]},
  {id:50,date:'2026-12-18',title:'蓮見レイアの習得技を調整',changes:[
   '蓮見レイアから「アンコール」を削除しました。保存済みの構築では該当する技枠のみ自動的に空欄にし、ほかの技・持ち物・育成は維持します。'
  ]},

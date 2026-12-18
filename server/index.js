@@ -170,8 +170,10 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   for(const waiting of [...(queue.get(key)??[])])if(now-waiting.last>=disconnectMs)remove(waiting);
   if(shuttingDownForUpdate)return;
   let list=queue.get(key)??[];
-  const ratingPositions=list.length>1&&list.some(p=>p.matchPreference)?profiles.ratingPositions():null;
-  for(let pair;(pair=findWaitingPair(list,{now,avoids:profiles.avoids,preferredAvoidWaiter:profiles.preferredAvoidWaiter,ratingPositions,ratingIdentity:profiles.ratingIdentity}));){
+  const owner=list.length>1?list.find(p=>p.matchPreference):null;
+  const ratingPositions=owner?profiles.ratingPositions():null;
+  const ownerPriorities=owner?profiles.ownerMatchPriorities(owner,list):null;
+  for(let pair;(pair=findWaitingPair(list,{now,avoids:profiles.avoids,preferredAvoidWaiter:profiles.preferredAvoidWaiter,ratingPositions,ratingIdentity:profiles.ratingIdentity,ownerPriorities}));){
    const [i,j]=pair,waiting=list[i],p=list[j];
    list=list.filter((_,index)=>index!==i&&index!==j);
    if(list.length)queue.set(key,list);else queue.delete(key);

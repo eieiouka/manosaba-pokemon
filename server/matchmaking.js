@@ -26,7 +26,7 @@ export function queuePreference(player,random,rememberException,rememberRatingSe
   allowAvoided:rememberException(player.profile,()=>random()<AVOIDED_MATCH_CHANCE)};
 }
 
-export function findWaitingPair(list,{now,avoids,preferredAvoidWaiter,ratingPositions,ratingIdentity}={}){
+export function findWaitingPair(list,{now,avoids,preferredAvoidWaiter,ratingPositions,ratingIdentity,ownerPriorities}={}){
  const ownerIndex=list.findIndex(p=>p.matchPreference);
  const owner=list[ownerIndex];
  const manuallyAvoided=(a,b)=>!a.code&&!b.code&&!!avoids?.(a.profile,b.profile);
@@ -41,6 +41,11 @@ export function findWaitingPair(list,{now,avoids,preferredAvoidWaiter,ratingPosi
 
  if(owner){
   const opponents=list.filter(p=>normal(owner,p));
+  // Prefer a qualified matchup only after passing both existing gates.
+  // Ties retain waiting order; no additional delay is imposed on normal pairs.
+  const preferredByPerformance=opponents.filter(p=>(ownerPriorities?.get(p)??0)>0)
+   .sort((a,b)=>ownerPriorities.get(b)-ownerPriorities.get(a))[0];
+  if(preferredByPerformance)return [ownerIndex,list.indexOf(preferredByPerformance)].sort((a,b)=>a-b);
   // Retain the prior explicit rejection policy: when a rejected participant
   // is waiting, prefer the compatible owner matchup over that participant.
   if(list.some(p=>p!==owner&&manuallyAvoided(owner,p))){

@@ -10,6 +10,7 @@ import {rankOf,nextRating,ratingFloor,START_RATING} from '../src/ladder.js';
 import {HISTORY_LIMIT,excludedMatch,historyRecord,historyView,adminHistoryView,validHistory,trimHistories} from './history.js';
 import {validateUsage,recordUsage,usageWindowView,publicUsageWindowView,adminAbilityUsageView,backfillUsage,restoreRecentUsageWindow} from './usage.js';
 import {COCO_VOID_BATCH} from './match-voids.js';
+import {metaCharacters,ownerPriorityScore} from './owner-match-priority.js';
 
 export class ProfileError extends Error{
  constructor(message,status=400){super(message);this.status=status}
@@ -151,6 +152,16 @@ export function createProfiles(data=null,save=()=>{}){
   .sort((a,b)=>b.rating-a.rating||(b.wins+b.losses+b.draws)-(a.wins+a.losses+a.draws)||a.nickname.localeCompare(b.nickname,'ja'))
   .map((p,i)=>[p,i+1]));
  const ratingIdentity=p=>profileHashes.get(p);
+ const ownerMatchPriorities=(owner,candidates)=>{
+  const scores=new Map();
+  if(!isAvoidPilot(owner?.profile)||owner.code)return scores;
+  const meta=metaCharacters(db.usage);
+  for(const candidate of candidates)if(candidate!==owner&&!candidate.code){
+   const score=ownerPriorityScore(owner.profile,candidate.profile,candidate.party?.ids,meta);
+   if(score>0)scores.set(candidate,score);
+  }
+  return scores;
+ };
  const setAvoided=(key,matchId,avoid)=>{
   const user=get(key);
   if(!user||!isAvoidPilot(user))throw new ProfileError('この機能はまだ試験公開中です',403);
@@ -284,7 +295,7 @@ export function createProfiles(data=null,save=()=>{}){
   }))};
  };
  const scoutCandidates=()=>Object.values(db.players).filter(p=>scoutQualification(p).qualified).map(p=>p.nickname);
- return {get,register,settle,history,avoids,preferredAvoidWaiter,getAvoidedMatchException,getRatingMatchSeed,ratingPositions,ratingIdentity,setAvoided,adminUsers,adminHistory,adminParties,getPartySync,savePartySync,scoutCandidates,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>publicUsageWindowView(db.usage),adminAbilityUsage:()=>adminAbilityUsageView(db.usage)};
+ return {get,register,settle,history,avoids,preferredAvoidWaiter,getAvoidedMatchException,getRatingMatchSeed,ratingPositions,ratingIdentity,ownerMatchPriorities,setAvoided,adminUsers,adminHistory,adminParties,getPartySync,savePartySync,scoutCandidates,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>publicUsageWindowView(db.usage),adminAbilityUsage:()=>adminAbilityUsageView(db.usage)};
 }
 
 

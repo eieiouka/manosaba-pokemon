@@ -147,7 +147,7 @@ export const hitLimit=(s,m)=>m.multiHit==='fainted'?deathCount(s):m.multiHit==='
 export const minimumHits=(s,a,m)=>m.multiHit==='silver'&&activeItem(a)!=='dice'?1:m.multiHit==='rock'?(activeItem(a)==='dice'?5:2):hitLimit(s,m);
 // Expected successful hits conditional on the first hit connecting.
 export const expectedHits=(s,a,m,d=null)=>m.multiHit==='silver'?Array.from({length:6},(_,i)=>(activeItem(a)==='dice'?1:(6-i)/6)*Math.pow((d?accuracyChance(m,a,d,s):m.accuracy)/100,i)).reduce((x,y)=>x+y,0):m.multiHit==='rock'?(activeItem(a)==='dice'?5:3):hitLimit(s,m);
-export const isTrapped=(s,side)=>{const c=s.teams[side][s.active[side]],other=s.teams[1-side][s.active[1-side]];return c.hp>0&&(c.airborneMove!=null||c.rampageMove!=null||other.hp>0&&((other.ability==='しせんゆうどう'&&!c.types.includes('ghost')&&c.ability!=='しせんゆうどう')||!!c.trappedBy&&!c.types.includes('ghost')&&c.trappedBy===other.id))};
+export const isTrapped=(s,side)=>{const c=s.teams[side][s.active[side]],other=s.teams[1-side][s.active[1-side]];return c.hp>0&&(c.airborneMove!=null||c.rampageMove!=null||other.hp>0&&((other.ability==='しせんゆうどう'&&!c.types.includes('ghost'))||!!c.trappedBy&&!c.types.includes('ghost')&&c.trappedBy===other.id))};
 // Estimate damage against the possible level-50 HP and relevant defense spreads.
 export const canSwapStatus=(a,d)=>!!a.status&&(!d.status||a.status==='toxic'&&d.status==='poison');
 const canBeneficialSwap=(a,d)=>a.stages.some((v,i)=>i>0&&v<d.stages[i])||['accuracyStage','evasionStage','critRank'].some(key=>(a[key]??0)<(d[key]??0))||canSwapStatus(a,d)||['confusion','drowsy','taunted','silenced'].some(key=>(a[key]??0)>(d[key]??0));

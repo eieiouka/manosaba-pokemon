@@ -17,7 +17,8 @@ test('all requested grants and abilities are normalized, and balance targets mat
   if(c.types.includes('psychic'))assert(pool.some(m=>m.name==='トリック'&&m.swapItems));
   if(c.types.includes('dark')||['hiro','reia'].includes(c.id))for(const n of ['すりかえ','どろぼう'])assert(pool.some(m=>m.name===n));
  }
- for(const [id,ms] of Object.entries({anan:['すりかえ','どくびし'],margo:['ワイドフォース','どくびし','アンコール'],reia:['からをやぶる','まきびし','ステルスロック','アンコール'],coco:['からをやぶる'],arisa:['からをやぶる'],hiro:['ふいうち','まきびし'],sherry:['まきびし'],nanoka:['まきびし'],ema:['アンコール'],hanna:['しびれごな']}))for(const n of ms)get(id,n);
+ for(const [id,ms] of Object.entries({anan:['すりかえ','どくびし'],margo:['ワイドフォース','どくびし','アンコール'],reia:['からをやぶる','まきびし','ステルスロック'],coco:['からをやぶる'],arisa:['からをやぶる'],hiro:['ふいうち','まきびし'],sherry:['まきびし'],nanoka:['まきびし'],ema:['アンコール'],hanna:['しびれごな']}))for(const n of ms)get(id,n);
+ assert(!learnableMoves(species('reia')).some(m=>m.name==='アンコール'));
  assert.deepEqual(species('coco').base,[70,70,70,70,70,70]);assert(species('meruru').base[5]>species('nanoka').base[5]);
  for(const [id,options] of Object.entries({reia:['しせんゆうどう','じしんかじょう'],margo:['サイコメイカー'],ema:['まじょのあかし','いたずらごころ','ミストメーカー'],hanna:['ふゆう','グラスメーカー']})){assert.deepEqual(abilityOptions(species(id)).map(a=>a.name),options);for(const ability of options)assert.equal(normalizeLoadout(species(id),{ability}).ability,ability)}
  assert.equal(get('ema','まじょごろし').accuracy,95);assert.equal(get('nanoka','シルバーバレット').accuracy,95);

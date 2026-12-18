@@ -13,7 +13,7 @@ const storage=()=>({version:1,players:Object.fromEntries(userKeys.map((key,i)=>[
 async function start(t,data=storage()){
  let last;
  const profiles=createProfiles(data,db=>{last=db});
- const server=createServer({profiles,matchmakingRandom:()=>0});
+ const server=createServer({profiles,matchmakingRandom:()=>0.5});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  t.after(()=>new Promise(resolve=>server.close(resolve)));
  const url='http://127.0.0.1:'+server.address().port;

@@ -12,7 +12,7 @@ async function open(t){
  profiles.register(ownerKey,'計画性のないナノカちゃん');
  profiles.register(otherKey,'テスト対戦相手');
  profiles.register(thirdKey,'一般プレイヤー');
- const server=createServer({profiles,matchmakingRandom:()=>0});
+ const server=createServer({profiles,matchmakingRandom:()=>0.5});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  t.after(()=>new Promise(r=>server.close(r)));
  const url='http://127.0.0.1:'+server.address().port;

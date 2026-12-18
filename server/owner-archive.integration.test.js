@@ -10,7 +10,7 @@ test('owner match independently archives all builds, exact rule snapshots, actio
  const profiles=createProfiles(),saved=new Map(),adminPassword='long-enough-secret-123';
  keys.forEach((key,i)=>profiles.register(key,names[i]));
  for(const [key,name] of [['c','別の人1'],['d','別の人2'],['e','別の人3']]){const p=profiles.register(key.repeat(64),name);p.rating=4000;p.wins=1;}
- const server=createServer({profiles,adminPassword,matchmakingRandom:()=>0,archiveMatch:async()=>assert.fail('non-elite owner match should not be stored as top3'),
+ const server=createServer({profiles,adminPassword,matchmakingRandom:()=>0.5,archiveMatch:async()=>assert.fail('non-elite owner match should not be stored as top3'),
   archiveOwnerMatch:async a=>{saved.set(String(9999999999999-a.finishedAt)+'-'+a.id,structuredClone(a));return {digest:'mock'}},
   readOwnerArchive:async id=>saved.get(id)??null,
   listOwnerArchives:async()=>({archives:[...saved.keys()].map(id=>({id,size:123,uploadedAt:new Date().toISOString()})),cursor:null,hasMore:false})});

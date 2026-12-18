@@ -2,7 +2,7 @@ import {rankThresholds} from '../src/ladder.js';
 import {OWNER_NICKNAME} from './owner-archive.js';
 
 export const MONSTER_MATCH_SHARE=0.7;
-export const AVOIDED_MATCH_CHANCE=0.01;
+export const AVOIDED_MATCH_CHANCE=0.1;
 export const RANK_PREFERENCE_WAIT_MS=12000;
 
 const rankBand=profile=>{

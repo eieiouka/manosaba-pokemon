@@ -126,7 +126,7 @@ test('two waiting players stay blocked for minutes after a missed exception, inc
  assert.deepEqual(api.profiles.get(keys[0]).avoidedOpponents,[hash(keys[2])]);
 });
 
-for(const [rareRoll,allowed] of [[0.009999,true],[0.01,false]]){
+for(const [rareRoll,allowed] of [[0.099999,true],[0.1,false]]){
  test(`rare-exception boundary ${rareRoll} ${allowed?'allows':'rejects'} a blocked match only after the 12-second grace`,async t=>{
   // Both players are in the preferred band: this must still wait for the
   // grace period, independent of the ordinary rank-preference fallback.

@@ -155,8 +155,49 @@ async function loadAbilityUsage(){
  }));
  $('abilityUsageRows').replaceChildren(...rows);
 }
-function logout(){generation++;clearInterval(interval);interval=null;password='';$('dashboard').hidden=true;$('login').hidden=false;$('password').value='';$('users').replaceChildren();$('records').replaceChildren();$('metrics').replaceChildren();$('abilityUsageRows').replaceChildren();$('abilityUsageSummary').textContent='';$('archives').replaceChildren();status('ログアウトしました')}
-async function refresh(){const jobs=await Promise.allSettled([loadLive(),loadUsers(),loadHistory(),loadAbilityUsage(),loadTop3Archives()]);const rejected=jobs.find(j=>j.status==='rejected');if(rejected)fail(rejected.reason);else status('')}
+let ownerPageIds=[],ownerCursors=[null],ownerNextCursor=null,ownerPage=0,ownerSeq=0;
+function saveOwnerJson(payload,filename){
+ const url=URL.createObjectURL(new Blob([JSON.stringify(payload)],{type:'application/json'}));
+ const anchor=el('a');anchor.href=url;anchor.download=filename;document.body.append(anchor);anchor.click();anchor.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+async function loadOwnerArchives(page=0){
+ const seq=++ownerSeq,cursor=ownerCursors[page];
+ const result=await api('owner-archives',cursor?{cursor}:{});
+ if(seq!==ownerSeq)return;
+ ownerPage=page;ownerNextCursor=result.hasMore?result.cursor:null;ownerPageIds=result.archives.map(x=>x.id);
+ $('ownerArchivePrev').disabled=page===0;
+ $('ownerArchiveNext').disabled=!ownerNextCursor;
+ $('ownerArchiveBulk').disabled=!ownerPageIds.length;
+ $('ownerArchiveSummary').textContent=(page+1)+'ページ目 ｜ '+ownerPageIds.length+'戦';
+ $('ownerArchives').replaceChildren(...(result.archives.length?result.archives.map(item=>{
+  const detail=el('details'),summary=el('summary','対戦記録 ｜ '+dateFormat.format(new Date(item.uploadedAt)));
+  const info=el('div'),button=el('button','詳細を見る'),download=el('button','JSON保存');
+  let pending;
+  const fetchMatch=()=>pending??=(api('owner-archives',{id:item.id}).then(r=>{if(!r.archive)throw Error('対戦記録がありません');return r.archive}).catch(e=>{pending=null;throw e}));
+  button.onclick=async()=>{button.disabled=true;try{
+   const a=await fetchMatch();
+   summary.textContent=(outcome[a.ownerOutcome]??a.ownerOutcome)+' ｜ '+a.players.map(p=>p.nickname).join(' vs ')+' ｜ '+dateFormat.format(a.finishedAt);
+   info.replaceChildren(el('p','結果：'+(outcome[a.ownerOutcome]??a.ownerOutcome)+' ｜ '+a.reason+' ｜ '+a.rounds.length+' アクション組 ｜ 更新版 '+(a.releaseId??'未記録')));
+   for(const p of a.players){
+    info.append(el('p','選出：'+p.nickname+' '+team(p.selection)));
+    appendBuilds(info,{player:p.nickname,ownSelection:p.selection,ownBuilds:p.builds.map(b=>({...b,itemName:b.itemName??b.item??'なし'}))});
+   }
+   const turns=el('details');turns.append(el('summary','ターンごとの行動・ログ'));
+   for(const round of a.rounds){
+    const row=el('div');row.append(el('strong','ターン '+round.turn+' ｜ '+round.phase));
+    row.append(el('p',round.choices.map((c,i)=>a.players[i].nickname+'：'+(c?.move??c?.target??'—')).join(' ／ ')));
+    for(const log of round.logs??[])row.append(el('p',log));
+    turns.append(row);
+   }
+   info.append(turns);
+  }catch(e){fail(e)}finally{button.disabled=false}};
+  download.onclick=async()=>{download.disabled=true;try{const a=await fetchMatch();saveOwnerJson(a,'manosaba-owner-'+a.id+'.json')}catch(e){fail(e)}finally{download.disabled=false}};
+  detail.append(summary,button,document.createTextNode(' '),download,info);return detail;
+ }):[el('p','まだ保存済みの対戦はありません。')]));
+}
+function logout(){generation++;clearInterval(interval);interval=null;password='';$('dashboard').hidden=true;$('login').hidden=false;$('password').value='';$('users').replaceChildren();$('records').replaceChildren();$('metrics').replaceChildren();$('abilityUsageRows').replaceChildren();$('abilityUsageSummary').textContent='';$('archives').replaceChildren();ownerSeq++;ownerCursors=[null];ownerPageIds=[];ownerNextCursor=null;$('ownerArchives').replaceChildren();$('ownerArchiveSummary').textContent='';$('ownerArchiveBulk').disabled=true;status('ログアウトしました')}
+async function refresh(){const jobs=await Promise.allSettled([loadLive(),loadUsers(),loadHistory(),loadAbilityUsage(),loadTop3Archives(),loadOwnerArchives()]);const rejected=jobs.find(j=>j.status==='rejected');if(rejected)fail(rejected.reason);else status('')}
 $('loginForm').onsubmit=async e=>{e.preventDefault();password=$('password').value;$('password').value='';generation++;status('認証中…');try{await loadLive();$('login').hidden=true;$('dashboard').hidden=false;status('');await refresh();if(password){clearInterval(interval);interval=setInterval(()=>loadLive().catch(fail),10000)}}catch(e){password='';fail(e)}};
 $('logout').onclick=logout;$('refresh').onclick=refresh;
 $('searchForm').onsubmit=e=>{e.preventDefault();query=$('query').value;userOffset=0;loadUsers().catch(fail)};
@@ -198,3 +239,27 @@ $('archivePrompt').onclick=async()=>{
  try{await navigator.clipboard.writeText(prompt);status('AI解析用の依頼文をコピーしました')}catch(e){fail(e)}
 };
 
+
+
+$('ownerArchiveRefresh').onclick=()=>{ownerCursors=[null];loadOwnerArchives().catch(fail)};
+$('ownerArchivePrev').onclick=()=>loadOwnerArchives(Math.max(0,ownerPage-1)).catch(fail);
+$('ownerArchiveNext').onclick=()=>{if(ownerNextCursor){ownerCursors[ownerPage+1]=ownerNextCursor;loadOwnerArchives(ownerPage+1).catch(fail)}};
+$('ownerArchiveBulk').onclick=async()=>{
+ const button=$('ownerArchiveBulk'),ids=[...ownerPageIds];if(!ids.length)return;
+ const gen=generation;button.disabled=true;
+ try{
+  const archives=[];
+  for(let i=0;i<ids.length;i++){
+   status('自分のAI解析用データを収集中 '+(i+1)+' / '+ids.length);
+   const r=await api('owner-archives',{id:ids[i]});if(!r.archive)throw Error('取得できない記録があります');archives.push(r.archive);
+  }
+  if(gen!==generation)return;
+  archives.sort((a,b)=>b.finishedAt-a.finishedAt);
+  saveOwnerJson({format:'manosaba-owner-analysis',version:1,owner:'計画性のないナノカちゃん',exportedAt:new Date().toISOString(),count:archives.length,archives},'manosaba-owner-analysis-'+new Date().toISOString().slice(0,10)+'.json');
+  status('自分の対戦JSON '+archives.length+'戦を保存しました');
+ }catch(e){fail(e)}finally{if(gen===generation)button.disabled=!ownerPageIds.length}
+};
+$('ownerArchivePrompt').onclick=async()=>{
+ const prompt='添付JSONの計画性のないナノカちゃんの対戦を分析してください。対戦時点の更新版、双方の全6人の技・特性・持ち物・育成・実数値、選出、ターンログを根拠に、勝率と相手別の選出傾向、苦手対面、敗因、改善すべき立ち回り、構築・育成の改善案を提示してください。更新前後を混合せず、標本数を明示し、未記録のことは断定しないでください。';
+ try{await navigator.clipboard.writeText(prompt);status('AI解析用の依頼文をコピーしました')}catch(e){fail(e)}
+};

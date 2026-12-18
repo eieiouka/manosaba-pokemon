@@ -215,13 +215,17 @@ export function openPersistence(send=fetch,{retryClock=Date.now,claimWriter=fals
   }
   return false;
  }
- const archiveMatch=async archive=>{
-  const res=await request({action:'match-archive-save',archive});
+ const archiveMatch=async (archive,scope)=>{
+  const res=await request({action:'match-archive-save',archive,...(scope?{scope}:{})});
   if(res.digest!==digest(JSON.stringify(archive)))throw Error('Invalid match archive receipt');
   return res;
  };
  const readMatchArchive=async id=>(await request({action:'match-archive-read',id})).archive;
  const listMatchArchives=async cursor=>(await request({action:'match-archive-list',cursor}));
- return {profiles,initialize,handlePersistence,archiveMatch,readMatchArchive,listMatchArchives,flush:async()=>{if(pending)await run();return !pending}};
+ const archiveOwnerMatch=archive=>archiveMatch(archive,'owner');
+ const readOwnerArchive=async id=>(await request({action:'match-archive-read',scope:'owner',id})).archive;
+ const listOwnerArchives=async cursor=>request({action:'match-archive-list',scope:'owner',cursor});
+ return {profiles,initialize,handlePersistence,archiveMatch,readMatchArchive,listMatchArchives,archiveOwnerMatch,readOwnerArchive,listOwnerArchives,flush:async()=>{if(pending)await run();return !pending}};
 }
+
 

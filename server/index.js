@@ -12,6 +12,7 @@ import {WIN_RATE_WINDOW} from './recent-results.js';
 import {opponentNickname} from './nickname-display.js';
 import {excludedMatch,historyBuilds} from './history.js';
 import {battleSnapshot,resolvedRound,matchArchive,isTop3Match} from './top3-archive.js';
+import {isOwnerMatch,ownerMatchArchive} from './owner-archive.js';
 import {createTransfers} from './transfer.js';
 import {createAdmin,createPresence} from './admin.js';
 
@@ -86,7 +87,7 @@ export function view(m,i,serverNow=Date.now()){
  };
 }
 const defaultOrigins=['http://localhost:5173','http://127.0.0.1:5173','https://manosaba-pokemon.vercel.app'];
-export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=90000,disconnectMs=45000,clock=Date.now,profiles=createProfiles(),handlePersistence,flush,archiveMatch,readMatchArchive,listMatchArchives,adminPassword=process.env.ADMIN_PASSWORD||''}={}){
+export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=90000,disconnectMs=45000,clock=Date.now,profiles=createProfiles(),handlePersistence,flush,archiveMatch,readMatchArchive,listMatchArchives,archiveOwnerMatch,readOwnerArchive,listOwnerArchives,adminPassword=process.env.ADMIN_PASSWORD||''}={}){
  const sessions=new Map(),matches=new Map(),playing=new Map();
  let shuttingDownForUpdate=false;
  const transfers=createTransfers(clock);
@@ -103,7 +104,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    battlingMatches:activeMatches.filter(m=>m.state).length,onlinePlayers:activeMatches.reduce((n,m)=>n+m.players.filter(p=>now-p.last<disconnectMs).length,0),
    now};
  };
- const admin=createAdmin({password:adminPassword,profiles,handlePersistence,flush,live,readMatchArchive,listMatchArchives});
+ const admin=createAdmin({password:adminPassword,profiles,handlePersistence,flush,live,readMatchArchive,listMatchArchives,readOwnerArchive,listOwnerArchives});
  const queueKey=p=>p.code||(p.profile?'@ranked':'@guest');
  const release=p=>{if(p.profile&&playing.get(p.profile)===p)playing.delete(p.profile)};
  const remove=p=>{
@@ -133,7 +134,9 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    // Persist top-three matches independently from the size-limited ladder.
    // Always retry the same immutable match ID after an interrupted save.
    if(archiveMatch&&!m.recordExcluded&&isTop3Match(profiles.leaderboard('rating',0).players,m,profiles.scoutCandidates?.()??[]))
-    await archiveMatch(matchArchive(m,completion,historyBuilds));
+    await archiveMatch(m.top3ArchivePayload??=matchArchive(m,completion,historyBuilds));
+   if(archiveOwnerMatch&&!m.recordExcluded&&isOwnerMatch(m))
+    await archiveOwnerMatch(m.ownerArchivePayload??=ownerMatchArchive(m,completion,historyBuilds));
    if(flush&&!m.recordExcluded&&!await flush())throw new ProfileError('対戦記録を保存できませんでした。時間をおいて再度お試しください。',503);
    // Keep the result stable even if another game finishes before the player reloads.
    m.finalProfiles=m.players.map(p=>profileView(p.profile));
@@ -438,5 +441,6 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   if(persistent)void store.initialize().catch(e=>console.error('Profile startup restore failed',e.message));
  });
 }
+
 
 

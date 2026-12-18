@@ -62,3 +62,25 @@ test('Ema loses Encore but Margo keeps it; saved slots and CPU sets remain legal
  assert.deepEqual(party.training,raw.training);
  assert.deepEqual(normalizeParty(raw).builds.ema.moves.map(m=>m.name),['まじょごろし','ムーンフォース']);
 });
+
+test('Ema loses Yawn and Thunder Wave only; retired slots are cleared and CPU sets remain legal',()=>{
+ const ema=species('ema'),retired=['あくび','でんじは'];
+ const yawn=learnableMoves(species('noa')).find(m=>m.name==='あくび');
+ const thunderWave=learnableMoves(species('coco')).find(m=>m.name==='でんじは');
+ assert(yawn&&thunderWave);
+ for(const id of ['margo','anan','miria','noa'])assert(learnableMoves(species(id)).some(m=>m.name==='あくび'));
+ assert(!learnableMoves(ema).some(m=>retired.includes(m.name)));
+ assert(!learnableMoves({...ema,moves:[...ema.moves,yawn,thunderWave]}).some(m=>retired.includes(m.name)));
+ for(const v of cpuVariants('ema'))assert(v.moves.length===4&&v.moves.every(m=>m&&!retired.includes(m.name)));
+ const ids=['ema','reia','hiro','sherry','noa','coco'];
+ const loadouts=Object.fromEntries(ids.map(id=>[id,{moves:species(id).moves.map(m=>m.name),item:null,ability:species(id).ability}]));
+ loadouts.ema={...loadouts.ema,item:'scarf',moves:['あくび','まじょごろし','でんじは','ムーンフォース']};
+ const raw={ids,loadouts,training:{ema:{points:[2,0,0,32,0,32]}}};
+ assert(hasUnavailableSelection(raw));
+ const {party,removed}=removeRetiredMoves(raw);
+ assert.deepEqual(removed.map(x=>[x.id,x.move,x.slot]),[['ema','あくび',0],['ema','でんじは',2]]);
+ assert.deepEqual(party.loadouts.ema,{...raw.loadouts.ema,moves:[null,'まじょごろし',null,'ムーンフォース']});
+ assert.deepEqual(party.training,raw.training);
+ assert.deepEqual(normalizeParty(raw).builds.ema.moves.map(m=>m.name),['まじょごろし','ムーンフォース']);
+ assert(!hasUnavailableSelection(party));
+});

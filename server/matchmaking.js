@@ -12,12 +12,12 @@ const rankBand=profile=>{
  return 'higher';
 };
 
-// Choose once per queue entry. Polling must not reroll the preference or
-// extend its deadline. This state remains server-side, outside profile data.
-export function queuePreference(player,now,random){
+// Rank preference is sampled per entry. The exception is saved privately on
+// the profile until a ranked match finishes, including across reconnects.
+export function queuePreference(player,random,rememberException){
  if(player.code||player.profile?.nickname!==OWNER_NICKNAME)return null;
- return {band:random()<MONSTER_MATCH_SHARE?'monster':'super',expiresAt:now+RANK_PREFERENCE_WAIT_MS,
-  allowAvoided:random()<AVOIDED_MATCH_CHANCE};
+ return {band:random()<MONSTER_MATCH_SHARE?'monster':'super',
+  allowAvoided:rememberException(player.profile,()=>random()<AVOIDED_MATCH_CHANCE)};
 }
 
 export function findWaitingPair(list,{now,avoids,preferredAvoidWaiter}={}){
@@ -41,9 +41,9 @@ export function findWaitingPair(list,{now,avoids,preferredAvoidWaiter}={}){
  for(let i=0;i<list.length-1;i++)for(let j=i+1;j<list.length;j++){
   if(compatible(list[i],list[j])&&ready(list[i],list[j])&&ready(list[j],list[i]))return [i,j];
  }
- // A rare exception is sampled only when the owner joins, never while
- // polling, retrying a peer, or falling back after a wait. Even a queue with
- // only these two players stays unmatched when that original draw failed.
+ // Reuse the saved exception: neither participant rejoining, polling, nor
+ // waiting longer can reroll it. Even a queue with only these two players
+ // stays unmatched when that original draw failed.
  const owner=list[ownerIndex];
  if(owner?.matchPreference.allowAvoided&&now>=owner.matchPreference.expiresAt&&!list.some(p=>compatible(owner,p))){
   const candidates=list.filter(p=>p!==owner&&!owner.code&&avoids?.(owner.profile,p.profile));

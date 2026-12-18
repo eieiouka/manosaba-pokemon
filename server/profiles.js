@@ -59,7 +59,8 @@ export function createProfiles(data=null,save=()=>{}){
      (p.history!==undefined&&!validHistory(p.history))||
      (p.recentRankedResults!==undefined&&!validRecentRankedResults(p.recentRankedResults))||
      (p.analysisRecent50!==undefined&&!validScoutResults(p.analysisRecent50))||
-     (p.avoidedOpponents!==undefined&&!validAvoided(p.avoidedOpponents)))
+     (p.avoidedOpponents!==undefined&&!validAvoided(p.avoidedOpponents))||
+     (p.avoidedMatchException!==undefined&&typeof p.avoidedMatchException!=='boolean'))
    throw Error('Invalid profile record');
   if(p.partySync!==undefined)decodePartyBundle(p.partySync);
   // Keep the ranking window independently of the private/public history cap.
@@ -125,6 +126,15 @@ export function createProfiles(data=null,save=()=>{}){
  // Only prioritize the private avoidance pilot if a blocked opponent is also waiting.
  const preferredAvoidWaiter=(waiting,newcomer)=>isAvoidPilot(waiting?.profile)&&
   !!newcomer?.profile&&!avoids(waiting.profile,newcomer.profile);
+ const getAvoidedMatchException=(player,sample)=>{
+  if(!isAvoidPilot(player)||!profileHashes.has(player))return false;
+  if(typeof player.avoidedMatchException==='boolean')return player.avoidedMatchException;
+  // Preserve both successful and failed draws in the private snapshot. Queue
+  // cancellation, disconnects, and process restarts must not redraw it.
+  player.avoidedMatchException=!!sample();
+  try{commit()}catch(e){delete player.avoidedMatchException;throw e}
+  return player.avoidedMatchException;
+ };
  const setAvoided=(key,matchId,avoid)=>{
   const user=get(key);
   if(!user||!isAvoidPilot(user))throw new ProfileError('この機能はまだ試験公開中です',403);
@@ -201,6 +211,9 @@ export function createProfiles(data=null,save=()=>{}){
      const outcome=winner===2?'draw':winner===i?'win':'loss';
      p.recentRankedResults=[outcome,...recentRankedResults(before[i])].slice(0,WIN_RATE_WINDOW);
      p.analysisRecent50=[outcome,...scoutResults(before[i])].slice(0,SCOUT_WINDOW);
+     // Renew only after a real ranked result. Private games and maintenance
+     // draws do not provide a shortcut to reroll the exception.
+     if(match.id&&!maintenanceDraw)delete p.avoidedMatchException;
      changed=true;
     }
     // A real match has a server-generated ID. Retain the small direct-settle
@@ -255,6 +268,7 @@ export function createProfiles(data=null,save=()=>{}){
   }))};
  };
  const scoutCandidates=()=>Object.values(db.players).filter(p=>scoutQualification(p).qualified).map(p=>p.nickname);
- return {get,register,settle,history,avoids,preferredAvoidWaiter,setAvoided,adminUsers,adminHistory,adminParties,getPartySync,savePartySync,scoutCandidates,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>publicUsageWindowView(db.usage),adminAbilityUsage:()=>adminAbilityUsageView(db.usage)};
+ return {get,register,settle,history,avoids,preferredAvoidWaiter,getAvoidedMatchException,setAvoided,adminUsers,adminHistory,adminParties,getPartySync,savePartySync,scoutCandidates,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>publicUsageWindowView(db.usage),adminAbilityUsage:()=>adminAbilityUsageView(db.usage)};
 }
+
 

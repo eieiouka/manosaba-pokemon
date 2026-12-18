@@ -15,7 +15,7 @@ import {battleSnapshot,resolvedRound,matchArchive,isTop3Match} from './top3-arch
 import {isOwnerMatch,ownerMatchArchive} from './owner-archive.js';
 import {createTransfers} from './transfer.js';
 import {createAdmin,createPresence} from './admin.js';
-import {queuePreference,findWaitingPair} from './matchmaking.js';
+import {queuePreference,findWaitingPair,RANK_PREFERENCE_WAIT_MS} from './matchmaking.js';
 
 export function normalizeParty(raw){
  raw=removeRetiredMoves(raw).party;
@@ -180,7 +180,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
  const match=p=>{
   const key=queueKey(p);
   p.queuedAt=clock();
-  p.matchPreference=queuePreference(p,p.queuedAt,matchmakingRandom);
+  if(p.matchPreference)p.matchPreference.expiresAt=p.queuedAt+RANK_PREFERENCE_WAIT_MS;
   queue.set(key,[...(queue.get(key)??[]),p]);
   matchWaiting(key);
  };
@@ -351,6 +351,15 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
      ensureAvailable(profile);
     }
     const p={token:randomUUID(),party,profile,code:rawCode.toUpperCase(),last:clock(),match:null};
+    p.matchPreference=queuePreference(p,matchmakingRandom,profiles.getAvoidedMatchException);
+    // Confirm the private draw is durable before exposing a queue entry. A
+    // failed save retains the draw for retry, but must not leave a ghost entry.
+    if(p.matchPreference&&flush){
+     if(!await flush())throw new ProfileError('待機情報を保存できませんでした。時間をおいて再度お試しください。',503);
+     if(shuttingDownForUpdate)return json(503,{error:'対戦サーバーのアップデート中です。新しい対戦は開始できません。'});
+     ensureAvailable(profile);
+    }
+    p.last=clock();
     if(profile)playing.set(profile,p);
     sessions.set(p.token,p);match(p);return json(200,{token:p.token,code:p.code,serverNow:clock(),removedMoves:repaired.removed});
    }

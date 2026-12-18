@@ -45,7 +45,7 @@ function setup(t){
    const entry=store.get(pathname);
    return entry?{stream:new Blob([entry.content]).stream(),blob:{etag:entry.etag}}:null;
   },
-  async list(){return {blobs:[],hasMore:false,cursor:undefined}},
+  async list({prefix}={}){return {blobs:[...store.entries()].filter(([path])=>!prefix||path.startsWith(prefix)).sort(([a],[b])=>a.localeCompare(b)).map(([pathname,entry])=>({pathname,uploadedAt:new Date(),size:entry.content.length})),hasMore:false,cursor:undefined}},
   async put(pathname,content,options){
    calls.push({operation:'put',pathname,content,options});
    if(api.putFailure)throw api.putFailure;
@@ -229,4 +229,31 @@ test('writer claims fence old deployments without altering any stored profile da
  const protectedDb={...now,writerToken:writerB};
  assert.equal((await api.request({action:'save',etag:next.body.etag,baseDigest:hash(JSON.stringify(next.body.data)),db:protectedDb})).statusCode,200);
  assert.deepEqual(JSON.parse(api.store.get(path).content).players,original.players);
+});
+
+
+
+test('owner archives are private, immutable, independent of top3, and require valid authenticated scope',async t=>{
+ const api=setup(t);
+ const owner='計画性のないナノカちゃん';
+ const archive={version:1,id:'00000000-0000-0000-0000-000000000001',finishedAt:1797500000000,reason:'対戦終了',winner:0,owner,players:[owner,'相手'].map(nickname=>({nickname,team:['a','b','c','d','e','f'],selection:['a','b','c'],builds:Array(6).fill({})})),rounds:[]};
+ const save={action:'match-archive-save',archive,scope:'owner'};
+ assert.equal((await api.request(save,{grant:false})).statusCode,403);
+ assert.equal((await api.request({...save,scope:'arbitrary'})).statusCode,400);
+ assert.equal((await api.request({...save,archive:{...archive,owner:'other'}})).statusCode,400);
+ const written=await api.request(save);assert.equal(written.statusCode,200);
+ assert.equal(written.body.digest,hash(JSON.stringify(archive)));
+ const key=String(9999999999999-archive.finishedAt)+'-'+archive.id;
+ const path='ladder/owner-matches/'+key+'.json';
+ assert(api.store.has(path));
+ assert.equal(api.calls.find(c=>c.operation==='put'&&c.pathname===path).options.access,'private');
+ assert.equal((await api.request(save)).statusCode,200);
+ assert.equal((await api.request({...save,archive:{...archive,winner:1}})).statusCode,409);
+ const top3List=await api.request({action:'match-archive-list'});
+ assert.deepEqual(top3List.body.archives,[]);
+ const ownerList=await api.request({action:'match-archive-list',scope:'owner'});
+ assert.equal(ownerList.body.archives[0].id,key);
+ assert.deepEqual((await api.request({action:'match-archive-read',scope:'owner',id:key})).body.archive,archive);
+ assert.equal((await api.request({action:'match-archive-read',id:key})).statusCode,400);
+ assert.equal((await api.request({action:'match-archive-read',scope:'owner',id:'../top3/evil'})).statusCode,400);
 });

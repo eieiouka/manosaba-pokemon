@@ -6,7 +6,11 @@ import {get,head,put,list} from '@vercel/blob';
 const file='ladder/v1.json';
 const archivePrefix='ladder/top3/';
 const matchId=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const archivePath=id=>archivePrefix+id.toLowerCase()+'.json';
+const ownerArchivePrefix='ladder/owner-matches/';
+const ownerName='計画性のないナノカちゃん';
+const ownerKey=/^\d{13}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ownerArchiveKey=a=>String(9999999999999-a.finishedAt).padStart(13,'0')+'-'+a.id.toLowerCase();
+const archivePath=(id,prefix=archivePrefix)=>prefix+id.toLowerCase()+'.json';
 const verifier='https://manosaba-pokemon-online.onrender.com/internal/prove';
 const digest=db=>createHash('sha256').update(JSON.stringify(db)).digest('hex');
 const sameTag=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.replace(/^"|"$/g,'')===b.replace(/^"|"$/g,'');
@@ -199,7 +203,9 @@ export default async function handler(req,res){
    if(check.status!==204)return res.status(403).end();
   }
   stage='parse';
-  const {action,etag,db,baseDigest,snapshot,archive,id,cursor,writerToken}=JSON.parse(payload);
+  const {action,etag,db,baseDigest,snapshot,archive,id,cursor,writerToken,scope}=JSON.parse(payload);
+  if(typeof action==='string'&&action.startsWith('match-archive-')&&scope!==undefined&&scope!=='owner')return res.status(400).end();
+  const ownerScope=scope==='owner',prefix=ownerScope?ownerArchivePrefix:archivePrefix;
   if(action==='claim-writer'){
    // A deployment atomically claims the right to write the full ladder.
    // Previously deployed instances remain unable to overwrite newer state.
@@ -241,7 +247,10 @@ export default async function handler(req,res){
       !Array.isArray(archive.rounds)||archive.rounds.some(r=>!record(r)||
        !Number.isSafeInteger(r.turn)||r.turn<0||!Array.isArray(r.choices)||r.choices.length!==2)||
       JSON.stringify(archive).length>1900000)return res.status(400).end();
-   const content=JSON.stringify(archive),pathname=archivePath(archive.id),checksum=digest(archive);
+   if(ownerScope&&(archive.finishedAt>9999999999999||archive.owner!==ownerName||
+    !archive.players.some(p=>p.nickname===ownerName)||
+    archive.players.some(p=>p.builds.length!==6)))return res.status(400).end();
+   const content=JSON.stringify(archive),pathname=archivePath(ownerScope?ownerArchiveKey(archive):archive.id,prefix),checksum=digest(archive);
    stage='archive-write';
    try{await put(pathname,content,{access:'private',addRandomSuffix:false,allowOverwrite:false,contentType:'application/json',cacheControlMaxAge:60})}
    catch(error){
@@ -253,16 +262,16 @@ export default async function handler(req,res){
    return res.status(200).json({digest:checksum});
   }
   if(action==='match-archive-read'){
-   if(typeof id!=='string'||!matchId.test(id))return res.status(400).end();
+   if(typeof id!=='string'||!(ownerScope?ownerKey:matchId).test(id))return res.status(400).end();
    stage='archive-read';
-   const saved=await get(archivePath(id),{access:'private',useCache:false});
+   const saved=await get(archivePath(id,prefix),{access:'private',useCache:false});
    return res.status(200).json({archive:saved?.stream?await new Response(saved.stream).json():null});
   }
   if(action==='match-archive-list'){
    if(cursor!==undefined&&(typeof cursor!=='string'||cursor.length>1024))return res.status(400).end();
    stage='archive-list';
-   const page=await list({prefix:archivePrefix,limit:100,...(cursor?{cursor}:{})});
-   return res.status(200).json({archives:page.blobs.map(b=>({id:b.pathname.slice(archivePrefix.length).replace(/\.json$/,''),uploadedAt:b.uploadedAt,size:b.size})),cursor:page.cursor??null,hasMore:page.hasMore});
+   const page=await list({prefix,limit:100,...(cursor?{cursor}:{})});
+   return res.status(200).json({archives:page.blobs.map(b=>({id:b.pathname.slice(prefix.length).replace(/\.json$/,''),uploadedAt:b.uploadedAt,size:b.size})),cursor:page.cursor??null,hasMore:page.hasMore});
   }
   if(action==='load'){
    stage='blob-read';
@@ -312,3 +321,4 @@ export default async function handler(req,res){
   return res.status(503).end();
  }
 }
+

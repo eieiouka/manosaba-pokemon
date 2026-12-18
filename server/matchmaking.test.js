@@ -3,18 +3,19 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createServer} from './index.js';
 import {createProfiles} from './profiles.js';
+import {ratingMatchChance,ratingMatchRoll,RATING_RETRY_WINDOW_MS} from './matchmaking.js';
 
 const owner='計画性のないナノカちゃん';
-const names=[owner,'モンボ待機者','スパボ待機者','別のスパボ','別のモンボ','上位待機者'];
-const ratings=[2300,1499,1500,3499,1000,3500];
-const keys=[...'abcdef'].map(c=>c.repeat(64));
+const names=[owner,'モンボ待機者','スパボ待機者','別のスパボ','別のモンボ','上位待機者','追加モンボ','別の上位'];
+const ratings=[2300,1499,1500,3499,1000,3500,999,5000];
+const keys=[...'abcdef12'].map(c=>c.repeat(64));
 const hash=key=>createHash('sha256').update(key).digest('hex');
 const party={ids:['ema','sherry','hanna','hiro','margo','nanoka']};
 
-async function start(t,{roll=0,rareRoll=0.5,randomValues,disconnectMs=45000,blocked=[],database=null,flush}={}){
+async function start(t,{roll=0,rareRoll=0.5,randomValues,disconnectMs=45000,blocked=[],rated=[],database=null,flush}={}){
  let now=1_000_000,draws=0,saved=database?structuredClone(database):null;
  const profiles=createProfiles(database?structuredClone(database):null,data=>{saved=structuredClone(data);});
- if(!database)keys.forEach((key,i)=>{profiles.register(key,names[i]).rating=ratings[i];});
+ if(!database)keys.forEach((key,i)=>{const p=profiles.register(key,names[i]);p.rating=ratings[i];if(rated.includes(i))p.wins=1;});
  if(blocked.length)profiles.get(keys[0]).avoidedOpponents=blocked.map(i=>hash(keys[i]));
  const server=createServer({profiles,clock:()=>now,disconnectMs,flush,
   matchmakingRandom:()=>{const i=draws++;return randomValues?(randomValues[i]??0.5):i%2===0?roll:rareRoll;}});
@@ -41,7 +42,7 @@ async function start(t,{roll=0,rareRoll=0.5,randomValues,disconnectMs=45000,bloc
 }
 
 function assertPrivatePolicy(value){
- const hidden=new Set(['preference','matchPreference','queuePreference','band','expiresAt','queuedAt','weight','matchmakingRandom','allowAvoided','avoidedMatchException']);
+ const hidden=new Set(['preference','matchPreference','queuePreference','band','expiresAt','queuedAt','weight','matchmakingRandom','allowAvoided','avoidedMatchException','ratingSeed','rankedMatchSeed','ratingPositions']);
  const visit=node=>{
   if(!node||typeof node!=='object')return;
   for(const [key,child] of Object.entries(node)){
@@ -52,47 +53,83 @@ function assertPrivatePolicy(value){
  visit(value);
 }
 
-test('owner monster preference chooses a later monster over an earlier super candidate without disclosing the policy',async t=>{
+const initialNow=1_000_000;
+const seedFor=predicate=>{
+ for(let i=0;i<100000;i++){const seed=i/100000;if(predicate(seed))return seed;}
+ assert.fail('no deterministic seed found');
+};
+const nextWindow=(Math.floor(initialNow/RATING_RETRY_WINDOW_MS)+1)*RATING_RETRY_WINDOW_MS;
+
+test('rating eligibility increases continuously past fifth place; rank bands have no role',()=>{
+ assert(ratingMatchChance(1)<.05);
+ assert(ratingMatchChance(5)>.2&&ratingMatchChance(5)<.3);
+ assert(ratingMatchChance(6)>ratingMatchChance(5));
+ assert(ratingMatchChance(10)>.5);
+ assert(ratingMatchChance(20)>.9);
+ assert(ratingMatchChance(30)>.99);
+ for(let i=1;i<50;i++)assert(ratingMatchChance(i)<=ratingMatchChance(i+1));
+ assert.equal(ratingMatchChance(null),1);
+});
+
+test('unranked opponents of both Monster and Super Ball rank match the owner immediately',async t=>{
  const api=await start(t,{roll:0.69});
- const superPlayer=await api.join(2),pilot=await api.join(0);
- assert.equal((await api.state(superPlayer.token)).phase,'queue');
- const waiting=await api.state(pilot.token);
- assert.equal(waiting.phase,'queue');
- assertPrivatePolicy(pilot);assertPrivatePolicy(waiting);
- const monster=await api.join(1);
- const ownerState=await api.state(pilot.token),monsterState=await api.state(monster.token);
- assert.equal(ownerState.phase,'selection');
- assert.equal(ownerState.matchId,monsterState.matchId);
- assert.deepEqual(ownerState.players.map(p=>p.nickname).sort(),[owner,names[1]].sort());
- assert.equal((await api.state(superPlayer.token)).phase,'queue');
- assert.equal(api.draws(),2,'rank and rare-exception draws happen once each for this owner queue entry');
- assertPrivatePolicy(ownerState);assertPrivatePolicy(monsterState);
+ const pilot=await api.join(0),superPlayer=await api.join(2);
+ const a=await api.state(pilot.token),b=await api.state(superPlayer.token);
+ assert.equal(a.phase,'selection');assert.equal(a.matchId,b.matchId);assert.equal(api.draws(),2);
+ assertPrivatePolicy(a);assertPrivatePolicy(b);
  assertPrivatePolicy(await api.request('/profile',null,{profileKey:keys[0]}));
 });
 
-test('owner super preference leaves a monster waiting and accepts the super boundary',async t=>{
- const api=await start(t,{roll:0.7});
- const pilot=await api.join(0),monster=await api.join(1);
+test('rating positions use the current global leaderboard, exclude the owner, and include sixth and lower',async t=>{
+ const api=await start(t,{rated:[0,1,2,3,4,5,6,7]});
+ const positions=api.profiles.ratingPositions();
+ assert.equal(positions.get(api.profiles.get(keys[7])),1);
+ assert.equal(positions.get(api.profiles.get(keys[5])),2);
+ assert.equal(positions.get(api.profiles.get(keys[6])),7);
+ assert.equal(positions.has(api.profiles.get(keys[0])),false);
+ // Change rank while keeping the same player identity; it is not a fixed blacklist.
+ api.profiles.get(keys[6]).rating=6000;
+ assert.equal(api.profiles.ratingPositions().get(api.profiles.get(keys[6])),1);
+});
+
+test('a failed rating opportunity is sticky across owner and opponent rejoining, then may retry in a new window',async t=>{
+ const seed=seedFor(x=>ratingMatchRoll(x,hash(keys[5]),initialNow)>=ratingMatchChance(1)&&ratingMatchRoll(x,hash(keys[5]),nextWindow)<ratingMatchChance(1));
+ const api=await start(t,{rated:[5],roll:seed,disconnectMs:300000});
+ let pilot=await api.join(0),top=await api.join(5);
  assert.equal((await api.state(pilot.token)).phase,'queue');
- const superPlayer=await api.join(2);
- const a=await api.state(pilot.token),b=await api.state(superPlayer.token);
+ await api.request('/leave',pilot.token,{});pilot=await api.join(0);
+ await api.request('/leave',top.token,{});top=await api.join(5);
+ assert.equal((await api.state(top.token)).phase,'queue');
+ assert.equal(api.draws(),2);assert.equal(api.profiles.get(keys[0]).rankedMatchSeed,seed);
+ api.advance(nextWindow-initialNow-1);await api.tick();
+ assert.equal((await api.state(top.token)).phase,'queue');
+ api.advance(1);await api.tick();
+ const a=await api.state(pilot.token),b=await api.state(top.token);
  assert.equal(a.phase,'selection');assert.equal(a.matchId,b.matchId);
- assert.equal((await api.state(monster.token)).phase,'queue');
  assert.equal(api.draws(),2);
 });
 
-test('fixed 12-second fallback runs on the timer without a new arrival and heartbeats do not renew it',async t=>{
- const api=await start(t);
- const pilot=await api.join(0),superPlayer=await api.join(2);
- api.advance(11999);
- assert.equal((await api.state(pilot.token)).phase,'queue');
- assert.equal((await api.state(superPlayer.token)).phase,'queue');
- assert.equal(api.draws(),2,'heartbeats do not reroll either decision');
- api.advance(1);
- await api.tick();
- const a=await api.state(pilot.token),b=await api.state(superPlayer.token);
+test('rating-rejected upper opponent is not forced onto the owner and can match a different player normally',async t=>{
+ const seed=seedFor(x=>ratingMatchRoll(x,hash(keys[5]),initialNow)>=ratingMatchChance(1)&&ratingMatchRoll(x,hash(keys[3]),initialNow)>=ratingMatchChance(2));
+ const api=await start(t,{rated:[3,5],roll:seed});
+ const pilot=await api.join(0),top=await api.join(5);
+ assert.equal((await api.state(top.token)).phase,'queue');
+ const other=await api.join(3);
+ const a=await api.state(top.token),b=await api.state(other.token);
  assert.equal(a.phase,'selection');assert.equal(a.matchId,b.matchId);
- assert.equal(api.draws(),2);
+ assert.equal((await api.state(pilot.token)).phase,'queue');
+ const superPlayer=await api.join(2);
+ assert.equal((await api.state(pilot.token)).matchId,(await api.state(superPlayer.token)).matchId);
+});
+
+test('a sixth-place candidate is subject to its own graduated chance, not automatically accepted',async t=>{
+ // Excluding the owner, the sixth opponent is the 1000-rated profile.
+ const denied=seedFor(x=>ratingMatchRoll(x,hash(keys[4]),initialNow)>=ratingMatchChance(6));
+ const api=await start(t,{rated:[1,2,3,4,5,6,7],roll:denied});
+ const pilot=await api.join(0),sixth=await api.join(4);
+ assert.equal(api.profiles.ratingPositions().get(api.profiles.get(keys[4])),6);
+ assert.equal((await api.state(pilot.token)).phase,'queue');
+ assert.equal((await api.state(sixth.token)).phase,'queue');
 });
 
 test('non-avoided opponent retains owner priority even when a rare exception was granted',async t=>{
@@ -168,7 +205,7 @@ test('ordinary players across bands, guests, and owner private rooms remain imme
 });
 
 test('cancelling a held entry removes it before the fallback timer can match it',async t=>{
- const api=await start(t);
+ const api=await start(t,{blocked:[2]});
  const pilot=await api.join(0),superPlayer=await api.join(2);
  await api.request('/leave',pilot.token,{});
  api.advance(12000);await api.tick();
@@ -180,7 +217,7 @@ test('cancelling a held entry removes it before the fallback timer can match it'
 });
 
 test('disconnected waiting candidates are pruned while an active owner can still match normally',async t=>{
- const api=await start(t,{disconnectMs:5000});
+ const api=await start(t,{disconnectMs:5000,blocked:[2]});
  const pilot=await api.join(0),superPlayer=await api.join(2);
  api.advance(4000);assert.equal((await api.state(pilot.token)).phase,'queue');
  api.advance(2000);await api.tick();
@@ -200,7 +237,7 @@ for(const allowed of [false,true]){
    await api.request('/leave',pilot.token,{});
    await api.request('/state',pilot.token,undefined,401);
    pilot=await api.join(0);
-   assert.equal(api.draws(),3+attempt,'rejoining may choose a rank band, but cannot redraw the exception');
+   assert.equal(api.draws(),2,'rejoining cannot redraw either persistent seed or exception');
    assert.equal((await api.state(pilot.token)).phase,'queue');
   }
   api.advance(12000);await api.tick();
@@ -219,7 +256,7 @@ test('owner disconnect expiry and rejoin preserve a failed avoided-opponent draw
  api.advance(45000);
  await api.request('/state',old.token,undefined,401);
  const pilot=await api.join(0),blocked=await api.join(1);
- assert.equal(api.draws(),3);
+ assert.equal(api.draws(),2);
  api.advance(12000);await api.tick();
  assert.equal((await api.state(pilot.token)).phase,'queue');
  assert.equal((await api.state(blocked.token)).phase,'queue');
@@ -235,7 +272,7 @@ test('a new server restores a failed exception from its saved profile snapshot i
  await first.close();
  const restarted=await start(t,{database:saved,randomValues:[0.5,0.01]});
  const pilot=await restarted.join(0),blocked=await restarted.join(1);
- assert.equal(restarted.draws(),1,'restoring a profile must not resample the exception');
+ assert.equal(restarted.draws(),0,'restoring a profile must not resample either decision');
  restarted.advance(12000);await restarted.tick();
  const a=await restarted.state(pilot.token),b=await restarted.state(blocked.token);
  assert.equal(a.phase,'queue');assert.equal(b.phase,'queue');
@@ -254,6 +291,7 @@ test('only a settled ranked game renews the owner draw and an old finished sessi
  await api.request('/leave',opponent.token,{});
  assert.equal((await api.state(pilot.token)).phase,'finished');
  assert.equal(Object.hasOwn(api.profiles.get(keys[0]),'avoidedMatchException'),false);
+ assert.equal(Object.hasOwn(api.profiles.get(keys[0]),'rankedMatchSeed'),false);
  const next=await api.join(0);
  assert.equal(api.draws(),4,'the next entry after settlement draws both decisions again');
  assert.equal(api.profiles.get(keys[0]).avoidedMatchException,true);
@@ -275,7 +313,7 @@ test('failed queue persistence leaves no ghost session and retry keeps the alrea
  assert.equal(api.profiles.get(keys[0]).avoidedMatchException,false);
  healthy=true;
  const pilot=await api.join(0);
- assert.equal(api.draws(),3,'retry does not reroll an exception already queued for persistence');
+ assert.equal(api.draws(),2,'retry does not reroll either decision already queued for persistence');
  api.advance(12000);await api.tick();
  assert.equal((await api.state(pilot.token)).phase,'queue');
  assert.equal((await api.state(blocked.token)).phase,'queue');
@@ -286,10 +324,10 @@ test('concurrent owner queue requests share one exception and admit only one ses
  const gate=new Promise(resolve=>{release=resolve;});
  const waiting=new Promise(resolve=>{ready=resolve;});
  t.after(()=>release(true));
- const api=await start(t,{randomValues:[0.5,0.9,0.5,0.01],flush:()=>{if(++flushCalls===2)ready();return gate;}});
+ const api=await start(t,{blocked:[2],randomValues:[0.5,0.9,0.5,0.01],flush:()=>{if(++flushCalls===2)ready();return gate;}});
  const requests=[api.request('/queue',null,{party,profileKey:keys[0]},null),api.request('/queue',null,{party,profileKey:keys[0]},null)];
  await waiting;
- assert.equal(api.draws(),3,'concurrent requests may draw separate bands, but share one persistent exception');
+ assert.equal(api.draws(),2,'concurrent requests share both persistent decisions');
  api.advance(60000);
  release(true);
  const results=await Promise.all(requests);

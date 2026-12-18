@@ -1,54 +1,64 @@
-import {rankThresholds} from '../src/ladder.js';
+import {createHash} from 'node:crypto';
 import {OWNER_NICKNAME} from './owner-archive.js';
 
-export const MONSTER_MATCH_SHARE=0.7;
 export const AVOIDED_MATCH_CHANCE=0.1;
-export const RANK_PREFERENCE_WAIT_MS=12000;
+export const AVOIDED_MATCH_WAIT_MS=12000;
+export const RATING_RETRY_WINDOW_MS=120000;
 
-const rankBand=profile=>{
- if(!Number.isFinite(profile?.rating))return null;
- if(profile.rating<rankThresholds[4])return 'monster';
- if(profile.rating<rankThresholds[8])return 'super';
- return 'higher';
-};
+// Rating position (excluding the owner). No rank-band preference or cliff
+// at fifth place; the lower-ranked opponents approach ordinary matchmaking.
+export function ratingMatchChance(position){
+ if(!Number.isInteger(position)||position<1)return 1;
+ return -Math.expm1(-position*(0.04+0.004*position));
+}
 
-// Rank preference is sampled per entry. The exception is saved privately on
-// the profile until a ranked match finishes, including across reconnects.
-export function queuePreference(player,random,rememberException){
+// One independent opportunity per opponent per two-minute server window.
+// The saved seed survives queue leave/rejoin and restarts. A fresh window
+// allows another chance even with a small player pool, never a forced match.
+export function ratingMatchRoll(seed,opponentIdentity,now){
+ const digest=createHash('sha256').update(JSON.stringify([seed,opponentIdentity,Math.floor(now/RATING_RETRY_WINDOW_MS)])).digest('hex');
+ return Number.parseInt(digest.slice(0,13),16)/2**52;
+}
+
+export function queuePreference(player,random,rememberException,rememberRatingSeed){
  if(player.code||player.profile?.nickname!==OWNER_NICKNAME)return null;
- return {band:random()<MONSTER_MATCH_SHARE?'monster':'super',
+ return {ratingSeed:rememberRatingSeed(player.profile,random),
   allowAvoided:rememberException(player.profile,()=>random()<AVOIDED_MATCH_CHANCE)};
 }
 
-export function findWaitingPair(list,{now,avoids,preferredAvoidWaiter}={}){
- const compatible=(a,b)=>a!==b&&!(!a.code&&avoids?.(a.profile,b.profile));
+export function findWaitingPair(list,{now,avoids,preferredAvoidWaiter,ratingPositions,ratingIdentity}={}){
  const ownerIndex=list.findIndex(p=>p.matchPreference);
- if(ownerIndex>=0){
-  const owner=list[ownerIndex],opponents=list.filter(p=>compatible(owner,p));
-  const pairWith=opponent=>[ownerIndex,list.indexOf(opponent)].sort((a,b)=>a-b);
-  // Preserve the existing priority when the owner and a rejected opponent
-  // both wait. Rank preference must never undo that explicit queue policy.
-  if(list.some(p=>p!==owner&&!owner.code&&avoids?.(owner.profile,p.profile))){
-   const preferred=opponents.find(p=>preferredAvoidWaiter?.(owner,p));
-   if(preferred)return pairWith(preferred);
-  }
-  const preferred=opponents.find(p=>rankBand(p.profile)===owner.matchPreference.band);
-  if(preferred)return pairWith(preferred);
- }
- const ready=(p,other)=>!p.matchPreference||now>=p.matchPreference.expiresAt||rankBand(other.profile)===p.matchPreference.band;
- // Other players continue to match immediately, in queue order. When the
- // short preference window expires, any compatible rank can match the owner.
- for(let i=0;i<list.length-1;i++)for(let j=i+1;j<list.length;j++){
-  if(compatible(list[i],list[j])&&ready(list[i],list[j])&&ready(list[j],list[i]))return [i,j];
- }
- // Reuse the saved exception: neither participant rejoining, polling, nor
- // waiting longer can reroll it. Even a queue with only these two players
- // stays unmatched when that original draw failed.
  const owner=list[ownerIndex];
- if(owner?.matchPreference.allowAvoided&&now>=owner.matchPreference.expiresAt&&!list.some(p=>compatible(owner,p))){
-  const candidates=list.filter(p=>p!==owner&&!owner.code&&avoids?.(owner.profile,p.profile));
-  const opponent=candidates.find(p=>rankBand(p.profile)===owner.matchPreference.band)??candidates[0];
-  if(opponent)return [ownerIndex,list.indexOf(opponent)].sort((a,b)=>a-b);
+ const manuallyAvoided=(a,b)=>!a.code&&!b.code&&!!avoids?.(a.profile,b.profile);
+ const ratingAllowed=opponent=>{
+  const position=ratingPositions?.get(opponent.profile);
+  if(position==null)return true; // Unranked profiles are ordinary opponents.
+  const identity=ratingIdentity?.(opponent.profile);
+  return !!identity&&ratingMatchRoll(owner.matchPreference.ratingSeed,identity,now)<ratingMatchChance(position);
+ };
+ const normal=(a,b)=>a!==b&&!manuallyAvoided(a,b)&&
+  (!owner||a!==owner&&b!==owner||ratingAllowed(a===owner?b:a));
+
+ if(owner){
+  const opponents=list.filter(p=>normal(owner,p));
+  // Retain the prior explicit rejection policy: when a rejected participant
+  // is waiting, prefer the compatible owner matchup over that participant.
+  if(list.some(p=>p!==owner&&manuallyAvoided(owner,p))){
+   const preferred=opponents.find(p=>preferredAvoidWaiter?.(owner,p));
+   if(preferred)return [ownerIndex,list.indexOf(preferred)].sort((a,b)=>a-b);
+  }
+ }
+ // Normal FIFO for everyone. A rank restriction concerns only the owner:
+ // everyone else is free to play one another regardless of their positions.
+ for(let i=0;i<list.length-1;i++)for(let j=i+1;j<list.length;j++){
+  if(normal(list[i],list[j]))return [i,j];
+ }
+
+ // Explicitly rejected opponents retain the separately persisted 10% draw
+ // and grace interval. They must also pass the current rating opportunity.
+ if(owner?.matchPreference.allowAvoided&&now>=owner.matchPreference.expiresAt){
+  const candidate=list.find(p=>p!==owner&&manuallyAvoided(owner,p)&&ratingAllowed(p));
+  if(candidate)return [ownerIndex,list.indexOf(candidate)].sort((a,b)=>a-b);
  }
  return null;
 }

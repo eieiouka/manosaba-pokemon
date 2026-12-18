@@ -15,7 +15,7 @@ import {battleSnapshot,resolvedRound,matchArchive,isTop3Match} from './top3-arch
 import {isOwnerMatch,ownerMatchArchive} from './owner-archive.js';
 import {createTransfers} from './transfer.js';
 import {createAdmin,createPresence} from './admin.js';
-import {queuePreference,findWaitingPair,RANK_PREFERENCE_WAIT_MS} from './matchmaking.js';
+import {queuePreference,findWaitingPair,AVOIDED_MATCH_WAIT_MS} from './matchmaking.js';
 
 export function normalizeParty(raw){
  raw=removeRetiredMoves(raw).party;
@@ -170,7 +170,8 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   for(const waiting of [...(queue.get(key)??[])])if(now-waiting.last>=disconnectMs)remove(waiting);
   if(shuttingDownForUpdate)return;
   let list=queue.get(key)??[];
-  for(let pair;(pair=findWaitingPair(list,{now,avoids:profiles.avoids,preferredAvoidWaiter:profiles.preferredAvoidWaiter}));){
+  const ratingPositions=list.length>1&&list.some(p=>p.matchPreference)?profiles.ratingPositions():null;
+  for(let pair;(pair=findWaitingPair(list,{now,avoids:profiles.avoids,preferredAvoidWaiter:profiles.preferredAvoidWaiter,ratingPositions,ratingIdentity:profiles.ratingIdentity}));){
    const [i,j]=pair,waiting=list[i],p=list[j];
    list=list.filter((_,index)=>index!==i&&index!==j);
    if(list.length)queue.set(key,list);else queue.delete(key);
@@ -180,7 +181,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
  const match=p=>{
   const key=queueKey(p);
   p.queuedAt=clock();
-  if(p.matchPreference)p.matchPreference.expiresAt=p.queuedAt+RANK_PREFERENCE_WAIT_MS;
+  if(p.matchPreference)p.matchPreference.expiresAt=p.queuedAt+AVOIDED_MATCH_WAIT_MS;
   queue.set(key,[...(queue.get(key)??[]),p]);
   matchWaiting(key);
  };
@@ -351,7 +352,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
      ensureAvailable(profile);
     }
     const p={token:randomUUID(),party,profile,code:rawCode.toUpperCase(),last:clock(),match:null};
-    p.matchPreference=queuePreference(p,matchmakingRandom,profiles.getAvoidedMatchException);
+    p.matchPreference=queuePreference(p,matchmakingRandom,profiles.getAvoidedMatchException,profiles.getRatingMatchSeed);
     // Confirm the private draw is durable before exposing a queue entry. A
     // failed save retains the draw for retry, but must not leave a ghost entry.
     if(p.matchPreference&&flush){

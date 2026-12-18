@@ -60,7 +60,8 @@ export function createProfiles(data=null,save=()=>{}){
      (p.recentRankedResults!==undefined&&!validRecentRankedResults(p.recentRankedResults))||
      (p.analysisRecent50!==undefined&&!validScoutResults(p.analysisRecent50))||
      (p.avoidedOpponents!==undefined&&!validAvoided(p.avoidedOpponents))||
-     (p.avoidedMatchException!==undefined&&typeof p.avoidedMatchException!=='boolean'))
+     (p.avoidedMatchException!==undefined&&typeof p.avoidedMatchException!=='boolean')||
+     (p.rankedMatchSeed!==undefined&&(!Number.isFinite(p.rankedMatchSeed)||p.rankedMatchSeed<0||p.rankedMatchSeed>=1)))
    throw Error('Invalid profile record');
   if(p.partySync!==undefined)decodePartyBundle(p.partySync);
   // Keep the ranking window independently of the private/public history cap.
@@ -135,6 +136,21 @@ export function createProfiles(data=null,save=()=>{}){
   try{commit()}catch(e){delete player.avoidedMatchException;throw e}
   return player.avoidedMatchException;
  };
+ const getRatingMatchSeed=(player,sample)=>{
+  if(!isAvoidPilot(player)||!profileHashes.has(player))throw Error('Invalid matchmaking owner');
+  if(typeof player.rankedMatchSeed==='number')return player.rankedMatchSeed;
+  const seed=sample();
+  if(!Number.isFinite(seed)||seed<0||seed>=1)throw Error('Invalid matchmaking random value');
+  player.rankedMatchSeed=seed;
+  try{commit()}catch(e){delete player.rankedMatchSeed;throw e}
+  return seed;
+ };
+ // The same eligibility and tie breakers as the public rating leaderboard.
+ // Exclude the owner so position one means the highest-rated actual opponent.
+ const ratingPositions=()=>new Map(Object.values(db.players).filter(p=>!isAvoidPilot(p)&&p.wins+p.losses+p.draws>0)
+  .sort((a,b)=>b.rating-a.rating||(b.wins+b.losses+b.draws)-(a.wins+a.losses+a.draws)||a.nickname.localeCompare(b.nickname,'ja'))
+  .map((p,i)=>[p,i+1]));
+ const ratingIdentity=p=>profileHashes.get(p);
  const setAvoided=(key,matchId,avoid)=>{
   const user=get(key);
   if(!user||!isAvoidPilot(user))throw new ProfileError('この機能はまだ試験公開中です',403);
@@ -213,7 +229,7 @@ export function createProfiles(data=null,save=()=>{}){
      p.analysisRecent50=[outcome,...scoutResults(before[i])].slice(0,SCOUT_WINDOW);
      // Renew only after a real ranked result. Private games and maintenance
      // draws do not provide a shortcut to reroll the exception.
-     if(match.id&&!maintenanceDraw)delete p.avoidedMatchException;
+     if(match.id&&!maintenanceDraw){delete p.avoidedMatchException;delete p.rankedMatchSeed;}
      changed=true;
     }
     // A real match has a server-generated ID. Retain the small direct-settle
@@ -268,7 +284,7 @@ export function createProfiles(data=null,save=()=>{}){
   }))};
  };
  const scoutCandidates=()=>Object.values(db.players).filter(p=>scoutQualification(p).qualified).map(p=>p.nickname);
- return {get,register,settle,history,avoids,preferredAvoidWaiter,getAvoidedMatchException,setAvoided,adminUsers,adminHistory,adminParties,getPartySync,savePartySync,scoutCandidates,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>publicUsageWindowView(db.usage),adminAbilityUsage:()=>adminAbilityUsageView(db.usage)};
+ return {get,register,settle,history,avoids,preferredAvoidWaiter,getAvoidedMatchException,getRatingMatchSeed,ratingPositions,ratingIdentity,setAvoided,adminUsers,adminHistory,adminParties,getPartySync,savePartySync,scoutCandidates,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>publicUsageWindowView(db.usage),adminAbilityUsage:()=>adminAbilityUsageView(db.usage)};
 }
 
 

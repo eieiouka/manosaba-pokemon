@@ -72,8 +72,8 @@ export function learnableMoves(character){
   const i=pool.findIndex(x=>x.name===m.name);
   if(i<0)pool.push(m);else pool[i]={...pool[i],...m};
  }
- // Retire Taunt only for Reia and Ema, after expansion and grants so no extra move fills the freed slot.
- return pool.filter(m=>!(['reia','ema'].includes(character.id)&&(m.name==='ちょうはつ'||m.taunt))).map(m=>selfThawMoves.has(m.name)?{...m,description:(m.description??'')+' 自分がこおり状態でも使用でき、氷を解かす。'}:m);
+ // Apply character-specific move retirements after expansion and grants, without filling the freed slots.
+ return pool.filter(m=>!(['reia','ema'].includes(character.id)&&(m.name==='ちょうはつ'||m.taunt))&&!(character.id==='ema'&&(m.name==='アンコール'||m.encore))).map(m=>selfThawMoves.has(m.name)?{...m,description:(m.description??'')+' 自分がこおり状態でも使用でき、氷を解かす。'}:m);
 }
 export function abilityOptions(character){
  const choices=[{name:character.ability,description:character.abilityDescription}];

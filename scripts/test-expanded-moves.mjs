@@ -39,7 +39,7 @@ const ema=roster.find(c=>c.id==='ema'),emaPool=learnableMoves(ema);
 const removed=["こんじょうアタック","おとあらし","エコーショット","かえんバースト","ねっとう","シャドーボール","イカサマ","かみくだく","バークアウト","メガトンキック","メガトンパンチ","フェアリーブレード"];
 for(const n of removed)assert(!emaPool.some(m=>m.name===n),n);
 for(const n of ["おんがえし","はどうだん","きあいだま","エナジーボール","ギガドレイン","10まんボルト","でんげきは","みずのはどう","なみのり"])assert(emaPool.some(m=>m.name===n),n);
-assert.equal(emaPool.length,54);
+assert.equal(emaPool.length,53);
  assert(emaPool.some(m=>m.name==='ミストフィールド'&&m.mistyTerrain));
 assert(emaPool.filter(m=>m.category==='special').length>emaPool.filter(m=>m.category==='physical').length*2);
 assert.equal(emaPool.find(m=>m.name==='れいとうビーム').freezeChance,10);

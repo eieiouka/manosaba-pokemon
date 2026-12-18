@@ -392,7 +392,7 @@ export function corePlan(s,hypotheses,actions,recommendations=false,rng=Math.ran
   if(finish)return pick(finish,'noaAttack');
   // Flip Turn is an escape from Reia's trapping ability, not a routine
   // pivot. If ordinary attacks win the matchup, stay even while trapped.
-  if(d.id==='reia'&&d.ability==='しせんゆうどう'&&pivot&&s.teams[1].some(c=>c!==a&&c.hp>0)&&!winningAttack(s,a,d,attacks,4))return pick(pivot,'noaEscape');
+  if(d.id==='reia'&&isTrapped(s,1)&&pivot&&s.teams[1].some(c=>c!==a&&c.hp>0)&&!winningAttack(s,a,d,attacks,4))return pick(pivot,'noaEscape');
   const back=wallSwitch(s,actions,'anan')??wallSwitch(s,actions,'nanoka');if(back)return pick(back,'wallBack');
   if(preferred&&hit(preferred)>0)return pick(preferred,preferred===fairy?'noaFairy':d.status?'noaStatus':waterGrass?'noaWaterGrass':'noaScald');
   const fallback=attacks.sort((x,y)=>hit(y)-hit(x))[0];

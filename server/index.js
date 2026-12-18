@@ -15,6 +15,7 @@ import {battleSnapshot,resolvedRound,matchArchive,isTop3Match} from './top3-arch
 import {isOwnerMatch,ownerMatchArchive} from './owner-archive.js';
 import {createTransfers} from './transfer.js';
 import {createAdmin,createPresence} from './admin.js';
+import {queuePreference,findWaitingPair} from './matchmaking.js';
 
 export function normalizeParty(raw){
  raw=removeRetiredMoves(raw).party;
@@ -87,7 +88,7 @@ export function view(m,i,serverNow=Date.now()){
  };
 }
 const defaultOrigins=['http://localhost:5173','http://127.0.0.1:5173','https://manosaba-pokemon.vercel.app'];
-export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=90000,disconnectMs=45000,clock=Date.now,profiles=createProfiles(),handlePersistence,flush,archiveMatch,readMatchArchive,listMatchArchives,archiveOwnerMatch,readOwnerArchive,listOwnerArchives,adminPassword=process.env.ADMIN_PASSWORD||''}={}){
+export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=90000,disconnectMs=45000,clock=Date.now,matchmakingRandom=random,profiles=createProfiles(),handlePersistence,flush,archiveMatch,readMatchArchive,listMatchArchives,archiveOwnerMatch,readOwnerArchive,listOwnerArchives,adminPassword=process.env.ADMIN_PASSWORD||''}={}){
  const sessions=new Map(),matches=new Map(),playing=new Map();
  let shuttingDownForUpdate=false;
  const transfers=createTransfers(clock);
@@ -146,19 +147,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   })().finally(()=>{m.finalizing=null});
   return m.finalizing;
  };
- const match=p=>{
-  const key=queueKey(p);
-  for(const waiting of [...(queue.get(key)??[])])if(clock()-waiting.last>=disconnectMs)remove(waiting);
-  const list=queue.get(key)??[];
-  // Keep avoidance private. If the pilot and a rejected opponent both wait,
-  // a compatible new ranked player is matched with the pilot first.
-  const preferred=!p.code&&list.some(waiting=>
-   list.some(other=>other!==waiting&&profiles.avoids?.(waiting.profile,other.profile)))
-   ?list.findIndex(waiting=>profiles.preferredAvoidWaiter?.(waiting,p)):-1;
-  const index=preferred>=0?preferred:list.findIndex(waiting=>!(!p.code&&profiles.avoids?.(p.profile,waiting.profile)));
-  if(index<0){queue.set(key,[...list,p]);return}
-  const waiting=list[index],remaining=list.filter((_,i)=>i!==index);
-  if(remaining.length)queue.set(key,remaining);else queue.delete(key);
+ const startMatch=(waiting,p)=>{
   const profileCards=[waiting,p].map(player=>profileView(player.profile));
   const recordExcluded=excludedMatch(profileCards);
   const rated=!recordExcluded&&!p.code&&!!waiting.profile&&!!p.profile&&p.profile!==waiting.profile;
@@ -175,6 +164,25 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   // Start the disconnect grace at matchmaking, not the last queue poll.
   waiting.last=p.last=clock();
   matches.set(m.id,m);waiting.match=m;p.match=m;
+ };
+ const matchWaiting=key=>{
+  const now=clock();
+  for(const waiting of [...(queue.get(key)??[])])if(now-waiting.last>=disconnectMs)remove(waiting);
+  if(shuttingDownForUpdate)return;
+  let list=queue.get(key)??[];
+  for(let pair;(pair=findWaitingPair(list,{now,avoids:profiles.avoids,preferredAvoidWaiter:profiles.preferredAvoidWaiter}));){
+   const [i,j]=pair,waiting=list[i],p=list[j];
+   list=list.filter((_,index)=>index!==i&&index!==j);
+   if(list.length)queue.set(key,list);else queue.delete(key);
+   startMatch(waiting,p);
+  }
+ };
+ const match=p=>{
+  const key=queueKey(p);
+  p.queuedAt=clock();
+  p.matchPreference=queuePreference(p,p.queuedAt,matchmakingRandom);
+  queue.set(key,[...(queue.get(key)??[]),p]);
+  matchWaiting(key);
  };
  const startSelectedBattle=m=>{
   if(m.state||m.result||!m.selections.every(Boolean))return;
@@ -216,7 +224,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
  };
  const tick=setInterval(()=>{
   const now=clock();transfers.prune();
-  for(const p of [...queue.values()].flat())if(now-p.last>=disconnectMs)remove(p);
+  for(const key of [...queue.keys()])matchWaiting(key);
   for(const m of matches.values()){
    void settle(m).catch(()=>{/* Keep the terminal outcome and retry on the next tick. */});
    if(m.result&&now-m.finished>600000){matches.delete(m.id);m.players.forEach(remove)}
@@ -441,6 +449,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   if(persistent)void store.initialize().catch(e=>console.error('Profile startup restore failed',e.message));
  });
 }
+
 
 
 

@@ -12,7 +12,7 @@ async function open(t){
  profiles.register(ownerKey,'計画性のないナノカちゃん');
  profiles.register(otherKey,'テスト対戦相手');
  profiles.register(thirdKey,'一般プレイヤー');
- const server=createServer({profiles});
+ const server=createServer({profiles,matchmakingRandom:()=>0});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  t.after(()=>new Promise(r=>server.close(r)));
  const url='http://127.0.0.1:'+server.address().port;
@@ -76,3 +76,4 @@ test('profile nickname alone is insufficient; only the actual finished-match ses
  await req('/opponent-builds',third,undefined,403);
  assert.equal((await req('/opponent-builds',owner)).builds.length,6);
 });
+

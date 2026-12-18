@@ -38,7 +38,7 @@ const requestedGrants=[
  [c=>['margo','anan'].includes(c.id),extra('どくびし','poison','status',0,100,20,'相手の場に毒の針を設置。地面にいる相手は交代時にどく、2層でもうどくになる。',{toxicSpikes:true})],
  [c=>['sherry','hiro','nanoka','reia'].includes(c.id),extra('まきびし','ground','status',0,100,20,'相手の場に針を最大3層設置。地面にいる相手に交代時ダメージ。',{spikes:true})],
  [c=>c.id==='reia',additions.margo.find(m=>m.stealthRock)],
- [c=>['reia','ema','margo'].includes(c.id),extra('アンコール','normal','status',0,100,5,'相手が最後に使った技を3ターン固定する。',{encore:true})],
+ [c=>['ema','margo'].includes(c.id),extra('アンコール','normal','status',0,100,5,'相手が最後に使った技を3ターン固定する。',{encore:true})],
  [c=>c.id==='hanna',extra('しびれごな','grass','status',0,75,30,'相手をまひさせる。くさ・でんきタイプには無効。',{paralyze:true,powder:true})],
  [c=>c.id==='hanna',extra('つららおとし','ice','physical',85,90,10,'30%の確率で相手をひるませる。非接触技。',{flinchChance:30,contact:false})],
  [c=>c.id==='arisa',extra('ビルドアップ','fighting','status',0,100,20,'自分の攻撃と防御を1段階ずつ上げる。',{bulkUp:true})],

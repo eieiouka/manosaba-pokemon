@@ -2,6 +2,9 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:50,date:'2026-12-18',title:'蓮見レイアの習得技を調整',changes:[
+  '蓮見レイアから「アンコール」を削除しました。保存済みの構築では該当する技枠のみ自動的に空欄にし、ほかの技・持ち物・育成は維持します。'
+ ]},
  {id:49,date:'2026-12-17',title:'桜羽エマの「まじょごろし」を調整',changes:[
   '桜羽エマの「まじょごろし」の威力を50から40に変更しました。命中率は1発ごとに95で、外した時点で攻撃を終了します。',
   '攻撃回数を、敵味方で現在ひんしになっている人数に変更しました。二階堂ヒロが「しにもどり」で復活している間は数えず、再び倒れた場合も1人として数えます。'

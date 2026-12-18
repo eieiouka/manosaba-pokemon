@@ -13,7 +13,7 @@ const turn=(s,index=0,other=move(),rng=()=>.5)=>resolveSequence(s,move(index),rn
 const own=s=>s.teams[0][0],foe=s=>s.teams[1][0];
 test('Ema stats and specified moves, Nanoka moves, Margo migrated ability and Hanna powder restrictions',()=>{
  assert.deepEqual(species('ema').base,[93,72,88,98,100,75]);
- for(const n of ['でんじは','かげぶんしん','こうそくいどう','めいそう','あまえる'])get('ema',n);
+ for(const n of ['かげぶんしん','こうそくいどう','めいそう','あまえる'])get('ema',n);
  for(const n of ['かげぶんしん','くさわけ'])get('nanoka',n);
  for(const id of ['ema','nanoka'])assert(!learnableMoves(species(id)).some(m=>m.name==='ちいさくなる'));
  assert.deepEqual(abilityOptions(species('margo')).map(a=>a.name),['サイコメイカー']);
@@ -47,7 +47,7 @@ test('Charm lowers attack by two and respects caps, substitute and Protect',()=>
  s=start('ema',['あまえる'],'hiro',['まもる']);s=turn(s);assert.equal(foe(s).stages[1],0);
  s=start('ema',['あまえる'],'margo',[wait],'いたずらごころ');s=turn(s);assert.equal(foe(s).stages[1],0);
 });
-test('Ema Thunder Wave, Agility and Calm Mind use existing battle effects',()=>{
- let s=start('ema',['でんじは','こうそくいどう','めいそう']);s=turn(s);assert.equal(foe(s).status,'paralysis');
- s=turn(s,1);assert.equal(own(s).stages[5],2);s=turn(s,2);assert.equal(own(s).stages[3],1);assert.equal(own(s).stages[4],1);
+test('Coco Thunder Wave and Ema Agility and Calm Mind use existing battle effects',()=>{
+ let s=start('coco',['でんじは']);s=turn(s);assert.equal(foe(s).status,'paralysis');
+ s=start('ema',['こうそくいどう','めいそう']);s=turn(s);assert.equal(own(s).stages[5],2);s=turn(s,1);assert.equal(own(s).stages[3],1);assert.equal(own(s).stages[4],1);
 });

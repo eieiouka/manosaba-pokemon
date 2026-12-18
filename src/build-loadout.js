@@ -73,7 +73,7 @@ export function learnableMoves(character){
   if(i<0)pool.push(m);else pool[i]={...pool[i],...m};
  }
  // Apply character-specific move retirements after expansion and grants, without filling the freed slots.
- return pool.filter(m=>!(['reia','ema'].includes(character.id)&&(m.name==='ちょうはつ'||m.taunt))&&!(character.id==='ema'&&(m.name==='アンコール'||m.encore))).map(m=>selfThawMoves.has(m.name)?{...m,description:(m.description??'')+' 自分がこおり状態でも使用でき、氷を解かす。'}:m);
+ return pool.filter(m=>!(['reia','ema'].includes(character.id)&&(m.name==='ちょうはつ'||m.taunt))&&!(character.id==='ema'&&(['アンコール','あくび','でんじは'].includes(m.name)||m.encore||m.yawn))).map(m=>selfThawMoves.has(m.name)?{...m,description:(m.description??'')+' 自分がこおり状態でも使用でき、氷を解かす。'}:m);
 }
 export function abilityOptions(character){
  const choices=[{name:character.ability,description:character.abilityDescription}];

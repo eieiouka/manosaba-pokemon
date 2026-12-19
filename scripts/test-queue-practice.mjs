@@ -266,5 +266,5 @@ test('fresh page resets a restored lower-only queue in place',async t=>{
  assert.equal(h.count('/queue-setting'),1);
  assert.equal(h.requests.find(r=>r.path==='/queue-setting').body.lowerOnly,false);
  assert.equal(h.count('/leave'),0);
- assert(h.text.includes('つよい'));
+ assert(h.text.includes('ふつう'));
 });

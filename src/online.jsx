@@ -301,7 +301,7 @@ export function OnlineBattle({lowerOnly=false,saved,onTitle,onBuild,CpuBattle,vi
     <section>
      <h2>ランダム対戦</h2>
      <PlayerProfile onChange={setProfile}/>
-     <p>{!profile&&'ニックネームを登録してください。'}ランダム対戦のみレートが変動します。{lowerOnly?'よわい（自分より低いレートのみ）':'つよい（レート制限なし）'}</p>
+     <p>{!profile&&'ニックネームを登録してください。'}ランダム対戦のみレートが変動します。{lowerOnly?'よわい（自分より低いレートのみ）':'ふつう（レート制限なし）'}</p>
      <button className="primary" disabled={!profile} onClick={()=>join('')}>相手を探す</button>
     </section>
     <form onSubmit={e=>{e.preventDefault();if(code.length>=4)join(code)}}>
@@ -316,7 +316,7 @@ export function OnlineBattle({lowerOnly=false,saved,onTitle,onBuild,CpuBattle,vi
   {['restoring','connecting','queue'].includes(phase)&&<section className="online-wait" role="status">
    <h2>{phase==='restoring'?'対戦に復帰中…':phase==='connecting'?'サーバーに接続中…':'対戦相手を探しています'}</h2>
    {phase==='connecting'&&<p>サーバーの起動に1分ほどかかる場合があります。</p>}
-   {phase==='queue'&&<p>{state.code?'合言葉　'+state.code:'ランダム対戦 ・ '+(state.lowerOnly?'よわい':'つよい')}</p>}
+   {phase==='queue'&&<p>{state.code?'合言葉　'+state.code:'ランダム対戦 ・ '+(state.lowerOnly?'よわい':'ふつう')}</p>}
    {phase==='queue'&&CpuBattle&&<div className="online-practice-choice">
     <button type="button" className="primary" onClick={startPractice} disabled={busy||leaving.current||removedMoves.length>0}>待ちながらCPU戦</button>
     <p>CPU戦をしながら待つこともできます。相手が見つかると、自動で対人戦の選出画面に切り替わります。</p>

@@ -25,7 +25,7 @@ import {learnableMoves,abilityOptions,itemOptions,normalizeLoadout,normalizeTeam
 import {moveTypeOrder,sortMoveOptions} from './move-order.js';
 import {readSavedParty,resetSavedParty,isPartyReady,savedPartyNeedsUpdate,repairSavedParty,saveParty,PARTY_SLOT_COUNT,readActivePartySlot,setActivePartySlot,readPartyName,savePartyName,PARTY_NAME_MAX_LENGTH} from './build-storage.js';
 import {unlockAttackAudio,playAttackSound,installButtonSounds} from './sounds.js';
-import {RELEASES,pendingReleases,markReleaseSeen} from './release-notes.js';
+import {PATCH_NOTES,pendingReleases,markReleaseSeen} from './release-notes.js';
 const statLabels=['HP','攻撃','防御','特攻','特防','素早さ'];
 const stageLabels=['攻撃','防御','特攻','特防','素早さ','命中率','回避率','急所ランク'];
 const stageValues=c=>[...(c.stages??[0,0,0,0,0,0]).slice(1,6),c.accuracyStage??0,c.evasionStage??0,c.critRank??0];
@@ -262,8 +262,8 @@ function PatchNotes({onClose}){
    <button type="button" className="credit-close" onClick={()=>ref.current.close()}>閉じる</button>
   </div>
   <div className="patch-list" role="region" aria-label="更新履歴（新しい順）" tabIndex={0}>
-   {RELEASES.map(r=><section key={r.id} className="update-notice-release">
-    <div className="patch-meta"><strong>第{r.id}号</strong><time dateTime={r.date}>{r.date.replaceAll('-','.')}</time></div>
+   {PATCH_NOTES.map((r,index)=><section key={r.id} className="update-notice-release">
+    <div className="patch-meta"><strong>第{PATCH_NOTES.length-index}号</strong><time dateTime={r.date}>{r.date.replaceAll('-','.')}</time></div>
     <h3>{r.title}</h3>
     <ul>{r.changes.map((change,i)=><li key={i}>{change}</li>)}</ul>
    </section>)}
@@ -288,7 +288,11 @@ function TitleScreen({lowerOnly,setLowerOnly,onBuild,onBattle,onOnline,onUsage,o
     <div className="title-profile"><PlayerProfile/></div>
     <nav className="title-menu" aria-label="メインメニュー">
      <button type="button" className="title-button" onClick={onBuild} disabled={openingBuild} aria-busy={openingBuild}>{openingBuild?'🌸ちょっと待って！':'構築を組む'}<span aria-hidden="true">›</span></button>
-     <button type="button" className="title-button title-button-primary" onClick={()=>modeDialog.current?.showModal()}>対戦する<span aria-hidden="true">›</span></button>
+     <button type="button" className="title-button title-button-primary" onClick={()=>{
+      const dialog=modeDialog.current;
+      dialog.showModal();
+      dialog.querySelector('.range-options [aria-pressed="true"]')?.focus({preventScroll:true});
+     }}>対戦する<span aria-hidden="true">›</span></button>
     </nav>
    </div>
    <div className="title-art" aria-hidden="true"><img src="/characters/nanoka.png" alt=""/></div>
@@ -305,7 +309,7 @@ function TitleScreen({lowerOnly,setLowerOnly,onBuild,onBattle,onOnline,onUsage,o
     <h3 id="range-title">マッチング設定 <small>ランダム対戦のみ</small></h3>
     <div className="range-options" role="group" aria-labelledby="range-title">
      <button type="button" aria-pressed={lowerOnly} onClick={()=>setLowerOnly(true)}>よわい<small>自分より低いレートのみ</small></button>
-     <button type="button" aria-pressed={!lowerOnly} onClick={()=>setLowerOnly(false)}>つよい<small>レート制限なし</small></button>
+     <button type="button" aria-pressed={!lowerOnly} onClick={()=>setLowerOnly(false)}>ふつう<small>レート制限なし</small></button>
     </div>
     <p>格下との対戦では、勝ってもレートが上がりにくくなります。</p>
    </section>

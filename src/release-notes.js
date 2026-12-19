@@ -261,6 +261,16 @@ export const RELEASES=[
   '氷上メルル：専用技ひょうけつを追加。こおり・ねむりの表示と処理を改善。'
  ]}
 ];
+// Include changes without a popup in chronological position. Keep notification
+// IDs unchanged because they also gate online client compatibility.
+const matchmakingNote={
+ id:'matching-range',date:'2026-12-19',title:'マッチング設定を追加',changes:[
+  '「対戦モードを選択」で、ランダム対戦の相手を「よわい」と「ふつう」から選べるようになりました。',
+  '「よわい」は自分よりレートが低い相手のみ、「ふつう」はレート制限なしで対戦します。合言葉対戦には影響しません。'
+ ]
+};
+export const PATCH_NOTES=RELEASES.flatMap(r=>r.id===54?[matchmakingNote,r]:[r]);
+
 export const UPDATE_SEEN_KEY='manosaba-pokemon-update-seen-v1';
 
 function storedVersion(storage){

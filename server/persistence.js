@@ -1,5 +1,5 @@
 import {createHash,createHmac,randomBytes} from 'node:crypto';
-import {createProfiles} from './profiles.js';
+import {createProfiles,clearOldMatchingSettings} from './profiles.js';
 import {applyRecoilDrawCorrections} from './match-corrections.js';
 import {applyRecordedMatchVoids,COCO_VOID_BATCH} from './match-voids.js';
 import {applyWinRewardReview,applyWinRewardReview20,legacyRatingFloor} from './rating-policy.js';
@@ -79,7 +79,10 @@ export function openPersistence(send=fetch,{retryClock=Date.now,claimWriter=fals
   const legacy=applyWinRewardReview(base,legacyRatingFloor);
   const reviewed=applyWinRewardReviewV3(applyWinRewardReview20(legacy),ratingFloor);
   // Truncate legacy 50-entry rolling windows BEFORE validating against 20.
-  const corrected=applyRecordedMatchVoids(applyRecentResultsMigration(applyRecentResultsWindow20(reviewed)));
+  let corrected=applyRecordedMatchVoids(applyRecentResultsMigration(applyRecentResultsWindow20(reviewed)));
+  // Reuse the backed-up migration path without mutating the original snapshot.
+  const clean=structuredClone(corrected);
+  if(clearOldMatchingSettings(clean))corrected=clean;
   // Do not migrate the live ladder without a verified immutable backup.
   if(corrected!==snapshot.data){
    // Backfill the independent 20-result windows before enforcing the existing

@@ -10,7 +10,6 @@ import {rankOf,nextRating,ratingFloor,START_RATING} from '../src/ladder.js';
 import {HISTORY_LIMIT,excludedMatch,historyRecord,historyView,adminHistoryView,validHistory,trimHistories} from './history.js';
 import {validateUsage,recordUsage,usageWindowView,publicUsageWindowView,adminAbilityUsageView,backfillUsage,restoreRecentUsageWindow} from './usage.js';
 import {COCO_VOID_BATCH} from './match-voids.js';
-import {metaCharacters,ownerPriorityScore} from './owner-match-priority.js';
 
 export class ProfileError extends Error{
  constructor(message,status=400){super(message);this.status=status}
@@ -29,9 +28,15 @@ function normalizeName(value){
  return name;
 }
 const nameKey=name=>name.normalize('NFKC').toLowerCase().replace(/\s+/gu,' ');
-const avoidPilotOwner='計画性のないナノカちゃん';
-const MAX_AVOIDED_OPPONENTS=12;
-const validAvoided=v=>Array.isArray(v)&&v.length<=MAX_AVOIDED_OPPONENTS&&new Set(v).size===v.length&&v.every(validKey);
+export function clearOldMatchingSettings(data){
+ let changed=false;
+ for(const player of Object.values(data?.players??{})){
+  for(const key of ['avoidedOpponents','avoidedMatchException','rankedMatchSeed']){
+   if(player&&Object.hasOwn(player,key)){delete player[key];changed=true}
+  }
+ }
+ return changed;
+}
 export function profileView(p){
  if(!p)return null;
  const {nickname,rating,wins,losses,draws}=p;
@@ -52,16 +57,14 @@ export function createProfiles(data=null,save=()=>{}){
  const db=data??{version:1,players:{}};
  if(db.version!==1||!db.players||typeof db.players!=='object'||Array.isArray(db.players))throw Error('Invalid profile database');
  validateUsage(db.usage);
- const names=new Map(),profileHashes=new WeakMap();
+ const names=new Map();
+ clearOldMatchingSettings(db);
  for(const [hash,p] of Object.entries(db.players)){
   if(!validKey(hash)||!p||normalizeName(p.nickname)!==p.nickname||names.has(nameKey(p.nickname))||
      !Number.isSafeInteger(p.rating)||![p.wins,p.losses,p.draws].every(n=>Number.isSafeInteger(n)&&n>=0)||
      (p.history!==undefined&&!validHistory(p.history))||
      (p.recentRankedResults!==undefined&&!validRecentRankedResults(p.recentRankedResults))||
-     (p.analysisRecent50!==undefined&&!validScoutResults(p.analysisRecent50))||
-     (p.avoidedOpponents!==undefined&&!validAvoided(p.avoidedOpponents))||
-     (p.avoidedMatchException!==undefined&&typeof p.avoidedMatchException!=='boolean')||
-     (p.rankedMatchSeed!==undefined&&(!Number.isFinite(p.rankedMatchSeed)||p.rankedMatchSeed<0||p.rankedMatchSeed>=1)))
+     (p.analysisRecent50!==undefined&&!validScoutResults(p.analysisRecent50)))
    throw Error('Invalid profile record');
   if(p.partySync!==undefined)decodePartyBundle(p.partySync);
   // Keep the ranking window independently of the private/public history cap.
@@ -69,7 +72,7 @@ export function createProfiles(data=null,save=()=>{}){
   if(p.recentRankedResults===undefined)p.recentRankedResults=recentRankedResults(p);
   // Seed the 50-match research window from verifiable saved results only.
   if(p.analysisRecent50===undefined)p.analysisRecent50=scoutResults(p);
-  names.set(nameKey(p.nickname),p);profileHashes.set(p,hash);
+  names.set(nameKey(p.nickname),p);
  }
  db.usage=backfillUsage(db.usage,db.players);
  const beforeWindow=db.usage;
@@ -109,86 +112,12 @@ export function createProfiles(data=null,save=()=>{}){
   try{commit()}catch(e){if(previous===undefined)delete player.partySync;else player.partySync=previous;throw e}
   return {revision:revision+1,bundle:incoming.bundle};
  };
- const isAvoidPilot=p=>p?.nickname===avoidPilotOwner;
- const sameTeam=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((id,i)=>id===b[i]);
- const findAvoidTarget=(owner,matchId)=>{
-  if(typeof matchId!=='string'||!/^[a-zA-Z0-9_-]{1,80}$/.test(matchId))return null;
-  const own=(owner.history??[]).find(row=>row.id===matchId&&row.mode==='ranked');
-  if(!own)return null;
-  const playerHash=profileHashes.get(owner);
-  const partners=Object.entries(db.players).filter(([hash,p])=>hash!==playerHash&&
-   (p.history??[]).some(row=>row.id===own.id&&row.mode===own.mode&&row.finishedAt===own.finishedAt&&
-    sameTeam(own.ownTeam,row.opponentTeam)&&sameTeam(own.opponentTeam,row.ownTeam)));
-  return partners.length===1?partners[0][0]:null;
- };
- const avoids=(left,right)=>!!left&&!!right&&
-  ((isAvoidPilot(left)&&(left.avoidedOpponents??[]).includes(profileHashes.get(right)))||
-   (isAvoidPilot(right)&&(right.avoidedOpponents??[]).includes(profileHashes.get(left))));
- // Only prioritize the private avoidance pilot if a blocked opponent is also waiting.
- const preferredAvoidWaiter=(waiting,newcomer)=>isAvoidPilot(waiting?.profile)&&
-  !!newcomer?.profile&&!avoids(waiting.profile,newcomer.profile);
- const getAvoidedMatchException=(player,sample)=>{
-  if(!isAvoidPilot(player)||!profileHashes.has(player))return false;
-  if(typeof player.avoidedMatchException==='boolean')return player.avoidedMatchException;
-  // Preserve both successful and failed draws in the private snapshot. Queue
-  // cancellation, disconnects, and process restarts must not redraw it.
-  player.avoidedMatchException=!!sample();
-  try{commit()}catch(e){delete player.avoidedMatchException;throw e}
-  return player.avoidedMatchException;
- };
- const getRatingMatchSeed=(player,sample)=>{
-  if(!isAvoidPilot(player)||!profileHashes.has(player))throw Error('Invalid matchmaking owner');
-  if(typeof player.rankedMatchSeed==='number')return player.rankedMatchSeed;
-  const seed=sample();
-  if(!Number.isFinite(seed)||seed<0||seed>=1)throw Error('Invalid matchmaking random value');
-  player.rankedMatchSeed=seed;
-  try{commit()}catch(e){delete player.rankedMatchSeed;throw e}
-  return seed;
- };
- // The same eligibility and tie breakers as the public rating leaderboard.
- // Exclude the owner so position one means the highest-rated actual opponent.
- const ratingPositions=()=>new Map(Object.values(db.players).filter(p=>!isAvoidPilot(p)&&p.wins+p.losses+p.draws>0)
-  .sort((a,b)=>b.rating-a.rating||(b.wins+b.losses+b.draws)-(a.wins+a.losses+a.draws)||a.nickname.localeCompare(b.nickname,'ja'))
-  .map((p,i)=>[p,i+1]));
- const ratingIdentity=p=>profileHashes.get(p);
- const ownerMatchPriorities=(owner,candidates)=>{
-  const scores=new Map();
-  if(!isAvoidPilot(owner?.profile)||owner.code)return scores;
-  const meta=metaCharacters(db.usage);
-  for(const candidate of candidates)if(candidate!==owner&&!candidate.code){
-   const score=ownerPriorityScore(owner.profile,candidate.profile,candidate.party?.ids,meta);
-   if(score>0)scores.set(candidate,score);
-  }
-  return scores;
- };
- const setAvoided=(key,matchId,avoid)=>{
-  const user=get(key);
-  if(!user||!isAvoidPilot(user))throw new ProfileError('この機能はまだ試験公開中です',403);
-  if(typeof avoid!=='boolean')throw new ProfileError('拒否設定の内容が不正です');
-  const target=findAvoidTarget(user,matchId);
-  if(!target)throw new ProfileError('この対戦の相手を確認できませんでした',404);
-  const old=user.avoidedOpponents;
-  const next=new Set(old??[]);
-  if(avoid){
-   if(!next.has(target)&&next.size>=MAX_AVOIDED_OPPONENTS)throw new ProfileError('対戦拒否リストの上限（12人）です');
-   next.add(target);
-  }else next.delete(target);
-  if(next.size===(old??[]).length&&[...next].every(x=>(old??[]).includes(x)))return {avoided:next.has(target)};
-  if(next.size)user.avoidedOpponents=[...next];else delete user.avoidedOpponents;
-  try{commit()}catch(e){if(old===undefined)delete user.avoidedOpponents;else user.avoidedOpponents=old;throw e}
-  return {avoided:next.has(target)};
- };
  const history=key=>{
   const player=get(key);
   if(!player)throw new ProfileError('先にニックネームを登録してください',404);
   const records=(player.history??[]).map(record=>{
    const visible=historyView(record);
    visible.opponent.nickname=opponentNickname(visible.opponent.nickname,player.nickname);
-   if(isAvoidPilot(player)){
-    const target=findAvoidTarget(player,record.id);
-    visible.avoidEligible=!!target;
-    if(target)visible.avoided=(player.avoidedOpponents??[]).includes(target);
-   }
    return visible;
   });
   return {records,limit:HISTORY_LIMIT};
@@ -204,7 +133,6 @@ export function createProfiles(data=null,save=()=>{}){
   const previous=old?.nickname;
   db.players[hash]=player;
   player.nickname=nickname;
-  profileHashes.set(player,hash);
   try{commit()}catch(e){if(old)old.nickname=previous;else delete db.players[hash];throw e}
   if(previous)names.delete(nameKey(previous));
   names.set(canonical,player);
@@ -242,9 +170,6 @@ export function createProfiles(data=null,save=()=>{}){
      const outcome=winner===2?'draw':winner===i?'win':'loss';
      p.recentRankedResults=[outcome,...recentRankedResults(before[i])].slice(0,WIN_RATE_WINDOW);
      p.analysisRecent50=[outcome,...scoutResults(before[i])].slice(0,SCOUT_WINDOW);
-     // Renew only after a real ranked result. Private games and maintenance
-     // draws do not provide a shortcut to reroll the exception.
-     if(match.id&&!maintenanceDraw){delete p.avoidedMatchException;delete p.rankedMatchSeed;}
      changed=true;
     }
     // A real match has a server-generated ID. Retain the small direct-settle
@@ -299,7 +224,7 @@ export function createProfiles(data=null,save=()=>{}){
   }))};
  };
  const scoutCandidates=()=>Object.values(db.players).filter(p=>scoutQualification(p).qualified).map(p=>p.nickname);
- return {get,register,settle,history,avoids,preferredAvoidWaiter,getAvoidedMatchException,getRatingMatchSeed,ratingPositions,ratingIdentity,ownerMatchPriorities,setAvoided,adminUsers,adminHistory,adminParties,getPartySync,savePartySync,scoutCandidates,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>publicUsageWindowView(db.usage),adminAbilityUsage:()=>adminAbilityUsageView(db.usage)};
+ return {get,register,settle,history,adminUsers,adminHistory,adminParties,getPartySync,savePartySync,scoutCandidates,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>publicUsageWindowView(db.usage),adminAbilityUsage:()=>adminAbilityUsageView(db.usage)};
 }
 
 

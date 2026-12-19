@@ -15,7 +15,7 @@ import {battleSnapshot,resolvedRound,matchArchive,isTop3Match} from './top3-arch
 import {isOwnerMatch,ownerMatchArchive} from './owner-archive.js';
 import {createTransfers} from './transfer.js';
 import {createAdmin,createPresence} from './admin.js';
-import {queuePreference,findWaitingPair,AVOIDED_MATCH_WAIT_MS} from './matchmaking.js';
+import {findWaitingPair} from './matchmaking.js';
 
 export function normalizeParty(raw){
  raw=removeRetiredMoves(raw).party;
@@ -88,7 +88,7 @@ export function view(m,i,serverNow=Date.now()){
  };
 }
 const defaultOrigins=['http://localhost:5173','http://127.0.0.1:5173','https://manosaba-pokemon.vercel.app'];
-export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=90000,disconnectMs=45000,clock=Date.now,matchmakingRandom=random,profiles=createProfiles(),handlePersistence,flush,archiveMatch,readMatchArchive,listMatchArchives,archiveOwnerMatch,readOwnerArchive,listOwnerArchives,adminPassword=process.env.ADMIN_PASSWORD||''}={}){
+export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=90000,disconnectMs=45000,clock=Date.now,profiles=createProfiles(),handlePersistence,flush,archiveMatch,readMatchArchive,listMatchArchives,archiveOwnerMatch,readOwnerArchive,listOwnerArchives,adminPassword=process.env.ADMIN_PASSWORD||''}={}){
  const sessions=new Map(),matches=new Map(),playing=new Map();
  let shuttingDownForUpdate=false;
  const transfers=createTransfers(clock);
@@ -170,10 +170,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   for(const waiting of [...(queue.get(key)??[])])if(now-waiting.last>=disconnectMs)remove(waiting);
   if(shuttingDownForUpdate)return;
   let list=queue.get(key)??[];
-  const owner=list.length>1?list.find(p=>p.matchPreference):null;
-  const ratingPositions=owner?profiles.ratingPositions():null;
-  const ownerPriorities=owner?profiles.ownerMatchPriorities(owner,list):null;
-  for(let pair;(pair=findWaitingPair(list,{now,avoids:profiles.avoids,preferredAvoidWaiter:profiles.preferredAvoidWaiter,ratingPositions,ratingIdentity:profiles.ratingIdentity,ownerPriorities}));){
+  for(let pair;(pair=findWaitingPair(list));){
    const [i,j]=pair,waiting=list[i],p=list[j];
    list=list.filter((_,index)=>index!==i&&index!==j);
    if(list.length)queue.set(key,list);else queue.delete(key);
@@ -182,8 +179,6 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
  };
  const match=p=>{
   const key=queueKey(p);
-  p.queuedAt=clock();
-  if(p.matchPreference)p.matchPreference.expiresAt=p.queuedAt+AVOIDED_MATCH_WAIT_MS;
   queue.set(key,[...(queue.get(key)??[]),p]);
   matchWaiting(key);
  };
@@ -286,11 +281,6 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     res.setHeader('Cache-Control','private, no-store');
     return json(200,{builds:[{"id":"anan","moves":["あやつりにんぎょう","なまける","とんぼがえり","ヘドロウェーブ"],"item":"blackSludge","points":[32,0,2,32,0,0],"nature":[100,90,100,110,100,100],"ivs":[31,31,31,31,31,31],"ability":"せんのう"},{"id":"reia","moves":["きりさくレイピア","アンコール","からをやぶる","じしん"],"item":"sash","points":[32,32,0,0,0,0],"nature":[100,110,100,90,100,100],"ivs":[31,31,31,31,31,31],"ability":"しせんゆうどう"},{"id":"hiro","moves":["フレアドライブ","コメットパンチ","ドラゴンダイブ","ドリルライナー"],"item":"scarf","points":[2,32,0,0,0,32],"nature":[100,100,100,90,100,110],"ivs":[31,31,31,31,31,31],"ability":"しにもどり"},{"id":"ema","moves":["マジカルフレイム","アンコール","あさのひかり","あまえる"],"item":"leftovers","points":[32,0,31,0,0,3],"nature":[100,90,110,100,100,100],"ivs":[31,31,31,31,31,31],"ability":"いたずらごころ"},{"id":"noa","moves":["えきたいそうさ","おきみやげ","ドレインキッス","クイックターン"],"item":"helmet","points":[32,0,29,0,0,5],"nature":[100,90,110,100,100,100],"ivs":[31,31,31,31,31,31],"ability":"てんねん"},{"id":"margo","moves":["ステルスロック","げんわくのこえ","ムーンフォース","イカサマ"],"item":"terrain","points":[32,0,32,0,2,0],"nature":[100,90,110,100,100,100],"ivs":[31,31,31,31,31,0],"ability":"サイコメイカー"}]});
    }
-   if(path==='/avoid-opponent'&&req.method==='POST'){
-    const result=profiles.setAvoided(body.profileKey,body.matchId,body.avoid);
-    if(flush&&!await flush())return json(503,{error:'拒否設定を保存できませんでした。再度お試しください。'});
-    return json(200,result);
-   }
    if(path==='/profile'&&req.method==='POST'){
     let profile=profiles.get(body.profileKey);
     if(Object.hasOwn(body,'nickname')){
@@ -356,15 +346,6 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     if(body.lowerOnly!==undefined&&typeof body.lowerOnly!=='boolean')return json(400,{error:'マッチング設定を確認してください'});
     if(!rawCode&&body.lowerOnly&&!profile)return json(400,{error:'プロフィールを登録してください'});
     const p={token:randomUUID(),party,profile,lowerOnly:!rawCode&&body.lowerOnly===true,code:rawCode.toUpperCase(),last:clock(),match:null};
-    p.matchPreference=queuePreference(p,matchmakingRandom,profiles.getAvoidedMatchException,profiles.getRatingMatchSeed);
-    // Confirm the private draw is durable before exposing a queue entry. A
-    // failed save retains the draw for retry, but must not leave a ghost entry.
-    if(p.matchPreference&&flush){
-     if(!await flush())throw new ProfileError('待機情報を保存できませんでした。時間をおいて再度お試しください。',503);
-     if(shuttingDownForUpdate)return json(503,{error:'対戦サーバーのアップデート中です。新しい対戦は開始できません。'});
-     ensureAvailable(profile);
-    }
-    p.last=clock();
     if(profile)playing.set(profile,p);
     sessions.set(p.token,p);match(p);return json(200,{token:p.token,code:p.code,serverNow:clock(),removedMoves:repaired.removed});
    }

@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {headToHead,metaCharacters,ownerPriorityScore} from './owner-match-priority.js';
-import {findWaitingPair,ratingMatchChance,ratingMatchRoll} from './matchmaking.js';
-import {createProfiles} from './profiles.js';
+import {findWaitingPair} from './matchmaking.js';
 
 const ownerName='計画性のないナノカちゃん';
 const metaIds=['hiro','noa','sherry','nanoka','coco'];
@@ -59,33 +58,19 @@ test('current meta uses the latest 100 submitted team samples, not lifetime coun
 function entry(profile,partyIds=ownIds){
  return {profile,party:{ids:partyIds},code:''};
 }
-const pilot={...entry(owner),matchPreference:{ratingSeed:.5,allowAvoided:false,expiresAt:0}};
-const stranger=entry({nickname:'別人',history:[]});
-const favored=entry(opponent,weakIds);
-const options={now:clock,ratingIdentity:p=>p.nickname,ownerPriorities:new Map([[favored,30]])};
-test('preferred candidate can pair with the owner before two older compatible waiters',()=>{
- assert.deepEqual(findWaitingPair([stranger,favored,pilot],options),[1,2]);
- assert.deepEqual(findWaitingPair([stranger,pilot,favored],options),[1,2]);
+const pilot=entry({nickname:ownerName,rating:2000});
+const first=entry({nickname:'先着',rating:1700});
+const next=entry({nickname:'後着',rating:1800},weakIds);
+test('priority picks the earliest eligible opponent without scoring their team',()=>{
+ assert.deepEqual(findWaitingPair([first,next,pilot]),[0,2]);
+ assert.deepEqual(findWaitingPair([first,pilot,next]),[0,1]);
 });
-
-test('priority never overrides rating restrictions or manual rejection, and ordinary players remain FIFO',()=>{
- const badSeed=Array.from({length:100},(_,i)=>i/100).find(seed=>ratingMatchRoll(seed,opponent.nickname,clock)>=ratingMatchChance(1));
- const actualPilot={...pilot,matchPreference:{...pilot.matchPreference,ratingSeed:badSeed}};
- const ratingPositions=new Map([[opponent,1]]);
- assert.equal(findWaitingPair([actualPilot,favored],{...options,ratingPositions}),null);
- assert.deepEqual(findWaitingPair([actualPilot,favored,stranger],{...options,ratingPositions}),[0,2]);
- assert.equal(findWaitingPair([pilot,favored],{...options,avoids:(a,b)=>a===owner&&b===opponent||a===opponent&&b===owner}),null);
- assert.deepEqual(findWaitingPair([stranger,favored,entry({nickname:'三人目'})],options),[0,1]);
-});
-test('profile-side scoring is private, operates on the actual queued six, and is disabled outside owner ranked queue',()=>{
- const profiles=createProfiles();
- const a=profiles.register('a'.repeat(64),ownerName);
- const b=profiles.register('b'.repeat(64),otherName);
- a.history=owner.history;
- b.history=opponent.history;
- const first=entry(a),second=entry(b,weakIds);
- assert(profiles.ownerMatchPriorities(first,[first,second]).get(second)>0);
- assert.equal(profiles.ownerMatchPriorities(second,[first,second]).size,0);
- assert.equal(profiles.ownerMatchPriorities({...first,code:'ROOM'},[first,second]).size,0);
- assert(!JSON.stringify(profiles.adminUsers()).includes('ownerMatchPriorities'));
+test('both rating choices still apply and other players keep FIFO',()=>{
+ const limited={...pilot,lowerOnly:true};
+ const higher=entry({nickname:'上位',rating:2500});
+ assert.equal(findWaitingPair([limited,higher]),null);
+ assert.equal(findWaitingPair([limited,{...first,lowerOnly:true}]),null);
+ assert.deepEqual(findWaitingPair([limited,higher,first]),[0,2]);
+ assert.deepEqual(findWaitingPair([first,next,higher]),[0,1]);
+ assert.deepEqual(findWaitingPair([first,next,pilot].map(p=>({...p,code:'ROOM'}))),[0,1]);
 });

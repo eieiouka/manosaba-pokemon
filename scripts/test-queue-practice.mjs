@@ -66,10 +66,10 @@ function deferred(){
  const promise=new Promise((yes,no)=>{resolve=yes;reject=no});
  return {promise,resolve,reject};
 }
-async function mount(t,{restoredToken=null}={}){
+async function mount(t,{lowerOnly=false,queuedLower=false,restoredToken=null}={}){
  const clock=fakeClock(),storage=memoryStorage(),requests=[];
  if(restoredToken)storage.setItem('manosaba-pvp-token',restoredToken);
- let state={phase:'queue',waiting:1,code:'',profile},stateError=null,healthPromise=null,titleCount=0;
+ let state={phase:'queue',lowerOnly:queuedLower,waiting:1,code:'',profile},stateError=null,healthPromise=null,titleCount=0;
  const lifecycle={mounts:0,unmounts:0};
  function CpuBattle(props){
   useEffect(()=>{lifecycle.mounts++;return()=>{lifecycle.unmounts++}},[]);
@@ -90,8 +90,9 @@ async function mount(t,{restoredToken=null}={}){
   PlayerProfile:Empty,profileKey:()=> 'a'.repeat(64),readProfile:()=>profile,cacheProfile:()=>{},
   request:async(path,token,body)=>{
    requests.push({path,token,body,at:clock.now});
-   if(path==='/health')return healthPromise??{ok:true,codes:true,profiles:true,version:3,releaseId:RELEASES[0].id};
+   if(path==='/health')return healthPromise??{ok:true,codes:true,profiles:true,features:['lower-only'],version:3,releaseId:RELEASES[0].id};
    if(path==='/queue')return {token:'queue-token',code:body.code??'',serverNow:clock.now};
+   if(path==='/queue-setting'){state={...state,lowerOnly:body.lowerOnly};return {ok:true}}
    if(path==='/state'){
     if(stateError)throw stateError;
     return {...state,serverNow:clock.now};
@@ -104,7 +105,7 @@ async function mount(t,{restoredToken=null}={}){
  const OnlineBattle=new Function(...Object.keys(bindings),code+'\nreturn OnlineBattle;')(...Object.values(bindings));
  let renderer;
  await act(async()=>{
-  renderer=create(React.createElement(OnlineBattle,{saved,CpuBattle,onTitle:()=>titleCount++,onBuild:()=>{}}),{
+  renderer=create(React.createElement(OnlineBattle,{lowerOnly,saved,CpuBattle,onTitle:()=>titleCount++,onBuild:()=>{}}),{
    createNodeMock:()=>({scrollTop:0})
   });
  });
@@ -226,7 +227,7 @@ test('expired matchmaking stops CPU practice, clears the token, and stops furthe
 });
 
 test('online rematch requires a new CPU opt-in even if the previous queue used practice',async t=>{
- const h=await mount(t);
+ const h=await mount(t,{lowerOnly:true});
  await h.join();await h.click('待ちながらCPU戦');
  const selection=h.selection();h.setState(selection);
  await h.clock.advance(1000);
@@ -236,6 +237,7 @@ test('online rematch requires a new CPU opt-in even if the previous queue used p
  assert.equal(h.cpu.length,0);
  assert(h.text.includes('待ちながらCPU戦'));
  assert.equal(h.count('/queue'),2);
+ assert(h.requests.filter(r=>r.path==='/queue').every(r=>r.body.lowerOnly===true));
  assert.equal(h.count('/leave'),1);
 });
 
@@ -249,4 +251,20 @@ test('a restored queue can opt into practice without creating another queue sess
  assert.equal(h.count('/queue'),0);
  assert.equal(h.count('/state'),3);
  assert(h.requests.filter(request=>request.path==='/state').every(request=>request.token==='restored-queue-token'));
+});
+
+test('lower setting is included only when requested and fails closed on old servers',async t=>{
+ const h=await mount(t,{lowerOnly:true});await h.join();
+ assert.equal(h.requests.find(r=>r.path==='/queue').body.lowerOnly,true);
+ const old=await mount(t,{lowerOnly:true});
+ old.holdHealth(Promise.resolve({ok:true,codes:true,profiles:true,version:3}));
+ await old.join();assert.equal(old.count('/queue'),0);
+});
+
+test('fresh page resets a restored lower-only queue in place',async t=>{
+ const h=await mount(t,{restoredToken:'restored-queue-token',queuedLower:true});
+ assert.equal(h.count('/queue-setting'),1);
+ assert.equal(h.requests.find(r=>r.path==='/queue-setting').body.lowerOnly,false);
+ assert.equal(h.count('/leave'),0);
+ assert(h.text.includes('つよい'));
 });

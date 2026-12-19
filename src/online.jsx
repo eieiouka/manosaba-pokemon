@@ -77,7 +77,7 @@ function RatingResult({state}){
  </div>
 }
 
-export function OnlineBattle({saved,onTitle,onBuild,CpuBattle,visitorCount=null}){
+export function OnlineBattle({lowerOnly=false,saved,onTitle,onBuild,CpuBattle,visitorCount=null}){
  const [profile,setProfile]=useState(readProfile);
  const [exitPrompt,setExitPrompt]=useState(null);
  const [opponentOpen,setOpponentOpen]=useState(false),[inspectMove,setInspectMove]=useState(null);
@@ -142,7 +142,11 @@ export function OnlineBattle({saved,onTitle,onBuild,CpuBattle,visitorCount=null}
     try{
      const pollingToken=token.current;
      try{
-      const data=await request('/state',pollingToken);
+      let data=await request('/state',pollingToken);
+      if(!cancelled&&token.current===pollingToken&&!leaving.current&&data.phase==='queue'&&!data.code&&Boolean(data.lowerOnly)!==lowerOnly){
+       await request('/queue-setting',pollingToken,{lowerOnly});
+       data=await request('/state',pollingToken);
+      }
       if(!cancelled&&token.current===pollingToken&&!inFlight.current&&!leaving.current){accept(data);setError('')}
      }catch(e){if(!cancelled&&token.current===pollingToken&&!inFlight.current&&!leaving.current)fail(e)}
     }catch(e){if(!cancelled&&!leaving.current&&!inFlight.current)fail(e)}
@@ -163,9 +167,10 @@ export function OnlineBattle({saved,onTitle,onBuild,CpuBattle,visitorCount=null}
    if(Number.isInteger(health.releaseId)&&health.releaseId>RELEASES[0].id)throw Object.assign(Error('アップデートが必要です。'),{code:'UPDATE_REQUIRED'});
    const identity=profile&&profileKey();
    if(!matchCode&&(!health.profiles||!identity))throw Error('プロフィールを確認してから再度お試しください。');
-   const data=await request('/queue',null,{party:saved,releaseId:RELEASES[0].id,code:matchCode||undefined,profileKey:identity||undefined},30000);
+   if(!matchCode&&lowerOnly&&!health.features?.includes('lower-only'))throw Error('対戦サーバーを更新中です。少し待ってから再度お試しください。');
+   const data=await request('/queue',null,{party:saved,...(!matchCode&&lowerOnly?{lowerOnly:true}:{}),releaseId:RELEASES[0].id,code:matchCode||undefined,profileKey:identity||undefined},30000);
    if(leaving.current||!alive.current){request('/leave',data.token,{}).catch(()=>{});return}
-   token.current=data.token;remember(data.token);accept({phase:'queue',code:matchCode});if(data.removedMoves?.length)setRemovedMoves(data.removedMoves);
+   token.current=data.token;remember(data.token);accept({phase:'queue',code:matchCode,lowerOnly:!matchCode&&lowerOnly});if(data.removedMoves?.length)setRemovedMoves(data.removedMoves);
   }catch(e){
    if(alive.current&&!leaving.current){setState({phase:'lobby'});fail(e)}
   }finally{inFlight.current=false}
@@ -296,7 +301,7 @@ export function OnlineBattle({saved,onTitle,onBuild,CpuBattle,visitorCount=null}
     <section>
      <h2>ランダム対戦</h2>
      <PlayerProfile onChange={setProfile}/>
-     <p>{!profile&&'ニックネームを登録してください。'}ランダム対戦のみレートが変動します。全ランクの相手と対戦できます。</p>
+     <p>{!profile&&'ニックネームを登録してください。'}ランダム対戦のみレートが変動します。{lowerOnly?'よわい（自分より低いレートのみ）':'つよい（レート制限なし）'}</p>
      <button className="primary" disabled={!profile} onClick={()=>join('')}>相手を探す</button>
     </section>
     <form onSubmit={e=>{e.preventDefault();if(code.length>=4)join(code)}}>
@@ -311,7 +316,7 @@ export function OnlineBattle({saved,onTitle,onBuild,CpuBattle,visitorCount=null}
   {['restoring','connecting','queue'].includes(phase)&&<section className="online-wait" role="status">
    <h2>{phase==='restoring'?'対戦に復帰中…':phase==='connecting'?'サーバーに接続中…':'対戦相手を探しています'}</h2>
    {phase==='connecting'&&<p>サーバーの起動に1分ほどかかる場合があります。</p>}
-   {phase==='queue'&&<p>{state.code?'合言葉　'+state.code:'ランダム対戦'}</p>}
+   {phase==='queue'&&<p>{state.code?'合言葉　'+state.code:'ランダム対戦 ・ '+(state.lowerOnly?'よわい':'つよい')}</p>}
    {phase==='queue'&&CpuBattle&&<div className="online-practice-choice">
     <button type="button" className="primary" onClick={startPractice} disabled={busy||leaving.current||removedMoves.length>0}>待ちながらCPU戦</button>
     <p>CPU戦をしながら待つこともできます。相手が見つかると、自動で対人戦の選出画面に切り替わります。</p>

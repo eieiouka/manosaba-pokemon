@@ -22,6 +22,7 @@ const additions={
  arisa:[fakeOut,existing('インファイト'),extra('フレアドライブ','fire','physical',120,100,15,'与えたダメージの1/3の反動を受ける。10%の確率で相手をやけどにする。',{recoil:1/3,burnChance:10})],
 };
 const requestedGrants=[
+ [c=>c.id==='reia',extra('かなしばり','normal','status',0,100,20,'相手が最後に使った技を4ターン封じる。交代で解除される。',{disable:true})],
  [c=>c.id==='ema',coreMoveOptions.nanoka.find(m=>m.knockOff)],
  [c=>c.id==='ema',existing('あさのひかり')],
  [c=>c.id==='ema',extra('でんじは','electric','status',0,90,20,'相手をまひ状態にする。じめん・でんきタイプには無効。',{paralyze:true})],

@@ -32,7 +32,7 @@ const requestedGrants=[
  [c=>c.types.includes('psychic'),extra('トリック','psychic','status',0,100,10,'自分と相手の持ち物を入れ替える。',{swapItems:true})],
  [c=>c.types.includes('dark')||['hiro','reia','anan'].includes(c.id),extra('すりかえ','dark','status',0,100,10,'自分と相手の持ち物を入れ替える。',{swapItems:true})],
  [c=>c.types.includes('dark')||['hiro','reia'].includes(c.id),extra('どろぼう','dark','physical',60,100,25,'自分が持ち物を持たないとき、相手の持ち物を奪う。',{stealItem:true})],
- [c=>['reia','coco','arisa'].includes(c.id),extra('からをやぶる','normal','status',0,100,15,'防御・特防を1段階下げ、攻撃・特攻・素早さを2段階上げる。',{shellSmash:true})],
+ [c=>['coco','arisa'].includes(c.id),extra('からをやぶる','normal','status',0,100,15,'防御・特防を1段階下げ、攻撃・特攻・素早さを2段階上げる。',{shellSmash:true})],
  [c=>c.id==='hiro',extra('ふいうち','dark','physical',70,100,5,'優先度+1。相手が攻撃技を選んだときだけ成功する。',{priority:1,sucker:true})],
  [c=>c.id==='margo',extra('ワイドフォース','psychic','special',80,100,10,'サイコフィールド中、地面にいる自分が使うと威力が1.5倍になる。',{expandingForce:true})],
  [c=>['margo','anan'].includes(c.id),extra('どくびし','poison','status',0,100,20,'相手の場に毒の針を設置。地面にいる相手は交代時にどく、2層でもうどくになる。',{toxicSpikes:true})],
@@ -73,12 +73,12 @@ export function learnableMoves(character){
   if(i<0)pool.push(m);else pool[i]={...pool[i],...m};
  }
  // Apply character-specific move retirements after expansion and grants, without filling the freed slots.
- return pool.filter(m=>!(['reia','ema'].includes(character.id)&&(m.name==='ちょうはつ'||m.taunt))&&!(character.id==='ema'&&(['アンコール','あくび','でんじは'].includes(m.name)||m.encore||m.yawn))).map(m=>selfThawMoves.has(m.name)?{...m,description:(m.description??'')+' 自分がこおり状態でも使用でき、氷を解かす。'}:m);
+ return pool.filter(m=>!(['reia','ema'].includes(character.id)&&(m.name==='ちょうはつ'||m.taunt))&&!(character.id==='reia'&&(m.name==='からをやぶる'||m.shellSmash))&&!(character.id==='ema'&&(['アンコール','あくび','でんじは'].includes(m.name)||m.encore||m.yawn))).map(m=>selfThawMoves.has(m.name)?{...m,description:(m.description??'')+' 自分がこおり状態でも使用でき、氷を解かす。'}:m);
 }
 export function abilityOptions(character){
  const choices=[{name:character.ability,description:character.abilityDescription}];
  const extraAbilities={
-  coco:[{name:'エレキメーカー',description:'場に出るとエレキフィールドを5ターン展開する。地面にいる魔法少女のでんき技を1.3倍にし、新たに眠ることを防ぐ。'}],
+  coco:[{name:'エレキメーカー',description:'場に出るとエレキフィールドを5ターン展開する。地面にいる魔法少女のでんき技を1.3倍にし、新たに眠ることを防ぐ。'},{name:'サイコメイカー',description:'場に出るとサイコフィールドを5ターン展開する。地面にいる魔法少女への先制技を防ぎ、エスパー技の威力を1.3倍にする。'}],
   reia:[{name:'じしんかじょう',description:'自分の攻撃技で相手を倒すたびに、攻撃が1段階上がる。'}],
   ema:[{name:'ミストメーカー',description:'場に出るとミストフィールドを5ターン展開する。'}],
   hanna:[{name:'グラスメーカー',description:'場に出るとグラスフィールドを5ターン展開する。地面にいる魔法少女のくさ技を1.3倍にし、毎ターンHPを1/16回復させる。'}]

@@ -2,6 +2,11 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:57,date:'2026-12-19',title:'橘シェリー・沢渡ココ・蓮見レイアのバランス調整',changes:[
+  '橘シェリーのタイプを「かくとう・フェアリー」から「かくとう・じめん」に変更しました。習得技はそのままです。',
+  '沢渡ココに特性「サイコメイカー」を追加しました。従来の特性も選択できます。',
+  '蓮見レイアから「からをやぶる」を削除しました。保存済みの構築では該当する技枠のみ空欄になります。'
+ ]},
  {id:56,date:'2026-12-19',title:'桜羽エマの特性を調整',changes:[
   '桜羽エマから「いたずらごころ」を削除しました。保存済みの構築で選択していた場合は「まじょのあかし」に自動変更されます。'
  ]},

@@ -2,6 +2,9 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:60,date:'2026-12-19',title:'紫藤アリサの特性を調整',changes:[
+  '紫藤アリサの特性を「こんじょう」から「やつあたり」に変更しました。状態異常中は攻撃が2倍、素早さが1.5倍になり、やけどによる物理攻撃の威力低下を無視します。保存済み構築にも適用されます。'
+ ]},
  {id:59,date:'2026-12-19',title:'蓮見レイアの習得技を調整',changes:[
   '蓮見レイアから「かなしばり」を削除しました。保存済みの構築では該当する技枠のみ空欄になります。'
  ]},

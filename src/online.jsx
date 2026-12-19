@@ -89,7 +89,6 @@ export function OnlineBattle({lowerOnly=false,saved,onTitle,onBuild,CpuBattle,vi
  const [state,setState]=useState({phase:getToken()?'restoring':isPartyReady(saved)?'lobby':'no-party'});
  const [practice,setPractice]=useState(false);
  const [selected,setSelected]=useState([]),[code,setCode]=useState(''),[error,setError]=useState(''),[updateRequired,setUpdateRequired]=useState(false),[removedMoves,setRemovedMoves]=useState([]),[busy,setBusy]=useState(false),[now,setNow]=useState(Date.now()),[tab,setTab]=useState('move');
- const [avoidState,setAvoidState]=useState({matchId:null,avoided:false,busy:false,error:''});
  const [postgameBuild,setPostgameBuild]=useState({matchId:null,builds:null,busy:false,error:''});
  const [postgameBuildVisible,setPostgameBuildVisible]=useState(false);
  const token=useRef(getToken()),alive=useRef(false),inFlight=useRef(false),latest=useRef(null),leaving=useRef(false),offset=useRef(0);
@@ -181,16 +180,6 @@ export function OnlineBattle({lowerOnly=false,saved,onTitle,onBuild,CpuBattle,vi
   try{accept(await request(path,token.current,{...body,revision:state.revision}))}
   catch(e){fail(e)}
   finally{inFlight.current=false;if(alive.current)setBusy(false)}
- };
- const pilotAvoidAllowed=state.phase==='finished'&&state.rated&&state.players?.[state.side]?.nickname==='計画性のないナノカちゃん'&&!!profileKey();
- const avoidCurrentMatch=async()=>{
-  if(!pilotAvoidAllowed||avoidState.busy)return;
-  const matchId=state.matchId,avoided=avoidState.matchId===matchId&&avoidState.avoided;
-  setAvoidState({matchId,avoided,busy:true,error:''});
-  try{
-   const data=await request('/avoid-opponent',null,{profileKey:profileKey(),matchId,avoid:!avoided},18000);
-   if(alive.current)setAvoidState({matchId,avoided:!!data.avoided,busy:false,error:''});
-  }catch(e){if(alive.current)setAvoidState({matchId,avoided,busy:false,error:e.message})}
  };
  const pilotCanViewBuilds=state.phase==='finished'&&
   state.players?.[state.side]?.nickname==='計画性のないナノカちゃん'&&!!profileKey()&&!!token.current;
@@ -371,13 +360,6 @@ export function OnlineBattle({lowerOnly=false,saved,onTitle,onBuild,CpuBattle,vi
    <div className="online-result-heading"><h2>{state.result.winner===2?'引き分け':state.result.winner===state.side?'勝利！':'敗北…'}</h2><p>{resultReason(state.result,state.side)}</p></div>
    <RatingResult state={state}/>
    <div className="online-result-actions"><button type="button" className="primary" disabled={busy} onClick={rematch}>{busy?'再戦準備中…':'再戦'}</button><button type="button" className="ghost" disabled={busy} onClick={quit}>タイトルに戻る</button></div>
-   {pilotAvoidAllowed&&<div className="online-avoid-pilot">
-    <button type="button" className="ghost" disabled={avoidState.busy||busy} onClick={avoidCurrentMatch}>
-     {avoidState.busy?'設定を保存中…':avoidState.matchId===state.matchId&&avoidState.avoided?'この相手の拒否を解除':'この相手との対戦を避ける'}
-    </button>
-    {avoidState.matchId===state.matchId&&avoidState.avoided&&<small>今後のランダム対戦ではマッチングしません。相手には通知されません。</small>}
-    {avoidState.matchId===state.matchId&&avoidState.error&&<p role="alert">{avoidState.error}</p>}
-   </div>}
   </section>}
   {pilotCanViewBuilds&&<section className="online-postgame-builds" aria-label="対戦相手の構築確認（試験機能）">
    <button type="button" className="ghost" onClick={togglePostgameBuild} disabled={postgameBuild.busy}>

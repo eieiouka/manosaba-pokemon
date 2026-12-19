@@ -2,6 +2,9 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:56,date:'2026-12-19',title:'桜羽エマの特性を調整',changes:[
+  '桜羽エマから「いたずらごころ」を削除しました。保存済みの構築で選択していた場合は「まじょのあかし」に自動変更されます。'
+ ]},
  {id:55,date:'2026-12-19',title:'格上に負けたときのレート減少を軽減',changes:[
   'ランダム対戦で自分よりレートが高い相手に負けたとき、失うポイントがこれまでの約3分の2になります。',
   '勝ったときの獲得ポイントと、同じレートまたは格下の相手に負けたときの減少量は変わりません。'

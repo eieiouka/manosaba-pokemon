@@ -39,8 +39,7 @@ export function profileView(p){
 }
 export function ratingDelta(a,b,winner){
  const score=winner===2?.5:winner===0?1:0;
- // A player with an 800-point lead gains 7 for a win and loses 25.
- // Four wins and one loss against a starting-rating opponent still gain 3.
+ // Base Elo delta before win rewards, loss adjustments and rank floors.
  const expected=1/(1+10**((b-a)/1400));
  const raw=32*(score-expected);
  const rounded=Math.sign(raw)*Math.round(Math.abs(raw));
@@ -233,7 +232,12 @@ export function createProfiles(data=null,save=()=>{}){
    players.forEach((p,i)=>{
     if(!p)return;
     if(match.rated){
-     if(!maintenanceDraw)p.rating=Math.max(ratingFloor(before[i].rating),before[i].rating+(winner===i?winReward(before[i].rating,before[1-i].rating):limitRatingLoss(i===0?delta:-delta)));
+     if(!maintenanceDraw){
+      const own=before[i].rating,opponent=before[1-i].rating;
+      let change=winner===i?winReward(own,opponent):limitRatingLoss(i===0?delta:-delta);
+      if(winner===1-i&&opponent>own)change=-Math.round(-change*2/3);
+      p.rating=Math.max(ratingFloor(own),own+change);
+     }
      p[winner===2?'draws':winner===i?'wins':'losses']++;
      const outcome=winner===2?'draw':winner===i?'win':'loss';
      p.recentRankedResults=[outcome,...recentRankedResults(before[i])].slice(0,WIN_RATE_WINDOW);

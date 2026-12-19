@@ -251,7 +251,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   if(path==='/health'&&req.method==='GET'){
    const commit=process.env.RENDER_GIT_COMMIT;
    if(/^[a-f0-9]{40}$/i.test(commit??''))res.setHeader('X-Deployment-Commit',commit);
-   return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,releaseId:RELEASES[0].id,ratingPolicyVersion:RATING_POLICY_VERSION,minRatingWin:MIN_RATING_WIN,maxRatingLoss:MAX_RATING_LOSS,winRateWindow:WIN_RATE_WINDOW,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2','party-bundle-transfer','pvp-usage','party-sync','public-leaderboard']});
+   return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,releaseId:RELEASES[0].id,ratingPolicyVersion:RATING_POLICY_VERSION,minRatingWin:MIN_RATING_WIN,maxRatingLoss:MAX_RATING_LOSS,winRateWindow:WIN_RATE_WINDOW,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2','party-bundle-transfer','pvp-usage','party-sync','public-leaderboard','lower-only']});
   }
   try{
    if(path==='/leaderboard'&&req.method==='GET'){
@@ -353,7 +353,9 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
      await checkAvailable(profile);
      ensureAvailable(profile);
     }
-    const p={token:randomUUID(),party,profile,code:rawCode.toUpperCase(),last:clock(),match:null};
+    if(body.lowerOnly!==undefined&&typeof body.lowerOnly!=='boolean')return json(400,{error:'マッチング設定を確認してください'});
+    if(!rawCode&&body.lowerOnly&&!profile)return json(400,{error:'プロフィールを登録してください'});
+    const p={token:randomUUID(),party,profile,lowerOnly:!rawCode&&body.lowerOnly===true,code:rawCode.toUpperCase(),last:clock(),match:null};
     p.matchPreference=queuePreference(p,matchmakingRandom,profiles.getAvoidedMatchException,profiles.getRatingMatchSeed);
     // Confirm the private draw is durable before exposing a queue entry. A
     // failed save retains the draw for retry, but must not leave a ghost entry.
@@ -378,8 +380,15 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     if(m)await finish(m,1-i,'降参');
     remove(p);return json(200,{ok:true,...(m?{result:m.result,...ratingView(m,i)}:{profile:profileView(p.profile),ratingChange:null,rated:false})});
    }
+   if(path==='/queue-setting'&&req.method==='POST'){
+    if(!m&&!p.code&&p.profile&&typeof body.lowerOnly==='boolean'){
+     p.lowerOnly=body.lowerOnly;
+     matchWaiting(queueKey(p));
+    }
+    return json(200,{ok:true});
+   }
    if(path==='/state'&&req.method==='GET'){
-    if(!m)return json(200,{phase:'queue',waiting:1,code:p.code,serverNow:clock(),profile:profileView(p.profile)});
+    if(!m)return json(200,{phase:'queue',waiting:1,code:p.code,...(p.lowerOnly?{lowerOnly:true}:{}),serverNow:clock(),profile:profileView(p.profile)});
     if(m.pendingResult)await settle(m);
     return json(200,view(m,i,clock()));
    }

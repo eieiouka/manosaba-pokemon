@@ -341,3 +341,52 @@ test('concurrent owner queue requests share one exception and admit only one ses
  const monster=await api.join(1);
  assert.equal((await api.state(superPlayer.token)).matchId,(await api.state(monster.token)).matchId);
 });
+
+const lower=(api,i,code='')=>api.request('/queue',null,{party,profileKey:keys[i],code,lowerOnly:true});
+test('lower-only uses strict server ratings and skips incompatible waiters',async t=>{
+ const api=await start(t);
+ api.profiles.get(keys[3]).rating=ratings[2];
+ const a=await lower(api,2),b=await lower(api,3);
+ assert.equal((await api.state(a.token)).lowerOnly,true);
+ const high=await api.join(5);
+ assert.equal((await api.state(high.token)).phase,'queue');
+ const low=await api.join(1);
+ assert.equal((await api.state(a.token)).phase,'selection');
+ assert.equal((await api.state(a.token)).matchId,(await api.state(low.token)).matchId);
+ assert.equal((await api.state(b.token)).phase,'queue');
+});
+test('lower-only works in either arrival order; both lower-only cannot pair',async t=>{
+ const api=await start(t);
+ const a=await lower(api,1),b=await lower(api,2);
+ assert.equal((await api.state(b.token)).phase,'queue');
+ await api.request('/leave',a.token,{});
+ const c=await api.join(1);
+ assert.equal((await api.state(c.token)).phase,'selection');
+ const d=await api.join(5),e=await lower(api,7);
+ assert.equal((await api.state(d.token)).phase,'selection');
+ assert.equal((await api.state(d.token)).matchId,(await api.state(e.token)).matchId);
+});
+test('same rating excluded even against unrestricted; room codes bypass preference',async t=>{
+ const api=await start(t);
+ api.profiles.get(keys[2]).rating=ratings[1];
+ const a=await api.join(1);await lower(api,2);
+ assert.equal((await api.state(a.token)).phase,'queue');
+ const room=await lower(api,4,'TEST');await lower(api,6,'TEST');
+ assert.equal((await api.state(room.token)).phase,'selection');
+});
+test('lower-only also applies to delayed exceptions',async t=>{
+ const api=await start(t,{blocked:[5],rareRoll:0});
+ const a=await lower(api,0);await api.join(5);
+ api.advance(13000);await api.tick();
+ assert.equal((await api.state(a.token)).phase,'queue');
+});
+
+test('restored queue can change range without forfeiting or creating another session',async t=>{
+ const api=await start(t);
+ const low=await lower(api,1),high=await api.join(2);
+ assert.equal((await api.state(low.token)).lowerOnly,true);
+ await api.request('/queue-setting',low.token,{lowerOnly:false});
+ const a=await api.state(low.token);
+ assert.equal(a.phase,'selection');
+ assert.equal(a.matchId,(await api.state(high.token)).matchId);
+});

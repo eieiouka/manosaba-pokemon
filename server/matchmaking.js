@@ -36,7 +36,10 @@ export function findWaitingPair(list,{now,avoids,preferredAvoidWaiter,ratingPosi
   const identity=ratingIdentity?.(opponent.profile);
   return !!identity&&ratingMatchRoll(owner.matchPreference.ratingSeed,identity,now)<ratingMatchChance(position);
  };
- const normal=(a,b)=>a!==b&&!manuallyAvoided(a,b)&&
+ // Both players' choices are hard limits, including delayed matches.
+ const accepts=(a,b)=>!a.lowerOnly||b.profile?.rating<a.profile?.rating;
+ const compatible=(a,b)=>a!==b&&(a.code||b.code||accepts(a,b)&&accepts(b,a));
+ const normal=(a,b)=>compatible(a,b)&&!manuallyAvoided(a,b)&&
   (!owner||a!==owner&&b!==owner||ratingAllowed(a===owner?b:a));
 
  if(owner){
@@ -53,8 +56,7 @@ export function findWaitingPair(list,{now,avoids,preferredAvoidWaiter,ratingPosi
    if(preferred)return [ownerIndex,list.indexOf(preferred)].sort((a,b)=>a-b);
   }
  }
- // Normal FIFO for everyone. A rank restriction concerns only the owner:
- // everyone else is free to play one another regardless of their positions.
+ // FIFO among compatible players.
  for(let i=0;i<list.length-1;i++)for(let j=i+1;j<list.length;j++){
   if(normal(list[i],list[j]))return [i,j];
  }
@@ -62,7 +64,7 @@ export function findWaitingPair(list,{now,avoids,preferredAvoidWaiter,ratingPosi
  // Explicitly rejected opponents retain the separately persisted 10% draw
  // and grace interval. They must also pass the current rating opportunity.
  if(owner?.matchPreference.allowAvoided&&now>=owner.matchPreference.expiresAt){
-  const candidate=list.find(p=>p!==owner&&manuallyAvoided(owner,p)&&ratingAllowed(p));
+  const candidate=list.find(p=>compatible(owner,p)&&manuallyAvoided(owner,p)&&ratingAllowed(p));
   if(candidate)return [ownerIndex,list.indexOf(candidate)].sort((a,b)=>a-b);
  }
  return null;

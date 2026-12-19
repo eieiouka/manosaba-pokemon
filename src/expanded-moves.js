@@ -302,7 +302,8 @@ export function expandLearnset(c,original){
  const attackType=c.id==='sherry'||c.base[1]>=c.base[3]?'physical':'special';
  // Preserve Coco's existing move pool when its battle typing changes.
  // Its Electric attacks are added below without displacing saved moves.
- const primaryTypes=c.id==='coco'?['psychic','dark']:c.types;
+ // Preserve Sherry's existing learnset through her battle-type change.
+ const primaryTypes=c.id==='coco'?['psychic','dark']:c.id==='sherry'?['fairy','fighting']:c.types;
  const types=[...new Set([...primaryTypes,...themes[c.id]])];
  for(const t of primaryTypes)for(const m of expandedCatalog.filter(m=>m.type===t&&m.category!=='status'))add(m);
  // Coverage is bounded per secondary type, with the stronger attacking stat first.

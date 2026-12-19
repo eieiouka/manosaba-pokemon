@@ -2,6 +2,10 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:58,date:'2026-12-19',title:'蓮見レイアの専用技・習得技を調整',changes:[
+  '蓮見レイアの「きりさくレイピア」をはがね物理・威力120の単発攻撃に変更しました。攻撃に成功すると自分の防御・特防が1段階ずつ下がります。命中100・PPは据え置きです。',
+  '蓮見レイアに「かなしばり」を追加しました。相手が最後に使った技を4ターン封じます。'
+ ]},
  {id:57,date:'2026-12-19',title:'橘シェリー・沢渡ココ・蓮見レイアのバランス調整',changes:[
   '橘シェリーのタイプを「かくとう・フェアリー」から「かくとう・じめん」に変更しました。習得技はそのままです。',
   '沢渡ココに特性「サイコメイカー」を追加しました。従来の特性も選択できます。',

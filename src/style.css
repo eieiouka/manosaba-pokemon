@@ -581,3 +581,27 @@ main.title-screen.title-portrait{width:390px;height:700px;padding:20px 14px 20px
  .credit-dialog.battle-mode-dialog .title-button{min-height:42px;padding-block:4px}
  .battle-mode-dialog .credit-close{padding-block:6px}
 }
+
+.title-links{display:grid;grid-template-columns:repeat(2, minmax(0,154px));justify-content:center;gap:16px;margin-top:10px}
+.title-links .credit-button{margin:0;padding:6px 8px;white-space:nowrap}
+.credit-dialog.patch-dialog{width:min(620px,94vw);height:min(760px,88vh);height:min(760px,88dvh);max-height:none;overflow:hidden}
+.patch-dialog[open]{display:flex;flex-direction:column}
+.patch-header,.patch-meta{display:flex;align-items:center;gap:12px}
+.patch-header{justify-content:space-between;padding:16px 22px;border-bottom:1px solid #bc9b6066}
+.patch-header h2{margin:0}
+.patch-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:20px 24px 30px;scrollbar-color:#a186bd #21192e;overflow-wrap:anywhere}
+.patch-list:focus-visible{outline:2px solid #ddc5ff;outline-offset:-3px}
+.patch-meta strong{padding:3px 10px;border:1px solid #d5ad664d;border-radius:6px;color:#ffdf9b;background:#d5ad6614;font-size:14px}
+.patch-meta time{color:#cfc3de;font-size:14px;font-variant-numeric:tabular-nums}
+.patch-list h3{color:#f7f1ff;font-size:18px;margin:10px 0 7px}
+.patch-list ul{font-size:15px;line-height:1.7}
+.patch-list li::marker{color:#d5b4fe}
+.patch-list section+section{margin-top:20px;padding-top:20px}
+@media(max-width:480px){
+ .patch-header{padding:11px 15px}
+ .patch-header h2{font-size:20px}
+ .patch-header .credit-close{padding:9px 16px}
+ .patch-list{padding:15px 16px 24px}
+ .patch-list h3{font-size:16px}
+ .patch-list ul{font-size:14px}
+}

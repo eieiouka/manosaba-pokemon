@@ -25,7 +25,7 @@ import {learnableMoves,abilityOptions,itemOptions,normalizeLoadout,normalizeTeam
 import {moveTypeOrder,sortMoveOptions} from './move-order.js';
 import {readSavedParty,resetSavedParty,isPartyReady,savedPartyNeedsUpdate,repairSavedParty,saveParty,PARTY_SLOT_COUNT,readActivePartySlot,setActivePartySlot,readPartyName,savePartyName,PARTY_NAME_MAX_LENGTH} from './build-storage.js';
 import {unlockAttackAudio,playAttackSound,installButtonSounds} from './sounds.js';
-import {pendingReleases,markReleaseSeen} from './release-notes.js';
+import {RELEASES,pendingReleases,markReleaseSeen} from './release-notes.js';
 const statLabels=['HP','攻撃','防御','特攻','特防','素早さ'];
 const stageLabels=['攻撃','防御','特攻','特防','素早さ','命中率','回避率','急所ランク'];
 const stageValues=c=>[...(c.stages??[0,0,0,0,0,0]).slice(1,6),c.accuracyStage??0,c.evasionStage??0,c.critRank??0];
@@ -253,7 +253,25 @@ function BattleApp({onTitle,saved,onCpuActive,waitingForMatch=false,queueError='
  {info?.surrender?<SurrenderModal onConfirm={surrender} onClose={closeInfo}/>:info?.enemyParty&&battle?<OpponentPartyModal battle={battle} party={parties[1]} onClose={closeInfo}/>:info&&<InfoModal item={info.item} move={info.move} character={battle&&info.character?(battle.teams[info.opponent?1:0].find(c=>c.id===info.character.id)??info.character):info.character} onClose={closeInfo} inBattle={!!battle} opponent={info.opponent}/>}
  </main>
 }
+function PatchNotes({onClose}){
+ const ref=useRef(null);
+ useLayoutEffect(()=>{ref.current.showModal()},[]);
+ return createPortal(<dialog ref={ref} className="credit-dialog patch-dialog" aria-labelledby="patch-title" onClose={onClose} onClick={e=>{if(e.target===e.currentTarget)ref.current.close()}}>
+  <div className="patch-header">
+   <h2 id="patch-title">パッチノート</h2>
+   <button type="button" className="credit-close" onClick={()=>ref.current.close()}>閉じる</button>
+  </div>
+  <div className="patch-list" role="region" aria-label="更新履歴（新しい順）" tabIndex={0}>
+   {RELEASES.map(r=><section key={r.id} className="update-notice-release">
+    <div className="patch-meta"><strong>第{r.id}号</strong><time dateTime={r.date}>{r.date.replaceAll('-','.')}</time></div>
+    <h3>{r.title}</h3>
+    <ul>{r.changes.map((change,i)=><li key={i}>{change}</li>)}</ul>
+   </section>)}
+  </div>
+ </dialog>,document.body);
+}
 function TitleScreen({lowerOnly,setLowerOnly,onBuild,onBattle,onOnline,onUsage,onRanking,openingBuild=false,visitorCount=null}){
+ const [showNotes,setShowNotes]=useState(false);
  const creditDialog=useRef(null),modeDialog=useRef(null);
  const measure=()=>{
   const width=window.innerWidth,height=window.innerHeight,portrait=width<=680&&width<height;
@@ -275,7 +293,13 @@ function TitleScreen({lowerOnly,setLowerOnly,onBuild,onBattle,onOnline,onUsage,o
    </div>
    <div className="title-art" aria-hidden="true"><img src="/characters/nanoka.png" alt=""/></div>
   </div>
-  <div className="title-credits"><div>計画性のないナノカちゃん作</div><small>イラスト：緑地モロヘイヤ</small><button type="button" className="credit-button" onClick={()=>creditDialog.current?.showModal()}>クレジット</button></div>
+  <div className="title-credits"><div>計画性のないナノカちゃん作</div><small>イラスト：緑地モロヘイヤ</small>
+   <div className="title-links">
+    <button type="button" className="credit-button" aria-haspopup="dialog" onClick={()=>creditDialog.current?.showModal()}>クレジット</button>
+    <button type="button" className="credit-button" aria-haspopup="dialog" onClick={()=>setShowNotes(true)}>パッチノート</button>
+   </div>
+  </div>
+  {showNotes&&<PatchNotes onClose={()=>setShowNotes(false)}/>} 
   {createPortal(<dialog className="credit-dialog battle-mode-dialog" ref={modeDialog} aria-labelledby="battle-mode-title" onClick={e=>{if(e.target===e.currentTarget)modeDialog.current?.close()}}><div className="credit-dialog-content"><h2 id="battle-mode-title">対戦モードを選択</h2>
    <section className="match-range" aria-labelledby="range-title">
     <h3 id="range-title">マッチング設定 <small>ランダム対戦のみ</small></h3>

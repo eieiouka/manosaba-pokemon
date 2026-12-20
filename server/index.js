@@ -289,11 +289,11 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     if(owner?.nickname!=='計画性のないナノカちゃん')return json(403,{error:'利用できません'});
     res.setHeader('Cache-Control','private, no-store');
     // Keep individual battle builds in the authenticated private archive,
-    // not in the public Git repository. Pin the verified Dec 20 snapshot.
+    // not in the public Git repository. Pin the verified Dec 20 23:04 JST snapshot.
     if(!readMatchArchive)return json(503,{error:'専用構築を取得できません'});
-    const archive=await readMatchArchive('1e2d70c4-e578-4338-8f7a-cc20963402e3');
+    const archive=await readMatchArchive('da13b3ce-7b54-42c4-afae-40fa1ce59f29');
     const source=archive?.players?.find(p=>p.nickname==='アルラ');
-    if(archive?.id!=='1e2d70c4-e578-4338-8f7a-cc20963402e3'||!Array.isArray(source?.builds)||source.builds.length!==6)
+    if(archive?.id!=='da13b3ce-7b54-42c4-afae-40fa1ce59f29'||!Array.isArray(source?.builds)||source.builds.length!==6)
      return json(503,{error:'専用構築を取得できません'});
     return json(200,{builds:source.builds});
    }

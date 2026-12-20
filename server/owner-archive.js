@@ -15,7 +15,7 @@ export function ownerMatchArchive(match,completion,historyBuilds){
  return {...archive,owner:OWNER_NICKNAME,ownerSide,
   ownerOutcome:archive.winner===2?'draw':archive.winner===ownerSide?'win':'loss',
   releaseId:RELEASES[0].id,serverCommit:process.env.RENDER_GIT_COMMIT??null,
-  mode:match.players.some(p=>p.code)?'private':archive.rated?'ranked':'guest',
+  mode:match.ratedCpu?'cpu':match.players.some(p=>p.code)?'private':archive.rated?'ranked':'guest',
   players:archive.players.map((p,side)=>({...p,
    ratingAtFinish:match.players[side].profile?.rating??null,
    builds:p.builds.map(b=>{
@@ -31,3 +31,4 @@ export function ownerMatchArchive(match,completion,historyBuilds){
    })}))
  };
 }
+

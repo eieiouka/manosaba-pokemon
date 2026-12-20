@@ -72,11 +72,11 @@ function RatingResult({state}){
  if(!p||delta==null)return <p>レートの変動はありません。</p>;
  return <div className="online-rating"><b>{p.rank}</b><div>レート {p.rating-delta} → <strong>{p.rating}</strong>
   <span className={delta<0?'loss':'gain'}>（{delta>0?'+':''}{delta}）</span></div>
-  <small>{p.wins}勝　{p.losses}敗　{p.draws}分</small>
+  <small>{state.ratedCpu?'対人戦戦績：':''}{p.wins}勝　{p.losses}敗　{p.draws}分</small>
  </div>
 }
 
-export function OnlineBattle({saved,onTitle,onBuild,CpuBattle,visitorCount=null}){
+export function OnlineBattle({initialRatedCpu=false,saved,onTitle,onBuild,CpuBattle,visitorCount=null}){
  const [profile,setProfile]=useState(readProfile);
  const [exitPrompt,setExitPrompt]=useState(null);
  const [opponentOpen,setOpponentOpen]=useState(false),[inspectMove,setInspectMove]=useState(null);
@@ -149,7 +149,7 @@ export function OnlineBattle({saved,onTitle,onBuild,CpuBattle,visitorCount=null}
   const clock=setInterval(()=>setNow(Date.now()+offset.current),500);
   return()=>{cancelled=true;alive.current=false;clearTimeout(timer);clearInterval(clock);clearTimeout(playback.current.timer);playback.current.running=false};
  },[]);
- const join=async matchCode=>{
+ const join=async (matchCode,ratedCpu=false)=>{
   if(inFlight.current)return;
   unlockAttackAudio();inFlight.current=true;setPractice(false);setError('');setState({phase:'connecting'});
   try{
@@ -158,14 +158,22 @@ export function OnlineBattle({saved,onTitle,onBuild,CpuBattle,visitorCount=null}
    if(!health.ok||!health.codes||!(health.version>=2))throw Error('対戦サーバーを更新中です。少し待ってから再度お試しください。');
    if(Number.isInteger(health.releaseId)&&health.releaseId>RELEASES[0].id)throw Object.assign(Error('アップデートが必要です。'),{code:'UPDATE_REQUIRED'});
    const identity=profile&&profileKey();
+   if(ratedCpu&&!health.features?.includes('rated-cpu'))throw Error('レート付きCPU戦を準備中です。少し待ってから再度お試しください。');
    if(!matchCode&&(!health.profiles||!identity))throw Error('プロフィールを確認してから再度お試しください。');
-   const data=await request('/queue',null,{party:saved,releaseId:RELEASES[0].id,code:matchCode||undefined,profileKey:identity||undefined},30000);
+   const data=await request('/queue',null,{party:saved,...(ratedCpu?{ratedCpu:true}:{}),releaseId:RELEASES[0].id,code:matchCode||undefined,profileKey:identity||undefined},30000);
    if(leaving.current||!alive.current){request('/leave',data.token,{}).catch(()=>{});return}
-   token.current=data.token;remember(data.token);accept({phase:'queue',code:matchCode});if(data.removedMoves?.length)setRemovedMoves(data.removedMoves);
+   token.current=data.token;remember(data.token);accept(data.state??{phase:'queue',code:matchCode});if(data.removedMoves?.length)setRemovedMoves(data.removedMoves);
   }catch(e){
    if(alive.current&&!leaving.current){setState({phase:'lobby'});fail(e)}
   }finally{inFlight.current=false}
  };
+ // Only the explicit title mode confirmation allows automatic CPU entry.
+ const cpuStartRef=useRef(false);
+ useEffect(()=>{
+  if(initialRatedCpu&&profile&&state.phase==='lobby'&&!token.current&&!cpuStartRef.current){
+   cpuStartRef.current=true;void join('',true);
+  }
+ },[initialRatedCpu,profile,state.phase]);
  const send=async(path,body)=>{
   if(inFlight.current||!token.current||leaving.current||playback.current.running)return;
   unlockAttackAudio();inFlight.current=true;setBusy(true);setError('');
@@ -192,7 +200,7 @@ export function OnlineBattle({saved,onTitle,onBuild,CpuBattle,visitorCount=null}
    if(alive.current)setError('再戦の準備に失敗しました。もう一度お試しください。');
    return;
   }finally{inFlight.current=false;if(alive.current)setBusy(false)}
-  if(alive.current&&!leaving.current)void join(matchCode);
+  if(alive.current&&!leaving.current)void join(matchCode,!!state.ratedCpu);
  };
  const quit=()=>{
   if(inFlight.current&&state.phase==='finished')return;
@@ -246,7 +254,7 @@ export function OnlineBattle({saved,onTitle,onBuild,CpuBattle,visitorCount=null}
  if(practice&&phase==='queue'&&CpuBattle)return <CpuBattle saved={saved} onTitle={()=>setPractice(false)} waitingForMatch queueError={error} visitorCount={visitorCount}/>;
  return <main ref={screen} className="online-screen">
   <header>
-   <h1>オンライン対戦</h1>
+   <h1>{(state.ratedCpu||initialRatedCpu)?'レートCPU戦':'オンライン対戦'}</h1>
    {seconds!==null&&<strong className={'online-time'+(seconds<=10?' urgent':'')}>残り {seconds} 秒</strong>}
    <button type="button" className="ghost online-exit" onClick={quit} disabled={leaving.current}>{['battle','selection'].includes(phase)?'降参':['queue','connecting'].includes(phase)?'キャンセル':'戻る'}</button>
   </header>
@@ -261,18 +269,24 @@ export function OnlineBattle({saved,onTitle,onBuild,CpuBattle,visitorCount=null}
    <h2>保存したパーティ</h2>
    <div className="online-roster">{saved.ids.map(id=><Mini key={id} id={id}/>)}</div>
    <div className="online-lobby">
+    {initialRatedCpu?<section>
+     <h2>レートCPU戦</h2><PlayerProfile onChange={setProfile}/>
+     <p>CPUレート1000固定。勝利のレート上昇は通常の1/2、敗北の減少は通常どおり。</p>
+     <button className="primary" disabled={!profile} onClick={()=>join('',true)}>レートCPU戦を開始</button>
+    </section>:<>
     <section>
      <h2>ランダム対戦</h2>
      <PlayerProfile onChange={setProfile}/>
-     <p>{!profile&&'ニックネームを登録してください。'}ランダム対戦のみレートが変動します。全ランクの相手と対戦できます。</p>
+     <p>{!profile&&'ニックネームを登録してください。'}ランダム対戦ではレートが変動します。全ランクの相手と対戦できます。</p>
      <button className="primary" disabled={!profile} onClick={()=>join('')}>相手を探す</button>
+     
     </section>
     <form onSubmit={e=>{e.preventDefault();if(code.length>=4)join(code)}}>
      <h2>合言葉対戦</h2>
      <label htmlFor="online-code">2人で同じ英数字を入力してください。ゲストでも参加でき、レートは変動しません。</label>
      <input id="online-code" value={code} maxLength={8} placeholder="半角英数字 4〜8文字" autoComplete="off" autoCapitalize="characters" spellCheck="false" onChange={e=>setCode(e.target.value.normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8))}/>
      <button className="primary" disabled={code.length<4}>合言葉で対戦</button>
-    </form>
+    </form></>}
    </div>
    <button className="ghost" onClick={onBuild}>構築を変更</button>
   </>}
@@ -286,7 +300,7 @@ export function OnlineBattle({saved,onTitle,onBuild,CpuBattle,visitorCount=null}
    </div>}
   </section>}
   {phase==='selection'&&<>
-   <p className="online-match-found" role="status">対戦相手が見つかりました。対戦する3人を選んでください。</p>
+   <p className="online-match-found" role="status">{state.ratedCpu?'CPUとのレート戦です。対戦する3人を選んでください。':'対戦相手が見つかりました。対戦する3人を選んでください。'}</p>
    <h2>相手のパーティ</h2>
    <div className="online-roster">{state.preview[1-state.side].map(id=><Mini key={id} id={id}/>)}</div>
    <h2>自分のパーティ　{selected.length} / 3</h2>
@@ -340,6 +354,7 @@ export function OnlineBattle({saved,onTitle,onBuild,CpuBattle,visitorCount=null}
   {exitPrompt&&createPortal(<div className="info-backdrop" onClick={()=>setExitPrompt(null)}><section role="alertdialog" aria-modal="true" aria-label={exitPrompt==='surrender'?'降参の確認':'退出の確認'} className="info-dialog surrender-dialog online-exit-dialog" onClick={e=>e.stopPropagation()}><div className="info-heading"><h2>{exitPrompt==='surrender'?'降参しますか？':'サーバーに接続できません'}</h2></div><p>{exitPrompt==='surrender'?'降参すると、この対戦は敗北になります。':'退出が届かない場合は切断扱いになります。タイトルに戻りますか？'}</p><div className="surrender-actions"><button type="button" className="ghost" onClick={()=>setExitPrompt(null)}>キャンセル</button><button type="button" className="surrender-confirm" onClick={()=>leave(exitPrompt==='retry')}>{exitPrompt==='surrender'?'降参する':'タイトルに戻る'}</button></div></section></div>,document.body)}
  </main>
 }
+
 
 
 

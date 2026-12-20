@@ -1,3 +1,4 @@
+import {cpuRatingChange} from './rated-cpu.js';
 import {limitRatingLoss} from './rating-policy.js';
 import {winRewardV3 as winReward} from './rating-policy-v3.js';
 import {createHash} from 'node:crypto';
@@ -150,16 +151,22 @@ export function createProfiles(data=null,save=()=>{}){
   if(match.id&&players.some(p=>p?.history?.some(record=>record.id===match.id))){
    match.settled=true;return;
   }
-  if(match.rated&&(!players.every(Boolean)||players[0]===players[1]))throw Error('Invalid rated match');
+  if(match.ratedCpu&&(!match.rated||!players[0]||players[1]||!match.players[1].cpu))throw Error('Invalid CPU rated match');
+  if(match.rated&&!match.ratedCpu&&(!players.every(Boolean)||players[0]===players[1]))throw Error('Invalid rated match');
   const maintenanceDraw=!!match.maintenanceDraw&&winner===2&&completion.reason==='アップデート';
-  const delta=match.rated&&!maintenanceDraw?ratingDelta(players[0].rating,players[1].rating,winner):null;
+  const delta=match.rated&&!match.ratedCpu&&!maintenanceDraw?ratingDelta(players[0].rating,players[1].rating,winner):null;
   const before=players.map(p=>p?{...p}:null);
   let changed=false;
   const previousUsage=db.usage;
   try{
    players.forEach((p,i)=>{
     if(!p)return;
-    if(match.rated){
+    if(match.ratedCpu){
+     const own=before[i].rating;
+     const change=maintenanceDraw?0:cpuRatingChange(own,winner);
+     p.rating=Math.max(ratingFloor(own),own+change);
+     changed=true;
+    }else if(match.rated){
      if(!maintenanceDraw){
       const own=before[i].rating,opponent=before[1-i].rating;
       let change=winner===i?winReward(own,opponent):limitRatingLoss(i===0?delta:-delta);
@@ -188,7 +195,7 @@ export function createProfiles(data=null,save=()=>{}){
    players.forEach((p,i)=>{if(p){for(const key of Object.keys(p))if(!Object.hasOwn(before[i],key))delete p[key];Object.assign(p,before[i])}});
    throw e;
   }
-  if(match.rated)match.changes=players.map((p,i)=>p.rating-before[i].rating);
+  if(match.rated)match.changes=players.map((p,i)=>p?p.rating-before[i].rating:null);
   match.settled=true;
  };
  const adminUsers=({q='',offset=0}={})=>{
@@ -226,5 +233,6 @@ export function createProfiles(data=null,save=()=>{}){
  const scoutCandidates=()=>Object.values(db.players).filter(p=>scoutQualification(p).qualified).map(p=>p.nickname);
  return {get,register,settle,history,adminUsers,adminHistory,adminParties,getPartySync,savePartySync,scoutCandidates,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>publicUsageWindowView(db.usage),adminAbilityUsage:()=>adminAbilityUsageView(db.usage)};
 }
+
 
 

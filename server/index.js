@@ -16,6 +16,12 @@ import {isOwnerMatch,ownerMatchArchive} from './owner-archive.js';
 import {createTransfers} from './transfer.js';
 import {createAdmin,createPresence} from './admin.js';
 import {findWaitingPair} from './matchmaking.js';
+import {strongParty} from '../src/strong-party.js';
+import {partyBuilds} from '../src/cpu-core.js';
+import {draftTeam} from '../src/cpu-draft.js';
+import {expertAction,expertReserve} from '../src/expert-cpu.js';
+import {rankOf} from '../src/ladder.js';
+import {CPU_RATING} from './rated-cpu.js';
 
 export function normalizeParty(raw){
  raw=removeRetiredMoves(raw).party;
@@ -60,7 +66,7 @@ const publicCharacter=c=>({
 const localize=(log,i)=>log.replaceAll('A：',i===0?'自分の':'相手の').replaceAll('B：',i===1?'自分の':'相手の');
 function ratingView(m,i){
  const profile=m.finalProfiles?m.finalProfiles[i]:profileView(m.players[i].profile);
- return {rated:!!m.rated,profile,ratingChange:m.changes?.[i]??null,recordExcluded:!!m.recordExcluded};
+ return {rated:!!m.rated,ratedCpu:!!m.ratedCpu,profile,ratingChange:m.changes?.[i]??null,recordExcluded:!!m.recordExcluded};
 }
 // Reuse exactly the same visibility boundary for each animation snapshot.
 function battleView(s,i){return {
@@ -75,8 +81,8 @@ export function view(m,i,serverNow=Date.now()){
  return {
   phase:m.result?'finished':s?'battle':'selection',matchId:m.id,side:i,revision:m.revision,
   ...ratingView(m,i),players:profiles.map((profile,side)=>{
-   const nickname=profile?.nickname??'ゲスト';
-   return {nickname:side===i?nickname:opponentNickname(nickname,profiles[i]?.nickname),rank:profile?.rank??null};
+   const nickname=m.ratedCpu&&side===1?'CPU（レート1000）':profile?.nickname??'ゲスト';
+   return {nickname:side===i?nickname:opponentNickname(nickname,profiles[i]?.nickname),rank:m.ratedCpu&&side===1?rankOf(CPU_RATING):profile?.rank??null};
   }),
   preview:m.players.map(p=>p.party.ids),selected:!!m.selections[i],selection:m.selections[i]??[],
   code:m.players[i].code,waiting:!!m.actions[i],serverNow,deadline:m.deadline,result:m.result,allowed:allowedActions(m,i),
@@ -102,7 +108,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   return {...presence.counts(),waiting:waiting.length,rankedWaiting:waiting.filter(p=>!p.code&&p.profile).length,
    privateWaiting:waiting.filter(p=>p.code).length,guestWaiting:waiting.filter(p=>!p.code&&!p.profile).length,
    activeMatches:activeMatches.length,selectingMatches:activeMatches.filter(m=>!m.state).length,
-   battlingMatches:activeMatches.filter(m=>m.state).length,onlinePlayers:activeMatches.reduce((n,m)=>n+m.players.filter(p=>now-p.last<disconnectMs).length,0),
+   battlingMatches:activeMatches.filter(m=>m.state).length,onlinePlayers:activeMatches.reduce((n,m)=>n+m.players.filter(p=>!p.cpu&&now-p.last<disconnectMs).length,0),
    now};
  };
  const admin=createAdmin({password:adminPassword,profiles,handlePersistence,flush,live,readMatchArchive,listMatchArchives,readOwnerArchive,listOwnerArchives});
@@ -147,14 +153,15 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   })().finally(()=>{m.finalizing=null});
   return m.finalizing;
  };
- const startMatch=(waiting,p)=>{
+ const startMatch=(waiting,p,ratedCpu=false)=>{
   const profileCards=[waiting,p].map(player=>profileView(player.profile));
+  if(ratedCpu)profileCards[1]={nickname:'CPU（レート1000）',rating:CPU_RATING,rank:rankOf(CPU_RATING)};
   const recordExcluded=excludedMatch(profileCards);
-  const rated=!recordExcluded&&!p.code&&!!waiting.profile&&!!p.profile&&p.profile!==waiting.profile;
+  const rated=ratedCpu||!recordExcluded&&!p.code&&!!waiting.profile&&!!p.profile&&p.profile!==waiting.profile;
   const ranks=profiles.leaderboard('rating',0).players.slice(0,3);
   const elite=new Set(profiles.scoutCandidates?.()??[]);
   const startedAt=clock();
-  const m={id:randomUUID(),players:[waiting,p],profileCards,recordExcluded,rated,
+  const m={id:randomUUID(),players:[waiting,p],profileCards,recordExcluded,rated,ratedCpu,
    startedAt,top3AtStart:profileCards.some(p=>ranks.some(x=>x.nickname===p?.nickname)),
    rankTop3Names:profileCards.map(p=>p?.nickname).filter(name=>ranks.some(x=>x.nickname===name)),
    eliteAtStart:profileCards.some(p=>elite.has(p?.nickname)),
@@ -164,6 +171,8 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   // Start the disconnect grace at matchmaking, not the last queue poll.
   waiting.last=p.last=clock();
   matches.set(m.id,m);waiting.match=m;p.match=m;
+  if(ratedCpu){m.selections[1]=draftTeam(waiting.party.ids,p.party.ids.map(id=>p.party.builds[id]));m.selectionTimes[1]=clock()}
+  return m;
  };
  const matchWaiting=key=>{
   const now=clock();
@@ -194,7 +203,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   if(m.result)return;
   if(m.pendingResult)return finish(m,m.pendingResult.winner,m.pendingResult.reason);
   if(shuttingDownForUpdate){m.maintenanceDraw=true;return finish(m,2,'アップデート')}
-  const now=clock(),disconnected=m.players.map(p=>now-p.last>=disconnectMs);
+  const now=clock(),disconnected=m.players.map(p=>!p.cpu&&now-p.last>=disconnectMs);
   // Determine the outcome on the server, independent of who polls first.
   // A single disconnected player forfeits; only a simultaneous loss of
   // both connections is a draw. A completed result cannot be overwritten.
@@ -246,7 +255,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   if(path==='/health'&&req.method==='GET'){
    const commit=process.env.RENDER_GIT_COMMIT;
    if(/^[a-f0-9]{40}$/i.test(commit??''))res.setHeader('X-Deployment-Commit',commit);
-   return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,releaseId:RELEASES[0].id,ratingPolicyVersion:RATING_POLICY_VERSION,minRatingWin:MIN_RATING_WIN,maxRatingLoss:MAX_RATING_LOSS,winRateWindow:WIN_RATE_WINDOW,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2','party-bundle-transfer','pvp-usage','party-sync','public-leaderboard','lower-only']});
+   return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,releaseId:RELEASES[0].id,ratingPolicyVersion:RATING_POLICY_VERSION,minRatingWin:MIN_RATING_WIN,maxRatingLoss:MAX_RATING_LOSS,winRateWindow:WIN_RATE_WINDOW,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2','party-bundle-transfer','pvp-usage','party-sync','public-leaderboard','lower-only','rated-cpu']});
   }
   try{
    if(path==='/leaderboard'&&req.method==='GET'){
@@ -350,11 +359,21 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
      await checkAvailable(profile);
      ensureAvailable(profile);
     }
+    if(body.ratedCpu!==undefined&&typeof body.ratedCpu!=='boolean')return json(400,{error:'対戦モードを確認してください'});
+    if(body.ratedCpu&&(!profile||rawCode))return json(400,{error:'CPUレート戦にはプロフィールが必要です'});
     if(body.lowerOnly!==undefined&&typeof body.lowerOnly!=='boolean')return json(400,{error:'マッチング設定を確認してください'});
     if(!rawCode&&body.lowerOnly&&!profile)return json(400,{error:'プロフィールを登録してください'});
     const p={token:randomUUID(),party,profile,lowerOnly:!rawCode&&body.lowerOnly===true,code:rawCode.toUpperCase(),last:clock(),match:null};
     if(profile)playing.set(profile,p);
-    sessions.set(p.token,p);match(p);return json(200,{token:p.token,code:p.code,serverNow:clock(),removedMoves:repaired.removed});
+    sessions.set(p.token,p);
+    if(body.ratedCpu){
+     try{
+      const team=strongParty(random),bot={cpu:true,token:null,party:{ids:team.map(c=>c.id),builds:partyBuilds(team)},profile:null,code:'',last:clock(),match:null};
+      const m=startMatch(p,bot,true);
+      return json(200,{token:p.token,code:p.code,serverNow:clock(),removedMoves:repaired.removed,state:view(m,0,clock())});
+     }catch(error){remove(p);throw error}
+    }
+    match(p);return json(200,{token:p.token,code:p.code,serverNow:clock(),removedMoves:repaired.removed});
    }
    const token=req.headers.authorization?.replace(/^Bearer /,'');
    const p=sessions.get(token);
@@ -403,16 +422,30 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     const action=allowedActions(m,i).find(a=>a.kind===body.action?.kind&&a.index===body.action?.index);
     if(!action)return json(400,{error:'選択できない行動です'});
     m.actions[i]=action;m.actionTimes[i]=clock();
-    const sides=requiredSides(m.state.pendingSwitch);
-    if(sides.every(j=>m.actions[j])){
+    const batch=[];
+    for(;;){
+     const sides=requiredSides(m.state.pendingSwitch);
+     if(m.ratedCpu&&sides.includes(1)&&!m.actions[1]){
+      const legal=allowedActions(m,1);
+      if(!legal.length)break;
+      let choice;
+      try{
+       choice=m.state.pendingSwitch?{kind:'switch',index:expertReserve(m.state,1,legal.map(a=>a.index),{freeEntry:m.state.pendingSwitch.reason==='replacement'})}:
+        expertAction(m.state,1,random,{samples:12,budget:120});
+      }catch{/* Use a legal fallback rather than leave an active match stuck. */}
+      m.actions[1]=legal.find(a=>a.kind===choice?.kind&&a.index===choice?.index)??legal[0];m.actionTimes[1]=clock();
+     }
+     if(!sides.every(j=>m.actions[j]))break;
      const options={pvp:true,opponentAction:m.actions[1],replacements:Object.fromEntries(sides.map(j=>[j,m.actions[j].index]))};
      const steps=resolveSequence(m.state,m.actions[sides[0]],random,options);
      if(!steps.length){m.actions=[null,null];m.revision++;return json(409,{error:'行動を処理できませんでした'})}
      m.playLog.push(resolvedRound(m.state,m.actions,steps,m.actionTimes));
-     m.state=steps.at(-1).state;retainAnimation(m,steps);m.actions=[null,null];m.actionTimes=[null,null];m.revision++;m.deadline=clock()+turnMs;
+     m.state=steps.at(-1).state;batch.push(...steps);m.actions=[null,null];m.actionTimes=[null,null];m.revision++;m.deadline=clock()+turnMs;
      m.state.logs=m.state.logs.slice(-50);
-     if(m.state.winner!==null)await finish(m,m.state.winner,'対戦終了');
+     if(m.state.winner!==null){retainAnimation(m,batch);await finish(m,m.state.winner,'対戦終了');break}
+     if(!m.ratedCpu||requiredSides(m.state.pendingSwitch).includes(0))break;
     }
+    if(batch.length&&!m.result)retainAnimation(m,batch);
     return json(200,view(m,i,clock()));
    }
    return json(400,{error:'現在は操作できません'});
@@ -458,6 +491,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   if(persistent)void store.initialize().catch(e=>console.error('Profile startup restore failed',e.message));
  });
 }
+
 
 
 

@@ -51,7 +51,7 @@ export function resolvedRound(state,actions,steps,submittedAt=[null,null]){
 export function matchArchive(match,completion,historyBuilds){
  if(!match?.id||!completion)throw Error('Invalid match archive');
  return {version:TOP3_ARCHIVE_VERSION,id:match.id,finishedAt:completion.finishedAt,
-  reason:completion.reason,winner:completion.winner,rated:!!match.rated,
+  reason:completion.reason,winner:completion.winner,rated:!!match.rated,mode:match.ratedCpu?'cpu':match.players.some(p=>p.code)?'private':match.rated?'ranked':'guest',
   startedAt:match.startedAt??null,
   trackedPlayers:trackedPlayersInMatch(match),
   elitePlayers:[...(match.eliteNames??[])],
@@ -79,4 +79,5 @@ export function isTop3Match(rankProfiles,match,eliteNames=[]){
  return !!match.top3AtStart||match.profileCards.some(p=>current.has(p?.nickname))||
   trackedPlayersInMatch(match).length>0;
 }
+
 

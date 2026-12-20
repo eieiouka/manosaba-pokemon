@@ -29,7 +29,7 @@ async function loadUsers(){
  }));pager('users',data.offset,data.total);
 }
 const dateFormat=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',dateStyle:'medium',timeStyle:'short'});
-const outcome={win:'勝利',loss:'敗北',draw:'引き分け'},mode={ranked:'ランダム',private:'合言葉',guest:'ゲスト'};
+const outcome={win:'勝利',loss:'敗北',draw:'引き分け'},mode={ranked:'ランダム',private:'合言葉',guest:'ゲスト',cpu:'CPUレート戦'};
 let characters={};
 const team=ids=>(ids??[]).map(id=>characters[id]||id).join('、')||'—';
 const statLabels=['HP','攻撃','防御','特攻','特防','素早さ'];
@@ -66,9 +66,9 @@ async function loadTop3Archives(cursor=null){
  archivePageIds=list.archives.map(x=>x.id);
  $('archiveBulk').disabled=archivePageIds.length===0;
  $('archiveNext').disabled=!list.hasMore;
- $('archiveSummary').textContent='保存済み対戦 '+list.archives.length+'件（このページ）';
+ $('archiveSummary').textContent='保存済み対戦 '+(list.total??list.archives.length)+'件 ・ 新しい順（このページ '+list.archives.length+'件）';
  $('archives').replaceChildren(...(list.archives.length?list.archives.map(item=>{
-  const article=el('details'),summary=el('summary','対戦記録 ｜ '+dateFormat.format(new Date(item.uploadedAt)));
+  const article=el('details'),summary=el('summary','対戦記録 ｜ '+dateFormat.format(new Date(item.finishedAt??item.uploadedAt)));
   article.append(summary);
   const p=el('p','記録容量 '+Math.ceil(item.size/1024)+' KB');article.append(p);
   const detail=el('div');
@@ -84,7 +84,7 @@ async function loadTop3Archives(cursor=null){
   button.onclick=async()=>{
    button.disabled=true;try{
     const a=await ensure();
-    summary.textContent=(a.players?.map(p=>p.nickname).join(' vs ')||'対戦')+' ｜ '+dateFormat.format(new Date(a.finishedAt));
+    summary.textContent=(a.mode==='cpu'?'CPUレート戦 ｜ ':'')+(a.players?.map(p=>p.nickname).join(' vs ')||'対戦')+' ｜ '+dateFormat.format(new Date(a.finishedAt));
     contents.replaceChildren(
      el('p',dateFormat.format(new Date(a.finishedAt))+' ｜ '+(a.players?.map(p=>p.nickname).join(' vs ')||'対戦')+' ｜ '+a.rounds.length+'アクション組'),
      el('p','選出：'+a.players.map(p=>p.nickname+'：'+team(p.selection)).join(' ／ ')),
@@ -169,9 +169,9 @@ async function loadOwnerArchives(page=0){
  $('ownerArchivePrev').disabled=page===0;
  $('ownerArchiveNext').disabled=!ownerNextCursor;
  $('ownerArchiveBulk').disabled=!ownerPageIds.length;
- $('ownerArchiveSummary').textContent=(page+1)+'ページ目 ｜ '+ownerPageIds.length+'戦';
+ $('ownerArchiveSummary').textContent=(page+1)+'ページ目 ｜ '+ownerPageIds.length+'戦 / 全'+(result.total??ownerPageIds.length)+'戦';
  $('ownerArchives').replaceChildren(...(result.archives.length?result.archives.map(item=>{
-  const detail=el('details'),summary=el('summary','対戦記録 ｜ '+dateFormat.format(new Date(item.uploadedAt)));
+  const detail=el('details'),summary=el('summary','対戦記録 ｜ '+dateFormat.format(new Date(item.finishedAt??item.uploadedAt)));
   const info=el('div'),button=el('button','詳細を見る'),download=el('button','JSON保存');
   let pending;
   const fetchMatch=()=>pending??=(api('owner-archives',{id:item.id}).then(r=>{if(!r.archive)throw Error('対戦記録がありません');return r.archive}).catch(e=>{pending=null;throw e}));
@@ -225,6 +225,7 @@ $('archiveBulk').onclick=async()=>{
    if(filter==='all'||filter==='watched'&&watched||filter==='scouted'&&scouted||filter==='research'&&(watched||scouted))archives.push(response.archive);
   }
   if(!archives.length){status('このページに選択した対象者の対戦はありません。次の100件を確認してください。');return}
+  archives.sort((a,b)=>b.finishedAt-a.finishedAt||a.id.localeCompare(b.id));
   const manifest={format:'manosaba-top3-analysis',version:1,exportedAt:new Date().toISOString(),trackedPlayers:['yorkiey','のあもち','アルラ'],filter,count:archives.length,archives};
   const url=URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:'application/json'}));
   const anchor=document.createElement('a');anchor.href=url;
@@ -263,3 +264,4 @@ $('ownerArchivePrompt').onclick=async()=>{
  const prompt='添付JSONの計画性のないナノカちゃんの対戦を分析してください。対戦時点の更新版、双方の全6人の技・特性・持ち物・育成・実数値、選出、ターンログを根拠に、勝率と相手別の選出傾向、苦手対面、敗因、改善すべき立ち回り、構築・育成の改善案を提示してください。更新前後を混合せず、標本数を明示し、未記録のことは断定しないでください。';
  try{await navigator.clipboard.writeText(prompt);status('AI解析用の依頼文をコピーしました')}catch(e){fail(e)}
 };
+

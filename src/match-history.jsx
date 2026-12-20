@@ -4,7 +4,7 @@ import './match-history.css';
 
 const characters=new Map(roster.map(c=>[c.id,c]));
 const outcomes={win:'勝利',loss:'敗北',draw:'引き分け'};
-const modes={ranked:'ランダム対戦',private:'合言葉対戦',guest:'ゲスト対戦'};
+const modes={ranked:'ランダム対戦',private:'合言葉対戦',guest:'ゲスト対戦',cpu:'レート付きCPU対戦'};
 const dateFormat=new Intl.DateTimeFormat('ja-JP',{
  timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
 });
@@ -26,7 +26,7 @@ function Team({ids=[],label,empty='—'}){
 export function MatchHistory({records,limit=50,pending,error,onRetry}){
  return <section className="match-history" aria-label="オンライン対戦の記録" aria-busy={pending}>
   <p className="history-intro">オンライン対戦の記録を最大{limit}件表示します。日時は日本時間です。</p>
-  <p className="profile-note">合言葉対戦も残ります。記録開始前の対戦とCPU戦は含みません。</p>
+  <p className="profile-note">合言葉対戦・レート付きCPU対戦も残ります。通常のCPU練習戦は含みません。</p>
   {pending&&<p className="history-message" role="status">対戦記録を読み込み中…<br/>初回の接続には1分ほどかかることがあります。</p>}
   {error&&<div className="history-message"><p role="alert">{error}</p><button type="button" className="ghost" onClick={onRetry}>再読み込み</button></div>}
   {!pending&&!error&&records?.length===0&&<div className="history-message"><p>まだ対戦記録はありません。</p><p className="profile-note">オンライン対戦を終えると、ここで結果を見返せます。</p></div>}
@@ -51,3 +51,4 @@ export function MatchHistory({records,limit=50,pending,error,onRetry}){
   </details>)}
  </section>;
 }
+

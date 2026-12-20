@@ -9,7 +9,7 @@ export const SNAPSHOT_BYTE_LIMIT=2750000;
 const ids=new Set(roster.map(c=>c.id));
 const canonical=name=>typeof name==='string'?name.normalize('NFKC').trim().toLowerCase().replace(/\s+/gu,' '):'';
 const excludedNames=['計画性のないナノカ','テスト用ナノちゃん'].map(canonical).sort();
-const modes=new Set(['ranked','private','guest']),outcomes=new Set(['win','loss','draw']);
+const modes=new Set(['ranked','private','guest','cpu']),outcomes=new Set(['win','loss','draw']);
 const reasons=new Set(['対戦終了','降参','切断','時間切れ']);
 const fields=['id','finishedAt','mode','outcome','reason','ownTeam','opponentTeam','ownSelection','opponentSelection','turns','ratingBefore','ratingAfter','ratingChange'];
 const integer=n=>Number.isSafeInteger(n);
@@ -79,7 +79,7 @@ export function historyRecord(match,side,winner,{finishedAt,reason},before,after
  const opponent=match.profileCards[1-side],ownBuilds=historyBuilds(match.players[side].party);
  return {
   id:match.id,finishedAt,
-  mode:match.players.some(p=>p.code)?'private':match.rated?'ranked':'guest',
+  mode:match.ratedCpu?'cpu':match.players.some(p=>p.code)?'private':match.rated?'ranked':'guest',
   outcome:winner===2?'draw':winner===side?'win':'loss',reason,
   opponent:{nickname:opponent?.nickname??'ゲスト',rank:opponent?.rank??null},
   ownTeam:[...(match.players[side].party?.ids??[])],
@@ -111,3 +111,4 @@ export function trimHistories(snapshot){
  if(Buffer.byteLength(JSON.stringify(snapshot))>SNAPSHOT_BYTE_LIMIT)throw Error('Profile snapshot exceeds storage budget');
  return changed;
 }
+

@@ -3,6 +3,7 @@
 // proof checked against the fixed live match host over HTTPS.
 import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
 import {get,head,put,list} from '@vercel/blob';
+import {archiveOrderPrefix,archiveOrderPath,allArchiveBlobs,chronologicalArchivePage} from '../server/archive-order.js';
 const file='ladder/v1.json';
 const archivePrefix='ladder/top3/';
 const matchId=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -238,7 +239,7 @@ export default async function handler(req,res){
   }
   if(action==='match-archive-save'){
    if(!record(archive)||archive.version!==1||typeof archive.id!=='string'||!matchId.test(archive.id)||
-      !Number.isSafeInteger(archive.finishedAt)||archive.finishedAt<0||
+      !Number.isSafeInteger(archive.finishedAt)||archive.finishedAt<0||archive.finishedAt>9999999999999||
       !['対戦終了','降参','切断','時間切れ','アップデート'].includes(archive.reason)||
       ![0,1,2].includes(archive.winner)||!Array.isArray(archive.players)||archive.players.length!==2||
       archive.players.some(p=>!record(p)||typeof p.nickname!=='string'||p.nickname.length>30||
@@ -259,6 +260,13 @@ export default async function handler(req,res){
     if(!existing?.stream)throw error;
     if(await new Response(existing.stream).text()!==content)return res.status(409).json({error:'archive_conflict'});
    }
+   // Keep the UUID-addressed archive intact (including legacy preset lookups).
+   // The tiny chronological index is independently idempotent.
+   if(!ownerScope){
+    const orderPath=archiveOrderPath(archive);
+    try{await put(orderPath,'{}',{access:'private',addRandomSuffix:false,allowOverwrite:false,contentType:'application/json',cacheControlMaxAge:60})}
+    catch(error){const existing=await get(orderPath,{access:'private',useCache:false});if(!existing?.stream)throw error}
+   }
    return res.status(200).json({digest:checksum});
   }
   if(action==='match-archive-read'){
@@ -270,8 +278,8 @@ export default async function handler(req,res){
   if(action==='match-archive-list'){
    if(cursor!==undefined&&(typeof cursor!=='string'||cursor.length>1024))return res.status(400).end();
    stage='archive-list';
-   const page=await list({prefix,limit:100,...(cursor?{cursor}:{})});
-   return res.status(200).json({archives:page.blobs.map(b=>({id:b.pathname.slice(prefix.length).replace(/\.json$/,''),uploadedAt:b.uploadedAt,size:b.size})),cursor:page.cursor??null,hasMore:page.hasMore});
+   const [blobs,order]=await Promise.all([allArchiveBlobs(list,prefix),ownerScope?[]:allArchiveBlobs(list,archiveOrderPrefix)]);
+   return res.status(200).json(chronologicalArchivePage(blobs,order,prefix,ownerScope,cursor));
   }
   if(action==='load'){
    stage='blob-read';
@@ -321,4 +329,5 @@ export default async function handler(req,res){
   return res.status(503).end();
  }
 }
+
 

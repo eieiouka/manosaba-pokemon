@@ -79,7 +79,7 @@ function retainAnimation(m,steps){m.animation={id:(m.animation?.id??0)+1,steps};
 export function view(m,i,serverNow=Date.now()){
  const s=m.state,profiles=m.finalProfiles??m.players.map(p=>profileView(p.profile));
  return {
-  phase:m.result?'finished':s?'battle':'selection',matchId:m.id,side:i,revision:m.revision,
+  phase:m.result?'finished':s?'battle':'selection',matchId:m.id,side:i,revision:m.revision,queueRatedCpu:!!m.queueRatedCpu,lowerOnly:!!m.players[i].lowerOnly,
   ...ratingView(m,i),players:profiles.map((profile,side)=>{
    const nickname=m.ratedCpu&&side===1?'CPU（レート1000）':profile?.nickname??'ゲスト';
    return {nickname:side===i?nickname:opponentNickname(nickname,profiles[i]?.nickname),rank:m.ratedCpu&&side===1?rankOf(CPU_RATING):profile?.rank??null};
@@ -114,22 +114,23 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
  const admin=createAdmin({password:adminPassword,profiles,handlePersistence,flush,live,readMatchArchive,listMatchArchives,readOwnerArchive,listOwnerArchives});
  const queueKey=p=>p.code||(p.profile?'@ranked':'@guest');
  const release=p=>{if(p.profile&&playing.get(p.profile)===p)playing.delete(p.profile)};
- const remove=p=>{
+ const detachQueue=p=>{
   const key=queueKey(p),list=queue.get(key);
   if(list?.includes(p)){
    const remaining=list.filter(item=>item!==p);
    if(remaining.length)queue.set(key,remaining);else queue.delete(key);
   }
-  release(p);
-  sessions.delete(p.token);
  };
+ const remove=p=>{detachQueue(p);release(p);sessions.delete(p.token)};
  const finish=(m,winner,reason)=>{
-  if(m.result)return;
+  if(m.result||m.cancelledForPvp)return;
   if(m.finalizing)return m.finalizing;
   // A failed synchronous save must retry the same outcome, even if its timer
   // expires or the other participant sends /leave before the retry succeeds.
   const completion=m.pendingResult??{winner,reason,finishedAt:clock()};
   m.pendingResult=completion;
+  // Once an outcome is decided, it must settle normally, not be replaced by PvP.
+  if(m.queueRatedCpu)m.players.forEach(detachQueue);
   m.finalizing=(async()=>{
    profiles.settle(m,completion.winner,completion);
    // Persist ranked leaders, fixed targets and 50-match high-win-rate scouts.
@@ -153,7 +154,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   })().finally(()=>{m.finalizing=null});
   return m.finalizing;
  };
- const startMatch=(waiting,p,ratedCpu=false)=>{
+ const startMatch=(waiting,p,ratedCpu=false,queueRatedCpu=false)=>{
   const profileCards=[waiting,p].map(player=>profileView(player.profile));
   if(ratedCpu)profileCards[1]={nickname:'CPU（レート1000）',rating:CPU_RATING,rank:rankOf(CPU_RATING)};
   const recordExcluded=excludedMatch(profileCards);
@@ -161,7 +162,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   const ranks=profiles.leaderboard('rating',0).players.slice(0,3);
   const elite=new Set(profiles.scoutCandidates?.()??[]);
   const startedAt=clock();
-  const m={id:randomUUID(),players:[waiting,p],profileCards,recordExcluded,rated,ratedCpu,
+  const m={id:randomUUID(),players:[waiting,p],profileCards,recordExcluded,rated,ratedCpu,queueRatedCpu,
    startedAt,top3AtStart:profileCards.some(p=>ranks.some(x=>x.nickname===p?.nickname)),
    rankTop3Names:profileCards.map(p=>p?.nickname).filter(name=>ranks.some(x=>x.nickname===name)),
    eliteAtStart:profileCards.some(p=>elite.has(p?.nickname)),
@@ -174,15 +175,33 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   if(ratedCpu){m.selections[1]=draftTeam(waiting.party.ids,p.party.ids.map(id=>p.party.builds[id]));m.selectionTimes[1]=clock()}
   return m;
  };
+ const startRatedCpu=(p,waitingForOpponent=false)=>{
+  const team=strongParty(random),bot={cpu:true,token:null,party:{ids:team.map(c=>c.id),builds:partyBuilds(team)},profile:null,code:'',last:clock(),match:null};
+  return startMatch(p,bot,true,waitingForOpponent);
+ };
+ const abandonQueueCpu=p=>{
+  const m=p.match;
+  if(!m?.queueRatedCpu)return;
+  // This is neither a surrender nor a completed match. Do not settle, archive,
+  // award XP/rating, or release the player's session/queue reservation.
+  m.cancelledForPvp=true;matches.delete(m.id);p.match=null;
+ };
  const matchWaiting=key=>{
   const now=clock();
-  for(const waiting of [...(queue.get(key)??[])])if(now-waiting.last>=disconnectMs)remove(waiting);
+  for(const waiting of [...(queue.get(key)??[])]){
+   const m=waiting.match;
+   if(m?.queueRatedCpu){
+    // Expired/disconnected and already-finished CPU games settle normally.
+    if(m.result||m.pendingResult||now-waiting.last>=disconnectMs||m.state&&now>=m.deadline)detachQueue(waiting);
+   }else if(now-waiting.last>=disconnectMs)remove(waiting);
+  }
   if(shuttingDownForUpdate)return;
   let list=queue.get(key)??[];
   for(let pair;(pair=findWaitingPair(list));){
    const [i,j]=pair,waiting=list[i],p=list[j];
    list=list.filter((_,index)=>index!==i&&index!==j);
    if(list.length)queue.set(key,list);else queue.delete(key);
+   abandonQueueCpu(waiting);abandonQueueCpu(p);
    startMatch(waiting,p);
   }
  };
@@ -200,7 +219,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   m.revision++;m.deadline=clock()+turnMs;
  };
  const settle=async m=>{
-  if(m.result)return;
+  if(m.result||m.cancelledForPvp)return;
   if(m.pendingResult)return finish(m,m.pendingResult.winner,m.pendingResult.reason);
   if(shuttingDownForUpdate){m.maintenanceDraw=true;return finish(m,2,'アップデート')}
   const now=clock(),disconnected=m.players.map(p=>!p.cpu&&now-p.last>=disconnectMs);
@@ -216,6 +235,9 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    for(const i of [0,1])if(!m.selections[i])m.selections[i]=m.players[i].party.ids.slice(0,3);
    startSelectedBattle(m);return;
   }
+  // The bot computes its action only after the human submits, so an expired
+  // rated CPU turn is the human's timeout, not a simultaneous timeout draw.
+  if(m.ratedCpu)return finish(m,1,'時間切れ');
   const missing=requiredSides(m.state.pendingSwitch).filter(i=>!m.actions[i]);
   return finish(m,missing.length===1?1-missing[0]:2,'時間切れ');
  };
@@ -255,7 +277,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   if(path==='/health'&&req.method==='GET'){
    const commit=process.env.RENDER_GIT_COMMIT;
    if(/^[a-f0-9]{40}$/i.test(commit??''))res.setHeader('X-Deployment-Commit',commit);
-   return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,releaseId:RELEASES[0].id,ratingPolicyVersion:RATING_POLICY_VERSION,minRatingWin:MIN_RATING_WIN,maxRatingLoss:MAX_RATING_LOSS,winRateWindow:WIN_RATE_WINDOW,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2','party-bundle-transfer','pvp-usage','party-sync','public-leaderboard','lower-only','rated-cpu']});
+   return json(200,{ok:true,codes:true,profiles:true,history:true,version:3,releaseId:RELEASES[0].id,ratingPolicyVersion:RATING_POLICY_VERSION,minRatingWin:MIN_RATING_WIN,maxRatingLoss:MAX_RATING_LOSS,winRateWindow:WIN_RATE_WINDOW,features:['room-code','expanded-moves','profiles','ladder','match-history','battle-animation','device-transfer','admin-dashboard','presence','freeze-rules-v2','party-bundle-transfer','pvp-usage','party-sync','public-leaderboard','lower-only','rated-cpu','queue-rated-cpu']});
   }
   try{
    if(path==='/leaderboard'&&req.method==='GET'){
@@ -363,32 +385,52 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     if(body.ratedCpu&&(!profile||rawCode))return json(400,{error:'CPUレート戦にはプロフィールが必要です'});
     if(body.lowerOnly!==undefined&&typeof body.lowerOnly!=='boolean')return json(400,{error:'マッチング設定を確認してください'});
     if(!rawCode&&body.lowerOnly&&!profile)return json(400,{error:'プロフィールを登録してください'});
-    const p={token:randomUUID(),party,profile,lowerOnly:!rawCode&&body.lowerOnly===true,code:rawCode.toUpperCase(),last:clock(),match:null};
+    if(body.allowRatedCpu!==undefined&&typeof body.allowRatedCpu!=='boolean')return json(400,{error:'マッチング設定を確認してください'});
+    if(body.allowRatedCpu&&(!profile||rawCode||body.ratedCpu))return json(400,{error:'待機中のレートCPU戦はランダム対戦のみ利用できます'});
+    const p={token:randomUUID(),party,profile,lowerOnly:!rawCode&&body.lowerOnly===true,allowRatedCpu:body.allowRatedCpu===true,code:rawCode.toUpperCase(),last:clock(),match:null};
     if(profile)playing.set(profile,p);
     sessions.set(p.token,p);
     if(body.ratedCpu){
      try{
-      const team=strongParty(random),bot={cpu:true,token:null,party:{ids:team.map(c=>c.id),builds:partyBuilds(team)},profile:null,code:'',last:clock(),match:null};
-      const m=startMatch(p,bot,true);
+      const m=startRatedCpu(p);
       return json(200,{token:p.token,code:p.code,serverNow:clock(),removedMoves:repaired.removed,state:view(m,0,clock())});
      }catch(error){remove(p);throw error}
     }
-    match(p);return json(200,{token:p.token,code:p.code,serverNow:clock(),removedMoves:repaired.removed});
+    match(p);
+    if(p.allowRatedCpu){
+     try{
+      // A mutually eligible human always wins the initial matchmaking race.
+      // Otherwise keep the same human in the queue during the rated CPU match.
+      if(!p.match)startRatedCpu(p,true);
+      const m=p.match;
+      return json(200,{token:p.token,code:p.code,serverNow:clock(),removedMoves:repaired.removed,state:view(m,m.players.indexOf(p),clock())});
+     }catch(error){remove(p);throw error}
+    }
+    return json(200,{token:p.token,code:p.code,serverNow:clock(),removedMoves:repaired.removed});
    }
    const token=req.headers.authorization?.replace(/^Bearer /,'');
    const p=sessions.get(token);
    if(p&&!p.match&&clock()-p.last>=disconnectMs)remove(p);
    if(!sessions.has(token))return json(401,{error:'接続が切れました'});
-   const m=p.match,i=m?.players.indexOf(p);
+   let m=p.match;
    // Decide expiry before accepting a late heartbeat, move or resignation.
    if(m)await settle(m);
+   // A queued CPU game may have been replaced while awaiting settlement.
+   m=p.match;
+   const i=m?.players.indexOf(p);
    p.last=clock();
+   // Never apply a stale CPU command (or a surrender) to the new PvP match
+   // even when both matches happen to have the same revision number.
+   if(m&&p.allowRatedCpu&&req.method==='POST'&&['/select','/action','/leave'].includes(path)&&body.matchId!==m.id){
+    const state=view(m,i,clock());
+    return json(200,path==='/leave'?{ok:false,matchChanged:true,state}:state);
+   }
    if(path==='/leave'&&req.method==='POST'){
     if(m)await finish(m,1-i,'降参');
     remove(p);return json(200,{ok:true,...(m?{result:m.result,...ratingView(m,i)}:{profile:profileView(p.profile),ratingChange:null,rated:false})});
    }
    if(path==='/queue-setting'&&req.method==='POST'){
-    if(!m&&!p.code&&p.profile&&typeof body.lowerOnly==='boolean'){
+    if((!m||m.queueRatedCpu&&!m.result&&!m.pendingResult)&&!p.code&&p.profile&&typeof body.lowerOnly==='boolean'){
      p.lowerOnly=body.lowerOnly;
      matchWaiting(queueKey(p));
     }

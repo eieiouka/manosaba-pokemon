@@ -39,6 +39,8 @@ test('A lethal direct attack stops at half, only once; odd HP rounds up',()=>{
  assert.equal(guaranteedKO(s,foe(s),miria(s),heavy),false);
  const r=run(s);assert.equal(miria(r.state).hp,86);assert.equal(miria(r.state).uncleGuardUsed,true);
  assert.equal(activations(r.steps),1);assert.equal(miria(r.state).revealedAbility,true);
+ const first=r.state.logs.findIndex(l=>l==='A：佐伯ミリアは、おじさんのかごで攻撃を耐えた！');
+ assert.ok(first>=0);assert.equal(r.state.logs[first+1],'おじさんは死んでしまった！');
  assert.equal(guaranteedKO(r.state,foe(r.state),miria(r.state),heavy),true);
  const next=run(r.state);assert.equal(miria(next.state).hp,0);assert.equal(activations(next.steps),0);
  assert.equal(miria(run(s,{fast:true}).state).hp,86);

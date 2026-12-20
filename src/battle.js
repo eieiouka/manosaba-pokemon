@@ -743,8 +743,8 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
           d.uncleGuardUsed=true;d.revealedAbility=true;
           emit(null,400,attackSound(m));
           const ability={side:1-side,name:d.name,ability:d.ability};
-          emit(`${name(d,1-side)}のおじさんのかご！`,950,'activate',ability);
-          emit(`${name(d,1-side)}はHP半分で持ちこたえた！`,850);
+          emit(`${name(d,1-side)}は、おじさんのかごで攻撃を耐えた！`,950,'activate',ability);
+          emit('おじさんは死んでしまった！',850);
         }else if(sash){
           emit(null,400,attackSound(m));
           const notice=activateItem(d,1-side,'sash');

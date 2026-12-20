@@ -284,6 +284,22 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   const emit=(message,delay=850,sound=null,ability=null,itemNotice=null,statNotice=null)=>{if(message&&!options.fast)n.logs.push(message);if(options.fast)steps[0]={state:n,delay:0};else steps.push({state:structuredClone(n),delay,sound,ability,itemNotice,statNotice})};
   const itemNotice=(c,side,item)=>({side,name:c.name,item:items[item].name});
   const name=(c,side)=>`${options.pvp?(side===0?'A：':'B：'):side===1?'相手の':''}${c.name}`;
+  // All damage sources go through this helper, including indirect and
+  // self-inflicted damage. A substitute absorbs damage without hurting its owner;
+  // HP paid as the cost of creating a substitute is not a damage event.
+  const takeDamage=(c,side,amount,report)=>{
+    const before=c.hp;
+    c.hp=Math.max(0,before-Math.max(0,amount));
+    report();
+    if(c.hp<=0||c.hp>=before||c.ability!=='ぎゃくじょう'||c.stages[1]>=6&&c.stages[5]>=6)return;
+    c.revealedAbility=true;
+    const ability={side,name:c.name,ability:c.ability};
+    emit(`${name(c,side)}のぎゃくじょう！`,950,'activate',ability);
+    for(const [index,stat] of [[1,'攻撃'],[5,'素早さ']])if(c.stages[index]<6){
+      c.stages[index]++;
+      emit(`${name(c,side)}の${stat}が上がった！`,850,'up',ability,null,{side,stat,delta:1});
+    }
+  };
   // Queue Gaze only on an actual post-lead entry. Wait for both switch-ins
   // (including simultaneous replacements) before selecting the opposing target.
   const flushGaze=()=>{
@@ -333,7 +349,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   };
   n.stealthRock=[...(s.stealthRock??[false,false])];n.spikes=[...(s.spikes??[0,0])];n.toxicSpikes=[...(s.toxicSpikes??[0,0])];n.stickyWeb=[...(s.stickyWeb??[false,false])];
   const onEntry=(side,deferGaze=false)=>{const c=current(side);c.firstTurn=true;c.seen=true;
-    const hazard=(amount,message)=>{c.hp=Math.max(0,c.hp-Math.max(1,Math.floor(amount)));emit(message,850,'hit');berry(c,side);faint(c,side)};
+    const hazard=(amount,message)=>{takeDamage(c,side,Math.max(1,Math.floor(amount)),()=>emit(message,850,'hit'));berry(c,side);faint(c,side)};
     if(n.stealthRock[side]&&c.hp>0)hazard(c.maxHp*effectiveness('rock',c.types)/8,`${name(c,side)}にとがった岩が突き刺さった！`);
     if(c.hp>0&&grounded(c,n)&&n.spikes[side])hazard(c.maxHp*[0,1/8,1/6,1/4][n.spikes[side]],`${name(c,side)}はまきびしのダメージを受けた！`);
     if(c.hp>0&&grounded(c,n)&&n.toxicSpikes[side]){
@@ -437,7 +453,7 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       else{a.freezeBlocks=(a.freezeBlocks??0)+1;emit(`${name(a,side)}は凍ってしまって動かない！`,850,'freeze');continue}
     }
     if(a.status==='sleep'){if(a.sleepTurns>0){a.sleepTurns--;emit(`${name(a,side)}は眠っていて動かない！`,850,'sleep');continue}a.status=null;emit(`${name(a,side)}は目を覚ました！`)}
-    if(a.confusion>0){a.confusion--;if(a.confusion===0)emit(`${name(a,side)}の混乱が解けた！`);else{emit(`${name(a,side)}は混乱している！`);if(coin(1/3)){const selfDamage=damage({...a,item:null},a,{type:'normal',category:'physical',power:40,struggle:true,indirect:true},100);a.hp=Math.max(0,a.hp-selfDamage);emit(`${name(a,side)}はわけもわからず自分を攻撃した！`,850,'hit');faint(a,side);continue}}}
+    if(a.confusion>0){a.confusion--;if(a.confusion===0)emit(`${name(a,side)}の混乱が解けた！`);else{emit(`${name(a,side)}は混乱している！`);if(coin(1/3)){const selfDamage=damage({...a,item:null},a,{type:'normal',category:'physical',power:40,struggle:true,indirect:true},100);takeDamage(a,side,selfDamage,()=>emit(`${name(a,side)}はわけもわからず自分を攻撃した！`,850,'hit'));faint(a,side);continue}}}
     if(isDisabled(a,act.index)){emit(`${name(a,side)}はかなしばりで${a.moves[act.index]?.name??'技'}が出せない！`);continue;}
     if(!landing&&!rampaging&&a.encoreTurns>0&&act.kind==='move'&&(act.index!==a.encoreMove||!canUseMove(a,act.index))){act={kind:'move',index:canUseMove(a,a.encoreMove)?a.encoreMove:-1};actions[side]=act}
     if(!landing&&!rampaging&&isTormented(a,act.index)){emit(`${name(a,side)}はいちゃもんで同じ技を続けて出せない！`);continue}
@@ -712,25 +728,23 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
       const sash=activeItem(d)==='sash'&&d.hp===d.maxHp&&dealt>=d.hp;
       totalDamage+=sash?d.hp-1:Math.min(d.hp,dealt);
       hits++;
-      if(sash){
-        d.hp=1;
-        emit(null,400,attackSound(m));
-        const notice=activateItem(d,1-side,'sash');
-        d.item=null;
-        emit(`${name(d,1-side)}はきあいのタスキで持ちこたえた！`,850,null,null,notice);
+      takeDamage(d,1-side,sash?d.hp-1:dealt,()=>{
+        if(sash){
+          emit(null,400,attackSound(m));
+          const notice=activateItem(d,1-side,'sash');
+          d.item=null;
+          emit(`${name(d,1-side)}はきあいのタスキで持ちこたえた！`,850,null,null,notice);
+        }else{
+          // Finish the HP-bar drop before showing a threshold-triggered berry.
+          const berryReady=activeItem(d)==='sitrus'&&d.hp>0&&d.hp*2<=d.maxHp;
+          emit(null,berryReady?750:400,attackSound(m));
+        }
         if(critical)emit('急所に当たった！');
-      }else{
-        d.hp=Math.max(0,d.hp-dealt);
-        // Finish the HP-bar drop before showing a threshold-triggered berry.
-        const berryReady=activeItem(d)==='sitrus'&&d.hp>0&&d.hp*2<=d.maxHp;
-        emit(null,berryReady?750:400,attackSound(m));
-        if(critical)emit('急所に当たった！');
-      }
+      });
       berry(d,1-side);
       if(m.contact&&activeItem(d)==='helmet'&&a.hp>0){
        const notice=activateItem(d,1-side,'helmet');
-       a.hp=Math.max(0,a.hp-Math.max(1,Math.floor(a.maxHp/6)));
-       emit(`${name(a,side)}はゴツゴツメットでダメージを受けた！`,850,'hit',null,notice);
+       takeDamage(a,side,Math.max(1,Math.floor(a.maxHp/6)),()=>emit(`${name(a,side)}はゴツゴツメットでダメージを受けた！`,850,'hit',null,notice));
       }
     }
     if(!hits)continue;
@@ -795,15 +809,13 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     faint(d,1-side);faint(a,side);
     let recoilKO=false;
     if(m.recoil&&a.hp>0&&totalDamage+subDamage>0){
-      a.hp=Math.max(0,a.hp-Math.max(1,Math.round((totalDamage+subDamage)*m.recoil)));
-      emit(`${name(a,side)}は反動でHPが減った！`,850,'hit');faint(a,side);berry(a,side);
+      takeDamage(a,side,Math.max(1,Math.round((totalDamage+subDamage)*m.recoil)),()=>emit(`${name(a,side)}は反動でHPが減った！`,850,'hit'));faint(a,side);berry(a,side);
       recoilKO=a.hp===0;
     }
-    if(m.struggle&&a.hp>0){a.hp=Math.max(0,a.hp-Math.max(1,Math.floor(a.maxHp/4)));emit(`${name(a,side)}は反動でHPが減った！`,850);faint(a,side)}
+    if(m.struggle&&a.hp>0){takeDamage(a,side,Math.max(1,Math.floor(a.maxHp/4)),()=>emit(`${name(a,side)}は反動でHPが減った！`,850));faint(a,side)}
     if(activeItem(a)==='orb'&&!m.struggle&&a.hp>0){
       const notice=activateItem(a,side,'orb');
-      a.hp=Math.max(0,a.hp-Math.max(1,Math.floor(a.maxHp/10)));
-      emit(`${name(a,side)}はいのちのたまでHPが減った！`,850,null,null,notice);
+      takeDamage(a,side,Math.max(1,Math.floor(a.maxHp/10)),()=>emit(`${name(a,side)}はいのちのたまでHPが減った！`,850,null,null,notice));
       faint(a,side);
       recoilKO=a.hp===0;
     }
@@ -830,13 +842,13 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   const endOrder=endSpeed>0?[0,1]:endSpeed<0?[1,0]:coin(.5)?[0,1]:[1,0];
   for(const side of endOrder){const c=current(side);if(c.aquaRing&&c.hp>0&&c.hp<c.maxHp){c.hp=Math.min(c.maxHp,c.hp+Math.max(1,Math.floor(c.maxHp/16)));emit(`${name(c,side)}はアクアリングでHPを回復した！`,850,'heal')}}
   if(alive(0)&&alive(1)){
-    for(const side of endOrder){const c=current(side);if(activeItem(c)==='leftovers'||activeItem(c)==='blackSludge'&&c.types.includes('poison'))heal(c,side,Math.floor(c.maxHp/16),c.item);else if(activeItem(c)==='blackSludge'&&c.hp>0){const notice=activateItem(c,side,'blackSludge');c.hp=Math.max(0,c.hp-Math.max(1,Math.floor(c.maxHp/8)));emit(`${name(c,side)}はくろいヘドロでダメージを受けた！`,850,'poison',null,notice);faint(c,side)}}
+    for(const side of endOrder){const c=current(side);if(activeItem(c)==='leftovers'||activeItem(c)==='blackSludge'&&c.types.includes('poison'))heal(c,side,Math.floor(c.maxHp/16),c.item);else if(activeItem(c)==='blackSludge'&&c.hp>0){const notice=activateItem(c,side,'blackSludge');takeDamage(c,side,Math.max(1,Math.floor(c.maxHp/8)),()=>emit(`${name(c,side)}はくろいヘドロでダメージを受けた！`,850,'poison',null,notice));faint(c,side)}}
   }
-  for(const side of endOrder){const c=current(side);if(c.hp>0&&c.status==='burn'){c.hp=Math.max(0,c.hp-Math.max(1,Math.floor(c.maxHp/16)));emit(`${name(c,side)}はやけどのダメージを受けた！`,850,'burn');faint(c,side)}}
+  for(const side of endOrder){const c=current(side);if(c.hp>0&&c.status==='burn'){takeDamage(c,side,Math.max(1,Math.floor(c.maxHp/16)),()=>emit(`${name(c,side)}はやけどのダメージを受けた！`,850,'burn'));faint(c,side)}}
   for(const side of endOrder){
     const c=current(side);
-    if(c.hp>0&&c.status==='poison'){emit(null,650);c.hp=Math.max(0,c.hp-Math.max(1,Math.floor(c.maxHp/8)));emit(`${name(c,side)}は毒のダメージを受けた！`,850,'poison');berry(c,side);faint(c,side)}
-    if(c.hp>0&&c.status==='toxic'){emit(null,650);c.toxicCounter=Math.min(15,(c.toxicCounter??0)+1);c.hp=Math.max(0,c.hp-Math.max(1,Math.floor(c.maxHp*c.toxicCounter/16)));emit(`${name(c,side)}は毒のダメージを受けた！`,850,'poison');berry(c,side);faint(c,side)}
+    if(c.hp>0&&c.status==='poison'){emit(null,650);takeDamage(c,side,Math.max(1,Math.floor(c.maxHp/8)),()=>emit(`${name(c,side)}は毒のダメージを受けた！`,850,'poison'));berry(c,side);faint(c,side)}
+    if(c.hp>0&&c.status==='toxic'){emit(null,650);c.toxicCounter=Math.min(15,(c.toxicCounter??0)+1);takeDamage(c,side,Math.max(1,Math.floor(c.maxHp*c.toxicCounter/16)),()=>emit(`${name(c,side)}は毒のダメージを受けた！`,850,'poison'));berry(c,side);faint(c,side)}
     if(c.hp>0&&c.drowsy>0&&!--c.drowsy&&!c.status&&!sleepProtected(n,c)){c.status='sleep';c.sleepTurns=1+integer(3);emit(`${name(c,side)}は眠ってしまった！`,850,'sleep');wakeBerry(c,side)}
   }
   for(const side of endOrder){const c=current(side);if(c.encoreTurns>0&&(!(--c.encoreTurns)||!(c.pp[c.encoreMove]>0))){c.encoreTurns=0;c.encoreMove=null;emit(`${name(c,side)}のアンコールが解けた！`)}if(c.disableTurns>0&&!--c.disableTurns){c.disabledMove=null;emit(`${name(c,side)}のかなしばりが解けた！`)}if(c.silenced>0)c.silenced--;if(c.taunted>0&&!--c.taunted)emit(`${name(c,side)}のちょうはつが解けた！`)}
@@ -906,5 +918,6 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
   return steps;
 }
 export function resolve(s,action,rng=Math.random){return resolveSequence(s,action,rng).at(-1)?.state??s}
+
 
 

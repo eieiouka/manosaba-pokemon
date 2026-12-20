@@ -458,7 +458,8 @@ test('Outrage interrupted by immunity ends without confusion',()=>{
 });
 test('Guts boosts physical attacks with status and ignores the burn penalty',()=>{
  const s=position('arisa','インファイト'),a=s.teams[0][0],d=s.teams[1][0],m=a.moves[0];
- assert.equal(a.ability,'こんじょう');
+ // A legacy ability still uses the generic Guts handler, regardless of the roster.
+ a.ability='こんじょう';
  const boosted={...a,ability:null,stats:a.stats.map((x,i)=>i===1?Math.floor(x*1.5):x)};
  for(const status of ['burn','poison','toxic','paralysis','sleep','freeze'])
   assert.equal(damage({...a,status},d,m),damage(boosted,d,m),status);
@@ -501,4 +502,5 @@ test('Fake Out fails after a first turn spent unable to act',()=>{
  s=turn(s);assert.equal(s.teams[0][0].firstTurn,false);
  const hp=s.teams[1][0].hp;s=turn(s);assert.equal(s.teams[1][0].hp,hp);
 });
+
 

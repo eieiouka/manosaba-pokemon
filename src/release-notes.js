@@ -2,6 +2,9 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:62,date:'2026-12-20',title:'紫藤アリサの特性を調整',changes:[
+  '紫藤アリサの特性を「やつあたり」から「ぎゃくじょう」に変更しました。ダメージを受けるたびに攻撃と素早さが1段階ずつ上がります。連続技は1発ごとに発動し、毒・やけど・反動・持ち物・設置技によるダメージでも発動します。保存済み構築にも自動適用されます。'
+ ]},
  {id:61,date:'2026-12-20',title:'レート付きCPU対戦を追加',changes:[
   '対戦モード選択の「レートCPU戦」からCPU（レート1000固定）とのレート戦を開始できます。勝利時は通常の対人戦の上昇量の1/2（整数に四捨五入）、敗北時は通常と同じ計算でレートが変動します。',
   'レート付きCPU戦の勝敗は対人戦の勝率・使用率には含めません。従来のCPU戦と待機中のCPU練習はレート対象外です。'
@@ -313,6 +316,7 @@ export function markReleaseSeen(storage,id){
   return true;
  }catch{return false}
 }
+
 
 
 

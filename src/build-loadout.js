@@ -78,6 +78,7 @@ export function learnableMoves(character){
 export function abilityOptions(character){
  const choices=[{name:character.ability,description:character.abilityDescription}];
  const extraAbilities={
+  miria:[{name:'おじさんのかご',description:'HPが半分以上の時、相手の攻撃技でHPが半分を下回る場合、対戦中1回だけHP半分で耐える。連続技はそこで止まり、追加効果は通常どおり受ける。'}],
   coco:[{name:'エレキメーカー',description:'場に出るとエレキフィールドを5ターン展開する。地面にいる魔法少女のでんき技を1.3倍にし、新たに眠ることを防ぐ。'},{name:'サイコメイカー',description:'場に出るとサイコフィールドを5ターン展開する。地面にいる魔法少女への先制技を防ぎ、エスパー技の威力を1.3倍にする。'}],
   reia:[{name:'じしんかじょう',description:'自分の攻撃技で相手を倒すたびに、攻撃が1段階上がる。'}],
   ema:[{name:'ミストメーカー',description:'場に出るとミストフィールドを5ターン展開する。'}],

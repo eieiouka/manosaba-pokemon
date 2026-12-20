@@ -270,9 +270,11 @@ function PatchNotes({onClose}){
   </div>
  </dialog>,document.body);
 }
-function TitleScreen({lowerOnly,setLowerOnly,onBuild,onBattle,onOnline,onRatedCpu,onUsage,onRanking,openingBuild=false,visitorCount=null}){
+function TitleScreen({lowerOnly,setLowerOnly,allowRatedCpu,setAllowRatedCpu,onBuild,onBattle,onOnline,onRatedCpu,onUsage,onRanking,openingBuild=false,visitorCount=null}){
  const [showNotes,setShowNotes]=useState(false);
  const creditDialog=useRef(null),modeDialog=useRef(null),ratedCpuDialog=useRef(null);
+ const [ratedCpuIntent,setRatedCpuIntent]=useState('direct');
+ const showRatedCpuWarning=intent=>{setRatedCpuIntent(intent);ratedCpuDialog.current?.showModal()};
  const measure=()=>{
   const width=window.innerWidth,height=window.innerHeight,portrait=width<=680&&width<height;
   return {portrait,scale:Math.min(width/(portrait?390:920),height/(portrait?700:640))};
@@ -312,15 +314,20 @@ function TitleScreen({lowerOnly,setLowerOnly,onBuild,onBattle,onOnline,onRatedCp
      <button type="button" aria-pressed={!lowerOnly} onClick={()=>setLowerOnly(false)}>ふつう<small>レート制限なし</small></button>
     </div>
     <p>格下との対戦では、勝ってもレートが上がりにくくなります。</p>
+    <label style={{display:'flex',alignItems:'center',gap:8,cursor:'pointer'}}>
+     <input type="checkbox" checked={allowRatedCpu} onChange={e=>{if(e.target.checked)showRatedCpuWarning('queue');else setAllowRatedCpu(false)}}/>
+     レートCPUとの対戦を許可する
+    </label>
    </section>
-   <button type="button" className="title-button title-button-primary" onClick={()=>{modeDialog.current?.close();onOnline()}}>オンライン対戦<span>›</span></button><button type="button" className="title-button" onClick={()=>ratedCpuDialog.current?.showModal()}>レートCPU戦<span>›</span></button><button type="button" className="title-button" onClick={()=>{modeDialog.current?.close();onBattle()}}>CPU戦<span>›</span></button><button type="button" className="title-button" onClick={()=>{modeDialog.current?.close();onRanking()}}>ランキング<span>›</span></button><button type="button" className="title-button" onClick={()=>{modeDialog.current?.close();onUsage()}}>強いポケモンを見る<span>›</span></button><button type="button" className="credit-close" onClick={()=>modeDialog.current?.close()}>戻る</button></div></dialog>,document.body)}
+   <button type="button" className="title-button title-button-primary" onClick={()=>{modeDialog.current?.close();onOnline()}}>オンライン対戦<span>›</span></button><button type="button" className="title-button" onClick={()=>showRatedCpuWarning('direct')}>レートCPU戦<span>›</span></button><button type="button" className="title-button" onClick={()=>{modeDialog.current?.close();onBattle()}}>CPU戦<span>›</span></button><button type="button" className="title-button" onClick={()=>{modeDialog.current?.close();onRanking()}}>ランキング<span>›</span></button><button type="button" className="title-button" onClick={()=>{modeDialog.current?.close();onUsage()}}>強いポケモンを見る<span>›</span></button><button type="button" className="credit-close" onClick={()=>modeDialog.current?.close()}>戻る</button></div></dialog>,document.body)}
   {createPortal(<dialog className="credit-dialog" ref={ratedCpuDialog} aria-labelledby="rated-cpu-title" onClick={e=>{if(e.target===e.currentTarget)ratedCpuDialog.current?.close()}}>
    <div className="credit-dialog-content">
     <h2 id="rated-cpu-title">レートCPU戦</h2>
     <p>レート1000のCPUと対戦します。対人戦と共通のレートが変動します。</p>
     <p>勝利：通常の対人戦のレート上昇量の1/2（四捨五入）。<br/>敗北：通常の対人戦と同じ減少量。<br/>降参・切断・時間切れは敗北扱いです。</p>
     <p>対人戦の勝率とキャラクター使用率には反映されません。</p>
-    <div className="surrender-actions"><button type="button" className="primary" onClick={()=>{ratedCpuDialog.current?.close();modeDialog.current?.close();onRatedCpu()}}>OK</button><button type="button" className="ghost" onClick={()=>ratedCpuDialog.current?.close()}>戻る</button></div>
+    {ratedCpuIntent==='queue'&&<p>ランダム対戦で対人相手が見つからない場合に開始します。お互いのマッチング条件を満たす相手が見つかるとCPU戦を中断し、対人戦へ移行します。中断したCPU戦はレート・勝敗に反映されません。</p>}
+    <div className="surrender-actions"><button type="button" className="primary" onClick={()=>{ratedCpuDialog.current?.close();if(ratedCpuIntent==='queue'){setAllowRatedCpu(true);return}modeDialog.current?.close();onRatedCpu()}}>OK</button><button type="button" className="ghost" onClick={()=>ratedCpuDialog.current?.close()}>戻る</button></div>
    </div></dialog>,document.body)}
   {createPortal(<dialog className="credit-dialog" ref={creditDialog} aria-labelledby="credit-dialog-title" onClick={e=>{if(e.target===e.currentTarget)creditDialog.current?.close()}}>
    <div className="credit-dialog-content">
@@ -461,6 +468,8 @@ function BuildRequiredModal({onConfirm,onClose}){
 }
 function App(){
  const [lowerOnly,setLowerOnly]=useState(false);
+ const [allowRatedCpu,updateAllowRatedCpu]=useState(()=>{try{return localStorage.getItem('manosaba-allow-rated-cpu')==='true'}catch{return false}});
+ const setAllowRatedCpu=value=>{updateAllowRatedCpu(value);try{localStorage.setItem('manosaba-allow-rated-cpu',String(value))}catch{/* optional storage */}};
  const [screen,setScreen]=useState('title'),[cpuParty,setCpuParty]=useState(null),[buildRequired,setBuildRequired]=useState(false),[updateRequired,setUpdateRequired]=useState(false),[removedNotice,setRemovedNotice]=useState(null);
  const [cpuActive,setCpuActive]=useState(false);
  const [openingBuild,setOpeningBuild]=useState(false),openingBuildRef=useRef(false);
@@ -484,11 +493,11 @@ function App(){
  const enterBattle=mode=>{const {party:saved,removed}=repairSavedParty();if(removed.length){setRemovedNotice({removed,mode});return}if(savedPartyNeedsUpdate()){setUpdateRequired(true);return}if(!isPartyReady(saved)){setBuildRequired(true);return}if(mode==='battle')setCpuParty(saved);setScreen(mode)};
  const enterBuilder=()=>{setBuildRequired(false);const {removed}=repairSavedParty();if(removed.length){setRemovedNotice({removed,mode:'builder'});return}setScreen('builder')};
  if(screen==='battle'&&isPartyReady(cpuParty))return <BattleApp onTitle={title} saved={cpuParty} onCpuActive={setCpuActive}/>;
- if(screen==='online'||screen==='rated-cpu')return <OnlineBattle initialRatedCpu={screen==='rated-cpu'} lowerOnly={lowerOnly} saved={readSavedParty()} onTitle={title} onBuild={()=>setScreen('builder')} CpuBattle={BattleApp} visitorCount={visitorCount}/>;
+ if(screen==='online'||screen==='rated-cpu')return <OnlineBattle initialRatedCpu={screen==='rated-cpu'} lowerOnly={lowerOnly} allowRatedCpu={allowRatedCpu} saved={readSavedParty()} onTitle={title} onBuild={()=>setScreen('builder')} CpuBattle={BattleApp} visitorCount={visitorCount}/>;
  if(screen==='builder')return <><TeamBuilder syncStatus={cloudSync.state.status} key={cloudSync.epoch} onTitle={title}/>{syncStatus}</>;
  if(screen==='ranking')return <Leaderboard onTitle={title}/>;
  if(screen==='usage')return <><UsagePage onTitle={title}/>{syncStatus}</>;
- return <><TitleScreen lowerOnly={lowerOnly} setLowerOnly={setLowerOnly} visitorCount={visitorCount} onBuild={openBuild} openingBuild={openingBuild} onBattle={()=>enterBattle('battle')} onOnline={()=>enterBattle('online')} onRatedCpu={()=>enterBattle('rated-cpu')} onUsage={()=>setScreen('usage')} onRanking={()=>setScreen('ranking')}/>{syncStatus}{removedNotice&&<RemovedMovesModal removed={removedNotice.removed} onClose={()=>{const mode=removedNotice.mode;setRemovedNotice(null);if(mode==='builder')enterBuilder();else enterBattle(mode)}}/>}{updateRequired&&<UpdateRequiredModal onClose={()=>setUpdateRequired(false)}/>}{buildRequired&&<BuildRequiredModal onClose={closeBuildRequired} onConfirm={enterBuilder}/>}</>;
+ return <><TitleScreen lowerOnly={lowerOnly} setLowerOnly={setLowerOnly} allowRatedCpu={allowRatedCpu} setAllowRatedCpu={setAllowRatedCpu} visitorCount={visitorCount} onBuild={openBuild} openingBuild={openingBuild} onBattle={()=>enterBattle('battle')} onOnline={()=>enterBattle('online')} onRatedCpu={()=>enterBattle('rated-cpu')} onUsage={()=>setScreen('usage')} onRanking={()=>setScreen('ranking')}/>{syncStatus}{removedNotice&&<RemovedMovesModal removed={removedNotice.removed} onClose={()=>{const mode=removedNotice.mode;setRemovedNotice(null);if(mode==='builder')enterBuilder();else enterBattle(mode)}}/>}{updateRequired&&<UpdateRequiredModal onClose={()=>setUpdateRequired(false)}/>}{buildRequired&&<BuildRequiredModal onClose={closeBuildRequired} onConfirm={enterBuilder}/>}</>;
 }
 installButtonSounds();
 function UpdateNotice(){

@@ -2,6 +2,9 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:65,date:'2026-12-20',title:'マッチング待機中のレートCPU戦を追加',changes:[
+  'マッチング設定の「レートCPUとの対戦を許可する」をONにすると、対人相手がいない間にレートCPU戦を開始できます。お互いのマッチング条件を満たす相手が見つかると、CPU戦を中断して対人戦に切り替わります。切り替えで中断したCPU戦はレートや勝敗に反映されません。'
+ ]},
  {id:64,date:'2026-12-20',title:'佐伯ミリアに新しい特性を追加',changes:[
   '佐伯ミリアに「おじさんのかご」を追加しました。HPが半分以上の時、相手の攻撃技で半分を下回る場合、対戦中1回だけHP半分で耐えます。連続技はそこで止まり、追加効果・毒や反動などの間接ダメージは通常どおりです。従来の「むこせい」も選択できます。'
  ]},

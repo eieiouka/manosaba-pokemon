@@ -77,7 +77,7 @@ function RatingResult({state}){
  </div>
 }
 
-export function OnlineBattle({initialRatedCpu=false,lowerOnly=false,saved,onTitle,onBuild,CpuBattle,visitorCount=null}){
+export function OnlineBattle({initialRatedCpu=false,lowerOnly=false,allowRatedCpu=false,saved,onTitle,onBuild,CpuBattle,visitorCount=null}){
  const [profile,setProfile]=useState(readProfile);
  const [exitPrompt,setExitPrompt]=useState(null);
  const [opponentOpen,setOpponentOpen]=useState(false),[inspectMove,setInspectMove]=useState(null);
@@ -96,12 +96,22 @@ export function OnlineBattle({initialRatedCpu=false,lowerOnly=false,saved,onTitl
   if(!alive.current||leaving.current)return;
   const prev=latest.current;
   // A poll issued before a POST may finish after it. Never undo a submitted action.
-  if(prev?.matchId&&(!data.matchId||prev.revision>data.revision))return;
-  if(prev?.matchId&&prev.revision===data.revision&&((prev.selected&&!data.selected)||(prev.waiting&&!data.waiting)))return;
+  const changed=prev?.matchId&&data.matchId&&prev.matchId!==data.matchId;
+  // Only the server's queue-CPU -> human transition can replace a match
+  // on the same token. Late responses from the discarded CPU cannot undo it.
+  if(changed){
+   if(!prev.queueRatedCpu||data.queueRatedCpu||data.ratedCpu)return;
+   stopPlayback();playback.current.key=null;resultSound.current=null;
+   setSelected([]);setTab('move');setOpponentOpen(false);setInspectMove(null);
+   setExitPrompt(null);setPostgameBuildVisible(false);
+  }else{
+   if(prev?.matchId&&(!data.matchId||prev.revision>data.revision))return;
+   if(prev?.matchId&&prev.revision===data.revision&&((prev.selected&&!data.selected)||(prev.waiting&&!data.waiting)))return;
+  }
   if(data.serverNow){offset.current=data.serverNow-Date.now();setNow(data.serverNow)}
   if(prev?.revision!==data.revision)setTab('move');
   if(data.selected&&Array.isArray(data.selection))setSelected(data.selection);
-  if(data.profile&&(!prev?.profile||prev.revision!==data.revision)){cacheProfile(data.profile);setProfile(data.profile)}
+  if(data.profile&&(!prev?.profile||changed||prev.revision!==data.revision)){cacheProfile(data.profile);setProfile(data.profile)}
   latest.current=data;
   if(data.phase!=='queue')setPractice(false);
   setState(data);
@@ -168,8 +178,10 @@ export function OnlineBattle({initialRatedCpu=false,lowerOnly=false,saved,onTitl
    if(ratedCpu&&!health.features?.includes('rated-cpu'))throw Error('レート付きCPU戦を準備中です。少し待ってから再度お試しください。');
    if(!matchCode&&(!health.profiles||!identity))throw Error('プロフィールを確認してから再度お試しください。');
    if(!matchCode&&lowerOnly&&!health.features?.includes('lower-only'))throw Error('対戦サーバーを更新中です。少し待ってから再度お試しください。');
-   const data=await request('/queue',null,{party:saved,...(ratedCpu?{ratedCpu:true}:{}),...(!matchCode&&lowerOnly?{lowerOnly:true}:{}),releaseId:RELEASES[0].id,code:matchCode||undefined,profileKey:identity||undefined},30000);
-   if(leaving.current||!alive.current){request('/leave',data.token,{}).catch(()=>{});return}
+   const queueCpu=!matchCode&&!ratedCpu&&allowRatedCpu;
+   if(queueCpu&&!health.features?.includes('queue-rated-cpu'))throw Error('待機中のレートCPU戦を準備中です。少し待ってから再度お試しください。');
+   const data=await request('/queue',null,{party:saved,...(ratedCpu?{ratedCpu:true}:{}),...(queueCpu?{allowRatedCpu:true}:{}),...(!matchCode&&lowerOnly?{lowerOnly:true}:{}),releaseId:RELEASES[0].id,code:matchCode||undefined,profileKey:identity||undefined},30000);
+   if(leaving.current||!alive.current){request('/leave',data.token,{matchId:data.state?.matchId},30000).catch(()=>{});return}
    token.current=data.token;remember(data.token);accept(data.state??{phase:'queue',code:matchCode,lowerOnly:!matchCode&&lowerOnly});if(data.removedMoves?.length)setRemovedMoves(data.removedMoves);
   }catch(e){
    if(alive.current&&!leaving.current){setState({phase:'lobby'});fail(e)}
@@ -185,7 +197,7 @@ export function OnlineBattle({initialRatedCpu=false,lowerOnly=false,saved,onTitl
  const send=async(path,body)=>{
   if(inFlight.current||!token.current||leaving.current||playback.current.running)return;
   unlockAttackAudio();inFlight.current=true;setBusy(true);setError('');
-  try{accept(await request(path,token.current,{...body,revision:state.revision}))}
+  try{accept(await request(path,token.current,{...body,revision:state.revision,matchId:state.matchId}))}
   catch(e){fail(e)}
   finally{inFlight.current=false;if(alive.current)setBusy(false)}
  };
@@ -214,7 +226,7 @@ export function OnlineBattle({initialRatedCpu=false,lowerOnly=false,saved,onTitl
   try{
    if(token.current){
     try{
-     const result=await request('/leave',token.current,{},15000);
+     const result=await request('/leave',token.current,{matchId:state.matchId},15000);
      if(result.profile){cacheProfile(result.profile);if(alive.current)setProfile(result.profile)}
     }catch(e){if(e.status!==401)throw e}
    }
@@ -226,7 +238,7 @@ export function OnlineBattle({initialRatedCpu=false,lowerOnly=false,saved,onTitl
    if(alive.current)setError('再戦の準備に失敗しました。もう一度お試しください。');
    return;
   }finally{inFlight.current=false;if(alive.current)setBusy(false)}
-  if(alive.current&&!leaving.current)void join(matchCode,!!state.ratedCpu);
+  if(alive.current&&!leaving.current)void join(matchCode,!!state.ratedCpu&&!state.queueRatedCpu);
  };
  const quit=()=>{
   if(inFlight.current&&state.phase==='finished')return;
@@ -239,7 +251,10 @@ export function OnlineBattle({initialRatedCpu=false,lowerOnly=false,saved,onTitl
   setExitPrompt(null);stopPlayback();leaving.current=true;setBusy(true);
   if(token.current){
    try{
-    const result=await request('/leave',token.current,{},9500);
+    const result=await request('/leave',token.current,{matchId:state.matchId},9500);
+    if(result.matchChanged&&result.state){
+     leaving.current=false;setBusy(false);setError('');accept(result.state);return;
+    }
     if(result.profile)cacheProfile(result.profile);
     if(result.result&&state.phase!=='finished'){
      token.current=null;remember(null);leaving.current=false;setBusy(false);setError('');
@@ -280,7 +295,7 @@ export function OnlineBattle({initialRatedCpu=false,lowerOnly=false,saved,onTitl
  if(practice&&phase==='queue'&&CpuBattle)return <CpuBattle saved={saved} onTitle={()=>setPractice(false)} waitingForMatch queueError={error} visitorCount={visitorCount}/>;
  return <main ref={screen} className="online-screen">
   <header>
-   <h1>{(state.ratedCpu||initialRatedCpu)?'レートCPU戦':'オンライン対戦'}</h1>
+   <h1>{(state.ratedCpu||initialRatedCpu&&!state.matchId)?'レートCPU戦':'オンライン対戦'}</h1>
    {seconds!==null&&<strong className={'online-time'+(seconds<=10?' urgent':'')}>残り {seconds} 秒</strong>}
    <button type="button" className="ghost online-exit" onClick={quit} disabled={leaving.current}>{['battle','selection'].includes(phase)?'降参':['queue','connecting'].includes(phase)?'キャンセル':'戻る'}</button>
   </header>
@@ -289,6 +304,7 @@ export function OnlineBattle({initialRatedCpu=false,lowerOnly=false,saved,onTitl
   {updateRequired&&<UpdateRequiredModal onClose={()=>setUpdateRequired(false)}/>}
   {error&&<p role="alert">{error}{token.current&&' 自動で再接続します。'}</p>}
   {['selection','battle','finished'].includes(phase)&&state.players&&<Players state={state}/>}
+  {state.queueRatedCpu&&['selection','battle'].includes(phase)&&<p className="online-match-found" role="status">対人相手を探しています。条件に合う相手が見つかると、このCPU戦をレート変動なしで中断します。</p>}
   {phase==='no-party'&&<section className="online-wait"><p>6人全員の技を4つ選び、構築を保存してください。</p><button className="primary" onClick={onBuild}>構築を組む</button></section>}
   {phase==='expired'&&<section className="online-wait"><p>接続の有効期限が切れました。</p><button className="primary" onClick={quit}>タイトルに戻る</button></section>}
   {phase==='lobby'&&<>
@@ -304,6 +320,7 @@ export function OnlineBattle({initialRatedCpu=false,lowerOnly=false,saved,onTitl
      <h2>ランダム対戦</h2>
      <PlayerProfile onChange={setProfile}/>
      <p>{!profile&&'ニックネームを登録してください。'}ランダム対戦ではレートが変動します。{lowerOnly?'よわい（自分より低いレートのみ）':'ふつう（レート制限なし）'}</p>
+     {allowRatedCpu&&<p>レートCPUとの対戦を許可中（対人戦優先）</p>}
      <button className="primary" disabled={!profile} onClick={()=>join('')}>相手を探す</button>
      
     </section>

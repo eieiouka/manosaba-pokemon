@@ -279,7 +279,14 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
     const owner=profiles.get(body.profileKey);
     if(owner?.nickname!=='計画性のないナノカちゃん')return json(403,{error:'利用できません'});
     res.setHeader('Cache-Control','private, no-store');
-    return json(200,{builds:[{"id":"anan","moves":["あやつりにんぎょう","なまける","とんぼがえり","ヘドロウェーブ"],"item":"blackSludge","points":[32,0,2,32,0,0],"nature":[100,90,100,110,100,100],"ivs":[31,31,31,31,31,31],"ability":"せんのう"},{"id":"reia","moves":["きりさくレイピア","アンコール","からをやぶる","じしん"],"item":"sash","points":[32,32,0,0,0,0],"nature":[100,110,100,90,100,100],"ivs":[31,31,31,31,31,31],"ability":"しせんゆうどう"},{"id":"hiro","moves":["フレアドライブ","コメットパンチ","ドラゴンダイブ","ドリルライナー"],"item":"scarf","points":[2,32,0,0,0,32],"nature":[100,100,100,90,100,110],"ivs":[31,31,31,31,31,31],"ability":"しにもどり"},{"id":"ema","moves":["マジカルフレイム","アンコール","あさのひかり","あまえる"],"item":"leftovers","points":[32,0,31,0,0,3],"nature":[100,90,110,100,100,100],"ivs":[31,31,31,31,31,31],"ability":"いたずらごころ"},{"id":"noa","moves":["えきたいそうさ","おきみやげ","ドレインキッス","クイックターン"],"item":"helmet","points":[32,0,29,0,0,5],"nature":[100,90,110,100,100,100],"ivs":[31,31,31,31,31,31],"ability":"てんねん"},{"id":"margo","moves":["ステルスロック","げんわくのこえ","ムーンフォース","イカサマ"],"item":"terrain","points":[32,0,32,0,2,0],"nature":[100,90,110,100,100,100],"ivs":[31,31,31,31,31,0],"ability":"サイコメイカー"}]});
+    // Keep individual battle builds in the authenticated private archive,
+    // not in the public Git repository. Pin the verified Dec 20 snapshot.
+    if(!readMatchArchive)return json(503,{error:'専用構築を取得できません'});
+    const archive=await readMatchArchive('1e2d70c4-e578-4338-8f7a-cc20963402e3');
+    const source=archive?.players?.find(p=>p.nickname==='アルラ');
+    if(archive?.id!=='1e2d70c4-e578-4338-8f7a-cc20963402e3'||!Array.isArray(source?.builds)||source.builds.length!==6)
+     return json(503,{error:'専用構築を取得できません'});
+    return json(200,{builds:source.builds});
    }
    if(path==='/profile'&&req.method==='POST'){
     let profile=profiles.get(body.profileKey);

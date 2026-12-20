@@ -6,7 +6,7 @@ import {startSequence,resolveSequence,damage} from '../src/battle.js';
 
 const move=(name,props={})=>({name,type:'normal',category:'physical',power:20,accuracy:100,pp:32,contact:false,...props});
 const weak=move('テスト攻撃');
-const calm=move('めいそう',{category:'status',power:0,calmMind:true});
+const calm=move('なまける',{category:'status',power:0,recover:true});
 const protect=move('まもる',{category:'status',power:0,protect:true,priority:4});
 const substitute=move('みがわり',{category:'status',power:0,substitute:true});
 function battle({aMoves=[calm],dMoves=[weak],aItem=null,dItem=null,reserve=false}={}){
@@ -22,6 +22,7 @@ const run=(s,{a={kind:'move',index:0},d={kind:'move',index:0},rng=()=>.99,fast=f
 };
 const arisa=s=>s.teams[0].find(c=>c.id==='arisa');
 const stages=s=>[arisa(s).stages[1],arisa(s).stages[5]];
+const defenses=s=>[arisa(s).stages[2],arisa(s).stages[4]];
 const activations=steps=>steps.filter(x=>x.sound==='activate'&&x.ability?.ability==='ぎゃくじょう').length;
 test('Arisa only: saved old ability is replaced, Coco retains Yatsuatari',()=>{
  const a=roster.find(c=>c.id==='arisa'),c=roster.find(c=>c.id==='coco');
@@ -33,20 +34,20 @@ test('Arisa only: saved old ability is replaced, Coco retains Yatsuatari',()=>{
 });
 test('every surviving direct hit triggers both stats and matching stat notices',()=>{
  const s=battle(),r=run(s);
- assert.deepEqual(stages(r.state),[1,1]);
+ assert.deepEqual(stages(r.state),[1,1]);assert.deepEqual(defenses(r.state),[-1,-1]);
  assert.ok(arisa(r.state).hp<arisa(s).hp);
  assert.equal(activations(r.steps),1);
- assert.deepEqual(r.steps.filter(x=>x.statNotice&&x.ability?.ability==='ぎゃくじょう').map(x=>x.statNotice.stat),['攻撃','素早さ']);
+ assert.deepEqual(r.steps.filter(x=>x.statNotice&&x.ability?.ability==='ぎゃくじょう').map(x=>[x.statNotice.stat,x.statNotice.delta]),[['攻撃',1],['素早さ',1],['防御',-1],['特防',-1]]);
  assert.deepEqual(stages(run(s,{fast:true}).state),[1,1]);
 });
 test('multi-hit: 5 hits give +5/+5, each stage individually capped at +6',()=>{
  const s=battle({dMoves:[move('ロックブラスト',{multiHit:'rock'})],dItem:'dice'});
  const r=run(s);
- assert.deepEqual(stages(r.state),[5,5]);assert.equal(activations(r.steps),5);
+ assert.deepEqual(stages(r.state),[5,5]);assert.deepEqual(defenses(r.state),[-5,-5]);assert.equal(activations(r.steps),5);
  arisa(s).stages[1]=5;arisa(s).stages[5]=2;
  const next=run(s);
  assert.deepEqual(stages(next.state),[6,6]);
- assert.equal(activations(next.steps),4);
+ assert.deepEqual(defenses(next.state),[-5,-5]);assert.equal(activations(next.steps),5);
 });
 test('poison, toxic, burn residual damage all trigger; merely becoming poisoned does not',()=>{
  for(const status of ['poison','toxic','burn']){
@@ -60,7 +61,7 @@ test('poison, toxic, burn residual damage all trigger; merely becoming poisoned 
 test('Rocky Helmet, Life Orb, recoil and toxic each trigger independently',()=>{
  const s=battle({aMoves:[move('反動技',{recoil:.25,contact:true})],dMoves:[calm],aItem:'orb',dItem:'helmet'});
  arisa(s).status='toxic';
- const r=run(s);assert.deepEqual(stages(r.state),[4,4]);assert.equal(activations(r.steps),4);
+ const r=run(s);assert.deepEqual(stages(r.state),[4,4]);assert.deepEqual(defenses(r.state),[-4,-4]);assert.equal(activations(r.steps),4);
 });
 test('black sludge damage and confusion self-hit both trigger',()=>{
  let s=battle({aItem:'blackSludge',dMoves:[calm]});
@@ -108,4 +109,20 @@ test('ability works on the opponent side too and emits correctly attributed stat
  const r=run(s),target=r.state.teams[1][0];
  assert.equal(target.stages[1],1);assert.equal(target.stages[5],1);
  assert.ok(r.steps.some(x=>x.statNotice?.side===1&&x.ability?.ability==='ぎゃくじょう'));
+});
+
+test('Rage applies each of the four stage caps independently',()=>{
+ const s=battle({dMoves:[weak]});const a=arisa(s);
+ a.stages[1]=6;a.stages[5]=5;a.stages[2]=-6;a.stages[4]=-5;
+ const r=run(s);
+ assert.deepEqual(stages(r.state),[6,6]);assert.deepEqual(defenses(r.state),[-6,-6]);
+ assert.deepEqual(r.steps.filter(x=>x.ability?.ability==='ぎゃくじょう'&&x.statNotice).map(x=>[x.statNotice.stat,x.statNotice.delta]),[['素早さ',1],['特防',-1]]);
+});
+test('non-Unaware consecutive hits get stronger when Rage lowers defense',()=>{
+ const s=battle({dMoves:[move('ロックブラスト',{multiHit:'rock'})],dItem:'dice'});
+ s.teams[1][0].ability=null;
+ const r=run(s);const hpAt=r.steps.filter(x=>x.sound==='activate'&&x.ability?.ability==='ぎゃくじょう').map(x=>arisa(x.state).hp);
+ assert.equal(hpAt.length,5);
+ const damage=hpAt.map((hp,i)=>(i===0?arisa(s).hp:hpAt[i-1])-hp);
+ assert.ok(damage[4]>damage[0],JSON.stringify(damage));
 });

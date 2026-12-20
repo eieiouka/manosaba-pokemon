@@ -2,6 +2,9 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:63,date:'2026-12-20',title:'紫藤アリサのぎゃくじょうを調整',changes:[
+  '紫藤アリサの「ぎゃくじょう」は、ダメージを受けるたびに攻撃・素早さが1段階ずつ上がる代わりに、防御・特防が1段階ずつ下がります。各能力変化は上限・下限に個別に従います。'
+ ]},
  {id:62,date:'2026-12-20',title:'紫藤アリサの特性を調整',changes:[
   '紫藤アリサの特性を「やつあたり」から「ぎゃくじょう」に変更しました。ダメージを受けるたびに攻撃と素早さが1段階ずつ上がります。連続技は1発ごとに発動し、毒・やけど・反動・持ち物・設置技によるダメージでも発動します。保存済み構築にも自動適用されます。'
  ]},

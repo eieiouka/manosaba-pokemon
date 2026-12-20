@@ -291,13 +291,16 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     const before=c.hp;
     c.hp=Math.max(0,before-Math.max(0,amount));
     report();
-    if(c.hp<=0||c.hp>=before||c.ability!=='ぎゃくじょう'||c.stages[1]>=6&&c.stages[5]>=6)return;
+    if(c.hp<=0||c.hp>=before||c.ability!=='ぎゃくじょう')return;
+    const changes=[[1,'攻撃',1],[5,'素早さ',1],[2,'防御',-1],[4,'特防',-1]]
+      .filter(([index,,delta])=>delta>0?c.stages[index]<6:c.stages[index]>-6);
+    if(!changes.length)return;
     c.revealedAbility=true;
     const ability={side,name:c.name,ability:c.ability};
     emit(`${name(c,side)}のぎゃくじょう！`,950,'activate',ability);
-    for(const [index,stat] of [[1,'攻撃'],[5,'素早さ']])if(c.stages[index]<6){
-      c.stages[index]++;
-      emit(`${name(c,side)}の${stat}が上がった！`,850,'up',ability,null,{side,stat,delta:1});
+    for(const [index,stat,delta] of changes){
+      c.stages[index]+=delta;
+      emit(`${name(c,side)}の${stat}が${delta>0?'上がった':'下がった'}！`,850,delta>0?'up':'down',ability,null,{side,stat,delta});
     }
   };
   // Queue Gaze only on an actual post-lead entry. Wait for both switch-ins

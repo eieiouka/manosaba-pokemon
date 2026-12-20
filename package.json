@@ -7,7 +7,7 @@
     "build": "vite build",
     "server": "node server/index.js",
     "test:pvp": "node --test server/*.test.js",
-    "test": "node --test server/*.test.js scripts/test-public-position.mjs scripts/test-move-effects.mjs scripts/test-rage.mjs scripts/test-expert.mjs scripts/test-builder-reset.mjs scripts/test-expert-cancel.mjs scripts/test-queue-practice.mjs scripts/test-cpu-practice-lifecycle.mjs scripts/test-presence-count.mjs",
+    "test": "node --test server/*.test.js scripts/test-public-position.mjs scripts/test-move-effects.mjs scripts/test-rage.mjs scripts/test-uncle-guard.mjs scripts/test-expert.mjs scripts/test-builder-reset.mjs scripts/test-expert-cancel.mjs scripts/test-queue-practice.mjs scripts/test-cpu-practice-lifecycle.mjs scripts/test-presence-count.mjs",
     "test:matchmaking-cpu": "node --test scripts/test-expert-cancel.mjs scripts/test-queue-practice.mjs scripts/test-cpu-practice-lifecycle.mjs",
     "test:presence": "node --test scripts/test-presence-count.mjs"
   },

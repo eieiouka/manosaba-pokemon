@@ -59,7 +59,7 @@ export function allowedActions(m,i){
 const publicCharacter=c=>({
  id:c.id,name:c.name,short:c.short,types:c.types,color:c.color,hpPercent:Math.ceil(100*c.hp/c.maxHp),
  status:c.status,airborne:c.airborneMove!=null,confusion:!!c.confusion,stages:c.stages,substitute:!!c.subHp,drowsy:!!c.drowsy,taunted:!!c.taunted,torment:!!c.torment,aquaRing:!!c.aquaRing,disableTurns:c.disableTurns??0,disabledMoveName:c.disableTurns>0?c.moves[c.disabledMove]?.name??null:null,
- ability:c.revealedAbility?c.ability:null,item:c.revealedItem??null,activeItem:c.revealedItem&&c.item===c.revealedItem?c.item:null,
+ ability:c.revealedAbility?c.ability:null,uncleGuardUsed:c.revealedAbility&&c.ability==='おじさんのかご'?!!c.uncleGuardUsed:null,item:c.revealedItem??null,activeItem:c.revealedItem&&c.item===c.revealedItem?c.item:null,
  moves:c.revealedMoves.map(j=>c.moves[j]?.name).filter(Boolean),fainted:!!c.fainted,faintCount:c.faintCount??0,
  reflect:c.reflect??0,lightScreen:c.lightScreen??0,perishCount:c.perishCount??0,critRank:c.critRank,accuracyStage:c.accuracyStage,evasionStage:c.evasionStage
 });

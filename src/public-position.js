@@ -26,7 +26,7 @@ function estimate(id,seen){
   ['sash','dice'].includes(best.item)?best.item:null;
  const [c]=makeTeam([id],{[id]:{points:best.points,nature:best.nature,ivs:best.ivs,moves,item}});
  if(!seen)return c;
- c.seen=true;if(seen.revealedAbility){c.ability=seen.ability;c.abilityDescription=seen.abilityDescription;c.gazePending=!!seen.gazePending;}
+ c.seen=true;if(seen.revealedAbility){c.ability=seen.ability;c.abilityDescription=seen.abilityDescription;c.gazePending=!!seen.gazePending;c.uncleGuardUsed=!!seen.uncleGuardUsed;}
  c.revealedMoves=known.map((_,i)=>i);
  known.forEach((slot,i)=>{c.pp[i]=seen.pp[slot]});
  const index=slot=>slot===-1?-1:known.includes(slot)?known.indexOf(slot):null;

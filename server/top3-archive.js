@@ -17,7 +17,7 @@ export function battleSnapshot(state){
   stealthRock:[...(state.stealthRock??[])],
   teams:state.teams.map(team=>team.map(c=>({
    id:c.id,hp:c.hp,maxHp:c.maxHp,status:c.status??null,
-   item:c.item??null,ability:c.ability??null,stages:[...(c.stages??[])],
+   item:c.item??null,ability:c.ability??null,uncleGuardUsed:!!c.uncleGuardUsed,stages:[...(c.stages??[])],
    pp:[...(c.pp??[])],fainted:!!c.fainted,faintCount:c.faintCount??0,
    substitute:c.subHp??0,drowsy:!!c.drowsy,taunted:!!c.taunted,
    confusion:!!c.confusion,reflect:c.reflect??0,lightScreen:c.lightScreen??0

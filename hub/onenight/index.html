@@ -458,7 +458,7 @@ function modal(body,controls=''){
  if(!dlg.open)dlg.showModal()
 }
 function help(k=0){
- const chapters=[['夜の行動','4人に1枚ずつ配り、残り2枚は墓地へ。占い師と人狼の確認、怪盗の交換、墓荒らしの交換の順で進みます。怪盗と墓荒らしは必ず交換します。行動は初期役職で1回だけです。'],['裁判の進め方','自分の席は「You」です。初期役職のCOと夜の行動の報告を1回ずつ行います。自分が確認した内容と一致すれば水色、違えば赤。色は自分だけに見えます。席を押すと発言履歴が開きます。'],['投票の相談','推理は1回。人狼候補の☆で最有力を1人強調できます。狼→怪盗は人狼を奪われた人、怪盗→狼は奪った人の予想です。'],['吊りの相談','投票したい相手の宣言、票を集める提案、村側だと思う人への呼びかけから1つを選びます。方針を公開したら、自分以外の1人に投票します。宣言と違う相手にも投票できます。'],['投票と勝敗','全員1票なら処刑なし。2対2は両吊り、それ以外は最多票の1人を処刑します。処刑された中に人狼が1人でもいれば村の勝利です。交換後に人狼がいない平和村は、誰が処刑されても全員勝利です。']]
+ const chapters=[['夜の行動','4人に1枚ずつ配り、残り2枚は墓地へ。占い師と人狼の確認、怪盗の交換、墓荒らしの交換の順で進みます。怪盗と墓荒らしは必ず交換します。行動は初期役職で1回だけです。'],['裁判の進め方','自分の席は「You」です。初期役職のCOと夜の行動の報告を1回ずつ行います。自分が確認した内容と一致すれば水色、違えば赤。色は自分だけに見えます。席を押すと発言履歴が開きます。'],['投票の相談','推理は1回。人狼候補の☆で最有力を1人強調できます。狼→怪盗は人狼を奪われた人、怪盗→狼は奪った人の予想です。'],['吊りの相談','投票したい相手の宣言、票を集める提案、村側だと思う人への呼びかけから1つを選びます。方針を公開したら、自分以外の1人に投票します。宣言と違う相手にも投票できます。'],['投票と勝敗','2対2は両吊り。誰が吊られても、交換後の4人に人狼が2人なら村人陣営、1人なら人狼陣営の勝利です。全員1票なら処刑なしで人狼陣営の勝利。それ以外は最多票の1人が人狼なら村人陣営の勝利です。人狼がいない平和村は常に全員勝利です。']]
  modal('<div class="eyebrow">GUIDE　'+(k+1)+' / '+chapters.length+'</div><h2>'+chapters[k][0]+'</h2><p>'+chapters[k][1]+'</p>',(k?button('前へ','help('+(k-1)+')'):'')+(k+1<chapters.length?button('次へ','help('+(k+1)+')'):''))
 }
 function leave(){modal('<h2>タイトルに戻る？</h2><p>進行中の裁判は終了します。</p>',button('戻る','dlg.close();home()'))}
@@ -686,8 +686,9 @@ function tally(votes,roles){
  const leaders=players.filter(i=>counts[i]===Math.max(...counts))
  const tied=leaders.length===2
  const out=leaders.length===4?[]:leaders
- const peace=!roles.slice(0,4).includes(4)
- const village=peace||out.some(i=>roles[i]===4)
+ const wolfCount=players.filter(i=>roles[i]===4).length
+ const peace=wolfCount===0
+ const village=peace||(tied?wolfCount===2:out.some(i=>roles[i]===4))
  const won=peace||(roles[0]===4?!village:village)
  const outcome=peace?'平和村・全員勝利':village?'村人陣営の勝利':'人狼陣営の勝利'
  return {votes,out,won,outcome,tied,peace}

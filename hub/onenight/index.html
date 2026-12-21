@@ -268,6 +268,14 @@ button.log:after{content:'›';font:22px Georgia;color:var(--gold)}
 .mobile .log .forecast{font-size:12px;line-height:1.25}
 dialog:has(.speaker){overflow:auto}
 @media(max-height:430px){.guessRow{margin:4px 0}.guessRow select{padding:5px}.speaker h2{font-size:15px}}
+.mobile .tabs button span{display:none}
+.mobile .tabs{gap:2px}
+.mobile .tabs button{font-size:12px;letter-spacing:0}
+dialog:has(.speaker){padding-block:12px}
+dialog:has(.speaker) .speaker{margin-bottom:5px}
+dialog:has(.speaker) .speaker img{height:42px}
+dialog:has(.speaker) .speech{padding-block:5px}
+@media(max-height:580px){dialog:has(.speaker) .speech{padding-block:3px;font-size:13px}dialog:has(.speaker) .speaker img{height:32px}}
 </style></head>
 <body><canvas aria-hidden="true"></canvas>
 <div id="safe"><section id="game">
@@ -333,7 +341,7 @@ function modal(body,controls=''){
  if(!dlg.open)dlg.showModal()
 }
 function help(k=0){
- const chapters=[['夜の行動','4人に1枚ずつ配り、残り2枚は墓地へ。占い師と人狼の確認、怪盗の交換、墓荒らしの交換の順で進みます。怪盗と墓荒らしは必ず交換します。行動は初期役職で1回だけです。'],['裁判の進め方','自分の席は「You」です。CO①は初期役職、CO②は今の役職の予想です。報告は夜の行動です。自分が確認した内容と一致すれば水色、違えば赤。色は自分だけに見えます。席を押すと発言履歴が開きます。'],['投票の相談','3人のパネルをタップして予想。？は不明、ヒロ・ナノカはどちらかの意味です。OKで公開し、次に怪しい人を0～2人選びます。次に1人に票を集めるか、2人のどちらかに入れるかを提案します。最後は方針に関係なく、自分以外の1人に必ず投票します。'],['投票と勝敗','全員1票なら処刑なし。2票ずつなら同票の2人から抽選で1人、それ以外は最多票の1人を処刑します。人狼を処刑すれば村の勝利。交換後に人狼がいない平和村は、誰が処刑されても全員勝利です。']]
+ const chapters=[['夜の行動','4人に1枚ずつ配り、残り2枚は墓地へ。占い師と人狼の確認、怪盗の交換、墓荒らしの交換の順で進みます。怪盗と墓荒らしは必ず交換します。行動は初期役職で1回だけです。'],['裁判の進め方','自分の席は「You」です。CO①は初期役職、CO②は今の役職の予想です。報告は夜の行動です。自分が確認した内容と一致すれば水色、違えば赤。色は自分だけに見えます。席を押すと発言履歴が開きます。'],['投票の相談','推理は3回。3人のパネルをタップし、？は不明、ヒロ・ナノカはどちらかとして予想します。次に吊り方針を2回共有します。各回で全員の回答を見て、次の回答を変更できます。最後は方針に関係なく、自分以外の1人に必ず投票します。'],['投票と勝敗','全員1票なら処刑なし。2票ずつなら同票の2人から抽選で1人、それ以外は最多票の1人を処刑します。人狼を処刑すれば村の勝利。交換後に人狼がいない平和村は、誰が処刑されても全員勝利です。']]
  modal('<div class="eyebrow">GUIDE　'+(k+1)+' / '+chapters.length+'</div><h2>'+chapters[k][0]+'</h2><p>'+chapters[k][1]+'</p>',(k?button('前へ','help('+(k-1)+')'):'')+(k+1<chapters.length?button('次へ','help('+(k+1)+')'):''))
 }
 function leave(){modal('<h2>タイトルに戻る？</h2><p>進行中の裁判は終了します。</p>',button('戻る','dlg.close();home()'))}
@@ -433,9 +441,10 @@ function picker(p=Math.floor(choice/5)){
  const paging=total>1?button('‹ 前','picker('+((p+total-1)%total)+')')+'<span>'+(p+1)+' / '+total+'</span>'+button('次 ›','picker('+((p+1)%total)+')'):''
  modal('<div class="picklist">'+choices.slice(5*p,5*p+5).map((s,n)=>button(s,'choose('+(p*5+n)+')',pickStyle(p*5+n))).join('')+'</div>',paging)
 }
-const rounds=['CO①','報告①','CO②','報告②','予想','疑い','方針']
-let guesses={}
-let publicGuesses=[]
+const rounds=['CO①','報告①','CO②','報告②','推理①','推理②','推理③','方針①','方針②']
+const deduction=k=>k>=4&&k<=6
+const planning=k=>k===7||k===8
+let guesses={},publicGuesses=[],plans=[],selectedSeats=[]
 function faces(n){
  const pair=n===wolfPair
  return '<span class="faces '+(pair?'pair':'')+'">'+(pair?img(5)+img(4):n?img(coLabels.indexOf(n)):'？')+'</span>'
@@ -452,8 +461,8 @@ function setGuess(i,j){
  dlg.close()
  $('.actions').innerHTML=guessControls()
 }
-function predictionTiles(i){
- return '<span class="predictions" aria-label="'+logs[4][i]+'">'+others(i).map(j=>'<span><b>'+seats[j]+'</b>'+faces(publicGuesses[i][j])+'</span>').join('')+'</span>'
+function predictionTiles(i,k){
+ return '<span class="predictions" aria-label="'+logs[k][i]+'">'+others(i).map(j=>'<span><b>'+seats[j]+'</b>'+faces(publicGuesses[k-4][i][j])+'</span>').join('')+'</span>'
 }
 function predictionLine(entries){
  const parts=Object.entries(entries).map(([j,n])=>seats[j]+'は'+n)
@@ -461,21 +470,27 @@ function predictionLine(entries){
 }
 function predict(i){
  if(!i)return {...guesses}
- const entries={}
+ const previous=publicGuesses.at(-1)
+ const entries=previous?{...previous[i]}:{}
+ if(!previous){
+  const candidate=suspect(i)
+  if(candidate!==4)entries[candidate]=wolfPair
+ }else{
+  for(const j of others(i)){
+   const suggestions=others(i).filter(p=>p!==j).map(p=>previous[p][j])
+   if(suggestions[0]&&suggestions[0]===suggestions[1])entries[j]=suggestions[0]
+   else if(!entries[j]&&suggestions.includes(coLabels[claims[j]]))entries[j]=coLabels[claims[j]]
+  }
+ }
  if(seen[i]!=null)entries[seen[i]]=coLabels[first[seen[i]]]
- for(const j of suspicions[i])entries[j]=rank(claims[j])===4?coLabels[claims[j]]:wolfPair
  return entries
 }
-let selectedSeats=[],suspicions=[],plans=[]
 function seatControls(){
- const voting=logs.length===rounds.length
- return '<div class="seatPick">'+others(0).map(i=>'<button aria-pressed="'+selectedSeats.includes(i)+'" '+(!voting&&selectedSeats.length===2&&!selectedSeats.includes(i)?'disabled':'')+' onclick="toggleSeat('+i+')">'+seats[i]+'</button>').join('')+'</div><button class="cta" '+(voting&&!selectedSeats.length?'disabled':'')+' onclick="submitTurn()">'+(voting?'投票を確定':'OK')+'</button>'
+ return '<div class="seatPick">'+others(0).map(i=>'<button aria-pressed="'+selectedSeats.includes(i)+'" onclick="toggleSeat('+i+')">'+seats[i]+'</button>').join('')+'</div><button class="cta" '+(!selectedSeats.length?'disabled':'')+' onclick="submitTurn()">投票を確定</button>'
 }
 function toggleSeat(i){
- if(!others(0).includes(i))return
- if(logs.length===rounds.length)selectedSeats=[i]
- else if(selectedSeats.includes(i))selectedSeats=selectedSeats.filter(n=>n!==i)
- else if(selectedSeats.length<2)selectedSeats.push(i)
+ if(logs.length!==rounds.length||!others(0).includes(i))return
+ selectedSeats=[i]
  $('.actions').innerHTML=seatControls()
 }
 function proposals(i){
@@ -486,9 +501,17 @@ function planText(ids){
  return ids.length===1?seats[ids[0]]+'に票を集めたい':ids.map(i=>seats[i]).join('か')+'に入れたい'
 }
 function cpuPlan(i){
- if(suspicions[i].length)return suspicions[i].slice()
- const suggestions=suspicions.flat().filter(n=>n!==i)
- return [pick(suggestions.length?suggestions:others(i))]
+ const guessesBySeat=publicGuesses[2]
+ const wolf=n=>n===wolfPair||n===coLabels[4]||n===coLabels[5]
+ const eligible=others(i).filter(j=>init[i]!==4||init[j]!==4)
+ const scores=eligible.map(j=>{
+  const support=plans.filter(plan=>plan.includes(j)).length
+  const mentions=guessesBySeat.filter(g=>wolf(g[j])).length
+  return {j,score:support+mentions+(wolf(guessesBySeat[i][j])?2:0)}
+ })
+ const best=Math.max(...scores.map(s=>s.score))
+ const tied=scores.filter(s=>s.score===best).map(s=>s.j)
+ return tied.length===2?tied:[pick(tied)]
 }
 function cpuVote(i){
  const options=plans[i]
@@ -518,7 +541,7 @@ function speakerLog(i){
 }
 function showLog(k){
  const lines=logs[k],portraits=coHistory[k<2?0:1]
- $('.board').innerHTML='<div class="tabs">'+rounds.map((name,i)=>'<button '+(logs[i]?'onclick="showLog('+i+')"':'disabled')+' class="'+(k===i?'selected':'')+'">'+name+'</button>').join('')+'</div>'+players.map(i=>seatRow(i,'log '+speechTone(k,lines?.[i],i),'<em>'+seats[i]+(portraits?img(portraits[i]):'')+'</em><span class="'+(k===4?'forecast':'')+'">'+(k===4&&lines?predictionTiles(i):lines?lines[i] :'未公開')+'</span>')).join('')
+ $('.board').innerHTML='<div class="tabs">'+rounds.map((name,i)=>'<button aria-label="'+name+'" '+(logs[i]?'onclick="showLog('+i+')"':'disabled')+' class="'+(k===i?'selected':'')+'">'+name.replace(/^(報|推|方)(告|理|針)/,'$1<span>$2</span>')+'</button>').join('')+'</div>'+players.map(i=>seatRow(i,'log '+speechTone(k,lines?.[i],i),'<em>'+seats[i]+(portraits?img(portraits[i]):'')+'</em><span class="'+(deduction(k)?'forecast':'')+'">'+(deduction(k)&&lines?predictionTiles(i,k):lines?lines[i] :'未公開')+'</span>')).join('')
 }
 function trial(){
  const k=logs.length
@@ -527,18 +550,20 @@ function trial(){
  if(isCO()){
   choices=coLabels
   if(k===2)choice=myCard
- }else if(k===4||k===5||voting){selectedSeats=[];choices=[];if(k===4)guesses={}}
- else if(k===6){
+ }else if(deduction(k)||voting){
+  if(k===4){guesses={};publicGuesses=[];plans=[]}
+  selectedSeats=[];choices=[]
+ }else if(planning(k)){
   choices=proposals(0).map(planText)
-  choice=Math.max(0,choices.indexOf(planText(suspicions[0])))
+  if(k===8)choice=choices.indexOf(planText(plans[0]))
  }
  else{
   const options=reports(0,rank(coHistory[0][0])).filter(line=>line.includes(wolfPair)||speechTone(k,line)!=='honest')
   const previous=k===3?logs[1][0]:null
   choices=[...new Set([previous,...(coHistory[0][0]===first[0]?[info[0]]:[]),...options,info[0]].filter(Boolean))]
  }
- const heading=['CO①　初期の役職','第1宣言　夜の報告','CO②　今の役職を予想','報告②　夜の行動を再報告','3人のキャラをタップで予想','怪しい人を選択（0〜2人）','投票方針を提案','投票先を選択（1人）'][k]
- const controls=k===4?guessControls():k===5||voting?seatControls():'<button id="selection" class="'+speechTone(k,choices[choice])+'" onclick="picker()" aria-haspopup="dialog">'+option(choice)+'</button>'+button(k===6?'方針を一斉公開':'証言を一斉公開','submitTurn()','cta')
+ const heading=['CO①　初期の役職','第1宣言　夜の報告','CO②　今の役職を予想','報告②　夜の行動を再報告','推理①　3人をタップで予想','推理②　3人をタップで予想','推理③　3人をタップで予想','吊り方針①','吊り方針②','投票先を選択（1人）'][k]
+ const controls=deduction(k)?guessControls():voting?seatControls():'<button id="selection" class="'+speechTone(k,choices[choice])+'" onclick="picker()" aria-haspopup="dialog">'+option(choice)+'</button>'+button(planning(k)?'方針を一斉公開':'証言を一斉公開','submitTurn()','cta')
  page(voting?2:1,heading,nightMemo()+'<section class="panel board"></section><div class="actions">'+controls+'</div>')
  showLog(Math.max(0,k-1))
 }
@@ -556,20 +581,11 @@ function submitTurn(){
   claims[0]=x
   coHistory.push(claims.slice())
   logs.push(claims.map(r=>coLabels[r]))
- }else if(k===4){
-  suspicions=players.map(i=>{
-   if(!i)return selectedSeats.slice().sort()
-   const candidate=suspect(i)
-   if(candidate===4)return []
-   const extra=others(i).find(j=>j!==candidate&&rank(claims[j])===4)
-   return extra==null?[candidate]:[candidate,extra]
-  })
-  publicGuesses=players.map(predict)
-  logs.push(publicGuesses.map(predictionLine))
- }else if(k===5){
-  suspicions[0]=selectedSeats.slice().sort()
-  logs.push(suspicions.map(ids=>ids.length?ids.map(j=>seats[j]).join('・')+'が怪しい':'怪しい人はいない'))
- }else if(k===6){
+ }else if(deduction(k)){
+  const predictions=players.map(predict)
+  publicGuesses.push(predictions)
+  logs.push(predictions.map(predictionLine))
+ }else if(planning(k)){
   plans=players.map(i=>i?cpuPlan(i):proposals(0)[x])
   logs.push(plans.map(planText))
  }else if(k<4){

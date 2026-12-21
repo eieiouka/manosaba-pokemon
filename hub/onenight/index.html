@@ -422,7 +422,7 @@ function modal(body,controls=''){
  if(!dlg.open)dlg.showModal()
 }
 function help(k=0){
- const chapters=[['夜の行動','4人に1枚ずつ配り、残り2枚は墓地へ。占い師と人狼の確認、怪盗の交換、墓荒らしの交換の順で進みます。怪盗と墓荒らしは必ず交換します。行動は初期役職で1回だけです。'],['裁判の進め方','自分の席は「You」です。初期役職のCOと夜の行動の報告を1回ずつ行います。自分が確認した内容と一致すれば水色、違えば赤。色は自分だけに見えます。席を押すと発言履歴が開きます。'],['投票の相談','推理は3回。3人のパネルをタップし、？は不明、ヒロ・ナノカはどちらかとして予想します。次に吊り方針を2回共有します。各回で全員の回答を見て、次の回答を変更できます。最後は方針に関係なく、自分以外の1人に必ず投票します。'],['投票と勝敗','全員1票なら処刑なし。2票ずつなら同票の2人から抽選で1人、それ以外は最多票の1人を処刑します。人狼を処刑すれば村の勝利。交換後に人狼がいない平和村は、誰が処刑されても全員勝利です。']]
+ const chapters=[['夜の行動','4人に1枚ずつ配り、残り2枚は墓地へ。占い師と人狼の確認、怪盗の交換、墓荒らしの交換の順で進みます。怪盗と墓荒らしは必ず交換します。行動は初期役職で1回だけです。'],['裁判の進め方','自分の席は「You」です。初期役職のCOと夜の行動の報告を1回ずつ行います。自分が確認した内容と一致すれば水色、違えば赤。色は自分だけに見えます。席を押すと発言履歴が開きます。'],['投票の相談','推理は2回。3人のパネルをタップし、？は不明、ヒロ・ナノカはどちらかとして予想します。1回目の予想を見て2回目に修正できます。その後、吊り方針を1回共有します。最後は方針に関係なく、自分以外の1人に必ず投票します。'],['投票と勝敗','全員1票なら処刑なし。2票ずつなら同票の2人から抽選で1人、それ以外は最多票の1人を処刑します。人狼を処刑すれば村の勝利。交換後に人狼がいない平和村は、誰が処刑されても全員勝利です。']]
  modal('<div class="eyebrow">GUIDE　'+(k+1)+' / '+chapters.length+'</div><h2>'+chapters[k][0]+'</h2><p>'+chapters[k][1]+'</p>',(k?button('前へ','help('+(k-1)+')'):'')+(k+1<chapters.length?button('次へ','help('+(k+1)+')'):''))
 }
 function leave(){modal('<h2>タイトルに戻る？</h2><p>進行中の裁判は終了します。</p>',button('戻る','dlg.close();home()'))}
@@ -514,7 +514,7 @@ function actionControls(){
  const k=logs.length
  if(deduction(k))return guessControls()
  if(k===rounds.length)return seatControls()
- return '<button id="selection" class="'+speechTone(k,choices[choice])+'" onclick="picker()">'+option(choice)+'</button>'+button(rounds[k]+'を公開','submitTurn()','cta')
+ return '<button id="selection" class="'+speechTone(k,choices[choice])+'" onclick="picker()">'+option(choice)+'</button>'+button((planning(k)?'方針':rounds[k])+'を公開','submitTurn()','cta')
 }
 function restoreControls(){$('.actions').innerHTML=actionControls()}
 function choose(i){
@@ -530,9 +530,9 @@ function picker(p=Math.floor(choice/3)){
  const total=Math.ceil(choices.length/3)
  actions.innerHTML='<div class="inlineReports">'+choices.slice(3*p,3*p+3).map((s,n)=>button(s,'choose('+(p*3+n)+')',pickStyle(p*3+n))).join('')+'</div><div class="reportNav">'+(total>1?button('‹','picker('+((p+total-1)%total)+')')+'<span>'+(p+1)+'/'+total+'</span>'+button('›','picker('+((p+1)%total)+')'):'')+button('戻る','restoreControls()')+'</div>'
 }
-const rounds=['CO','報告','推理①','推理②','推理③','方針①','方針②']
-const deduction=k=>k>=2&&k<=4
-const planning=k=>k===5||k===6
+const rounds=['CO','報告','推理①','推理②','吊り方針']
+const deduction=k=>k>=2&&k<rounds.length-1
+const planning=k=>k===rounds.length-1
 let guesses={},publicGuesses=[],plans=[],selectedSeats=[]
 function faces(n){
  const pair=n===wolfPair
@@ -589,13 +589,12 @@ function planText(ids){
  return ids.length===1?seats[ids[0]]+'に票を集めたい':ids.map(i=>seats[i]).join('か')+'に入れたい'
 }
 function cpuPlan(i){
- const guessesBySeat=publicGuesses[2]
+ const guessesBySeat=publicGuesses.at(-1)
  const wolf=n=>n===wolfPair||n===coLabels[4]||n===coLabels[5]
  const eligible=others(i).filter(j=>init[i]!==4||init[j]!==4)
  const scores=eligible.map(j=>{
-  const support=plans.filter(plan=>plan.includes(j)).length
   const mentions=guessesBySeat.filter(g=>wolf(g[j])).length
-  return {j,score:support+mentions+(wolf(guessesBySeat[i][j])?2:0)}
+  return {j,score:mentions+(wolf(guessesBySeat[i][j])?2:0)}
  })
  const best=Math.max(...scores.map(s=>s.score))
  const tied=scores.filter(s=>s.score===best).map(s=>s.j)
@@ -632,7 +631,7 @@ function testimony(i){
  const line=(k,prefix)=>'<span class="statement '+speechTone(k,logs[k][i],i)+'">'+prefix+logs[k][i]+'</span>'
  const report=logs[1]?line(1,''):''
  const prediction=publicGuesses.length?predictionTiles(i,publicGuesses.length+1):''
- const plan=logs.length>=6?'<span class="policy">'+logs.at(-1)[i]+'</span>':''
+ const plan=logs.length===rounds.length?'<span class="policy">'+logs.at(-1)[i]+'</span>':''
  return '<span class="testimony">'+line(0,'CO　')+report+'</span>'+prediction+plan
 }
 function showLog(){
@@ -651,7 +650,6 @@ function trial(){
   choices=[...new Set([...(claims[0]===first[0]?[info[0]]:[]),...options,info[0]])]
  }else if(planning(k)){
   choices=proposals(0).map(planText)
-  if(k===6)choice=choices.indexOf(planText(plans[0]))
  }else choices=[]
  $('#exit').hidden=false
  main.innerHTML='<h2 hidden></h2>'+nightMemo()+'<section class="panel board" aria-label="証言"></section><div class="actions">'+actionControls()+'</div>'

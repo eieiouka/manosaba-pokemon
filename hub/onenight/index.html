@@ -446,7 +446,7 @@ function modal(body,controls=''){
  if(!dlg.open)dlg.showModal()
 }
 function help(k=0){
- const chapters=[['夜の行動','4人に1枚ずつ配り、残り2枚は墓地へ。占い師と人狼の確認、怪盗の交換、墓荒らしの交換の順で進みます。怪盗と墓荒らしは必ず交換します。行動は初期役職で1回だけです。'],['裁判の進め方','自分の席は「You」です。初期役職のCOと夜の行動の報告を1回ずつ行います。自分が確認した内容と一致すれば水色、違えば赤。色は自分だけに見えます。席を押すと発言履歴が開きます。'],['投票の相談','推理は2回。人狼候補の☆で最有力を1人強調できます。狼→怪盗は人狼を奪われた人、怪盗→狼は奪った人の予想です。'],['吊りの相談','投票したい相手の宣言、票を集める提案、村側だと思う人への呼びかけから1つを選びます。方針を公開したら、自分以外の1人に投票します。宣言と違う相手にも投票できます。'],['投票と勝敗','全員1票なら処刑なし。2対2は両吊り、それ以外は最多票の1人を処刑します。処刑された中に人狼が1人でもいれば村の勝利です。交換後に人狼がいない平和村は、誰が処刑されても全員勝利です。']]
+ const chapters=[['夜の行動','4人に1枚ずつ配り、残り2枚は墓地へ。占い師と人狼の確認、怪盗の交換、墓荒らしの交換の順で進みます。怪盗と墓荒らしは必ず交換します。行動は初期役職で1回だけです。'],['裁判の進め方','自分の席は「You」です。初期役職のCOと夜の行動の報告を1回ずつ行います。自分が確認した内容と一致すれば水色、違えば赤。色は自分だけに見えます。席を押すと発言履歴が開きます。'],['投票の相談','推理は1回。人狼候補の☆で最有力を1人強調できます。狼→怪盗は人狼を奪われた人、怪盗→狼は奪った人の予想です。'],['吊りの相談','投票したい相手の宣言、票を集める提案、村側だと思う人への呼びかけから1つを選びます。方針を公開したら、自分以外の1人に投票します。宣言と違う相手にも投票できます。'],['投票と勝敗','全員1票なら処刑なし。2対2は両吊り、それ以外は最多票の1人を処刑します。処刑された中に人狼が1人でもいれば村の勝利です。交換後に人狼がいない平和村は、誰が処刑されても全員勝利です。']]
  modal('<div class="eyebrow">GUIDE　'+(k+1)+' / '+chapters.length+'</div><h2>'+chapters[k][0]+'</h2><p>'+chapters[k][1]+'</p>',(k?button('前へ','help('+(k-1)+')'):'')+(k+1<chapters.length?button('次へ','help('+(k+1)+')'):''))
 }
 function leave(){modal('<h2>タイトルに戻る？</h2><p>進行中の裁判は終了します。</p>',button('戻る','dlg.close();home()'))}
@@ -559,9 +559,9 @@ function picker(p=Math.floor(choice/3)){
  const total=Math.ceil(choices.length/3)
  actions.innerHTML='<div class="inlineReports">'+choices.slice(3*p,3*p+3).map((s,n)=>button(s,'choose('+(p*3+n)+')',pickStyle(p*3+n))).join('')+'</div><div class="reportNav">'+(total>1?button('‹','picker('+((p+total-1)%total)+')')+'<span>'+(p+1)+'/'+total+'</span>'+button('›','picker('+((p+1)%total)+')'):'')+button('戻る','restoreControls()')+'</div>'
 }
-const rounds=['CO','報告','推理①','推理②','吊り方針']
-const deduction=k=>k===2||k===3
-const planning=k=>k===4
+const rounds=['CO','報告','推理','吊り方針']
+const deduction=k=>k===2
+const planning=k=>k===3
 const robbed='元人狼→怪盗',stealer='怪盗→人狼'
 const guessesList=[...identities,null,robbed,stealer]
 const wolf=n=>n===wolfPair||n===coLabels[4]||n===coLabels[5]||n===stealer
@@ -593,8 +593,8 @@ function setGuess(i,j){
  if(favorite===i&&!wolf(guesses[i]))favorite=null
  restoreControls()
 }
-function predictionTiles(i,k){
- return '<span class="predictions" aria-label="'+logs[k][i]+'">'+others(i).map(j=>'<span class="'+(stars[k-2][i]===j?'priority':'')+'"><b>'+seats[j]+'</b>'+faces(publicGuesses[k-2][i][j])+'</span>').join('')+'</span>'
+function predictionTiles(i){
+ return '<span class="predictions" aria-label="'+logs[2][i]+'">'+others(i).map(j=>'<span class="'+(stars[i]===j?'priority':'')+'"><b>'+seats[j]+'</b>'+faces(publicGuesses[i][j])+'</span>').join('')+'</span>'
 }
 function predictionLine(entries,top=null){
  const parts=Object.entries(entries).map(([j,n])=>(Number(j)===top?'★':'')+seats[j]+'は'+n)
@@ -602,20 +602,11 @@ function predictionLine(entries,top=null){
 }
 function predict(i){
  if(!i)return {...guesses}
- const previous=publicGuesses.at(-1)
- const entries=previous?{...previous[i]}:{}
- if(!previous){
-  const candidate=suspect(i)
-  if(candidate!==4)entries[candidate]=wolfPair
- }else{
-  for(const j of others(i)){
-   const suggestions=others(i).filter(p=>p!==j).map(p=>previous[p][j])
-   if(suggestions[0]&&suggestions[0]===suggestions[1])entries[j]=suggestions[0]
-   else if(!entries[j]&&suggestions.includes(coLabels[claims[j]]))entries[j]=coLabels[claims[j]]
-  }
- }
+ const entries={}
+ const candidate=suspect(i)
+ if(candidate!==4)entries[candidate]=wolfPair
  if(seen[i]!=null)entries[seen[i]]=coLabels[first[seen[i]]]
- if(init[i]===4&&previous){
+ if(init[i]===4){
   const thief=others(i).find(j=>claims[j]===2&&logs[1][j].startsWith(seats[i]+'と交換して')&&logs[1][j].includes(coLabels[first[i]]))
   if(thief!=null)entries[thief]=stealer
  }
@@ -647,16 +638,16 @@ function appealText({ally,targets,intent}){
 }
 function cpuAppeal(i){
  const targets=cpuPlan(i)
- const trusted=others(i).filter(j=>!targets.includes(j)&&!wolf(publicGuesses.at(-1)[i][j])&&rank(claims[j])!==4)
- const intent=targets.length===1&&stars.at(-1)[i]===targets[0]
+ const trusted=others(i).filter(j=>!targets.includes(j)&&!wolf(publicGuesses[i][j])&&rank(claims[j])!==4)
+ const intent=targets.length===1&&stars[i]===targets[0]
  return {targets,intent,ally:!intent&&targets.length===1&&trusted.length?pick(trusted):null}
 }
 function cpuPlan(i){
- const guessesBySeat=publicGuesses.at(-1)
+ const guessesBySeat=publicGuesses
  const eligible=others(i).filter(j=>init[i]!==4||init[j]!==4)
  const scores=eligible.map(j=>{
   const mentions=guessesBySeat.filter(g=>wolf(g[j])).length
-  return {j,score:mentions+stars.at(-1).filter(n=>n===j).length+(wolf(guessesBySeat[i][j])?2:0)}
+  return {j,score:mentions+stars.filter(n=>n===j).length+(wolf(guessesBySeat[i][j])?2:0)}
  })
  const best=Math.max(...scores.map(s=>s.score))
  const tied=scores.filter(s=>s.score===best).map(s=>s.j)
@@ -666,8 +657,8 @@ function cpuChoice(i){
  const options=others(i).filter(j=>init[i]!==4||init[j]!==4)
  const score=j=>{
   const support=requests.filter(a=>a.targets.includes(j)).length
-  const direct=requests.filter((a,p)=>a.ally===i&&a.targets.includes(j)&&!wolf(publicGuesses.at(-1)[i][p])).length
-  return support+direct*2+(plans[i].includes(j)?2:0)+(stars.at(-1)[i]===j?2:0)
+  const direct=requests.filter((a,p)=>a.ally===i&&a.targets.includes(j)&&!wolf(publicGuesses[i][p])).length
+  return support+direct*2+(plans[i].includes(j)?2:0)+(stars[i]===j?2:0)
  }
  const max=Math.max(...options.map(score))
  return pick(options.filter(j=>score(j)===max))
@@ -697,8 +688,8 @@ function testimony(i){
  if(!logs.length)return '<span class="pending">CO待ち</span>'
  const line=(k,prefix)=>'<span class="statement '+speechTone(k,logs[k][i],i)+'">'+prefix+logs[k][i]+'</span>'
  const report=logs[1]?line(1,''):''
- const prediction=publicGuesses.length?predictionTiles(i,publicGuesses.length+1):''
- const plan=logs[4]?'<span class="policy">'+logs[4][i]+'</span>':''
+ const prediction=publicGuesses.length?predictionTiles(i):''
+ const plan=logs[3]?'<span class="policy">'+logs[3][i]+'</span>':''
  return '<span class="testimony">'+line(0,'CO　')+report+'</span>'+prediction+plan
 }
 function showLog(){
@@ -730,13 +721,13 @@ function submitTurn(){
   logs.push(claims.map(r=>coLabels[r]))
  }else if(deduction(k)){
   const predictions=players.map(predict)
-  publicGuesses.push(predictions)
+  publicGuesses=predictions
   const highlights=players.map(i=>{
    if(!i)return favorite
    const candidates=others(i).filter(j=>wolf(predictions[i][j]))
    return candidates.find(j=>seen[i]===j||predictions[i][j]===stealer)??(candidates.length===1?candidates[0]:null)
   })
-  stars.push(highlights)
+  stars=highlights
   logs.push(predictions.map((g,i)=>predictionLine(g,highlights[i])))
  }else if(planning(k)){
   requests=players.map(i=>i?cpuAppeal(i):appeals(i)[x])

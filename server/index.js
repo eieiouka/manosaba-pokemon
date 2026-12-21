@@ -515,7 +515,11 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   // snapshot forever and taking profile reads offline.
   onStaleWriter:()=>process.exit(1)
  }):{};
- const app=createServer({...store,...(origins?{origins}:{})});
+ const app=createServer({...store,origins:[...(origins||defaultOrigins),'https://manosaba-pokemon-online.onrender.com']});
+ if(process.env.RENDER==='true'||process.env.RENDER_SERVICE_ID){
+  const {mount}=await import('../hub/router.mjs');
+  mount(app);
+ }
  if(persistent)process.once('SIGTERM',async()=>{
   try{
    await app.finishForUpdate();

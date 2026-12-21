@@ -178,14 +178,14 @@ button.log:after{content:'›';font:22px Georgia;color:var(--gold)}
 .speech{display:grid;grid-template-columns:5em 1fr;gap:6px;padding:12px 0;border-top:1px solid #fff2;text-align:left;font:15px/1.5 sans-serif}
 .speech b{color:var(--gold)}
 @media(max-height:430px){.speech{padding:5px 0;font-size:13px}.speaker{margin-bottom:4px}.speaker h2{font-size:17px}}
-.bar small{display:block;font-size:.82em;color:#ddd3e9;font-weight:400}
+
 .bar .initial{white-space:nowrap}
 .evidence,.observed{display:flex;align-items:center;gap:10px}
 .evidence{border-left:1px solid #ffffff33;padding-left:18px;gap:26px}
 .observed strong{display:block;white-space:nowrap}
 .mobile .bar{gap:3px;padding:3px 4px;font-size:12px}
 .mobile .bar b{font-size:12px}
-.mobile .bar>img{display:none}
+
 .mobile .evidence{padding-left:4px;gap:4px;justify-content:space-evenly}
 .mobile .observed{gap:1px}
 .mobile .observed img{width:26px;height:41px}
@@ -215,6 +215,21 @@ button.log:after{content:'›';font:22px Georgia;color:var(--gold)}
 .actions.end button{font-size:16px;padding:10px 20px}
 .mobile .actions.end button{font-size:15px;padding:9px 12px}
 @media(prefers-reduced-motion:reduce){.judging .log.doomed{animation:none}.judging .log em,.judging .log>span:not(.badge){transition:none}}
+.bar>img,.bar .observed img{width:76px;height:70px;flex:none;object-fit:contain}
+.mobile .bar>img,.mobile .bar .observed img{width:46px;height:54px;flex:none}
+.mobile .bar .initial{font-size:12px}
+.mobile .bar .evidence{min-width:0;gap:2px}
+.mobile .bar .observed{flex:1;justify-content:center;white-space:nowrap}
+.mobile .bar .observed strong{font-size:12px}
+.honest{--wash:#8fdfff;--inkText:#08293d}
+.bluff{--wash:#b72b43;--inkText:#fff}
+#selection:is(.honest,.bluff),.picklist button:is(.honest,.bluff),button.log:is(.honest,.bluff),.speech:is(.honest,.bluff){background:var(--wash);color:var(--inkText);border-radius:6px}
+.log:is(.honest,.bluff) :is(em,span),.speech:is(.honest,.bluff) b,#selection:is(.honest,.bluff):after,button.log:is(.honest,.bluff):after{color:inherit}
+.picklist button.selected{outline:2px solid #ffe199;outline-offset:1px}
+.speech:is(.honest,.bluff){padding-inline:9px}
+.ballot{animation:stamp .28s ease-out both;color:#ffe5aa!important;font-weight:bold}
+@keyframes stamp{from{opacity:0;transform:translateX(-9px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.ballot{animation:none}}
 </style></head>
 <body><canvas aria-hidden="true"></canvas>
 <div id="safe"><section id="game">
@@ -280,7 +295,7 @@ function modal(body,controls=''){
  if(!dlg.open)dlg.showModal()
 }
 function help(k=0){
- const chapters=[['夜の行動','4人に1枚ずつ配り、残り2枚は墓地へ。占い師と人狼の確認、怪盗の交換、墓荒らしの交換の順で進みます。怪盗と墓荒らしは必ず交換します。行動は初期役職で1回だけです。'],['裁判の進め方','自分の席は「You」です。COと夜の報告を2回行い、投票します。2回目は役職を変更できます（スライドCO）。嘘もつけます。上の夜の記録は自分専用です。席を押すと発言履歴が開きます。'],['投票と勝敗','2票以上で最多の人を全員処刑します。全員1票以下なら処刑なし。交換後の人狼を1人でも処刑すれば村の勝利です。全員が村側なら、処刑なしで全員勝利、処刑すると全員敗北です。']]
+ const chapters=[['夜の行動','4人に1枚ずつ配り、残り2枚は墓地へ。占い師と人狼の確認、怪盗の交換、墓荒らしの交換の順で進みます。怪盗と墓荒らしは必ず交換します。行動は初期役職で1回だけです。'],['裁判の進め方','自分の席は「You」です。CO①は初期役職、CO②は今の役職の予想です。報告は夜の行動です。自分が確認した内容と一致すれば水色、違えば赤。色は自分だけに見えます。席を押すと発言履歴が開きます。'],['投票と勝敗','2票以上で最多の人を全員処刑します。全員1票以下なら処刑なし。交換後の人狼を1人でも処刑すれば村の勝利です。全員が村側なら、処刑なしで全員勝利、処刑すると全員敗北です。']]
  modal('<div class="eyebrow">GUIDE　'+(k+1)+' / 3</div><h2>'+chapters[k][0]+'</h2><p>'+chapters[k][1]+'</p>',(k?button('前へ','help('+(k-1)+')'):'')+(k<2?button('次へ','help('+(k+1)+')'):''))
 }
 function leave(){modal('<h2>タイトルに戻る？</h2><p>進行中の裁判は終了します。</p>',button('戻る','dlg.close();home()'))}
@@ -294,7 +309,7 @@ function home(){
 }
 function role(i){modal(img(i)+'<h2>'+names[i]+'　'+N[rank(i)]+'</h2><p>'+D[rank(i)]+'</p>')}
 const seats=['You','A','B','C','墓地①','墓地②'],players=[0,1,2,3],pick=a=>a[Math.floor(Math.random()*a.length)],others=i=>players.filter(j=>i!==j)
-let observations,coHistory,init,deck,info,known,claims,logs,record,acc,seen,first,final,myCard
+let observedCards,observations,coHistory,init,deck,info,known,claims,logs,record,acc,seen,first,final,myCard
 const coLabels=[...N.slice(0,4),'人狼①（ナノカ）','人狼②（ヒロ）']
 function targetsFor(r,i){
  if(r===1)return [...others(i),4]
@@ -310,7 +325,7 @@ function start(){
  effect('battle/switch')
  first=[0,1,2,3,4,5]
  for(let i=5;i;i--){let j=Math.floor(Math.random()*(i+1));[first[i],first[j]]=[first[j],first[i]]}
- observations=[];coHistory=[];myCard=first[0];final=first.slice();init=first.map(rank)
+ observedCards=first.slice();observations=[];coHistory=[];myCard=first[0];final=first.slice();init=first.map(rank)
  deck=init.slice();info=[];known=init.slice();logs=[];record=[];seen=[]
  const r=init[0],targets=targetsFor(r,0)
  page(0,'あなたの役職','<section class="panel night">'+card(first[0],true)+'<div class="nightText"><div class="eyebrow">YOUR CARD　/　You</div><p>'+D[r]+'</p>'+(targets.length?'<div class="choices">'+targets.map(t=>button(r===1&&t===4?'墓地の2枚':seats[t],'night('+t+')')).join('')+'</div>':button('確認する','night(-1)','cta'))+'</div></section>')
@@ -324,7 +339,7 @@ let t=i===0?choice:pick(targetsFor(r,i)),msg='行動なし'
 if(i===0&&r===1)observations=(t===4?[4,5]:[t]).map(j=>[seats[j],first[j]])
 if(r===1){msg=t===4?'墓地は'+N[deck[4]]+'と'+N[deck[5]]:seats[t]+'は'+N[deck[t]];if(t<4)seen[i]=t}
 if(r===4){let mate=others(i).find(j=>init[j]===4);msg=mate===undefined?'仲間は墓地':seats[mate]+'も人狼'}
-if(r===2||r===3){[final[i],final[t]]=[final[t],final[i]];[deck[i],deck[t]]=[deck[t],deck[i]];known[i]=deck[i];if(i===0){myCard=final[i];observations=[[seats[t]+'と交換',myCard]]}msg=seats[t]+'と交換して'+N[deck[i]]+'になった'}
+if(r===2||r===3){[final[i],final[t]]=[final[t],final[i]];[deck[i],deck[t]]=[deck[t],deck[i]];known[i]=deck[i];observedCards[i]=final[i];if(i===0){myCard=final[i];observations=[[seats[t]+'と交換',myCard]]}msg=seats[t]+'と交換して'+N[deck[i]]+'になった'}
 info[i]=msg;record.push(seats[i]+'（'+N[r]+'）　'+msg)
 }
 claims=players.map(i=>init[i]===4?pick([0,1,2,3]):init[i])
@@ -340,23 +355,35 @@ let dubious=a.filter(j=>rank(claims[j])===4||claims[j]===claims[i]&&claims[i]!==
 return dubious.length?pick(dubious):pick([...a,4])}
 function nightMemo(){
  const cards=observations.map(([label,id])=>'<span class="observed">'+img(id)+'<span>'+label+'<strong style="color:'+tones[id]+'">'+(id===4?'人狼①':id===5?'人狼②':N[id])+'<span class="nickname">・'+['エマ','ココ','ミリア','シェリー','ナノカ','ヒロ'][id]+'</span></strong></span></span>').join('')
- return '<aside class="bar" aria-label="自分だけの夜の記録"><b>夜の記録<small>自分のみ</small></b>'+img(first[0])+'<span class="initial">初期<br>'+N[init[0]]+'</span><div class="evidence">'+(cards||info[0])+'</div></aside>'
+ return '<aside class="bar" aria-label="自分だけの夜の記録">'+img(first[0])+'<span class="initial">初期<br>'+N[init[0]]+'</span><div class="evidence">'+(cards||info[0])+'</div></aside>'
 }
 let choices=[],choice=0
 const isCO=()=>logs.length===0||logs.length===2
+// Only compare with what You personally observed. Never read the hidden final deck.
+function speechTone(k,line,i=0){
+ if(i!==0||line==null||k>=rounds.length)return ''
+ const reference=k===0?coLabels[first[0]]:k===2?coLabels[myCard]:info[0]
+ let same=line===reference
+ if(!same&&reference.startsWith('墓地は')&&line.startsWith('墓地は')){
+  same=reference.slice(3).split('と').sort().join('と')===line.slice(3).split('と').sort().join('と')
+ }
+ return same?'honest':'bluff'
+}
+function pickStyle(i){return (choice===i?'selected ':'')+speechTone(logs.length,choices[i])}
 function option(i){
  return !isCO()?choices[i]:'<span class="co">'+choices[i]+img(i)+'</span>'
 }
 function choose(i){
  choice=i
  $('#selection').innerHTML=option(i)
+ $('#selection').className=speechTone(logs.length,choices[i])
  if(dlg.open)dlg.close()
 }
 function picker(p=Math.floor(choice/5)){
- if(isCO())return modal('<div class="picklist coList">'+choices.map((_,i)=>button(option(i),'choose('+i+')',choice===i?'selected':'')).join('')+'</div>')
+ if(isCO())return modal('<div class="picklist coList">'+choices.map((_,i)=>button(option(i),'choose('+i+')',pickStyle(i))).join('')+'</div>')
  const total=Math.ceil(choices.length/5)
  const paging=total>1?button('‹ 前','picker('+((p+total-1)%total)+')')+'<span>'+(p+1)+' / '+total+'</span>'+button('次 ›','picker('+((p+1)%total)+')'):''
- modal('<div class="picklist">'+choices.slice(5*p,5*p+5).map((s,n)=>button(s,'choose('+(p*5+n)+')',choice===p*5+n?'selected':'')).join('')+'</div>',paging)
+ modal('<div class="picklist">'+choices.slice(5*p,5*p+5).map((s,n)=>button(s,'choose('+(p*5+n)+')',pickStyle(p*5+n))).join('')+'</div>',paging)
 }
 const rounds=['CO①','報告①','CO②','報告②']
 function seatRow(i,style,body){
@@ -365,12 +392,12 @@ function seatRow(i,style,body){
 }
 function speakerLog(i){
  const portrait=logs.length?img(claims[i]):''
- const history=logs.map((lines,k)=>'<div class="speech"><b>'+rounds[k]+'</b><span>'+lines[i]+'</span></div>').join('')
+ const history=logs.map((lines,k)=>'<div class="speech '+speechTone(k,lines[i],i)+'"><b>'+rounds[k]+'</b><span>'+lines[i]+'</span></div>').join('')
  modal('<div class="speaker">'+portrait+'<h2>'+seats[i]+' の発言ログ</h2></div>'+(history||'<p>まだ発言はありません。</p>'))
 }
 function showLog(k){
  const lines=logs[k],portraits=coHistory[Math.floor(k/2)]
- $('.board').innerHTML='<div class="tabs">'+rounds.map((name,i)=>'<button '+(logs[i]?'onclick="showLog('+i+')"':'disabled')+' class="'+(k===i?'selected':'')+'">'+name+'</button>').join('')+'</div>'+players.map(i=>seatRow(i,'log','<em>'+seats[i]+(portraits?img(portraits[i]):'')+'</em><span>'+(lines?lines[i] :'未公開')+'</span>')).join('')
+ $('.board').innerHTML='<div class="tabs">'+rounds.map((name,i)=>'<button '+(logs[i]?'onclick="showLog('+i+')"':'disabled')+' class="'+(k===i?'selected':'')+'">'+name+'</button>').join('')+'</div>'+players.map(i=>seatRow(i,'log '+speechTone(k,lines?.[i],i),'<em>'+seats[i]+(portraits?img(portraits[i]):'')+'</em><span>'+(lines?lines[i] :'未公開')+'</span>')).join('')
 }
 function trial(){
  const k=logs.length
@@ -378,22 +405,23 @@ function trial(){
  choice=0
  if(isCO()){
   choices=coLabels
-  if(k===2)choice=claims[0]
+  if(k===2)choice=myCard
  }else if(voting)choices=[...others(0).map(i=>seats[i]),'処刑なし']
  else{
-  const options=reports(0,rank(claims[0]))
-  const previous=k===3&&claims[0]===coHistory[0][0]?logs[1][0]:null
-  choices=[...new Set([previous,...(claims[0]===first[0]?[info[0]]:[]),...options,info[0]].filter(Boolean))]
+  const options=reports(0,rank(coHistory[0][0])).filter(line=>speechTone(k,line)!=='honest')
+  const previous=k===3?logs[1][0]:null
+  choices=[...new Set([previous,...(coHistory[0][0]===first[0]?[info[0]]:[]),...options,info[0]].filter(Boolean))]
  }
- const heading=['第1宣言　役職をCO','第1宣言　夜の報告','第2宣言　スライドCO可','第2宣言　夜の報告','投票先を選ぶ'][k]
- page(voting?2:1,heading,nightMemo()+'<section class="panel board"></section><div class="actions"><button id="selection" onclick="picker()" aria-haspopup="dialog">'+option(choice)+'</button>'+button(voting?'投票を確定':'証言を一斉公開','submitTurn()','cta')+'</div>')
+ const heading=['CO①　初期の役職','第1宣言　夜の報告','CO②　今の役職を予想','報告②　夜の行動を再報告','投票先を選ぶ'][k]
+ page(voting?2:1,heading,nightMemo()+'<section class="panel board"></section><div class="actions"><button id="selection" class="'+speechTone(k,choices[choice])+'" onclick="picker()" aria-haspopup="dialog">'+option(choice)+'</button>'+button(voting?'投票を確定':'証言を一斉公開','submitTurn()','cta')+'</div>')
  showLog(Math.max(0,k-1))
 }
 function secondClaim(i){
  const previous=coHistory[0]
- if(init[i]!==4||!others(i).some(j=>previous[j]===previous[i]))return previous[i]
+ if(known[i]!==4)return observedCards[i]
+ if(init[i]===4&&!others(i).some(j=>previous[j]===previous[i]))return previous[i]
  const available=[0,1,2,3].filter(r=>!previous.includes(r))
- return available.length?pick(available):previous[i]
+ return available.length?pick(available):pick([0,1,2,3])
 }
 function submitTurn(){
  const k=logs.length,x=choice,v=choices[x]
@@ -405,7 +433,7 @@ function submitTurn(){
  }else if(k<rounds.length){
   logs.push(players.map(i=>{
    if(i===0)return v
-   if(k===3&&claims[i]===coHistory[0][i])return logs[1][i]
+   if(k===3)return logs[1][i]
    return init[i]===4||known[i]===4?pick(reports(i,rank(claims[i]))):info[i]
   }))
  }
@@ -418,20 +446,36 @@ showVerdict(judgement)
 }
 let judgement
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
-async function showVerdict({out,won,outcome}){
+async function showVerdict({votes,out,won,outcome}){
  const board=$('.board'),title=$('main h2'),actions=$('.actions')
  if(board.classList.contains('judging'))return
  $('#exit').hidden=true
  $('.steps .now').classList.remove('now')
  $('.steps b:last-child').classList.add('now')
- title.textContent='判決'
+ title.textContent='投票結果'
  actions.classList.add('end')
  actions.setAttribute('aria-live','polite')
- actions.textContent=out.length?'処刑　'+out.map(i=>seats[i]).join('・'):'処刑なし'
+ actions.textContent='開票中…'
  board.classList.add('judging')
  const rows=[...board.querySelectorAll('.log')]
  const label=board.querySelector('.tabs')
- label.textContent='最後のCO'
+ label.textContent='投票先'
+ const target=i=>votes[i]===4?'処刑なし':seats[votes[i]]
+ for(const i of players){
+  rows[i].disabled=true
+  rows[i].classList.remove('honest','bluff')
+  rows[i].innerHTML='<em>'+seats[i]+img(claims[i])+'</em><span>…</span>'
+ }
+ for(const i of players){
+  rows[i].innerHTML='<em>'+seats[i]+img(claims[i])+'</em><span class="ballot">→　'+target(i)+'</span>'
+  effect('battle/activate')
+  await pause(320)
+ }
+ actions.textContent='開票終了'
+ await pause(1050)
+ title.textContent='判決'
+ actions.textContent=out.length?'処刑　'+out.map(i=>seats[i]).join('・'):'処刑なし'
+ label.textContent='CO②　今の役職の予想'
  function paint(i,id){
   rows[i].innerHTML='<em>'+seats[i]+img(id)+'</em><span>'+coLabels[id]+'</span>'+(out.includes(i)?'<span class="badge">処刑</span>':'')
  }
@@ -440,7 +484,11 @@ async function showVerdict({out,won,outcome}){
   paint(i,claims[i])
   if(out.includes(i))rows[i].classList.add('doomed')
  }
- effect(out.length?'attacks/cut':'status/protect')
+ if(out.length){
+  effect('attacks/hit')
+  await pause(125)
+  effect('attacks/cut')
+ }else effect('status/protect')
  await pause(1150)
  const changed=players.filter(i=>claims[i]!==final[i])
  for(const i of changed)rows[i].classList.add('changing')

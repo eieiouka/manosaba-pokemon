@@ -44,21 +44,21 @@ test('authenticated rated CPU match uses existing server commands and saves comp
  const req=async(path,body,token)=>{const response=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});return [response.status,await response.json()]};
  assert.equal((await req('/health'))[1].features.includes('rated-cpu'),true);
  assert.equal((await req('/queue',{party,ratedCpu:true}))[0],400);
- const [status,joined]=await req('/queue',{party,ratedCpu:true,profileKey:key});assert.equal(status,200,JSON.stringify(joined));
- const token=joined.token;assert.equal(joined.state.phase,'selection');assert.equal(joined.state.ratedCpu,true);
+ const [status,joined]=await req('/queue',{party,allowRatedCpu:true,profileKey:key});assert.equal(status,200,JSON.stringify(joined));
+ const token=joined.token;assert.equal(joined.state.phase,'selection');assert.equal(joined.state.ratedCpu,true);assert.equal(joined.state.queueRatedCpu,true);
  assert.equal(joined.state.players[1].nickname,'CPU（レート1000）');
  assert.equal(joined.state.preview[1].length,6);
  assert.equal((await req('/queue',{party,profileKey:key}))[0],409);
- let [selectStatus,state]=await req('/select',{ids:party.ids.slice(0,3),revision:joined.state.revision},token);assert.equal(selectStatus,200);assert.equal(state.phase,'battle');
+ let [selectStatus,state]=await req('/select',{ids:party.ids.slice(0,3),revision:joined.state.revision,matchId:joined.state.matchId},token);assert.equal(selectStatus,200);assert.equal(state.phase,'battle');
  let rounds=0;
  for(;rounds<5&&state.phase==='battle';rounds++){
   const action=state.allowed.find(a=>a.kind==='move'&&a.index>=0&&state.battle.own[state.battle.ownActive].moves[a.index].category!=='status')??state.allowed[0];
   assert.ok(action,'CPU-only forced switch must be automatic');
-  const [code,next]=await req('/action',{action,revision:state.revision},token);assert.equal(code,200,JSON.stringify(next));state=next;
+  const [code,next]=await req('/action',{action,revision:state.revision,matchId:state.matchId},token);assert.equal(code,200,JSON.stringify(next));state=next;
  }
  assert.ok(rounds>0);
  if(state.phase!=='finished'){
-  const [code,result]=await req('/leave',{},token);assert.equal(code,200);assert.equal(result.result.winner,1);assert.equal(result.ratedCpu,true);
+  const [code,result]=await req('/leave',{matchId:state.matchId},token);assert.equal(code,200);assert.equal(result.result.winner,1);assert.equal(result.ratedCpu,true);
   assert.equal(result.ratingChange,Math.max(ratingFloor(before),before+cpuRatingChange(before,1))-before);
  }
  assert.equal(archives.length,1);const a=archives[0];assert.equal(a.mode,'cpu');assert.equal(a.players[1].ratingAtStart,1000);

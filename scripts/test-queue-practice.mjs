@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import React,{act,useCallback,useEffect,useRef,useState} from 'react';
+import React,{act,useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {create} from 'react-test-renderer';
 import {transformWithOxc} from 'vite';
 import {roster,types,colors,items,struggle} from '../src/data.js';
@@ -9,6 +9,7 @@ import {isPartyReady} from '../src/build-storage.js';
 import {learnableMoves} from '../src/build-loadout.js';
 import {RELEASES} from '../src/release-notes.js';
 import {presenceText} from '../src/presence-count.js';
+import {makeTeam} from '../src/battle.js';
 
 // Render the production component with real React hooks. Only its imports at
 // UI/network boundaries are injected, so no browser or live PvP service is used.
@@ -66,10 +67,10 @@ function deferred(){
  const promise=new Promise((yes,no)=>{resolve=yes;reject=no});
  return {promise,resolve,reject};
 }
-async function mount(t,{restoredToken=null}={}){
+async function mount(t,{lowerOnly=false,allowRatedCpu=false,queuedLower=false,restoredToken=null}={}){
  const clock=fakeClock(),storage=memoryStorage(),requests=[];
  if(restoredToken)storage.setItem('manosaba-pvp-token',restoredToken);
- let state={phase:'queue',waiting:1,code:'',profile},stateError=null,healthPromise=null,titleCount=0;
+ let state={phase:'queue',lowerOnly:queuedLower,waiting:1,code:'',profile},stateError=null,healthPromise=null,titleCount=0;
  const lifecycle={mounts:0,unmounts:0};
  function CpuBattle(props){
   useEffect(()=>{lifecycle.mounts++;return()=>{lifecycle.unmounts++}},[]);
@@ -90,8 +91,16 @@ async function mount(t,{restoredToken=null}={}){
   PlayerProfile:Empty,profileKey:()=> 'a'.repeat(64),readProfile:()=>profile,cacheProfile:()=>{},
   request:async(path,token,body)=>{
    requests.push({path,token,body,at:clock.now});
-   if(path==='/health')return healthPromise??{ok:true,codes:true,profiles:true,version:3,releaseId:RELEASES[0].id};
-   if(path==='/queue')return {token:'queue-token',code:body.code??'',serverNow:clock.now};
+   if(path==='/health')return healthPromise??{ok:true,codes:true,profiles:true,features:['lower-only','queue-rated-cpu','rated-cpu'],version:3,releaseId:RELEASES[0].id};
+   if(path==='/queue'){
+    if(body.allowRatedCpu){
+     state={phase:'selection',matchId:'queue-cpu',side:0,revision:0,selected:false,waiting:false,rated:true,ratedCpu:true,queueRatedCpu:true,
+      preview:[ids,[...ids].reverse()],players:[profile,{...profile,nickname:'CPU（レート1000）'}],deadline:clock.now+120000,profile};
+     return {token:'queue-token',state,serverNow:clock.now};
+    }
+    return {token:'queue-token',code:body.code??'',serverNow:clock.now};
+   }
+   if(path==='/queue-setting'){state={...state,lowerOnly:body.lowerOnly};return {ok:true}}
    if(path==='/state'){
     if(stateError)throw stateError;
     return {...state,serverNow:clock.now};
@@ -104,7 +113,7 @@ async function mount(t,{restoredToken=null}={}){
  const OnlineBattle=new Function(...Object.keys(bindings),code+'\nreturn OnlineBattle;')(...Object.values(bindings));
  let renderer;
  await act(async()=>{
-  renderer=create(React.createElement(OnlineBattle,{saved,CpuBattle,onTitle:()=>titleCount++,onBuild:()=>{}}),{
+  renderer=create(React.createElement(OnlineBattle,{lowerOnly,allowRatedCpu,saved,CpuBattle,onTitle:()=>titleCount++,onBuild:()=>{}}),{
    createNodeMock:()=>({scrollTop:0})
   });
  });
@@ -118,6 +127,7 @@ async function mount(t,{restoredToken=null}={}){
   clock,storage,requests,lifecycle,renderer,CpuBattle,button,
   get text(){return text(renderer.toJSON())},
   get cpu(){return renderer.root.findAllByType(CpuBattle)},
+  getState:()=>state,
   get titleCount(){return titleCount},
   count:path=>requests.filter(request=>request.path===path).length,
   setState:next=>{state=next;stateError=null},setStateError:error=>{stateError=error},
@@ -226,7 +236,7 @@ test('expired matchmaking stops CPU practice, clears the token, and stops furthe
 });
 
 test('online rematch requires a new CPU opt-in even if the previous queue used practice',async t=>{
- const h=await mount(t);
+ const h=await mount(t,{lowerOnly:true});
  await h.join();await h.click('待ちながらCPU戦');
  const selection=h.selection();h.setState(selection);
  await h.clock.advance(1000);
@@ -236,6 +246,7 @@ test('online rematch requires a new CPU opt-in even if the previous queue used p
  assert.equal(h.cpu.length,0);
  assert(h.text.includes('待ちながらCPU戦'));
  assert.equal(h.count('/queue'),2);
+ assert(h.requests.filter(r=>r.path==='/queue').every(r=>r.body.lowerOnly===true));
  assert.equal(h.count('/leave'),1);
 });
 
@@ -249,4 +260,90 @@ test('a restored queue can opt into practice without creating another queue sess
  assert.equal(h.count('/queue'),0);
  assert.equal(h.count('/state'),3);
  assert(h.requests.filter(request=>request.path==='/state').every(request=>request.token==='restored-queue-token'));
+});
+
+test('lower setting is included only when requested and fails closed on old servers',async t=>{
+ const h=await mount(t,{lowerOnly:true});await h.join();
+ assert.equal(h.requests.find(r=>r.path==='/queue').body.lowerOnly,true);
+ const old=await mount(t,{lowerOnly:true});
+ old.holdHealth(Promise.resolve({ok:true,codes:true,profiles:true,version:3}));
+ await old.join();assert.equal(old.count('/queue'),0);
+});
+
+test('fresh page resets a restored lower-only queue in place',async t=>{
+ const h=await mount(t,{restoredToken:'restored-queue-token',queuedLower:true});
+ assert.equal(h.count('/queue-setting'),1);
+ assert.equal(h.requests.find(r=>r.path==='/queue-setting').body.lowerOnly,false);
+ assert.equal(h.count('/leave'),0);
+ assert(h.text.includes('ふつう'));
+});
+
+test('opt-in opens a rated CPU game on the same queue, and immediately clears its selection and animation on PvP matching',async t=>{
+ const h=await mount(t,{lowerOnly:true,allowRatedCpu:true});
+ await h.join();
+ assert.equal(h.requests.find(r=>r.path==='/queue').body.allowRatedCpu,true);
+ assert.equal(h.requests.find(r=>r.path==='/queue').body.lowerOnly,true);
+ assert(h.text.includes('CPUとのレート戦'));
+ const cpu=h.getState(),own=makeTeam(ids.slice(0,3)),enemy={...own[0],hpPercent:100};
+ const battle={turn:2,own,ownActive:0,enemy,logs:['CPU戦の演出'],pending:false};
+ const playing={...cpu,phase:'battle',revision:5,selected:true,selection:ids.slice(0,3),battle,allowed:[{kind:'move',index:0}],
+  animation:{id:2,frames:[{battle,delay:5000,sound:null}]},deadline:h.clock.now+90000};
+ h.setState(playing);await h.clock.advance(1000);
+ assert(h.text.includes('演出中'));
+ assert(h.text.includes('CPU戦の演出'));
+ h.setState({...h.selection(),rated:true,ratedCpu:false,queueRatedCpu:false,revision:0});
+ await h.clock.advance(1000);
+ assert(h.text.includes('対戦相手が見つかりました'));
+ assert(h.text.includes('自分のパーティ　0 / 3'));
+ assert(!h.text.includes('CPU戦の演出'));
+ assert(!h.text.includes('演出中'));
+ assert.equal(h.button('選出確定').props.disabled,true);
+ assert.equal(h.count('/queue'),1);assert.equal(h.count('/leave'),0);
+ // A stale response from the discarded CPU game cannot overwrite PvP.
+ h.setState(playing);await h.clock.advance(1000);
+ assert(h.text.includes('対戦相手が見つかりました'));
+ assert(!h.text.includes('CPU戦の演出'));
+ h.setState({...h.selection(),queueRatedCpu:false,ratedCpu:false});await h.clock.advance(6000);
+ assert(!h.text.includes('CPU戦の演出'));
+});
+test('rated CPU queue rematch keeps the opt-in and does not start standalone CPU',async t=>{
+ const h=await mount(t,{allowRatedCpu:true});
+ await h.join();const s=h.getState();
+ h.setState({...s,phase:'finished',revision:2,deadline:null,result:{winner:0,reason:'対戦終了'}});
+ await h.clock.advance(1000);await h.click('再戦');
+ const requests=h.requests.filter(r=>r.path==='/queue');
+ assert.equal(requests.length,2);assert.equal(requests[1].body.allowRatedCpu,true);assert.equal(requests[1].body.ratedCpu,undefined);
+});
+test('checkbox opens the existing rated CPU dialog; only OK opts in and standalone mode is absent',async t=>{
+ const main=await readFile(new URL('../src/main.jsx',import.meta.url),'utf8');
+ const component=main.slice(main.indexOf('function TitleScreen('),main.indexOf('function BuilderPressButton('));
+ const {code}=await transformWithOxc(component,'title-test.jsx',{lang:'jsx',jsx:{runtime:'classic'}});
+ const open=new Set();
+ const bindings={React,useState,useLayoutEffect,useRef,presenceText,PlayerProfile:()=>null,PatchNotes:()=>null,
+  window:{innerWidth:920,innerHeight:640,addEventListener(){},removeEventListener(){}},document:{body:{}},createPortal:x=>x};
+ const TitleScreen=new Function(...Object.keys(bindings),code+'\nreturn TitleScreen;')(...Object.values(bindings));
+ function Host(){
+  const [enabled,setEnabled]=useState(false);
+  return React.createElement(TitleScreen,{lowerOnly:false,setLowerOnly(){},allowRatedCpu:enabled,setAllowRatedCpu:setEnabled});
+ }
+ let tree;
+ await act(async()=>{tree=create(React.createElement(Host),{createNodeMock:element=>{
+  const id=element.props['aria-labelledby'];
+  return {showModal:()=>open.add(id),close:()=>open.delete(id),querySelector:()=>null};
+ }})});
+ t.after(async()=>{await act(async()=>tree.unmount())});
+ const checkbox=()=>tree.root.findByType('input');
+ const dialog=()=>tree.root.findAllByType('dialog').find(d=>d.props['aria-labelledby']==='rated-cpu-title');
+ const dialogButton=label=>dialog().findAllByType('button').find(b=>text(b)===label);
+ assert.equal(checkbox().props.checked,false);
+ await act(async()=>checkbox().props.onChange({target:{checked:true}}));
+ assert(open.has('rated-cpu-title'));assert.equal(checkbox().props.checked,false);
+ assert(text(dialog()).includes('レート1000'));assert(text(dialog()).includes('中断したCPU戦'));
+ await act(async()=>dialogButton('戻る').props.onClick());
+ assert.equal(checkbox().props.checked,false);
+ await act(async()=>checkbox().props.onChange({target:{checked:true}}));
+ await act(async()=>dialogButton('OK').props.onClick());assert.equal(checkbox().props.checked,true);
+ await act(async()=>checkbox().props.onChange({target:{checked:false}}));assert.equal(checkbox().props.checked,false);
+ const dedicated=tree.root.findAllByType('button').find(b=>text(b).startsWith('レートCPU戦'));
+ assert.equal(dedicated,undefined);assert.equal(checkbox().props.checked,false);
 });

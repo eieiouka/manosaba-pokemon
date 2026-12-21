@@ -154,7 +154,8 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   })().finally(()=>{m.finalizing=null});
   return m.finalizing;
  };
- const startMatch=(waiting,p,ratedCpu=false,queueRatedCpu=false)=>{
+ const startMatch=(waiting,p,ratedCpu=false)=>{
+  const queueRatedCpu=ratedCpu;
   const profileCards=[waiting,p].map(player=>profileView(player.profile));
   if(ratedCpu)profileCards[1]={nickname:'CPU（レート1000）',rating:CPU_RATING,rank:rankOf(CPU_RATING)};
   const recordExcluded=excludedMatch(profileCards);
@@ -175,9 +176,10 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   if(ratedCpu){m.selections[1]=draftTeam(waiting.party.ids,p.party.ids.map(id=>p.party.builds[id]));m.selectionTimes[1]=clock()}
   return m;
  };
- const startRatedCpu=(p,waitingForOpponent=false)=>{
+ const startRatedCpu=p=>{
+  if(!p.allowRatedCpu||p.code||!p.profile||p.match||!queue.get(queueKey(p))?.includes(p))throw Error('Rated CPU requires active random matchmaking');
   const team=strongParty(random),bot={cpu:true,token:null,party:{ids:team.map(c=>c.id),builds:partyBuilds(team)},profile:null,code:'',last:clock(),match:null};
-  return startMatch(p,bot,true,waitingForOpponent);
+  return startMatch(p,bot,true);
  };
  const abandonQueueCpu=p=>{
   const m=p.match;
@@ -382,26 +384,20 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
      ensureAvailable(profile);
     }
     if(body.ratedCpu!==undefined&&typeof body.ratedCpu!=='boolean')return json(400,{error:'対戦モードを確認してください'});
-    if(body.ratedCpu&&(!profile||rawCode))return json(400,{error:'CPUレート戦にはプロフィールが必要です'});
+    if(body.ratedCpu)return json(400,{error:'レートCPU戦はランダム対戦の待機中のみ利用できます'});
     if(body.lowerOnly!==undefined&&typeof body.lowerOnly!=='boolean')return json(400,{error:'マッチング設定を確認してください'});
     if(!rawCode&&body.lowerOnly&&!profile)return json(400,{error:'プロフィールを登録してください'});
     if(body.allowRatedCpu!==undefined&&typeof body.allowRatedCpu!=='boolean')return json(400,{error:'マッチング設定を確認してください'});
-    if(body.allowRatedCpu&&(!profile||rawCode||body.ratedCpu))return json(400,{error:'待機中のレートCPU戦はランダム対戦のみ利用できます'});
+    if(body.allowRatedCpu&&(!profile||rawCode))return json(400,{error:'待機中のレートCPU戦はランダム対戦のみ利用できます'});
     const p={token:randomUUID(),party,profile,lowerOnly:!rawCode&&body.lowerOnly===true,allowRatedCpu:body.allowRatedCpu===true,code:rawCode.toUpperCase(),last:clock(),match:null};
     if(profile)playing.set(profile,p);
     sessions.set(p.token,p);
-    if(body.ratedCpu){
-     try{
-      const m=startRatedCpu(p);
-      return json(200,{token:p.token,code:p.code,serverNow:clock(),removedMoves:repaired.removed,state:view(m,0,clock())});
-     }catch(error){remove(p);throw error}
-    }
     match(p);
     if(p.allowRatedCpu){
      try{
       // A mutually eligible human always wins the initial matchmaking race.
       // Otherwise keep the same human in the queue during the rated CPU match.
-      if(!p.match)startRatedCpu(p,true);
+      if(!p.match)startRatedCpu(p);
       const m=p.match;
       return json(200,{token:p.token,code:p.code,serverNow:clock(),removedMoves:repaired.removed,state:view(m,m.players.indexOf(p),clock())});
      }catch(error){remove(p);throw error}

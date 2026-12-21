@@ -76,7 +76,7 @@ function RatingResult({state}){
  </div>
 }
 
-export function OnlineBattle({initialRatedCpu=false,saved,onTitle,onBuild,CpuBattle,visitorCount=null}){
+export function OnlineBattle({lowerOnly=false,allowRatedCpu=false,saved,onTitle,onBuild,CpuBattle,visitorCount=null}){
  const [profile,setProfile]=useState(readProfile);
  const [exitPrompt,setExitPrompt]=useState(null);
  const [opponentOpen,setOpponentOpen]=useState(false),[inspectMove,setInspectMove]=useState(null);
@@ -93,12 +93,22 @@ export function OnlineBattle({initialRatedCpu=false,saved,onTitle,onBuild,CpuBat
   if(!alive.current||leaving.current)return;
   const prev=latest.current;
   // A poll issued before a POST may finish after it. Never undo a submitted action.
-  if(prev?.matchId&&(!data.matchId||prev.revision>data.revision))return;
-  if(prev?.matchId&&prev.revision===data.revision&&((prev.selected&&!data.selected)||(prev.waiting&&!data.waiting)))return;
+  const changed=prev?.matchId&&data.matchId&&prev.matchId!==data.matchId;
+  // Only the server's queue-CPU -> human transition can replace a match
+  // on the same token. Late responses from the discarded CPU cannot undo it.
+  if(changed){
+   if(!prev.queueRatedCpu||data.queueRatedCpu||data.ratedCpu)return;
+   stopPlayback();playback.current.key=null;resultSound.current=null;
+   setSelected([]);setTab('move');setOpponentOpen(false);setInspectMove(null);
+   setExitPrompt(null);
+  }else{
+   if(prev?.matchId&&(!data.matchId||prev.revision>data.revision))return;
+   if(prev?.matchId&&prev.revision===data.revision&&((prev.selected&&!data.selected)||(prev.waiting&&!data.waiting)))return;
+  }
   if(data.serverNow){offset.current=data.serverNow-Date.now();setNow(data.serverNow)}
   if(prev?.revision!==data.revision)setTab('move');
   if(data.selected&&Array.isArray(data.selection))setSelected(data.selection);
-  if(data.profile&&(!prev?.profile||prev.revision!==data.revision)){cacheProfile(data.profile);setProfile(data.profile)}
+  if(data.profile&&(!prev?.profile||changed||prev.revision!==data.revision)){cacheProfile(data.profile);setProfile(data.profile)}
   latest.current=data;
   if(data.phase!=='queue')setPractice(false);
   setState(data);
@@ -138,7 +148,11 @@ export function OnlineBattle({initialRatedCpu=false,saved,onTitle,onBuild,CpuBat
     try{
      const pollingToken=token.current;
      try{
-      const data=await request('/state',pollingToken);
+      let data=await request('/state',pollingToken);
+      if(!cancelled&&token.current===pollingToken&&!leaving.current&&data.phase==='queue'&&!data.code&&Boolean(data.lowerOnly)!==lowerOnly){
+       await request('/queue-setting',pollingToken,{lowerOnly});
+       data=await request('/state',pollingToken);
+      }
       if(!cancelled&&token.current===pollingToken&&!inFlight.current&&!leaving.current){accept(data);setError('')}
      }catch(e){if(!cancelled&&token.current===pollingToken&&!inFlight.current&&!leaving.current)fail(e)}
     }catch(e){if(!cancelled&&!leaving.current&&!inFlight.current)fail(e)}
@@ -149,7 +163,7 @@ export function OnlineBattle({initialRatedCpu=false,saved,onTitle,onBuild,CpuBat
   const clock=setInterval(()=>setNow(Date.now()+offset.current),500);
   return()=>{cancelled=true;alive.current=false;clearTimeout(timer);clearInterval(clock);clearTimeout(playback.current.timer);playback.current.running=false};
  },[]);
- const join=async (matchCode,ratedCpu=false)=>{
+ const join=async (matchCode)=>{
   if(inFlight.current)return;
   unlockAttackAudio();inFlight.current=true;setPractice(false);setError('');setState({phase:'connecting'});
   try{
@@ -158,26 +172,21 @@ export function OnlineBattle({initialRatedCpu=false,saved,onTitle,onBuild,CpuBat
    if(!health.ok||!health.codes||!(health.version>=2))throw Error('対戦サーバーを更新中です。少し待ってから再度お試しください。');
    if(Number.isInteger(health.releaseId)&&health.releaseId>RELEASES[0].id)throw Object.assign(Error('アップデートが必要です。'),{code:'UPDATE_REQUIRED'});
    const identity=profile&&profileKey();
-   if(ratedCpu&&!health.features?.includes('rated-cpu'))throw Error('レート付きCPU戦を準備中です。少し待ってから再度お試しください。');
    if(!matchCode&&(!health.profiles||!identity))throw Error('プロフィールを確認してから再度お試しください。');
-   const data=await request('/queue',null,{party:saved,...(ratedCpu?{ratedCpu:true}:{}),releaseId:RELEASES[0].id,code:matchCode||undefined,profileKey:identity||undefined},30000);
-   if(leaving.current||!alive.current){request('/leave',data.token,{}).catch(()=>{});return}
-   token.current=data.token;remember(data.token);accept(data.state??{phase:'queue',code:matchCode});if(data.removedMoves?.length)setRemovedMoves(data.removedMoves);
+   if(!matchCode&&lowerOnly&&!health.features?.includes('lower-only'))throw Error('対戦サーバーを更新中です。少し待ってから再度お試しください。');
+   const queueCpu=!matchCode&&allowRatedCpu;
+   if(queueCpu&&!health.features?.includes('queue-rated-cpu'))throw Error('待機中のレートCPU戦を準備中です。少し待ってから再度お試しください。');
+   const data=await request('/queue',null,{party:saved,...(queueCpu?{allowRatedCpu:true}:{}),...(!matchCode&&lowerOnly?{lowerOnly:true}:{}),releaseId:RELEASES[0].id,code:matchCode||undefined,profileKey:identity||undefined},30000);
+   if(leaving.current||!alive.current){request('/leave',data.token,{matchId:data.state?.matchId},30000).catch(()=>{});return}
+   token.current=data.token;remember(data.token);accept(data.state??{phase:'queue',code:matchCode,lowerOnly:!matchCode&&lowerOnly});if(data.removedMoves?.length)setRemovedMoves(data.removedMoves);
   }catch(e){
    if(alive.current&&!leaving.current){setState({phase:'lobby'});fail(e)}
   }finally{inFlight.current=false}
  };
- // Only the explicit title mode confirmation allows automatic CPU entry.
- const cpuStartRef=useRef(false);
- useEffect(()=>{
-  if(initialRatedCpu&&profile&&state.phase==='lobby'&&!token.current&&!cpuStartRef.current){
-   cpuStartRef.current=true;void join('',true);
-  }
- },[initialRatedCpu,profile,state.phase]);
  const send=async(path,body)=>{
   if(inFlight.current||!token.current||leaving.current||playback.current.running)return;
   unlockAttackAudio();inFlight.current=true;setBusy(true);setError('');
-  try{accept(await request(path,token.current,{...body,revision:state.revision}))}
+  try{accept(await request(path,token.current,{...body,revision:state.revision,matchId:state.matchId}))}
   catch(e){fail(e)}
   finally{inFlight.current=false;if(alive.current)setBusy(false)}
  };
@@ -188,7 +197,7 @@ export function OnlineBattle({initialRatedCpu=false,saved,onTitle,onBuild,CpuBat
   try{
    if(token.current){
     try{
-     const result=await request('/leave',token.current,{},15000);
+     const result=await request('/leave',token.current,{matchId:state.matchId},15000);
      if(result.profile){cacheProfile(result.profile);if(alive.current)setProfile(result.profile)}
     }catch(e){if(e.status!==401)throw e}
    }
@@ -200,7 +209,7 @@ export function OnlineBattle({initialRatedCpu=false,saved,onTitle,onBuild,CpuBat
    if(alive.current)setError('再戦の準備に失敗しました。もう一度お試しください。');
    return;
   }finally{inFlight.current=false;if(alive.current)setBusy(false)}
-  if(alive.current&&!leaving.current)void join(matchCode,!!state.ratedCpu);
+  if(alive.current&&!leaving.current)void join(matchCode);
  };
  const quit=()=>{
   if(inFlight.current&&state.phase==='finished')return;
@@ -213,7 +222,10 @@ export function OnlineBattle({initialRatedCpu=false,saved,onTitle,onBuild,CpuBat
   setExitPrompt(null);stopPlayback();leaving.current=true;setBusy(true);
   if(token.current){
    try{
-    const result=await request('/leave',token.current,{},9500);
+    const result=await request('/leave',token.current,{matchId:state.matchId},9500);
+    if(result.matchChanged&&result.state){
+     leaving.current=false;setBusy(false);setError('');accept(result.state);return;
+    }
     if(result.profile)cacheProfile(result.profile);
     if(result.result&&state.phase!=='finished'){
      token.current=null;remember(null);leaving.current=false;setBusy(false);setError('');
@@ -254,7 +266,7 @@ export function OnlineBattle({initialRatedCpu=false,saved,onTitle,onBuild,CpuBat
  if(practice&&phase==='queue'&&CpuBattle)return <CpuBattle saved={saved} onTitle={()=>setPractice(false)} waitingForMatch queueError={error} visitorCount={visitorCount}/>;
  return <main ref={screen} className="online-screen">
   <header>
-   <h1>{(state.ratedCpu||initialRatedCpu)?'レートCPU戦':'オンライン対戦'}</h1>
+   <h1>{state.ratedCpu?'レートCPU戦':'オンライン対戦'}</h1>
    {seconds!==null&&<strong className={'online-time'+(seconds<=10?' urgent':'')}>残り {seconds} 秒</strong>}
    <button type="button" className="ghost online-exit" onClick={quit} disabled={leaving.current}>{['battle','selection'].includes(phase)?'降参':['queue','connecting'].includes(phase)?'キャンセル':'戻る'}</button>
   </header>
@@ -263,21 +275,18 @@ export function OnlineBattle({initialRatedCpu=false,saved,onTitle,onBuild,CpuBat
   {updateRequired&&<UpdateRequiredModal onClose={()=>setUpdateRequired(false)}/>}
   {error&&<p role="alert">{error}{token.current&&' 自動で再接続します。'}</p>}
   {['selection','battle','finished'].includes(phase)&&state.players&&<Players state={state}/>}
+  {state.queueRatedCpu&&['selection','battle'].includes(phase)&&<p className="online-match-found" role="status">対人相手を探しています。条件に合う相手が見つかると、このCPU戦をレート変動なしで中断します。</p>}
   {phase==='no-party'&&<section className="online-wait"><p>6人全員の技を4つ選び、構築を保存してください。</p><button className="primary" onClick={onBuild}>構築を組む</button></section>}
   {phase==='expired'&&<section className="online-wait"><p>接続の有効期限が切れました。</p><button className="primary" onClick={quit}>タイトルに戻る</button></section>}
   {phase==='lobby'&&<>
    <h2>保存したパーティ</h2>
    <div className="online-roster">{saved.ids.map(id=><Mini key={id} id={id}/>)}</div>
    <div className="online-lobby">
-    {initialRatedCpu?<section>
-     <h2>レートCPU戦</h2><PlayerProfile onChange={setProfile}/>
-     <p>CPUレート1000固定。勝利のレート上昇は通常の1/2、敗北の減少は通常どおり。</p>
-     <button className="primary" disabled={!profile} onClick={()=>join('',true)}>レートCPU戦を開始</button>
-    </section>:<>
     <section>
      <h2>ランダム対戦</h2>
      <PlayerProfile onChange={setProfile}/>
-     <p>{!profile&&'ニックネームを登録してください。'}ランダム対戦ではレートが変動します。全ランクの相手と対戦できます。</p>
+     <p>{!profile&&'ニックネームを登録してください。'}ランダム対戦ではレートが変動します。{lowerOnly?'よわい（自分より低いレートのみ）':'ふつう（レート制限なし）'}</p>
+     {allowRatedCpu&&<p>レートCPUとの対戦を許可中（対人戦優先）</p>}
      <button className="primary" disabled={!profile} onClick={()=>join('')}>相手を探す</button>
      
     </section>
@@ -286,14 +295,14 @@ export function OnlineBattle({initialRatedCpu=false,saved,onTitle,onBuild,CpuBat
      <label htmlFor="online-code">2人で同じ英数字を入力してください。ゲストでも参加でき、レートは変動しません。</label>
      <input id="online-code" value={code} maxLength={8} placeholder="半角英数字 4〜8文字" autoComplete="off" autoCapitalize="characters" spellCheck="false" onChange={e=>setCode(e.target.value.normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8))}/>
      <button className="primary" disabled={code.length<4}>合言葉で対戦</button>
-    </form></>}
+    </form>
    </div>
    <button className="ghost" onClick={onBuild}>構築を変更</button>
   </>}
   {['restoring','connecting','queue'].includes(phase)&&<section className="online-wait" role="status">
    <h2>{phase==='restoring'?'対戦に復帰中…':phase==='connecting'?'サーバーに接続中…':'対戦相手を探しています'}</h2>
    {phase==='connecting'&&<p>サーバーの起動に1分ほどかかる場合があります。</p>}
-   {phase==='queue'&&<p>{state.code?'合言葉　'+state.code:'ランダム対戦'}</p>}
+   {phase==='queue'&&<p>{state.code?'合言葉　'+state.code:'ランダム対戦 ・ '+(state.lowerOnly?'よわい':'ふつう')}</p>}
    {phase==='queue'&&CpuBattle&&<div className="online-practice-choice">
     <button type="button" className="primary" onClick={startPractice} disabled={busy||leaving.current||removedMoves.length>0}>待ちながらCPU戦</button>
     <p>CPU戦をしながら待つこともできます。相手が見つかると、自動で対人戦の選出画面に切り替わります。</p>

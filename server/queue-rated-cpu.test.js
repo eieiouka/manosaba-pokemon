@@ -88,16 +88,18 @@ test('completed or surrendered CPU battle settles normally and no longer waits f
  assert.equal(h.archives.length,1);assert.equal(h.archives[0].mode,'cpu');
  const b=await h.join(h.player(2,1500));assert.equal((await h.state(b)).phase,'queue');
 });
-test('standalone rated CPU and private rooms retain original behavior',async t=>{
+test('standalone rated CPU is rejected even with a profile; private rooms cannot opt in',async t=>{
  const h=await harness(t),p=h.player(1,2000);
- const a=await h.join(p,{ratedCpu:true});
- assert.equal(a.state.queueRatedCpu,false);assert.equal(a.state.ratedCpu,true);
- const b=await h.join(h.player(2,1500));assert.equal((await h.state(b)).phase,'queue');
- assert.equal((await h.state(a)).matchId,a.state.matchId);
- const c=h.player(3,1800);
- assert.equal((await h.req('/queue',{party,profileKey:c.key,allowRatedCpu:true,code:'TEST'})).status,400);
+ assert.equal((await h.req('/queue',{party,profileKey:p.key,ratedCpu:true})).status,400);
+ assert.equal((await h.req('/queue',{party,profileKey:p.key,allowRatedCpu:true,ratedCpu:true})).status,400);
+ assert.equal((await h.req('/queue',{party,profileKey:p.key,allowRatedCpu:true,code:'TEST'})).status,400);
  assert.equal((await h.req('/queue',{party,allowRatedCpu:true})).status,400);
- assert.equal((await h.req('/queue',{party,profileKey:c.key,allowRatedCpu:true,ratedCpu:true})).status,400);
+ // Invalid direct requests must not reserve a session or prevent real matchmaking.
+ const a=await h.join(p,{allowRatedCpu:true});
+ assert.equal(a.state.queueRatedCpu,true);assert.equal(a.state.ratedCpu,true);
+ const b=await h.join(h.player(2,1500));
+ assert.equal((await h.state(b)).ratedCpu,false);
+ assert.equal((await h.state(a)).matchId,(await h.state(b)).matchId);
 });
 test('expired CPU turn cannot escape loss by pairing a newcomer',async t=>{
  let now=100000;

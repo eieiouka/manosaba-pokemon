@@ -1,0 +1,62 @@
+<!doctype html><html lang="ja"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>月影の裁判室 ｜ 一夜の人狼</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080b1b;color:#fff6e2;font:16px 'Yu Mincho','Hiragino Mincho ProN','Noto Serif CJK JP',serif;text-align:center;--gold:#efd39a}canvas{position:fixed;inset:0;z-index:-1}header,footer{display:flex;align-items:center;justify-content:space-between;padding:16px 4vw;color:var(--gold);font-size:14px;letter-spacing:.14em}header{border-bottom:1px solid #fff2}footer{font:12px sans-serif;color:#b7bbd4;letter-spacing:.08em}body{min-height:100svh;display:flex;flex-direction:column}main{width:min(950px,94%);margin:auto;padding:22px 0}button,select{cursor:pointer;font:inherit;color:inherit;background:#101428db;border:1px solid #d6bc856b;border-radius:5px;padding:11px 17px;transition:.18s}button:hover,button:focus-visible,select:focus{border-color:var(--gold);background-color:#292940;outline-color:gold}header button{padding:7px 14px}h1,h2{margin:6px 0 12px;letter-spacing:.12em;text-indent:.12em;text-shadow:0 2px 25px #9d9cff80}h1{font-size:clamp(32px,5.4vw,68px)}h2{font-size:clamp(24px,4vw,38px)}small,.en{font:12px Georgia;letter-spacing:.28em;color:var(--gold)}p{line-height:1.85;margin:10px 0 18px;color:#dedfee}.deck{display:flex;gap:1.65%;justify-content:center;margin:34px auto 25px;width:97%}.card{position:relative;width:18.5%;padding:0;aspect-ratio:.625;color:var(--c);background:radial-gradient(ellipse at 50% 39%,color-mix(in srgb,var(--c) 32%,#060818),#0d1022 72%);border:1px solid var(--c);border-radius:10px;box-shadow:0 10px 35px #0008,inset 0 0 26px #0006;display:flex;flex-direction:column;align-items:center;justify-content:center}.card:before{content:"";position:absolute;inset:5px;border:1px solid currentColor;opacity:.52;border-radius:6px}.card:hover{transform:translateY(-8px);box-shadow:0 0 28px color-mix(in srgb,var(--c) 30%,transparent)}.card svg{width:90%;filter:drop-shadow(0 0 8px currentColor)}.card b{font-size:clamp(15px,2vw,23px);letter-spacing:.12em;margin-bottom:5%;color:#fff5df}.card i{font:13px Georgia;letter-spacing:.12em}.card em{font:11px Georgia;letter-spacing:.15em}.cta{display:block;margin:18px auto 10px;width:min(340px,95%);border:1px solid #ffe1a6;outline:1px solid #ecc58188;outline-offset:3px;padding:15px;background:linear-gradient(105deg,#813149,#b24456,#7f2744);font-size:19px;letter-spacing:.17em;font-weight:bold}.cta:hover{filter:brightness(1.25)}.note{font:13px/1.8 sans-serif;color:#c7cbe3}.moon{height:68px;filter:drop-shadow(0 0 16px #ffe58988)}dialog,.panel{background:#10152bf5;color:inherit;border:1px solid #c3a779;border-radius:9px;padding:24px;width:min(590px,96%);margin:auto;box-shadow:0 20px 70px #0006}dialog::backdrop{background:#020415cd}.panel{width:min(680px,100%);margin-top:20px}.panel svg,dialog svg{width:132px}.row{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin:15px auto}.log{text-align:left;padding:12px 0;border-top:1px solid #ffffff26;line-height:1.8;font-size:15px}.log b,summary{color:var(--gold)}summary{cursor:pointer}select{max-width:100%}details{margin:14px 0}strong{color:#ffd994}
+@media(max-width:650px){header,footer{font-size:12px;padding:10px 4%}main{padding:12px 0}.deck{flex-wrap:wrap;gap:10px;margin:16px auto;width:min(100%,370px)}.card{width:30%;aspect-ratio:.72}.card svg{width:78%}.card i{font-size:11px}.card em{display:none}.moon{height:42px}.en{font-size:10px}.panel{padding:16px}p{font-size:14px;margin:6px 0 12px}.cta{width:83%;font-size:17px;padding:12px}button,select{padding:10px}footer{letter-spacing:0}}
+</style>
+<canvas></canvas><header><button onclick="home()">☽　月影の裁判室</button><button onclick="help()">？　遊び方</button></header><main></main><footer><span>一人用デモ　·　CPU 3人</span><span>✦　Ver. 0.1</span></footer><dialog></dialog>
+<script>
+const $=s=>document.querySelector(s),main=$('main'),dlg=$('dialog'),N=['村人','占い師','怪盗','墓荒らし','人狼'],E=['VILLAGER','SEER','THIEF','GRAVEDIGGER','WEREWOLF'],C=['#ffd791','#a3e5ff','#d4adff','#8fe4c5','#ff8b96'],D=['夜の行動はありません。証言から人狼を探しましょう。','他の1人か、墓地の2枚を確認します。','他の1人と交換し、受け取った役職を確認します。','墓地の1枚と交換し、受け取った役職を確認します。','もう1人の人狼が誰かを確認します。墓地にいる場合もあります。']
+function sky(){
+let a=$('canvas'),w=a.width=innerWidth,h=a.height=innerHeight,g=a.getContext('2d'),s=87,r=()=>((s=s*16807%2147483647)/2147483647)
+let b=g.createRadialGradient(w/2,h*.45,4,w/2,h*.42,Math.max(w*.62,h*.7));['#594973','#242c53','#080b1d'].forEach((c,i)=>b.addColorStop(i/2,c));g.fillStyle=b;g.fillRect(0,0,w,h)
+for(let i=0;i<w*.7;i++){let x=r()*w,y=r()*h,t=r();g.fillStyle='rgba(255,240,213,'+r()+')';g.fillRect(x,y,t*1.8,t*1.8);if(t>.965){g.fillRect(x-3,y,7,.8);g.fillRect(x,y-4,.8,9)}}
+for(let j=0;j<3;j++){g.fillStyle=['#181c39','#10142c','#080b1b'][j];for(let x=-60;x<w+80;x+=5+r()*18){let l=h*(.14+.58*Math.pow(Math.abs(x/w-.5)*2,3))*(.6+r()*.75)*(1-j*.19),y=h-l;g.beginPath();g.moveTo(x,y);for(let k=1;k<=16;k++){let v=k/16;g.lineTo(x-l*v*.17,y+v*l);g.lineTo(x-l*v*.064,y+v*l*.94)}g.lineTo(x+l*.16,h);for(let k=15;k>0;k--){let v=k/16;g.lineTo(x+l*v*.06,y+v*l*.93);g.lineTo(x+l*v*.16,y+v*l)}g.fill()}}}
+sky();onresize=sky
+const symbols=[
+'M44 86H76L72 79V48H48V79ZM44 48H76L60 34ZM55 36V29H65V36M44 79H76M54 72Q48 65 61 51Q60 59 66 62Q74 76 54 72Z',
+'M26 60Q60 22 94 60Q60 98 26 60ZM45 60A15 15 0 1 0 75 60A15 15 0 1 0 45 60M60 50L65 60L60 70L55 60ZM60 30V39M60 81V90M40 38L45 43M80 38L75 43',
+'M24 46Q42 41 60 53Q78 41 96 46L88 70Q77 83 60 70Q43 83 32 70ZM34 54Q49 53 54 65Q40 67 34 54ZM86 54Q71 53 66 65Q80 67 86 54ZM60 53V70M50 38L60 29L70 38L60 46Z',
+'M35 84H85V77H35ZM41 77V51A19 19 0 0 1 79 51V77M46 76V51A14 14 0 0 1 74 51V76M60 45V67M52 53H68M41 74L29 61L32 72ZM79 74L91 61L88 72Z',
+'M28 30L49 43L60 39L71 43L92 30L87 57L93 68L78 66L65 87H55L42 66L27 68L33 57ZM28 30L42 54L49 43L60 65L71 43L78 54L92 30M42 54L55 64L45 62ZM78 54L65 64L75 62ZM54 77H66L60 83ZM60 65V77']
+function icon(i){return '<svg viewBox="0 0 120 120" fill="none" stroke="currentColor" style="color:'+C[i]+'"><circle cx="60" cy="60" r="50" opacity=".55"/><circle cx="60" cy="60" r="46" stroke-dasharray="1 4"/>'+Array.from({length:8},(_,k)=>'<path transform="rotate('+45*k+' 60 60)" d="M60 2L63 10L60 18L57 10Z" fill="currentColor"/>').join('')+'<path stroke-width="1.9" stroke-linejoin="round" d="'+symbols[i]+'"/></svg>'}
+function modal(html){dlg.innerHTML=html+'<button onclick="dlg.close()">閉じる</button>';dlg.showModal()}
+function help(){modal('<h2>遊び方</h2><div class="log"><b>夜</b>　4人に1枚ずつ、墓地に2枚を配ります。初期役職で占い・仲間確認 → 怪盗 → 墓荒らしの順に行動します。交換は任意で、受け取った役職の能力は使いません。<br><br><b>裁判</b>　役職の主張、夜の報告、推理の3巡。各巡の証言は一斉公開。嘘をついても構いません。<br><br><b>投票</b>　2票以上で最多の全員を処刑します。全員1票以下なら処刑なし。人狼を1人でも処刑すれば村側、逃せば人狼側の勝利。人狼がいないときは処刑なしで全員勝利、処刑すると全員敗北です。陣営は交換後の役職で決まります。</div>')}
+function home(){main.innerHTML='<svg class="moon" viewBox="0 0 180 80" fill="#ffe2a3"><path d="M104 5A35 35 0 1 0 125 52A31 31 0 0 1 104 5M106 15L109 27L119 30L109 33L106 45L103 33L93 30L103 27Z"/><path d="M0 42H46M134 42H180" stroke="#efcc87"/></svg><div class="en">MOONLIT TRIAL</div><h1>一夜の人狼</h1><div>四人の証言　✦　二枚の墓札</div><div class="deck">'+N.map((n,i)=>'<button class="card" style="--c:'+C[i]+'" onclick="role('+i+')"><i>× '+(i===4?2:1)+'</i>'+icon(i)+'<b>'+n+'</b><em>'+E[i]+'</em></button>').join('')+'</div><div class="note">カードをタップして能力を確認</div><button class="cta" onclick="start()">✧　夜を始める　✧</button>'}
+function role(i){modal(icon(i)+'<h2>'+N[i]+'</h2><p>'+D[i]+'</p>')}
+home()
+const seats=['A','B','C','D','墓地①','墓地②'],players=[0,1,2,3],pick=a=>a[Math.floor(Math.random()*a.length)],others=i=>players.filter(j=>i!==j),btn=(label,action)=>'<button onclick="'+action+'">'+label+'</button>'
+let init,deck,info,known,claims,logs,record,acc,seen
+function page(k,title,body){main.innerHTML='<small>✦　'+k+'　✦</small><h2>'+title+'</h2><section class="panel">'+body+'</section>';scrollTo(0,0)}
+function start(){
+init=[0,1,2,3,4,4];for(let i=5;i;i--){let j=Math.floor(Math.random()*(i+1));[init[i],init[j]]=[init[j],init[i]]}
+deck=init.slice();info=[];known=init.slice();logs=[];record=[];seen=[]
+let r=init[0],targets=[[],[1,2,3,4],[1,2,3,-1],[4,5,-1],[]][r]
+page('01　夜','あなたの役職',icon(r)+'<h2>'+N[r]+'</h2><p>'+D[r]+'</p><div class="row">'+(targets.length?targets.map(t=>btn(t<0?'交換しない':r===1&&t===4?'墓地の2枚':seats[t],'night('+t+')')).join(''):btn('確認する','night(-1)'))+'</div>')}
+function night(choice){
+for(let r of [0,1,4,2,3])for(let i of players.filter(i=>init[i]===r)){
+let t=i===0?choice:r===3?pick([4,5,-1]):pick([...others(i),r===1?4:-1]),msg='行動なし'
+if(r===1){msg=t===4?'墓地は'+N[deck[4]]+'と'+N[deck[5]]:seats[t]+'は'+N[deck[t]];if(t<4)seen[i]=t}
+if(r===4){let mate=others(i).find(j=>init[j]===4);msg=mate===undefined?'仲間は墓地':seats[mate]+'も人狼'}
+if(r===2||r===3){msg='交換しなかった';if(t>=0){[deck[i],deck[t]]=[deck[t],deck[i]];known[i]=deck[i];msg=seats[t]+'と交換して'+N[deck[i]]+'になった'}}
+info[i]=msg;record.push(seats[i]+'（'+N[r]+'）　'+msg)
+}
+claims=players.map(i=>init[i]===4?pick([0,1,2,3]):init[i])
+page('01　夜','夜の記録','<p>あなたは A　／　初期役職　'+N[init[0]]+'</p><h2>'+info[0]+'</h2><p class="note">他の人から交換されても通知されません。</p>'+btn('裁判に進む','trial()'))}
+function options(a,id){return '<select id="'+id+'" aria-label="証言の選択">'+a.map(x=>'<option>'+x+'</option>').join('')+'</select>'}
+function reports(i,r){let a=others(i).map(j=>seats[j]);return [['行動なし'],[...a.flatMap(x=>N.map(n=>x+'は'+n)),...N.flatMap((n,k)=>N.slice(k).filter(m=>n!==m||n==='人狼').map(m=>'墓地は'+n+'と'+m))],['交換しなかった',...a.flatMap(x=>N.filter(n=>n!=='怪盗').map(n=>x+'と交換して'+n+'になった'))],['交換しなかった',...seats.slice(4).flatMap(x=>N.filter(n=>n!=='墓荒らし').map(n=>x+'と交換して'+n+'になった'))],[...a.map(x=>x+'も人狼'),'仲間は墓地']][r]}
+function suspect(i){let a=others(i);if(known[i]===4)return pick(a.filter(j=>init[i]!==4||init[j]!==4))
+if(seen[i]!=null&&init[seen[i]]===4)return seen[i]
+let dubious=a.filter(j=>claims[j]===4||claims[j]===claims[i]&&claims[i]!==4)
+return dubious.length?pick(dubious):pick([...a,4])}
+function trial(){
+let k=logs.length,form=k===0?options(N,'claim'):k===1?options([...new Set([info[0],...reports(0,claims[0]),'黙秘する'])],'report'):k===2?options(['Bを疑う','Cを疑う','Dを疑う','人狼はいないと思う','まだ分からない'],'guess'):options(['B','C','D','処刑なし'],'vote')
+page(k===3?'03　秘密投票':'02　裁判　'+(k+1)+' / 3',['初期役職を主張','夜の行動を報告','推理を伝える','投票先を選ぶ'][k],'<div class="note">あなたは A　／　初期役職　'+N[init[0]]+'<br>'+info[0]+'</div>'+logs.map((a,j)=>'<div class="log"><b>'+['役職の主張','夜の報告','推理'][j]+'</b><br>'+a.map((x,i)=>seats[i]+'　'+x).join('<br>')+'</div>').join('')+'<div class="row">'+form+'</div><button class="cta" onclick="submitTurn()">'+(k===3?'投票を確定':'全員の証言を公開')+'</button>')}
+function submitTurn(){
+let k=logs.length,x=$('select').selectedIndex,v=$('select').value
+if(k===0){claims[0]=x;logs.push(claims.map(r=>N[r]))}
+if(k===1)logs.push(players.map(i=>!i?v:init[i]===4||known[i]===4?pick(reports(i,claims[i])):info[i]))
+if(k===2){acc=players.map(suspect);logs.push(acc.map((t,i)=>!i?v:t===4?'人狼はいないと思う':seats[t]+'を疑う'))}
+if(k<3)return trial()
+let votes=[x+1,...acc.slice(1)],counts=players.map(i=>votes.filter(v=>v===i).length),out=players.filter(i=>counts[i]>=2&&counts[i]===Math.max(...counts)),peace=!deck.slice(0,4).includes(4),village=peace?!out.length:out.some(i=>deck[i]===4),won=deck[0]===4?!village:village
+page('04　判決',won?'あなたの勝利':'あなたの敗北','<p>処刑　'+(out.map(i=>seats[i]).join('・')||'なし')+'　／　'+(peace?(village?'全員勝利':'全員敗北'):village?'村人陣営の勝利':'人狼陣営の勝利')+'</p><div class="log"><b>初期役職 → 最終役職　／　投票先</b><br>'+deck.map((r,i)=>seats[i]+(i===0?'（あなた）':'')+'　'+N[init[i]]+' → '+N[r]+(i<4?'　／　'+(votes[i]===4?'処刑なし':seats[votes[i]]):'')).join('<br>')+'</div><details><summary>夜の行動を見る</summary><div class="log">'+record.join('<br>')+'</div></details>'+btn('もう一度遊ぶ','start()')+' '+btn('タイトルへ','home()'))}
+</script></html>

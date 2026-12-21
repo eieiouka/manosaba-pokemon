@@ -397,6 +397,16 @@ main:has(.board:not(.judging)){justify-content:flex-start;gap:10px;padding-botto
 .mobile .actions:has(.planGrid){flex-direction:row;gap:5px}
 .mobile .planGrid+.cta{width:94px;min-width:94px;padding:13px 0;font-size:14px;letter-spacing:0;white-space:nowrap}
 .mobile .planGrid+.cta:before,.mobile .planGrid+.cta:after{display:none}
+.turnHelp{width:100%;padding:5px 8px;background:#ffffff09;border-block:1px solid #ebcd932f;color:#fff0d1;font:15px/1.3 sans-serif}
+.turnHelp strong{color:#ffdc91}
+.mobile .turnHelp{font-size:12px;padding:3px 0}
+main:has(.turnHelp){gap:5px}
+main:has(.turnHelp) .bar img{height:56px}
+.mobile main:has(.turnHelp) .bar img{height:46px}
+@media(max-height:590px){
+ .mobile main:has(.turnHelp){gap:2px}
+ .mobile .turnHelp{padding:1px 0}
+}
 </style></head>
 <body><canvas aria-hidden="true"></canvas>
 <div id="safe"><section id="game">
@@ -446,8 +456,41 @@ const names=['桜羽エマ','沢渡ココ','佐伯ミリア','橘シェリー','
 const tones=['#ffc3c7','#ffb48a','#ffdf99','#96d5ff','#bcb9ff','#ff8a9e']
 const lights=['#ab567f','#b65b39','#bd8847','#387dbd','#70559e','#922440']
 const rank=i=>Math.min(i,4)
-const imageRoot=location.hostname==='manosaba-pokemon-online.onrender.com'?'/characters/':'https://manosaba-pokemon-online.onrender.com/characters/'
-const img=i=>'<img class="'+ids[i]+'" src="'+imageRoot+ids[i]+'.png" alt="'+names[i]+'" draggable="false">'
+// Keep one loaded image per character across redraws, including the verdict.
+const assetHost=location.protocol==='file:'?'https://manosaba-pokemon-online.onrender.com':''
+const portraits=ids.map(()=>({}))
+async function loadPortrait(id,i){
+ const portrait=portraits[i]
+ const elements=()=>document.querySelectorAll('[data-portrait="'+i+'"]')
+ const paths=['/characters/'+id+'.png','/pokemon/characters/'+id+'.png','/characters/'+id+'.png?retry=2']
+ for(const [attempt,path] of paths.entries()){
+  if(attempt)await new Promise(resolve=>setTimeout(resolve,attempt*400))
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),12000)
+  let url
+  try{
+   const response=await fetch(assetHost+path,{signal:controller.signal,cache:attempt?'reload':'default'})
+   if(!response.ok)continue
+   url=URL.createObjectURL(await response.blob())
+   const check=new Image()
+   check.src=url
+   await check.decode()
+   portrait.src=url
+   elements().forEach(el=>{el.src=url;el.style.visibility=''})
+   return
+  }catch{
+   if(url)URL.revokeObjectURL(url)
+  }finally{clearTimeout(timer)}
+ }
+ portrait.failed=true
+ elements().forEach(el=>el.replaceWith(coLabels[i]))
+}
+function img(i){
+ const portrait=portraits[i]
+ if(portrait.failed)return coLabels[i]
+ const src=portrait.src?'src="'+portrait.src+'"':'style="visibility:hidden"'
+ return '<img data-portrait="'+i+'" class="'+ids[i]+'" '+src+' alt="'+names[i]+'" draggable="false">'
+}
 const button=(label,action,cl='')=>'<button class="'+cl+'" onclick="'+action+'">'+label+'</button>'
 function size(){
  const w=$('#safe').clientWidth,h=$('#safe').clientHeight
@@ -462,7 +505,7 @@ function modal(body,controls=''){
  if(!dlg.open)dlg.showModal()
 }
 function help(k=0){
- const chapters=[['夜の行動','4人に1枚ずつ配り、残り2枚は墓地へ。占い師と人狼の確認、怪盗の交換、墓荒らしの交換の順で進みます。怪盗と墓荒らしは必ず交換します。行動は初期役職で1回だけです。'],['裁判の進め方','自分の席は「You」です。初期役職のCOと夜の行動の報告を1回ずつ行います。自分が確認した内容と一致すれば水色、違えば赤。色は自分だけに見えます。席を押すと発言履歴が開きます。'],['投票の相談','推理は1回。人狼候補の☆で最有力を1人強調できます。狼→怪盗は人狼を奪われた人、怪盗→狼は奪った人の予想です。'],['吊りの相談','上段で白（村人陣営）だと思う人、下段で投票したい人を1人ずつ選びます。同じ人は選べません。方針を公開したら、自分以外の1人に投票します。宣言と違う相手にも投票できます。'],['投票と勝敗','2対2は両吊り。誰が吊られても、交換後の4人に人狼が2人なら村人陣営、1人なら人狼陣営の勝利です。全員1票なら処刑なしで人狼陣営の勝利。それ以外は最多票の1人が人狼なら村人陣営の勝利です。人狼がいない平和村は常に全員勝利です。']]
+ const chapters=[['夜の行動','4人に1枚ずつ配り、残り2枚は墓地へ。占い師と人狼の確認、怪盗の交換、墓荒らしの交換の順で進みます。怪盗と墓荒らしは必ず交換します。行動は初期役職で1回だけです。'],['裁判の進め方','自分の席は「You」です。初期役職のCOと夜の行動の報告を1回ずつ行います。自分が確認した内容と一致すれば水色、違えば赤。色は自分だけに見えます。席を押すと発言履歴が開きます。'],['投票の相談','推理は1回。3人の今の役職を予想します。例えば、怪盗が人狼と交換したら、元の怪盗は今は人狼です。人狼候補の☆で最有力を1人強調できます。狼→怪盗は人狼を奪われた人、怪盗→狼は奪った人の予想です。'],['吊りの相談','上段で白（村人陣営）だと思う人、下段で投票したい人を1人ずつ選びます。同じ人は選べません。方針を公開したら、自分以外の1人に投票します。宣言と違う相手にも投票できます。'],['投票と勝敗','2対2は両吊り。誰が吊られても、交換後の4人に人狼が2人なら村人陣営、1人なら人狼陣営の勝利です。全員1票なら処刑なしで人狼陣営の勝利。それ以外は最多票の1人が人狼なら村人陣営の勝利です。人狼がいない平和村は常に全員勝利です。']]
  modal('<div class="eyebrow">GUIDE　'+(k+1)+' / '+chapters.length+'</div><h2>'+chapters[k][0]+'</h2><p>'+chapters[k][1]+'</p>',(k?button('前へ','help('+(k-1)+')'):'')+(k+1<chapters.length?button('次へ','help('+(k+1)+')'):''))
 }
 function leave(){modal('<h2>タイトルに戻る？</h2><p>進行中の裁判は終了します。</p>',button('戻る','dlg.close();home()'))}
@@ -726,6 +769,13 @@ function showLog(){
   seatRow(i,'log','<em>'+seats[i]+(logs.length?img(claims[i]):'')+'</em><span class="bubble">'+testimony(i)+'</span>')
  ).join('')
 }
+const turnHelp=[
+ '最初に配られた役職を宣言しよう。嘘でもOK。',
+ '夜にしたことや、分かったことを報告しよう。',
+ 'A・B・Cの<strong>今の役職（交換後）</strong>を予想しよう。',
+ '上段で白だと思う人、下段で投票したい人を選ぼう。',
+ '投票する1人を選ぼう。宣言と違ってもOK。'
+]
 function trial(){
  const k=logs.length
  choice=0
@@ -737,7 +787,7 @@ function trial(){
   choices=[...new Set([...(claims[0]===first[0]?[info[0]]:[]),...options,info[0]])]
  }else choices=[]
  $('#exit').hidden=false
- main.innerHTML='<h2 hidden></h2>'+nightMemo()+'<section class="panel board" aria-label="証言"></section><div class="actions">'+actionControls()+'</div>'
+ main.innerHTML='<h2 hidden></h2>'+nightMemo()+'<section class="panel board" aria-label="証言"></section><div class="turnHelp" role="status">'+turnHelp[k]+'</div><div class="actions">'+actionControls()+'</div>'
  showLog()
 }
 function submitTurn(){
@@ -776,6 +826,7 @@ async function showVerdict({votes,out,won,outcome,tied}){
  const board=$('.board'),title=$('main h2'),actions=$('.actions')
  if(board.classList.contains('judging'))return
  $('#exit').hidden=true
+ $('.turnHelp').remove()
  title.hidden=false
  title.textContent='投票結果'
  actions.classList.add('end')
@@ -837,5 +888,6 @@ function voteDetails(){
 page(3,won?'あなたの勝利':'あなたの敗北','<div class="caption">'+(judgement.tied?'両吊り　':'処刑　')+(out.map(i=>seats[i]).join('・')||'なし')+'　／　'+outcome+'</div><section class="panel result"><div class="resultRow"><span>席</span><span>初期役職</span><span></span><span>最終役職</span><span>投票先</span></div>'+final.map((r,i)=>seatRow(i,'resultRow','<em>'+seats[i]+'</em>'+cell(first[i])+'<span>→</span>'+cell(r)+'<span>'+(i>=4?'―':seats[votes[i]])+'</span>')).join('')+'</section><div class="row">'+button('夜の行動','reveal()')+button('タイトル','home()')+'</div>'+button('もう一度遊ぶ','start()','cta'))
 }
 function reveal(){modal('<h2>夜の行動</h2>'+record.map(t=>'<div class="event">'+t+'</div>').join(''))}
+ids.forEach(loadPortrait)
 home()
 </script></body></html>

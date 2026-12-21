@@ -9,7 +9,9 @@
     "test:pvp": "node --test server/*.test.js",
     "test": "node --test server/*.test.js scripts/test-public-position.mjs scripts/test-move-effects.mjs scripts/test-rage.mjs scripts/test-uncle-guard.mjs scripts/test-expert.mjs scripts/test-builder-reset.mjs scripts/test-expert-cancel.mjs scripts/test-queue-practice.mjs scripts/test-cpu-practice-lifecycle.mjs scripts/test-presence-count.mjs",
     "test:matchmaking-cpu": "node --test scripts/test-expert-cancel.mjs scripts/test-queue-practice.mjs scripts/test-cpu-practice-lifecycle.mjs",
-    "test:presence": "node --test scripts/test-presence-count.mjs"
+    "test:presence": "node --test scripts/test-presence-count.mjs",
+    "postinstall": "node -e \"if(process.env.RENDER==='true'||process.env.RENDER_SERVICE_ID)import('./hub/build.mjs')\"",
+    "test:hub": "node hub/test.mjs"
   },
   "dependencies": {
     "@vercel/blob": "^2.9.0",
@@ -21,4 +23,3 @@
     "react-test-renderer": "19.3.1"
   }
 }
-

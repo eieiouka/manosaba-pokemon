@@ -1,3 +1,4 @@
+import {receive} from './import.mjs'
 import {request} from 'node:https';
 import {createReadStream,statSync,realpathSync,existsSync} from 'node:fs';
 import {resolve,extname,sep} from 'node:path';
@@ -43,12 +44,19 @@ function bridge(req,res,path){
  upstream.on('error',()=>res.headersSent?res.destroy():res.writeHead(502).end());
  res.on('close',()=>upstream.destroy());req.pipe(upstream)
 }
-export function mount(server,root=resolve(here,'public-build')){
+export function mount(server,root=resolve(here,'public-build'),shogi=null){
  const listeners=server.listeners('request');
  server.removeAllListeners('request');
  server.on('request',(req,res)=>{
   const path=req.url.split('?')[0];
-  if(path.startsWith('/shogi-api/'))return bridge(req,res,path);
+  if(path==='/stage-shogi')return receive(req,res)
+  if(path.startsWith('/shogi-api/')){
+   if(!shogi)return bridge(req,res,path)
+   req.url=req.url.slice('/shogi-api'.length)
+   res.setHeader('X-Shogi-Backend','render')
+   res.setHeader('Cache-Control','no-store')
+   return shogi.emit('request',req,res)
+  }
   if(req.method==='GET'||req.method==='HEAD'){
    if(path==='/')return send(req,res,here,'index.html');
    const match=/^\/(shogi|pokemon|onenight)(\/.*)?$/.exec(path);

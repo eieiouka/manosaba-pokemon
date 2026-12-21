@@ -388,10 +388,9 @@ main:has(.board:not(.judging)){justify-content:flex-start;gap:10px;padding-botto
 .mobile .inlinePick.claimPick button img{width:28px;flex:none}
 .coLabel{display:inline-block;vertical-align:middle}
 .coLabel i{font-style:normal}
-.mobile .coLabel{white-space:nowrap;text-align:center}
-.mobile .coLabel i{display:none}
-.mobile .coLabel .coName{display:block}
-.log .coLabel,.log .coLabel .coName{color:inherit}
+.mobile .claimPick .coLabel{white-space:nowrap;text-align:center}
+.mobile .claimPick .coLabel i{display:none}
+.mobile .claimPick .coLabel .coName{display:block}
 .mobile .inlinePick.claimPick .coLabel{width:46px}
 .mobile .statement:first-child{white-space:nowrap}
 </style></head>
@@ -550,7 +549,7 @@ function speechTone(k,line,i=0){
 }
 function pickStyle(i){return (choice===i?'selected ':'')+speechTone(logs.length,choices[i])}
 function option(i){
- return !isCO()?choices[i]:'<span class="co">'+claimMarkup(choices[i])+img(i)+'</span>'
+ return !isCO()?choices[i]:'<span class="co">'+choices[i]+img(i)+'</span>'
 }
 function actionControls(){
  const k=logs.length
@@ -699,12 +698,12 @@ function seatRow(i,style,body){
 }
 function speakerLog(i){
  const portrait=logs.length?img(claims[i]):''
- const history=logs.map((lines,k)=>'<div class="speech '+speechTone(k,lines[i],i)+'"><b>'+rounds[k]+'</b><span>'+(k===0?claimMarkup(lines[i]):lines[i])+'</span></div>').join('')
+ const history=logs.map((lines,k)=>'<div class="speech '+speechTone(k,lines[i],i)+'"><b>'+rounds[k]+'</b><span>'+lines[i]+'</span></div>').join('')
  modal('<div class="speaker">'+portrait+'<h2>'+seats[i]+' の発言ログ</h2></div>'+(history||'<p>まだ発言はありません。</p>'))
 }
 function testimony(i){
  if(!logs.length)return '<span class="pending">CO待ち</span>'
- const line=(k,prefix)=>'<span class="statement '+speechTone(k,logs[k][i],i)+'">'+prefix+(k===0?claimMarkup(logs[k][i]):logs[k][i])+'</span>'
+ const line=(k,prefix)=>'<span class="statement '+speechTone(k,logs[k][i],i)+'">'+prefix+logs[k][i]+'</span>'
  const report=logs[1]?line(1,''):''
  const prediction=publicGuesses.length?predictionTiles(i):''
  const plan=logs[3]?'<span class="policy">'+logs[3][i]+'</span>':''

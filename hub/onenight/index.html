@@ -531,6 +531,7 @@ function cpuReport(i){
  if(init[i]!==4&&known[i]!==4)return info[i]
  const role=rank(claims[i])
  const options=reports(i,role)
+ if(role===1)return pick(options.filter(line=>!line.includes(coLabels[1])))
  if(role!==2&&role!==3)return pick(options)
  // Keep the actual swap partner when possible, without revealing a wolf card.
  const prefix=init[i]===role?info[i].split('と交換して')[0]+'と交換して':''

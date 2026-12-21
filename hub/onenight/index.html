@@ -150,6 +150,23 @@ dialog .row{gap:7px}
 dialog .row button{padding:7px 12px}
 @media(max-height:420px){.picklist{grid-template-columns:1fr 1fr;font-size:14px}.picklist button{min-height:40px}.picklist+.row{margin-top:7px}}
 @media(max-width:350px){dialog{padding:12px}dialog .row{gap:5px}dialog .row button{padding:7px 10px}}
+.flipCard{width:100%;height:320px;perspective:950px}
+.mobile .flipCard{flex:1;min-height:0;width:152px;max-height:222px}
+.turning{height:100%;position:relative;transform-style:preserve-3d;animation:turnOver .74s ease-in-out both}
+.flipCard .card.big{position:absolute;inset:0;width:100%;height:100%;max-height:none;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.flipCard .card:last-child{transform:rotateY(180deg)}
+@keyframes turnOver{from{transform:rotateY(0)}50%{transform:rotateY(90deg) scale(1.04)}to{transform:rotateY(180deg)}}
+@media(prefers-reduced-motion:reduce){.turning{animation:none;transform:rotateY(180deg)}}
+.co{display:flex;align-items:center;justify-content:space-between;width:100%;gap:6px}
+.co img,.log img{display:block;width:44px;height:40px;object-fit:contain}
+.picklist.coList button{padding:2px 16px}
+.coList .co img{height:clamp(36px,8dvh,65px);width:64px}
+.coList .co{font-weight:bold}
+.log em{display:flex;align-items:center;gap:6px}
+.mobile .log em{gap:2px}
+.mobile .log img{height:32px;width:28px}
+.mobile #selection .co img{height:32px}
+@media(max-height:430px){.picklist.coList{grid-template-columns:1fr 1fr;gap:4px}.picklist.coList button{padding:1px 3px}.coList .co img{height:34px;width:34px}.coList .co{font-size:13px}}
 </style></head>
 <body><canvas aria-hidden="true"></canvas>
 <div id="safe"><section id="game">
@@ -215,12 +232,12 @@ function modal(body,controls=''){
  if(!dlg.open)dlg.showModal()
 }
 function help(k=0){
- const chapters=[['夜の行動','4人に1枚ずつ配り、残り2枚は墓地へ。占い師と人狼の確認、怪盗の交換、墓荒らしの交換の順で進みます。交換は任意で、行動は初期役職で1回だけです。'],['裁判の進め方','あなたは席Aです。役職の主張、夜の報告、推理の順で全員が証言します。嘘をつくこともできます。過去の証言は各タブで確認できます。'],['投票と勝敗','2票以上で最多の人を全員処刑します。全員1票以下なら処刑なし。交換後の人狼を1人でも処刑すれば村の勝利です。全員が村側なら、処刑なしで全員勝利、処刑すると全員敗北です。']]
+ const chapters=[['夜の行動','4人に1枚ずつ配り、残り2枚は墓地へ。占い師と人狼の確認、怪盗の交換、墓荒らしの交換の順で進みます。怪盗と墓荒らしは必ず交換します。行動は初期役職で1回だけです。'],['裁判の進め方','あなたは席Aです。役職のCO、夜の報告、推理の順で全員が証言します。COしたキャラが各席に表示されます。嘘もつけます。過去の証言は各タブで確認できます。'],['投票と勝敗','2票以上で最多の人を全員処刑します。全員1票以下なら処刑なし。交換後の人狼を1人でも処刑すれば村の勝利です。全員が村側なら、処刑なしで全員勝利、処刑すると全員敗北です。']]
  modal('<div class="eyebrow">GUIDE　'+(k+1)+' / 3</div><h2>'+chapters[k][0]+'</h2><p>'+chapters[k][1]+'</p>',(k?button('前へ','help('+(k-1)+')'):'')+(k<2?button('次へ','help('+(k+1)+')'):''))
 }
 function leave(){modal('<h2>タイトルに戻る？</h2><p>進行中の裁判は終了します。</p>',button('戻る','dlg.close();home()'))}
-function card(i,big=false){
- const r=rank(i),el=big?'div':'button'
+function card(i,big=false,r=rank(i)){
+ const el=big?'div':'button'
  return '<'+el+' class="card '+(big?'big':'')+'" style="--tone:'+tones[i]+';--lit:'+lights[i]+'" '+(big?'':'aria-label="'+names[i]+' '+N[r]+'" onclick="role('+i+')"')+'><div class="portrait">'+img(i)+'</div><strong>'+icon(r)+N[r]+'</strong><span class="name">'+names[i]+'</span></'+el+'>'
 }
 function home(){
@@ -229,7 +246,14 @@ function home(){
 }
 function role(i){modal(img(i)+'<h2>'+names[i]+'　'+N[rank(i)]+'</h2><p>'+D[rank(i)]+'</p>')}
 const seats=['A','B','C','D','墓地①','墓地②'],players=[0,1,2,3],pick=a=>a[Math.floor(Math.random()*a.length)],others=i=>players.filter(j=>i!==j)
-let init,deck,info,known,claims,logs,record,acc,seen,first,final
+let init,deck,info,known,claims,logs,record,acc,seen,first,final,myCard
+const coLabels=[...N.slice(0,4),'人狼①（ナノカ）','人狼②（ヒロ）']
+function targetsFor(r,i){
+ if(r===1)return [...others(i),4]
+ if(r===2)return others(i)
+ if(r===3)return [4,5]
+ return []
+}
 function page(k,title,body){
  $('#exit').hidden=k===3
  main.innerHTML='<div class="steps">'+['夜','裁判','投票','判決'].map((s,i)=>'<b class="'+(k===i?'now':'')+'">'+s+'</b>').join('<i>✦</i>')+'</div><h2>'+title+'</h2>'+body
@@ -238,54 +262,63 @@ function start(){
  effect('battle/switch')
  first=[0,1,2,3,4,5]
  for(let i=5;i;i--){let j=Math.floor(Math.random()*(i+1));[first[i],first[j]]=[first[j],first[i]]}
- final=first.slice();init=first.map(rank)
+ myCard=first[0];final=first.slice();init=first.map(rank)
  deck=init.slice();info=[];known=init.slice();logs=[];record=[];seen=[]
- const r=init[0],targets=[[],[1,2,3,4],[1,2,3,-1],[4,5,-1],[]][r]
- page(0,'あなたの役職','<section class="panel night">'+card(first[0],true)+'<div class="nightText"><div class="eyebrow">YOUR CARD　/　A</div><p>'+D[r]+'</p>'+(targets.length?'<div class="choices">'+targets.map(t=>button(t<0?'交換しない':r===1&&t===4?'墓地の2枚':seats[t],'night('+t+')')).join('')+'</div>':button('確認する','night(-1)','cta'))+'</div></section>')
+ const r=init[0],targets=targetsFor(r,0)
+ page(0,'あなたの役職','<section class="panel night">'+card(first[0],true)+'<div class="nightText"><div class="eyebrow">YOUR CARD　/　A</div><p>'+D[r]+'</p>'+(targets.length?'<div class="choices">'+targets.map(t=>button(r===1&&t===4?'墓地の2枚':seats[t],'night('+t+')')).join('')+'</div>':button('確認する','night(-1)','cta'))+'</div></section>')
 }
 function night(choice){
+ const valid=targetsFor(init[0],0)
+ if(info.length||(valid.length&&!valid.includes(choice)))return
  effect('battle/activate');
 for(let r of [0,1,4,2,3])for(let i of players.filter(i=>init[i]===r)){
-let t=i===0?choice:r===3?pick([4,5,-1]):pick([...others(i),r===1?4:-1]),msg='行動なし'
+let t=i===0?choice:pick(targetsFor(r,i)),msg='行動なし'
 if(r===1){msg=t===4?'墓地は'+N[deck[4]]+'と'+N[deck[5]]:seats[t]+'は'+N[deck[t]];if(t<4)seen[i]=t}
 if(r===4){let mate=others(i).find(j=>init[j]===4);msg=mate===undefined?'仲間は墓地':seats[mate]+'も人狼'}
-if(r===2||r===3){msg='交換しなかった';if(t>=0){[final[i],final[t]]=[final[t],final[i]];[deck[i],deck[t]]=[deck[t],deck[i]];known[i]=deck[i];msg=seats[t]+'と交換して'+N[deck[i]]+'になった'}}
+if(r===2||r===3){[final[i],final[t]]=[final[t],final[i]];[deck[i],deck[t]]=[deck[t],deck[i]];known[i]=deck[i];if(i===0)myCard=final[i];msg=seats[t]+'と交換して'+N[deck[i]]+'になった'}
 info[i]=msg;record.push(seats[i]+'（'+N[r]+'）　'+msg)
 }
 claims=players.map(i=>init[i]===4?pick([0,1,2,3]):init[i])
-page(0,'夜の記録','<section class="panel night">'+card(first[0],true)+'<div class="nightText"><div class="eyebrow">PRIVATE　/　A</div><h2>'+info[0]+'</h2><p>表示中のカードは初期役職です。<br>他の人からの交換は通知されません。</p>'+button('裁判に進む','trial()','cta')+'</div></section>')
+const original=card(first[0],true)
+const swapped=myCard!==first[0]
+const shown=swapped?'<div class="flipCard"><div class="turning">'+original.replace('<div ','<div aria-hidden="true" ')+card(myCard,true,init[0])+'</div></div>':original
+page(0,'夜の記録','<section class="panel night">'+shown+'<div class="nightText"><div class="eyebrow">PRIVATE　/　A</div><h2>'+info[0]+'</h2><p>'+(swapped?'役職名は初期役職、立ち絵は交換後です。':'表示中のカードは初期役職です。')+'<br>他の人からの交換は通知されません。</p>'+button('裁判に進む','trial()','cta')+'</div></section>')
 }
-function reports(i,r){let a=others(i).map(j=>seats[j]);return [['行動なし'],[...a.flatMap(x=>N.map(n=>x+'は'+n)),...N.flatMap((n,k)=>N.slice(k).filter(m=>n!==m||n==='人狼').map(m=>'墓地は'+n+'と'+m))],['交換しなかった',...a.flatMap(x=>N.filter(n=>n!=='怪盗').map(n=>x+'と交換して'+n+'になった'))],['交換しなかった',...seats.slice(4).flatMap(x=>N.filter(n=>n!=='墓荒らし').map(n=>x+'と交換して'+n+'になった'))],[...a.map(x=>x+'も人狼'),'仲間は墓地']][r]}
+function reports(i,r){let a=others(i).map(j=>seats[j]);return [['行動なし'],[...a.flatMap(x=>N.map(n=>x+'は'+n)),...N.flatMap((n,k)=>N.slice(k).filter(m=>n!==m||n==='人狼').map(m=>'墓地は'+n+'と'+m))],[...a.flatMap(x=>N.filter(n=>n!=='怪盗').map(n=>x+'と交換して'+n+'になった'))],[...seats.slice(4).flatMap(x=>N.filter(n=>n!=='墓荒らし').map(n=>x+'と交換して'+n+'になった'))],[...a.map(x=>x+'も人狼'),'仲間は墓地']][r]}
 function suspect(i){let a=others(i);if(known[i]===4)return pick(a.filter(j=>init[i]!==4||init[j]!==4))
 if(seen[i]!=null&&init[seen[i]]===4)return seen[i]
-let dubious=a.filter(j=>claims[j]===4||claims[j]===claims[i]&&claims[i]!==4)
+let dubious=a.filter(j=>rank(claims[j])===4||claims[j]===claims[i]&&claims[i]!==4)
 return dubious.length?pick(dubious):pick([...a,4])}
 let choices=[],choice=0
+function option(i){
+ return logs.length?choices[i]:'<span class="co">'+choices[i]+img(i)+'</span>'
+}
 function choose(i){
  choice=i
- $('#selection').textContent=choices[i]
+ $('#selection').innerHTML=option(i)
  if(dlg.open)dlg.close()
 }
 function picker(p=Math.floor(choice/5)){
+ if(!logs.length)return modal('<div class="picklist coList">'+choices.map((_,i)=>button(option(i),'choose('+i+')',choice===i?'selected':'')).join('')+'</div>')
  const total=Math.ceil(choices.length/5)
  const paging=total>1?button('‹ 前','picker('+((p+total-1)%total)+')')+'<span>'+(p+1)+' / '+total+'</span>'+button('次 ›','picker('+((p+1)%total)+')'):''
  modal('<div class="picklist">'+choices.slice(5*p,5*p+5).map((s,n)=>button(s,'choose('+(p*5+n)+')',choice===p*5+n?'selected':'')).join('')+'</div>',paging)
 }
-const rounds=['役職','夜の報告','推理']
+const rounds=['CO','夜の報告','推理']
 function showLog(k){
  const lines=logs[k]
- $('.board').innerHTML='<div class="tabs">'+rounds.map((name,i)=>'<button '+(logs[i]?'onclick="showLog('+i+')"':'disabled')+' class="'+(k===i?'selected':'')+'">'+name+'</button>').join('')+'</div>'+players.map(i=>'<div class="log"><em>'+seats[i]+'</em><b>'+(i?'CPU':'あなた')+'</b><span>'+(lines?lines[i]:'未公開')+'</span></div>').join('')
+ $('.board').innerHTML='<div class="tabs">'+rounds.map((name,i)=>'<button '+(logs[i]?'onclick="showLog('+i+')"':'disabled')+' class="'+(k===i?'selected':'')+'">'+name+'</button>').join('')+'</div>'+players.map(i=>'<div class="log"><em>'+seats[i]+(logs.length?img(claims[i]):'')+'</em><b>'+(i?'CPU':'あなた')+'</b><span>'+(lines?lines[i]:'未公開')+'</span></div>').join('')
 }
 function trial(){
  const k=logs.length
- choice=0;choices=[N,[...new Set([info[0],...reports(0,claims[0]),'黙秘する'])],['Bを疑う','Cを疑う','Dを疑う','人狼はいないと思う','まだ分からない'],['B','C','D','処刑なし']][k]
- page(k===3?2:1,['初期役職を主張','夜の行動を報告','推理を伝える','投票先を選ぶ'][k],'<div class="bar">'+img(first[0])+'<b>A　'+N[init[0]]+'</b><div>'+info[0]+'</div></div><section class="panel board"></section><div class="actions">'+'<button id="selection" onclick="picker()" aria-haspopup="dialog">'+choices[0]+'</button>'+button(k===3?'投票を確定':'証言を一斉公開','submitTurn()','cta')+'</div>')
+ choice=0;choices=[coLabels,[...new Set([info[0],...reports(0,rank(claims[0]))])],['Bを疑う','Cを疑う','Dを疑う','人狼はいないと思う','まだ分からない'],['B','C','D','処刑なし']][k]
+ page(k===3?2:1,['初期役職をCO','夜の行動を報告','推理を伝える','投票先を選ぶ'][k],'<div class="bar">'+img(myCard)+'<b>A　'+N[init[0]]+'</b><div>'+info[0]+'</div></div><section class="panel board"></section><div class="actions">'+'<button id="selection" onclick="picker()" aria-haspopup="dialog">'+option(0)+'</button>'+button(k===3?'投票を確定':'証言を一斉公開','submitTurn()','cta')+'</div>')
  showLog(Math.max(0,k-1))
 }
 function submitTurn(){
 let k=logs.length,x=choice,v=choices[choice]
-if(k===0){claims[0]=x;logs.push(claims.map(r=>N[r]))}
-if(k===1)logs.push(players.map(i=>!i?v:init[i]===4||known[i]===4?pick(reports(i,claims[i])):info[i]))
+if(k===0){claims[0]=x;logs.push(claims.map(r=>coLabels[r]))}
+if(k===1)logs.push(players.map(i=>!i?v:init[i]===4||known[i]===4?pick(reports(i,rank(claims[i]))):info[i]))
 if(k===2){acc=players.map(suspect);logs.push(acc.map((t,i)=>!i?v:t===4?'人狼はいないと思う':seats[t]+'を疑う'))}
 if(k<3){effect('status/protect');return trial()}
 let votes=[x+1,...acc.slice(1)],counts=players.map(i=>votes.filter(v=>v===i).length),out=players.filter(i=>counts[i]>=2&&counts[i]===Math.max(...counts)),peace=!deck.slice(0,4).includes(4),village=peace?!out.length:out.some(i=>deck[i]===4),won=deck[0]===4?!village:village

@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process';
-import {mkdirSync,readFileSync,rmSync,cpSync} from 'node:fs';
+import {mkdirSync,readFileSync,rmSync,cpSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
@@ -24,6 +24,28 @@ for(const [game,sha] of Object.entries(versions)){
  const html=readFileSync(resolve(cwd,'dist/index.html'),'utf8');
  if(!html.includes('/'+game+'/assets/'))throw Error('Unexpected asset paths for '+game);
  cpSync(resolve(cwd,'dist'),resolve(output,game),{recursive:true,dereference:true});
+ if(game==='shogi'){
+  const rt=resolve('runtime')
+  rmSync(rt,{recursive:true,force:true})
+  mkdirSync(resolve(rt,'server'),{recursive:true})
+  for(const f of ['index.js','admin.html','history.js','profiles.js']){
+   let src=readFileSync(resolve(cwd,'server',f),'utf8')
+   if(f==='admin.html')src=src.replaceAll("'/admin/","'/shogi-api/admin/")
+   if(f==='profiles.js'){
+    const anchor='const before=pair.map(p=>view(p));'
+    if(!src.includes(anchor))throw Error('Missing settlement hook')
+    src=src.replace(anchor,`if(process.env.SHOGI_OPERATOR_ID&&pair.some(p=>p.id===process.env.SHOGI_OPERATOR_ID)){
+      const before=pair.map(p=>view(p)); db.processed[m.id]=true;
+      try{save()}catch(e){delete db.processed[m.id];throw e}
+      return Object.fromEntries(pair.map((p,i)=>[i===0?'sente':'gote',{before:before[i],after:view(p),delta:0}]))
+    }
+    `+anchor)
+   }
+   writeFileSync(resolve(rt,'server',f),src)
+  }
+  cpSync(resolve(cwd,'src/game'),resolve(rt,'src/game'),{recursive:true})
+  run('node','--input-type=module','-e',"await import('"+resolve(rt,'server/index.js')+"')")
+ }
  rmSync(cwd,{recursive:true,force:true});
 }
 console.log('Frontend builds ready');

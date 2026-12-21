@@ -1,5 +1,3 @@
-import {receive} from './import.mjs'
-import {request} from 'node:https';
 import {createReadStream,statSync,realpathSync,existsSync} from 'node:fs';
 import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -28,30 +26,18 @@ function send(req,res,base,file){
  if(req.method==='HEAD'||!size)return res.end();
  const stream=createReadStream(target,{start,end});stream.on('error',()=>res.destroy());res.on('close',()=>stream.destroy());stream.pipe(res)
 }
-function bridge(req,res,path){
- const key=path.slice('/shogi-api/'.length);
- if(!allowed.has(key)||!['GET','POST'].includes(req.method))return res.writeHead(404).end();
- if(req.headers.origin&&req.headers.origin!=='https://manosaba-pokemon-online.onrender.com')return res.writeHead(403).end();
- const headers={};
- for(const k of ['content-type','authorization','x-player-key','accept','last-event-id'])if(req.headers[k])headers[k]=req.headers[k];
- const upstream=request({hostname:'nanochan-games.duckdns.org',method:req.method,path:req.url.slice('/shogi-api'.length),headers},reply=>{
-  const mime=reply.headers['content-type']||'application/json';
-  if(!/^(application\/json|text\/event-stream|text\/plain)\b/i.test(mime)){reply.resume();return res.writeHead(502).end()}
-  res.writeHead(reply.statusCode,{'Content-Type':mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Accel-Buffering':'no'});
-  res.flushHeaders();reply.on('error',()=>res.destroy());reply.pipe(res)
- });
- upstream.setTimeout(35000,()=>upstream.destroy());
- upstream.on('error',()=>res.headersSent?res.destroy():res.writeHead(502).end());
- res.on('close',()=>upstream.destroy());req.pipe(upstream)
-}
 export function mount(server,root=resolve(here,'public-build'),shogi=null){
  const listeners=server.listeners('request');
  server.removeAllListeners('request');
  server.on('request',(req,res)=>{
   const path=req.url.split('?')[0];
-  if(path==='/stage-shogi')return receive(req,res)
+  if(path==='/stage-shogi')return res.writeHead(404).end()
   if(path.startsWith('/shogi-api/')){
-   if(!shogi)return bridge(req,res,path)
+   if(!shogi){
+    if(!allowed.has(path.slice(11)))return res.writeHead(404).end()
+    if(req.headers.origin)return res.writeHead(403).end()
+    return res.writeHead(503).end()
+   }
    req.url=req.url.slice('/shogi-api'.length)
    res.setHeader('X-Shogi-Backend','render')
    res.setHeader('Cache-Control','no-store')

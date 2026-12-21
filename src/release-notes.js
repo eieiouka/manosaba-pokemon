@@ -2,6 +2,10 @@
 // strictly increase; deploys without gameplay changes need no new entry.
 // Use the full character names from data.js in all release titles and changes.
 export const RELEASES=[
+ {id:66,date:'2026-12-21',title:'対戦モードと紫藤アリサの特性名を更新',changes:[
+  '単独のレートCPU戦を終了しました。ランダム対戦のマッチング待機中は、引き続きレートCPUとの対戦を利用できます。',
+  '紫藤アリサの特性「ぎゃくじょう」を「さかうらみ」に改名しました。効果は変更ありません。'
+ ]},
  {id:65,date:'2026-12-20',title:'マッチング待機中のレートCPU戦を追加',changes:[
   'マッチング設定の「レートCPUとの対戦を許可する」をONにすると、対人相手がいない間にレートCPU戦を開始できます。お互いのマッチング条件を満たす相手が見つかると、CPU戦を中断して対人戦に切り替わります。切り替えで中断したCPU戦はレートや勝敗に反映されません。'
  ]},

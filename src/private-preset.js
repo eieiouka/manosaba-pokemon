@@ -7,6 +7,7 @@ const presetOrder=new Map([
 
 export function preparePreset(builds,previous){
  if(!Array.isArray(builds)||builds.length!==6)throw Error('Invalid preset');
+ builds=builds.map(b=>b?.id==='arisa'&&b.ability==='ぎゃくじょう'?{...b,ability:'さかうらみ'}:b);
  const ids=builds.map(b=>b.id),training={...previous.training},loadouts={...previous.loadouts};
  for(const {id,points,nature,moves,item,ability} of builds){
   training[id]={points,nature};

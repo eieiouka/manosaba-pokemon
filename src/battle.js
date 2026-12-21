@@ -3,7 +3,7 @@ import {abilityOptions} from './build-loadout.js';
 const terrainAbilities={'サイコメイカー':'psychicTerrain','ミストメーカー':'mistyTerrain','グラスメーカー':'grassyTerrain','エレキメーカー':'electricTerrain'};
 const terrainNames={psychicTerrain:'サイコフィールド',mistyTerrain:'ミストフィールド',grassyTerrain:'グラスフィールド',electricTerrain:'エレキフィールド'};
 const setTerrain=(s,key,c)=>{for(const k of Object.keys(terrainNames))s[k]=k===key?(activeItem(c)==='terrain'?8:5):0};
-export const makeTeam=(ids,builds={})=>ids.map(id=>{const c={...roster.find(x=>x.id===id),...builds[id]};const stats=c.base.map((v,i)=>i===0&&c.fixedHp!=null?c.fixedHp:Math.floor((Math.floor((2*v+(c.ivs?.[i]??31))*.5)+(i===0?60:5)+(c.points?.[i]??0))*(c.nature?.[i]??100)/100));return {...c,abilityDescription:abilityOptions(roster.find(x=>x.id===id)).find(x=>x.name===c.ability)?.description??c.abilityDescription,faintCount:0,uncleGuardUsed:false,stats,stages:[0,0,0,0,0,0],hp:stats[0],maxHp:stats[0],firstTurn:true,lockedMove:null,airborneMove:null,rampageMove:null,rampageTurns:0,lastMove:null,previousMoveFailed:false,moveFailedThisTurn:null,torment:false,tormentPending:false,aquaRing:false,encoreTurns:0,encoreMove:null,disableTurns:0,disabledMove:null,pp:c.moves.map(m=>m.pp),critRank:0,accuracyStage:0,evasionStage:0,initialItem:c.item??null,revealedItem:null,revealedAbility:false,revealedMoves:[],revivalUsed:false,status:null,sleepTurns:0,freezeBlocks:0,toxicCounter:0,drowsy:0,protectStreak:0,protectTurn:0,subHp:0,substituteAttempts:0,confusion:0,taunted:0,trappedBy:null,gazePending:false,itemsSuppressed:false}});
+export const makeTeam=(ids,builds={})=>ids.map(id=>{const c={...roster.find(x=>x.id===id),...builds[id]};if(id==='arisa'&&c.ability==='ぎゃくじょう')c.ability='さかうらみ';const stats=c.base.map((v,i)=>i===0&&c.fixedHp!=null?c.fixedHp:Math.floor((Math.floor((2*v+(c.ivs?.[i]??31))*.5)+(i===0?60:5)+(c.points?.[i]??0))*(c.nature?.[i]??100)/100));return {...c,abilityDescription:abilityOptions(roster.find(x=>x.id===id)).find(x=>x.name===c.ability)?.description??c.abilityDescription,faintCount:0,uncleGuardUsed:false,stats,stages:[0,0,0,0,0,0],hp:stats[0],maxHp:stats[0],firstTurn:true,lockedMove:null,airborneMove:null,rampageMove:null,rampageTurns:0,lastMove:null,previousMoveFailed:false,moveFailedThisTurn:null,torment:false,tormentPending:false,aquaRing:false,encoreTurns:0,encoreMove:null,disableTurns:0,disabledMove:null,pp:c.moves.map(m=>m.pp),critRank:0,accuracyStage:0,evasionStage:0,initialItem:c.item??null,revealedItem:null,revealedAbility:false,revealedMoves:[],revivalUsed:false,status:null,sleepTurns:0,freezeBlocks:0,toxicCounter:0,drowsy:0,protectStreak:0,protectTurn:0,subHp:0,substituteAttempts:0,confusion:0,taunted:0,trappedBy:null,gazePending:false,itemsSuppressed:false}});
 // Level 50 damage calculation, with integer rounding at each stage.
 const activeItem=c=>c.itemsSuppressed?null:c.item;
 // One direct opposing attack per battle can be stopped at half HP. Never heal
@@ -295,13 +295,13 @@ export function resolveSequence(s,action,rng=Math.random,options={}){
     const before=c.hp;
     c.hp=Math.max(0,before-Math.max(0,amount));
     report();
-    if(c.hp<=0||c.hp>=before||c.ability!=='ぎゃくじょう')return;
+    if(c.hp<=0||c.hp>=before||c.ability!=='さかうらみ')return;
     const changes=[[1,'攻撃',1],[5,'素早さ',1],[2,'防御',-1],[4,'特防',-1]]
       .filter(([index,,delta])=>delta>0?c.stages[index]<6:c.stages[index]>-6);
     if(!changes.length)return;
     c.revealedAbility=true;
     const ability={side,name:c.name,ability:c.ability};
-    emit(`${name(c,side)}のぎゃくじょう！`,950,'activate',ability);
+    emit(`${name(c,side)}のさかうらみ！`,950,'activate',ability);
     for(const [index,stat,delta] of changes){
       c.stages[index]+=delta;
       emit(`${name(c,side)}の${stat}が${delta>0?'上がった':'下がった'}！`,850,delta>0?'up':'down',ability,null,{side,stat,delta});

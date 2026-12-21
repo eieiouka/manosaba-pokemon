@@ -314,17 +314,17 @@ test('rated CPU queue rematch keeps the opt-in and does not start standalone CPU
  const requests=h.requests.filter(r=>r.path==='/queue');
  assert.equal(requests.length,2);assert.equal(requests[1].body.allowRatedCpu,true);assert.equal(requests[1].body.ratedCpu,undefined);
 });
-test('checkbox opens the existing rated CPU dialog; only OK opts in and direct mode stays independent',async t=>{
+test('checkbox opens the existing rated CPU dialog; only OK opts in and standalone mode is absent',async t=>{
  const main=await readFile(new URL('../src/main.jsx',import.meta.url),'utf8');
  const component=main.slice(main.indexOf('function TitleScreen('),main.indexOf('function BuilderPressButton('));
  const {code}=await transformWithOxc(component,'title-test.jsx',{lang:'jsx',jsx:{runtime:'classic'}});
- const open=new Set();let direct=0;
+ const open=new Set();
  const bindings={React,useState,useLayoutEffect,useRef,presenceText,PlayerProfile:()=>null,PatchNotes:()=>null,
   window:{innerWidth:920,innerHeight:640,addEventListener(){},removeEventListener(){}},document:{body:{}},createPortal:x=>x};
  const TitleScreen=new Function(...Object.keys(bindings),code+'\nreturn TitleScreen;')(...Object.values(bindings));
  function Host(){
   const [enabled,setEnabled]=useState(false);
-  return React.createElement(TitleScreen,{lowerOnly:false,setLowerOnly(){},allowRatedCpu:enabled,setAllowRatedCpu:setEnabled,onRatedCpu:()=>direct++});
+  return React.createElement(TitleScreen,{lowerOnly:false,setLowerOnly(){},allowRatedCpu:enabled,setAllowRatedCpu:setEnabled});
  }
  let tree;
  await act(async()=>{tree=create(React.createElement(Host),{createNodeMock:element=>{
@@ -340,11 +340,10 @@ test('checkbox opens the existing rated CPU dialog; only OK opts in and direct m
  assert(open.has('rated-cpu-title'));assert.equal(checkbox().props.checked,false);
  assert(text(dialog()).includes('レート1000'));assert(text(dialog()).includes('中断したCPU戦'));
  await act(async()=>dialogButton('戻る').props.onClick());
- assert.equal(checkbox().props.checked,false);assert.equal(direct,0);
+ assert.equal(checkbox().props.checked,false);
  await act(async()=>checkbox().props.onChange({target:{checked:true}}));
- await act(async()=>dialogButton('OK').props.onClick());assert.equal(checkbox().props.checked,true);assert.equal(direct,0);
+ await act(async()=>dialogButton('OK').props.onClick());assert.equal(checkbox().props.checked,true);
  await act(async()=>checkbox().props.onChange({target:{checked:false}}));assert.equal(checkbox().props.checked,false);
  const dedicated=tree.root.findAllByType('button').find(b=>text(b).startsWith('レートCPU戦'));
- await act(async()=>dedicated.props.onClick());await act(async()=>dialogButton('OK').props.onClick());
- assert.equal(direct,1);assert.equal(checkbox().props.checked,false);
+ assert.equal(dedicated,undefined);assert.equal(checkbox().props.checked,false);
 });

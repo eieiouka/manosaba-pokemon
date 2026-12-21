@@ -407,6 +407,8 @@ main:has(.turnHelp) .bar img{height:56px}
  .mobile main:has(.turnHelp){gap:2px}
  .mobile .turnHelp{padding:1px 0}
 }
+.inlinePick.seerPick{grid-template-columns:repeat(5,1fr)}
+.mobile .inlinePick.seerPick{grid-template-columns:repeat(3,1fr)}
 </style></head>
 <body><canvas aria-hidden="true"></canvas>
 <div id="safe"><section id="game">
@@ -518,7 +520,7 @@ function home(){
  main.innerHTML='<div class="hero"><div class="eyebrow">ONE NIGHT WEREWOLF</div><h1>まのさば<span>人狼</span></h1><div class="line">一夜の魔女裁判</div></div><div class="deck">'+ids.map((_,i)=>card(i)).join('')+'</div><div class="caption">カードをタップして役職を確認</div><div class="play">'+button('ゲーム開始','start()','cta')+'<div class="caption">1人プレイ　／　あなた ＋ CPU 3人</div></div>'
 }
 function role(i){modal(img(i)+'<h2>'+names[i]+'　'+N[rank(i)]+'</h2><p>'+D[rank(i)]+'</p>')}
-const seats=['You','A','B','C','墓地①','墓地②'],players=[0,1,2,3],pick=a=>a[Math.floor(Math.random()*a.length)],others=i=>players.filter(j=>i!==j)
+const seats=['You','A','B','C','墓地','墓地'],players=[0,1,2,3],pick=a=>a[Math.floor(Math.random()*a.length)],others=i=>players.filter(j=>i!==j)
 let observations,init,deck,info,known,claims,logs,record,seen,first,final,myCard
 const coLabels=['エマ','ココ','ミリア','シェリー','ナノカ','ヒロ']
 function claimMarkup(label){
@@ -526,7 +528,8 @@ function claimMarkup(label){
  return '<span class="coLabel">'+role+'<i>・</i><span class="coName">'+name+'</span></span>'
 }
 const claimLabels=coLabels.map((name,i)=>N[rank(i)]+'・'+name)
-const wolfPair='ヒロ・ナノカ',identities=[...coLabels,wolfPair]
+const wolfPair='ヒロ・ナノカ'
+const seerNames=coLabels.filter(name=>name!==coLabels[1])
 function targetsFor(r,i){
  if(r===1)return [...others(i),4]
  if(r===2)return others(i)
@@ -544,7 +547,7 @@ function start(){
  observations=[];myCard=first[0];final=first.slice();init=first.map(rank)
  deck=init.slice();info=[];known=init.slice();logs=[];record=[];seen=[]
  const r=init[0],targets=targetsFor(r,0)
- page(0,'あなたの役職','<section class="panel night">'+card(first[0],true)+'<div class="nightText"><div class="eyebrow">YOUR CARD　/　You</div><p>'+D[r]+'</p>'+(targets.length?'<div class="choices">'+targets.map(t=>button(r===1&&t===4?'墓地の2枚':seats[t],'night('+t+')')).join('')+'</div>':button('確認する','night(-1)','cta'))+'</div></section>')
+ page(0,'あなたの役職','<section class="panel night">'+card(first[0],true)+'<div class="nightText"><div class="eyebrow">YOUR CARD　/　You</div><p>'+D[r]+'</p>'+(targets.length?'<div class="choices">'+targets.map(t=>button(r===1&&t===4?'墓地の2枚':r===3?(t===4?'左のカード':'右のカード'):seats[t],'night('+t+')')).join('')+'</div>':button('確認する','night(-1)','cta'))+'</div></section>')
 }
 function night(choice){
  const valid=targetsFor(init[0],0)
@@ -567,20 +570,19 @@ page(0,'夜の記録','<section class="panel night">'+shown+'<div class="nightTe
 function reports(i,r){
  const a=others(i).map(j=>seats[j])
  if(r===0)return ['行動なし']
- if(r===1)return [...a.flatMap(x=>identities.map(n=>x+'は'+n)),...identities.flatMap((n,k)=>identities.slice(k+1).map(m=>'墓地は'+n+'と'+m))]
- if(r===4)return [...a.flatMap(x=>identities.slice(4).map(n=>x+'は'+n)),'仲間は墓地']
- const targets=r===2?a:seats.slice(4)
- return targets.flatMap(x=>identities.filter(n=>n!==coLabels[r]).map(n=>x+'と交換して'+n+'になった'))
+ if(r===1)return [...a.flatMap(x=>seerNames.map(n=>x+'は'+n)),...seerNames.flatMap((n,k)=>seerNames.slice(k+1).map(m=>'墓地は'+n+'と'+m))]
+ if(r===4)return [...a.flatMap(x=>coLabels.slice(4).map(n=>x+'は'+n)),'仲間は墓地']
+ const targets=r===2?a:['墓地']
+ return targets.flatMap(x=>coLabels.filter(n=>n!==coLabels[r]).map(n=>x+'と交換して'+n+'になった'))
 }
 function cpuReport(i){
  if(init[i]!==4&&known[i]!==4)return info[i]
  const role=rank(claims[i])
  const options=reports(i,role)
- if(role===1)return pick(options.filter(line=>!line.includes(coLabels[1])))
  if(role!==2&&role!==3)return pick(options)
  // Keep the actual swap partner when possible, without revealing a wolf card.
  const prefix=init[i]===role?info[i].split('と交換して')[0]+'と交換して':''
- return pick(options.filter(line=>line.startsWith(prefix)&&!identities.slice(4).some(name=>line.endsWith('と交換して'+name+'になった'))))
+ return pick(options.filter(line=>line.startsWith(prefix)&&!coLabels.slice(4).some(name=>line.endsWith('と交換して'+name+'になった'))))
 }
 function suspect(i){let a=others(i);if(known[i]===4)return pick(a.filter(j=>init[i]!==4||init[j]!==4))
 if(seen[i]!=null&&init[seen[i]]===4)return seen[i]
@@ -601,7 +603,7 @@ function speechTone(k,line,i=0){
   if(!reference.startsWith('墓地は')||!v.startsWith('墓地は'))return false
   return reference.slice(3).split('と').sort().join('と')===v.slice(3).split('と').sort().join('と')
  }
- const same=line.includes(wolfPair)?coLabels.slice(4).some(n=>matches(line.replace(wolfPair,n))):matches(line)
+ const same=matches(line)
  return same?'honest':'bluff'
 }
 function pickStyle(i){return (choice===i?'selected ':'')+speechTone(logs.length,choices[i])}
@@ -615,7 +617,10 @@ function actionControls(){
  if(k===rounds.length)return seatControls()
  return '<button id="selection" class="'+speechTone(k,choices[choice])+'" onclick="picker()">'+option(choice)+'</button>'+button(rounds[k]+'を公開','submitTurn()','cta')
 }
-function restoreControls(){$('.actions').innerHTML=actionControls()}
+function restoreControls(){
+ if(logs.length===1)$('.turnHelp').textContent=turnHelp[1]
+ $('.actions').innerHTML=actionControls()
+}
 function choose(i){
  choice=i
  restoreControls()
@@ -626,14 +631,40 @@ function picker(p=Math.floor(choice/3)){
   actions.innerHTML='<div class="inlinePick claimPick">'+choices.map((n,i)=>button(img(i)+claimMarkup(n),'choose('+i+')',pickStyle(i))).join('')+'</div>'+button('戻る','restoreControls()','cancelPick')
   return
  }
+ if(claims[0]===1)return seerPicker()
  const total=Math.ceil(choices.length/3)
  actions.innerHTML='<div class="inlineReports">'+choices.slice(3*p,3*p+3).map((s,n)=>button(s,'choose('+(p*3+n)+')',pickStyle(p*3+n))).join('')+'</div><div class="reportNav">'+(total>1?button('‹','picker('+((p+total-1)%total)+')')+'<span>'+(p+1)+'/'+total+'</span>'+button('›','picker('+((p+1)%total)+')'):'')+button('戻る','restoreControls()')+'</div>'
+}
+function seerPicker(target=null,firstIndex=null){
+ const firstPick=firstIndex===null?null:seerNames[firstIndex]
+ const grave=target===4
+ const menu=target===null
+ $('.turnHelp').textContent=menu?'占った相手か、墓地を選ぼう。':grave?(firstPick===null?'墓地の2人を順不同で選ぼう。':firstPick+'と、もう1人を選ぼう。'):seats[target]+'の占い結果を選ぼう。'
+ let cells
+ if(menu){
+  cells=[1,2,3,4].map(j=>button(seats[j],'seerPicker('+j+')')).join('')
+  if(first[0]!==1)cells+=button('実際の行動','choose('+choices.indexOf(info[0])+')','honest')
+ }else{
+  cells=seerNames.map((name,index)=>{
+   const line=grave?'墓地は'+firstPick+'と'+name:seats[target]+'は'+name
+   const tone=grave&&firstPick===null?'':speechTone(1,line)
+   const action=grave&&firstPick===null?'seerPicker(4,'+index+')':'selectReading('+target+','+seerNames.indexOf(firstPick)+','+index+')'
+   return name===firstPick?button(name,'seerPicker(4)','selected'):button(name,action,tone)
+  }).join('')
+ }
+ $('.actions').innerHTML='<div class="inlinePick seerPick">'+cells+'</div>'+button('戻る',menu?'restoreControls()':'seerPicker()','cancelPick')
+}
+function selectReading(target,a,b){
+ const line=target===4?'墓地は'+seerNames[a]+'と'+seerNames[b]:seats[target]+'は'+seerNames[b]
+ if(!seerNames[b]||target===4&&(!seerNames[a]||a===b))return
+ if(!choices.includes(line))choices.push(line)
+ choose(choices.indexOf(line))
 }
 const rounds=['CO','報告','推理','吊り方針']
 const deduction=k=>k===2
 const planning=k=>k===3
 const robbed='元人狼→怪盗',stealer='怪盗→人狼'
-const guessesList=[...identities,null,robbed,stealer]
+const guessesList=[...coLabels,wolfPair,null,robbed,stealer]
 const wolf=n=>n===wolfPair||n===coLabels[4]||n===coLabels[5]||n===stealer
 let favorite=null,stars=[],requests=[]
 let guesses={},publicGuesses=[],myPlan={},selectedSeats=[]
@@ -783,7 +814,7 @@ function trial(){
   choices=claimLabels
   guesses={};publicGuesses=[];myPlan={};selectedSeats=[];stars=[];favorite=null;requests=[];
  }else if(k===1){
-  const options=reports(0,rank(claims[0])).filter(line=>line.includes(wolfPair)||speechTone(k,line)!=='honest')
+  const options=reports(0,rank(claims[0])).filter(line=>speechTone(k,line)!=='honest')
   choices=[...new Set([...(claims[0]===first[0]?[info[0]]:[]),...options,info[0]])]
  }else choices=[]
  $('#exit').hidden=false

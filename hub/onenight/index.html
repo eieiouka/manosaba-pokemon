@@ -192,6 +192,29 @@ button.log:after{content:'›';font:22px Georgia;color:var(--gold)}
 .mobile .observed strong{font-size:12px}.mobile .observed:not(:only-child) .nickname{display:none}
 .mobile .speech{padding:8px 0}
 @media(max-height:360px){.speech,.mobile .speech{padding:2px 0}dialog .speaker+.speech~.row{margin-top:4px}}
+/* Keep the court in place through the verdict. */
+.bar .observed img{height:70px;width:76px;filter:drop-shadow(0 0 5px #cfbfff55)}
+.mobile .bar .observed img{height:54px;width:44px}
+.mobile .bar .initial{font-size:11px}
+.mobile .observed:only-child img{width:52px}
+.mobile .observed:not(:only-child) strong{font-size:11px}
+.board.judging .log{grid-template-columns:110px 1fr auto;cursor:default}
+.mobile .board.judging .log{grid-template-columns:66px 1fr auto}
+.board.judging .log:after{display:none}
+.judging .log .badge{font-weight:bold;color:#ffcbcf;letter-spacing:.12em;padding:0 6px}
+.judging .log.doomed{background:#771a35;box-shadow:inset 0 0 15px #f3385877;color:white;animation:sentence 1.05s ease-out both}
+.doomed img{filter:drop-shadow(0 0 5px #ff354f)}
+@keyframes sentence{0%{background:#48112b}32%{background:#c81739;box-shadow:0 0 20px #ff233b,inset 0 0 22px #ff8a89}100%{background:#681229}}
+.judging .log em,.judging .log>span:not(.badge){transition:opacity .44s,transform .44s}
+.judging .log.changing em,.judging .log.changing>span:not(.badge){opacity:0;transform:translateY(-5px)}
+.judging .log:disabled{opacity:1;color:inherit}
+.judging .log:not(:disabled){cursor:pointer}
+.judging .tabs{color:var(--gold);font-weight:bold}
+.actions.end{flex-direction:row;gap:8px;min-height:51px}
+.mobile .actions.end{min-height:96px;flex-wrap:wrap;align-content:center}
+.actions.end button{font-size:16px;padding:10px 20px}
+.mobile .actions.end button{font-size:15px;padding:9px 12px}
+@media(prefers-reduced-motion:reduce){.judging .log.doomed{animation:none}.judging .log em,.judging .log>span:not(.badge){transition:none}}
 </style></head>
 <body><canvas aria-hidden="true"></canvas>
 <div id="safe"><section id="game">
@@ -389,9 +412,54 @@ function submitTurn(){
  if(k<rounds.length){effect('status/protect');return trial()}
  acc=players.map(suspect)
 let votes=[x+1,...acc.slice(1)],counts=players.map(i=>votes.filter(v=>v===i).length),out=players.filter(i=>counts[i]>=2&&counts[i]===Math.max(...counts)),peace=!deck.slice(0,4).includes(4),village=peace?!out.length:out.some(i=>deck[i]===4),won=deck[0]===4?!village:village
-effect(won?'battle/victory':'battle/defeat');
 const outcome=peace?(village?'全員勝利':'全員敗北'):village?'村人陣営の勝利':'人狼陣営の勝利'
-function cell(i){return '<span class="'+(rank(i)===4?'danger':'')+'">'+img(i)+N[rank(i)]+'</span>'}
+judgement={votes,out,won,outcome}
+showVerdict(judgement)
+}
+let judgement
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+async function showVerdict({out,won,outcome}){
+ const board=$('.board'),title=$('main h2'),actions=$('.actions')
+ if(board.classList.contains('judging'))return
+ $('#exit').hidden=true
+ $('.steps .now').classList.remove('now')
+ $('.steps b:last-child').classList.add('now')
+ title.textContent='判決'
+ actions.classList.add('end')
+ actions.setAttribute('aria-live','polite')
+ actions.textContent=out.length?'処刑　'+out.map(i=>seats[i]).join('・'):'処刑なし'
+ board.classList.add('judging')
+ const rows=[...board.querySelectorAll('.log')]
+ const label=board.querySelector('.tabs')
+ label.textContent='最後のCO'
+ function paint(i,id){
+  rows[i].innerHTML='<em>'+seats[i]+img(id)+'</em><span>'+coLabels[id]+'</span>'+(out.includes(i)?'<span class="badge">処刑</span>':'')
+ }
+ for(const i of players){
+  rows[i].disabled=true
+  paint(i,claims[i])
+  if(out.includes(i))rows[i].classList.add('doomed')
+ }
+ effect(out.length?'attacks/cut':'status/protect')
+ await pause(1150)
+ const changed=players.filter(i=>claims[i]!==final[i])
+ for(const i of changed)rows[i].classList.add('changing')
+ if(changed.length)await pause(470)
+ label.textContent='本当の役職'
+ for(const i of changed){
+  paint(i,final[i])
+  rows[i].classList.remove('changing')
+ }
+ await pause(750)
+ effect(won?'battle/victory':'battle/defeat')
+ title.textContent=won?'あなたの勝利':'あなたの敗北'
+ label.textContent='最終役職　／　'+outcome
+ for(const row of rows)row.disabled=false
+ actions.innerHTML=button('投票詳細','voteDetails()')+button('タイトル','home()')+button('もう一度','start()')
+}
+function voteDetails(){
+ const {votes,out,won,outcome}=judgement
+ function cell(i){return '<span class="'+(rank(i)===4?'danger':'')+'">'+img(i)+N[rank(i)]+'</span>'}
 page(3,won?'あなたの勝利':'あなたの敗北','<div class="caption">処刑　'+(out.map(i=>seats[i]).join('・')||'なし')+'　／　'+outcome+'</div><section class="panel result"><div class="resultRow"><span>席</span><span>初期役職</span><span></span><span>最終役職</span><span>投票先</span></div>'+final.map((r,i)=>seatRow(i,'resultRow','<em>'+seats[i]+'</em>'+cell(first[i])+'<span>→</span>'+cell(r)+'<span>'+(i>=4?'―':votes[i]===4?'なし':seats[votes[i]])+'</span>')).join('')+'</section><div class="row">'+button('夜の行動','reveal()')+button('タイトル','home()')+'</div>'+button('もう一度遊ぶ','start()','cta'))
 }
 function reveal(){modal('<h2>夜の行動</h2>'+record.map(t=>'<div class="event">'+t+'</div>').join(''))}

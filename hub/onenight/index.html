@@ -386,7 +386,13 @@ main:has(.board:not(.judging)){justify-content:flex-start;gap:10px;padding-botto
 .inlinePick.claimPick span{word-break:keep-all}
 .mobile .inlinePick.claimPick button{gap:1px;font-size:11px;line-height:1.3}
 .mobile .inlinePick.claimPick button img{width:28px;flex:none}
-.mobile .inlinePick.claimPick span{width:46px}
+.coLabel{display:inline-block;vertical-align:middle}
+.coLabel i{font-style:normal}
+.mobile .coLabel{white-space:nowrap;text-align:center}
+.mobile .coLabel i{display:none}
+.mobile .coLabel .coName{display:block}
+.log .coLabel,.log .coLabel .coName{color:inherit}
+.mobile .inlinePick.claimPick .coLabel{width:46px}
 .mobile .statement:first-child{white-space:nowrap}
 </style></head>
 <body><canvas aria-hidden="true"></canvas>
@@ -469,6 +475,10 @@ function role(i){modal(img(i)+'<h2>'+names[i]+'　'+N[rank(i)]+'</h2><p>'+D[rank
 const seats=['You','A','B','C','墓地①','墓地②'],players=[0,1,2,3],pick=a=>a[Math.floor(Math.random()*a.length)],others=i=>players.filter(j=>i!==j)
 let observations,init,deck,info,known,claims,logs,record,seen,first,final,myCard
 const coLabels=['エマ','ココ','ミリア','シェリー','ナノカ','ヒロ']
+function claimMarkup(label){
+ const [role,name]=label.split('・')
+ return '<span class="coLabel">'+role+'<i>・</i><span class="coName">'+name+'</span></span>'
+}
 const claimLabels=coLabels.map((name,i)=>N[rank(i)]+'・'+name)
 const wolfPair='ヒロ・ナノカ',identities=[...coLabels,wolfPair]
 function targetsFor(r,i){
@@ -540,7 +550,7 @@ function speechTone(k,line,i=0){
 }
 function pickStyle(i){return (choice===i?'selected ':'')+speechTone(logs.length,choices[i])}
 function option(i){
- return !isCO()?choices[i]:'<span class="co">'+choices[i]+img(i)+'</span>'
+ return !isCO()?choices[i]:'<span class="co">'+claimMarkup(choices[i])+img(i)+'</span>'
 }
 function actionControls(){
  const k=logs.length
@@ -561,7 +571,7 @@ function picker(p=Math.floor(choice/3)){
   return
  }
  if(isCO()){
-  actions.innerHTML='<div class="inlinePick claimPick">'+choices.map((n,i)=>button(img(i)+'<span>'+n.replace('・','・<wbr>')+'</span>','choose('+i+')',pickStyle(i))).join('')+'</div>'+button('戻る','restoreControls()','cancelPick')
+  actions.innerHTML='<div class="inlinePick claimPick">'+choices.map((n,i)=>button(img(i)+claimMarkup(n),'choose('+i+')',pickStyle(i))).join('')+'</div>'+button('戻る','restoreControls()','cancelPick')
   return
  }
  const total=Math.ceil(choices.length/3)
@@ -689,12 +699,12 @@ function seatRow(i,style,body){
 }
 function speakerLog(i){
  const portrait=logs.length?img(claims[i]):''
- const history=logs.map((lines,k)=>'<div class="speech '+speechTone(k,lines[i],i)+'"><b>'+rounds[k]+'</b><span>'+lines[i]+'</span></div>').join('')
+ const history=logs.map((lines,k)=>'<div class="speech '+speechTone(k,lines[i],i)+'"><b>'+rounds[k]+'</b><span>'+(k===0?claimMarkup(lines[i]):lines[i])+'</span></div>').join('')
  modal('<div class="speaker">'+portrait+'<h2>'+seats[i]+' の発言ログ</h2></div>'+(history||'<p>まだ発言はありません。</p>'))
 }
 function testimony(i){
  if(!logs.length)return '<span class="pending">CO待ち</span>'
- const line=(k,prefix)=>'<span class="statement '+speechTone(k,logs[k][i],i)+'">'+prefix+logs[k][i]+'</span>'
+ const line=(k,prefix)=>'<span class="statement '+speechTone(k,logs[k][i],i)+'">'+prefix+(k===0?claimMarkup(logs[k][i]):logs[k][i])+'</span>'
  const report=logs[1]?line(1,''):''
  const prediction=publicGuesses.length?predictionTiles(i):''
  const plan=logs[3]?'<span class="policy">'+logs[3][i]+'</span>':''

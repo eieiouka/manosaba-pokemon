@@ -518,7 +518,10 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const app=createServer({...store,origins:[...(origins||defaultOrigins),'https://manosaba-pokemon-online.onrender.com']});
  if(process.env.RENDER==='true'||process.env.RENDER_SERVICE_ID){
   const {mount}=await import('../hub/router.mjs');
-  mount(app);
+  const {localServer}=await import('../hub/shogi.mjs');
+  const shogi=await localServer();
+  mount(app,undefined,shogi);
+  if(shogi)app.once('close',()=>shogi.emit('close'));
  }
  if(persistent)process.once('SIGTERM',async()=>{
   try{

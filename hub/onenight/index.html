@@ -558,6 +558,14 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
 .guideTop .guideAudio{margin-left:auto;letter-spacing:0;color:#a4fabb}
 .guideTop .guideAudio[aria-pressed=false]{color:#ffc89e}
 .peaceNote{font-size:.91em;color:var(--gold);text-wrap:balance}
+.turnClock{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;flex:none;color:var(--gold);font:700 16px/1.25 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.turnClock span{min-width:5.3em;text-align:center}
+.turnClock i{flex:1;height:3px;border-radius:3px;background:#ffffff21;overflow:hidden}
+.turnClock i:before{content:'';display:block;height:100%;background:currentColor;transform:scaleX(var(--left));transform-origin:right}
+.turnClock i:last-child:before{transform-origin:left}
+.turnClock.urgent{color:#ff909e}
+.mobile .turnClock{font-size:14px;gap:6px}
+.mobile .nightText:has(.turnClock){gap:5px}
 </style></head>
 <body><canvas aria-hidden="true"></canvas>
 <div id="safe"><section id="game">
@@ -913,7 +921,56 @@ function card(i,big=false,r=rank(i)){
 function credits(){
  modal('<h2>クレジット</h2><p>制作：計画性のないナノカちゃん<br>立ち絵：緑地モロヘイヤ</p><p>本ゲームで使用している立ち絵は、ご本人からX（旧Twitter）のDMで提供いただいたゲーム用素材です。<br>これらの素材を本ゲーム以外の用途へ転用すること、無断で転載・再配布することを禁止します。</p>')
 }
+// A deadline belongs to the phase, not the picker currently displayed.
+let turnClock=null
+function stopClock(){
+ if(!turnClock)return
+ clearTimeout(turnClock.tick)
+ turnClock.el.remove()
+ turnClock=null
+}
+function expireClock(){
+ const clock=turnClock
+ if(!clock||Date.now()<clock.end)return false
+ stopClock()
+ if(dlg.open)dlg.close()
+ clock.timeout()
+ return true
+}
+function beginClock(control,seconds,timeout){
+ stopClock()
+ const el=document.createElement('div')
+ el.className='turnClock'
+ el.setAttribute('role','timer')
+ el.innerHTML='<i></i><span></span><i></i>'
+ control.before(el)
+ const clock=turnClock={el,timeout,end:Date.now()+seconds*1000}
+ function update(){
+  if(clock!==turnClock||expireClock())return
+  const ms=clock.end-Date.now()
+  const left=Math.max(1,Math.ceil(ms/1000))
+  el.querySelector('span').textContent='残り '+left+'秒'
+  el.classList.toggle('urgent',left<=5)
+  el.style.setProperty('--left',left/seconds)
+  clock.tick=setTimeout(update,Math.max(1,ms-(left-1)*1000))
+ }
+ update()
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)expireClock()})
+window.addEventListener('pageshow',expireClock)
+document.addEventListener('click',e=>{
+ if(expireClock()){e.preventDefault();e.stopImmediatePropagation()}
+},true)
+function timeOutTrial(){
+ const phase=logs.length
+ if(phase<=1)choice=0
+ else if(deduction(phase)){guesses={};favorite=null}
+ else if(planning(phase))myPlan={trust:myPlan.trust===3?3:2,target:1}
+ else selectedSeats=[1]
+ submitTurn()
+}
 function home(){
+ stopClock()
  $('#exit').hidden=true
  main.innerHTML='<div class="hero"><h1>まのさば<span>人狼</span></h1><div class="line">一夜の魔女裁判</div></div><div class="deck">'+ids.map((_,i)=>card(i)).join('')+'</div><div class="play">'+button('ゲーム開始','start()','cta')+'<div class="titleLinks"><button class="rules" aria-haspopup="dialog" onclick="help()">ルール</button><button aria-haspopup="dialog" onclick="credits()">クレジット</button></div></div><div class="titleCredits"><div>計画性のないナノカちゃん作</div><span>立ち絵：緑地モロヘイヤ</span></div>'
 }
@@ -939,6 +996,7 @@ function page(k,title,body){
  main.innerHTML='<div class="steps">'+['夜','裁判','投票','判決'].map((s,i)=>'<b class="'+(k===i?'now':'')+'">'+s+'</b>').join('<i>✦</i>')+'</div><h2>'+title+'</h2>'+body
 }
 function start(){
+ stopClock()
  effect('battle/switch')
  first=[0,1,2,3,4,5]
  for(let i=5;i;i--){let j=Math.floor(Math.random()*(i+1));[first[i],first[j]]=[first[j],first[i]]}
@@ -946,10 +1004,12 @@ function start(){
  deck=init.slice();info=[];known=init.slice();logs=[];record=[];seen=[]
  const r=init[0],targets=targetsFor(r,0)
  page(0,'あなたの役職','<section class="panel night">'+card(first[0],true)+'<div class="nightText"><div class="eyebrow">YOUR CARD　/　You</div><p>'+D[r]+'</p>'+(targets.length?'<div class="choices">'+targets.map(t=>button(r===1&&t===4?'墓地の2枚':r===3?(t===4?'左のカード':'右のカード'):seats[t],'night('+t+')')).join('')+'</div>':button('確認する','night(-1)','cta'))+'</div></section>')
+ beginClock($('.nightText .choices,.nightText .cta'),30,()=>night(targets[0]??-1))
 }
 function night(choice){
  const valid=targetsFor(init[0],0)
- if(info.length||(valid.length&&!valid.includes(choice)))return
+ if(info.length||(valid.length&&!valid.includes(choice))||expireClock())return
+ stopClock()
  effect('battle/activate');
 for(let r of [0,1,4,2,3])for(let i of players.filter(i=>init[i]===r)){
 let t=i===0?choice:pick(targetsFor(r,i)),msg='行動なし'
@@ -1219,8 +1279,10 @@ function trial(){
  $('#exit').hidden=false
  main.innerHTML='<h2 hidden></h2>'+nightMemo()+'<section class="panel board" aria-label="証言"></section><div class="turnHelp" role="status">'+turnHelp[k]+'</div><div class="actions">'+actionControls()+'</div>'
  showLog()
+ beginClock($('.actions'),[10,30,60,60,60][k],timeOutTrial)
 }
 function submitTurn(){
+ if(expireClock()||$('.board.judging'))return
  const k=logs.length,x=choice,v=choices[x]
  if(isCO()){
   claims[0]=x
@@ -1247,6 +1309,7 @@ function submitTurn(){
  }
  if(k<rounds.length){effect('status/protect');return trial()}
  if(selectedSeats.length!==1||!others(0).includes(selectedSeats[0]))return
+ stopClock()
  judgement=tally(players.map(i=>i?cpuChoice(i):selectedSeats[0]),deck)
  showVerdict(judgement)
 }

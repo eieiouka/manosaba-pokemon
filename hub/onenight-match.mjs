@@ -74,7 +74,7 @@ function valid(g,i,v){
 function cpu(g,i){
  const id=g.first[i]
  if(g.phase===1)return pick(targets(id))
- if(g.phase===3)return OneNightAI.claim(id,g.notes[i].info)
+ if(g.phase===3)return OneNightAI.claim(id,g.notes[i].info,g.notes[i].card)
  if(g.phase<4)return true
  const data=view(g,i,0)
  if(g.phase===4){

@@ -109,7 +109,9 @@ globalThis.OneNightAI=(()=>{
    return value(j)+.95*win+suspicion(j)*.08+(plans[me].target===j ? .16 : 0)
   })
  }
- function claim(id,info){
+ function claim(id,info,observedCard){
+  // Only use the card the thief or gravedigger actually received at night.
+  if((id===2||id===3)&&observedCard>=4)return pick([0,1,2])
   if(id<4)return id
   // Teammates know one another's card but cannot see simultaneous COs.
   // Use complementary covers and avoid an easily disproved grave claim.

@@ -40,6 +40,10 @@ for(let n=0;n<1000;n++){
   const x=view(g,i,g.end)
   assert.equal(new Set(x.final).size,6)
   assert.equal(x.card,x.first[0])
+  if(x.card===2||x.card===3){
+   if(x.note.card>=4)assert.ok([0,1,2].includes(x.claims[0]))
+   else assert.ok(x.claims[0]===x.card||x.claims[0]===0) // A timed-out CO defaults to Emma.
+  }
   assert.ok(x.votes.every((j,k)=>j!==k&&j>=0&&j<4))
   assert.ok(x.plans.every(([a,b],j)=>a!==b&&a!==j&&b!==j))
   assert.ok(x.lines.every(s=>typeof s==='string'))

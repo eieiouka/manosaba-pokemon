@@ -581,7 +581,7 @@ main .lobby{margin:auto;text-align:center;padding:24px;max-width:95%}
 <header><div class="brand"><svg viewBox="0 0 42 42" fill="currentColor"><path d="M29 3A19 19 0 1 0 39 28A17 17 0 0 1 29 3M30 9L32 16L38 18L32 20L30 27L28 20L22 18L28 16Z"/></svg>MOONLIT TRIAL</div>
 <button id="exit" hidden onclick="leave()">戻る</button><button id="audioToggle" onclick="toggleAudio()">音 ON</button><button onclick="help()">遊び方</button></header>
 <main></main></section></div><dialog></dialog>
-<script src="./strategy.js?v=2"></script>
+<script src="./strategy.js?v=3"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),dlg=$('dialog'),N=['村人','占い師','怪盗','墓荒らし','人狼'],E=['VILLAGER','SEER','THIEF','GRAVEDIGGER','WEREWOLF'],C=['#ffd791','#a3e5ff','#d4adff','#8fe4c5','#ff8b96'],D=['夜の行動はありません。証言から人狼を探しましょう。','他の1人か、墓地の2枚を確認します。','他の1人と交換し、受け取った役職を確認します。','墓地の1枚と交換し、受け取った役職を確認します。','もう1人の人狼が誰かを確認します。墓地にいる場合もあります。']
 let audible=true,audioContext,volume
@@ -1204,7 +1204,7 @@ if(r===4){let mate=others(i).find(j=>init[j]===4);msg=mate===undefined?'仲間�
 if(r===2||r===3){[final[i],final[t]]=[final[t],final[i]];[deck[i],deck[t]]=[deck[t],deck[i]];known[i]=deck[i];if(i===0){myCard=final[i];observations=[[seats[t]+'と交換',myCard]]}msg=seats[t]+'と交換して'+coLabels[final[i]]+'になった'}
 info[i]=msg;record.push(seats[i]+'（'+N[r]+'）　'+msg)
 }
-claims=players.map(i=>OneNightAI.claim(first[i],info[i]))
+claims=players.map(i=>OneNightAI.claim(first[i],info[i],known[i]))
 nightResult()
 }
 function nightResult(){

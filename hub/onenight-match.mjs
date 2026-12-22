@@ -179,6 +179,12 @@ export function fillTimes(now,draw=randomInt){
  const a=draw(600,5101),b=draw(600,5101)
  return {second:now+Math.min(a,b),third:now+Math.max(a,b)+500}
 }
+// Draw once per lone wait. Store offsets so reconnects keep the same pace.
+export function soloPace(rematch,draw=randomInt){
+ const second=rematch?draw(1100,2301):draw(1500,3401)
+ const third=rematch?draw(Math.max(3500,second+1800),5201):draw(Math.max(4500,second+2200),7001)
+ return {second,third}
+}
 export function startTime(now,head,draw=randomInt){
  if(head.rematch){
   const ready=Math.max(now,head.third)
@@ -259,15 +265,10 @@ function waitingView(s,now){
  const offset=Math.floor(queue.indexOf(s)/4)*4
  const head=queue[offset]
  const humanCount=Math.min(4,queue.length-offset)
- // Only slow the displayed third seat for a lone player. Preserve the
- // original start time and drop the extra delay as soon as another joins.
- let third=head.third
- if(humanCount===1){
-  const later=head.rematch?Math.max(third,head.second+1000):third+1500
-  const deadline=offset===0&&startAt?startAt-(head.rematch?350:900):Infinity
-  third=Math.max(third,Math.min(later,deadline))
- }
- const reserved=now>=third?3:now>=head.second?2:1
+ const solo=humanCount===1&&head.solo
+ const second=solo?head.queuedAt+solo.second:head.second
+ const third=solo?head.queuedAt+solo.third:Math.min(head.third,head.solo?head.queuedAt+head.solo.third:Infinity)
+ const reserved=now>=third?3:now>=second?2:1
  return {phase:-1,waiting:Math.max(humanCount,reserved),busy:offset>0||occupied()||reviewing(now)}
 }
 function match(now){
@@ -277,7 +278,11 @@ function match(now){
   // when other tables enter review or players return for a rematch.
   if(queue.length<4&&now-head.queuedAt<maxQueueMs){
    if(occupied()||reviewing(now)){startAt=0;return}
-   if(!startAt)startAt=startTime(now,head)
+   if(!startAt){
+    startAt=startTime(now,head)
+    // Keep a short window for humans to replace reserved seats before backfill.
+    if(queue.length===1&&head.solo)startAt=Math.max(startAt,head.queuedAt+head.solo.third+1000)
+   }
    if(now<startAt)return
   }
   startTable(now)
@@ -345,7 +350,7 @@ export async function oneNight(req,res){
    const previous=[...sessions.values()].find(x=>x.pid===pid&&x.game?.phase===8)
    if(previous)leave(previous,now)
    if(sessions.size>=1000)return reply(503,{})
-   s={token,pid,last:now,queuedAt:now,...fillTimes(now)}
+   s={token,pid,last:now,queuedAt:now,solo:soloPace(!!previous),...fillTimes(now)}
    sessions.set(token,s)
    queue.push(s)
    if(previous){

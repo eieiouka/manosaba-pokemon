@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {advance,createGame,view,thinkTime,fillTimes,startTime} from './onenight-match.mjs'
+import {advance,createGame,view,thinkTime,fillTimes,soloPace,startTime} from './onenight-match.mjs'
 
 const game=createGame([{},null,null,{}],0)
 game.due=[Infinity,1200,7500,Infinity]
@@ -72,6 +72,14 @@ for(const [a,b,second,third] of [[600,600,600,1100],[5100,600,600,5600],[5100,51
  const draws=[a,b]
  assert.deepEqual(fillTimes(100,()=>draws.shift()),{second:100+second,third:100+third})
 }
+for(const [retry,min2,max2,min3,max3,gap] of [[false,1500,3400,4500,7000,2200],[true,1100,2300,3500,5200,1800]]){
+ for(const late of [false,true]){
+  const pace=soloPace(retry,(lo,hi)=>late?hi-1:lo)
+  assert.equal(pace.second,late?max2:min2)
+  assert.equal(pace.third,late?max3:min3)
+  assert.ok(pace.third-pace.second>=gap)
+ }
+}
 const rematch={rematch:true,third:1800}
 assert.equal(startTime(0,rematch,(a,b)=>b?a:0),2200)
 assert.equal(startTime(5000,rematch,(a,b)=>b?b-1:1),12000)
@@ -99,6 +107,11 @@ try{
     elapsed+=250
     const state=await request(1,'poll')
     if(state.phase===0){assert.ok(elapsed>=4500);break}
+    if(size===1){
+     if(elapsed<1500)assert.equal(state.waiting,1)
+     if(elapsed<4500)assert.ok(state.waiting<3)
+     if(elapsed>=7000)assert.equal(state.waiting,3)
+    }
     assert.ok(state.waiting>=last&&state.waiting<=3)
     last=state.waiting
    }
@@ -171,9 +184,11 @@ try{
  }
  await request(2,'poll')
  assert.equal((await request(1,'join',4)).waiting,1)
- now+=1900
+ now+=2300
+ assert.deepEqual(await request(4,'poll'),{phase:-1,waiting:2,busy:true})
+ now+=2900
  assert.deepEqual(await request(4,'poll'),{phase:-1,waiting:3,busy:true})
- now+=9000
+ now+=5700
  assert.equal((await request(4,'poll')).phase,-1)
  await request(2,'leave')
  now+=7000

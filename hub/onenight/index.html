@@ -1636,20 +1636,20 @@ function predictionLine(entries,top=null){
 }
 // Solo practice only. Online tables make their decisions on the server.
 function soloClaim(id,line,card){
- if(card===4&&Math.random()<.6)return 0
+ if(card===4&&Math.random()<.76)return 0
  return OneNightAI.claim(id,line,card)
 }
 function soloMove(i,belief,hints,plans){
  const black=belief.risk[i]>.5
  // In practice, wolves usually stick to their announcement instead of optimizing a split.
- if(plans&&black&&Math.random()<.85)return plans[i].target
+ if(plans&&black&&Math.random()<.95)return plans[i].target
  const move=OneNightAI.decide(i,belief,hints,plans)
  if(!hints||black)return move
  // Give the player's public accusation extra weight unless our own evidence clears it.
  const suspect=plans?plans[0].target:hints[0].star
- if(!others(i).includes(suspect)||belief.risk[suspect]<.06)return move
- if(plans)return Math.random()<.5?suspect:move
- if(Math.random()<.65){
+ if(!others(i).includes(suspect)||belief.risk[suspect]<.035)return move
+ if(plans)return Math.random()<.70?suspect:move
+ if(Math.random()<.80){
   if(move.trust===suspect)move.trust=move.target
   move.target=suspect
  }

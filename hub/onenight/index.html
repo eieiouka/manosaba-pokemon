@@ -1345,9 +1345,8 @@ async function syncMatch(){
  s.joining=false
  s.answerPhase=undefined
  if(data.phase===-1){
-  $('#waitingCount').textContent=data.waiting??'…'
+  $('#waitingCount').textContent=data.waiting===4?3:(data.waiting??'…')
   $('#lobbyTitle').textContent=data.busy?'次の対戦を待っています…':'対戦相手を探しています…'
-  $('.waitingStatus').textContent=data.waiting===4?'前の対戦が終わると開始します。':'4人揃うと開始します。'
  }
  const end=s.last+data.left
  if(data.phase===s.phase&&data.phase>=0&&Math.abs(s.end-end)>1200){

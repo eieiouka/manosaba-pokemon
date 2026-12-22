@@ -1494,7 +1494,7 @@ if(r===4){let mate=others(i).find(j=>init[j]===4);msg=mate===undefined?'仲間�
 if(r===2||r===3){[final[i],final[t]]=[final[t],final[i]];[deck[i],deck[t]]=[deck[t],deck[i]];known[i]=deck[i];if(i===0){myCard=final[i];observations=[[seats[t]+'と交換',myCard]]}msg=seats[t]+'と交換して'+coLabels[final[i]]+'になった'}
 info[i]=msg;record.push(seats[i]+'（'+N[r]+'）　'+msg)
 }
-claims=players.map(i=>OneNightAI.claim(first[i],info[i],known[i]))
+claims=players.map(i=>soloClaim(first[i],info[i],known[i]))
 nightResult()
 }
 function nightResult(){
@@ -1634,12 +1634,33 @@ function predictionLine(entries,top=null){
  const parts=Object.entries(entries).map(([j,n])=>(Number(j)===top?'★':'')+seats[j]+'は'+n)
  return parts.length?parts.join('、')+'だと思う':'予想なし'
 }
+// Solo practice only. Online tables make their decisions on the server.
+function soloClaim(id,line,card){
+ if(card===4&&Math.random()<.6)return 0
+ return OneNightAI.claim(id,line,card)
+}
+function soloMove(i,belief,hints,plans){
+ const black=belief.risk[i]>.5
+ // In practice, wolves usually stick to their announcement instead of optimizing a split.
+ if(plans&&black&&Math.random()<.85)return plans[i].target
+ const move=OneNightAI.decide(i,belief,hints,plans)
+ if(!hints||black)return move
+ // Give the player's public accusation extra weight unless our own evidence clears it.
+ const suspect=plans?plans[0].target:hints[0].star
+ if(!others(i).includes(suspect)||belief.risk[suspect]<.06)return move
+ if(plans)return Math.random()<.5?suspect:move
+ if(Math.random()<.65){
+  if(move.trust===suspect)move.trust=move.target
+  move.target=suspect
+ }
+ return move
+}
 function cpuDecision(i,phase){
  const belief=beliefs[i]??=OneNightAI.infer(i,first[i],info[i],claims,logs[1])
  const hints=phase>=3?publicGuesses.map((row,k)=>({
   star:stars[k],values:players.map(j=>guessesList.indexOf(row[j]??null))
  })):undefined
- return OneNightAI.decide(i,belief,hints,phase===4?requests:undefined)
+ return soloMove(i,belief,hints,phase===4?requests:undefined)
 }
 function seatControls(){
  return '<div class="seatPick">'+others(0).map(i=>'<button aria-pressed="'+selectedSeats.includes(i)+'" onclick="toggleSeat('+i+')">'+seats[i]+'</button>').join('')+'</div><button class="cta" '+(!selectedSeats.length?'disabled':'')+' onclick="submitTurn()">投票を確定</button>'

@@ -607,6 +607,14 @@ dialog:has(.account){overflow:auto;padding:16px;width:min(430px,96vw)}
 .account th{color:var(--gold);position:sticky;top:0;background:#1e1d35;white-space:nowrap}
 .account td:nth-child(2){overflow-wrap:anywhere;text-align:left}
 .account td:first-child,.account td:nth-child(3){color:var(--gold)}
+.account .deviceLink{display:block;width:100%;color:#bcf2ed;border-color:#70bcb9aa;background:#153446;font-size:15px;margin-top:8px;padding:5px 0;min-height:36px}
+.device p{font:14px/1.6 system-ui;margin:12px 0 6px}
+.deviceName,.deviceStats,.deviceCode{display:block;color:var(--gold);font-size:18px;overflow-wrap:anywhere}
+.deviceCode{margin:12px 0;background:#0c0e22;border:1px solid #bc9b64;padding:12px 0;border-radius:8px;font:700 clamp(18px,5vw,24px) monospace;user-select:all;-webkit-user-select:all}
+.device .nameForm input{text-transform:uppercase}
+.device .restore,.device .revoke{margin:10px 0;font-size:13px}
+.device .cta{width:100%;font-size:16px}
+.device small{margin-top:14px}
 .importProfile{display:block;width:100%;font-size:13px;margin-top:8px;padding:6px 0}
 .scoreLine{color:#ffe0a6;font:bold 18px/1.25 system-ui;text-align:center}
 .scoreLine.reward{animation:award .45s ease-out;color:#aef8cb}
@@ -1088,20 +1096,105 @@ function importProfile(join){
  }
  window.addEventListener('message',receive)
 }
+const backupKey='oneNight.previous.v1'
+function syncPanel(body,join){
+ modal('<section class="account device"><h2>端末同期</h2>'+body+'<div class="accountError" role="alert"></div></section>',button('プロフィール','showProfile('+join+')'))
+ return $('.device')
+}
+function showDevices(p,linked,join){
+ const current=accountKey()
+ const saved=localStorage.getItem(backupKey)
+ const panel=syncPanel(
+  (p?'<strong class="deviceName"></strong>':'')+
+  (p&&!linked?'<p>この名前と戦績を他の端末でも使う</p><button class="issue cta">同期コードを発行</button>':'')+
+  (!linked?'<p>別の端末のプロフィールを使う</p><form class="nameForm"><input aria-label="同期コード" placeholder="同期コード" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" required><button>確認</button></form>':'<p>同期中です。名前・戦績・ポイントは両方の端末で共通です。</p>')+
+  (saved||linked?'<button class="restore">この端末の同期を解除</button>':'')+
+  (p&&!linked?'<details><summary>同期の管理</summary><button class="revoke">他の端末の同期をすべて解除</button></details>':'')+
+  '<small>同じプロフィールで同時に2卓には参加できません。</small>',join)
+ if(p)panel.querySelector('.deviceName').textContent=p.nickname
+ const error=panel.querySelector('.accountError')
+ const active=()=>panel.isConnected&&dlg.open&&accountKey()===current
+ const issue=panel.querySelector('.issue')
+ if(issue)issue.onclick=async()=>{
+  issue.disabled=true
+  try{
+   const {code}=await profileApi('issueCode')
+   if(!active())return
+   const view=syncPanel('<p>もう一方の端末の「プロフィール」から<br>「端末同期」を開いて入力してください。</p><output class="deviceCode"></output><b>10分間有効・1回限り</b><p>このコードを知っている人はあなたのプロフィールを使えます。他人には教えないでください。</p><button>コードを無効にする</button>',join)
+   view.querySelector('output').textContent=code.match(/.{4}/g).join('-')
+   view.querySelector('button').onclick=async()=>{
+    try{await profileApi('cancelCode',{profileKey:current});if(view.isConnected&&dlg.open)showProfile(join)}
+    catch(e){noticeError(view.querySelector('.accountError'),e)}
+   }
+  }catch(e){noticeError(error,e)}finally{issue.disabled=false}
+ }
+ const form=panel.querySelector('form')
+ if(form)form.onsubmit=async event=>{
+  event.preventDefault()
+  const code=form.querySelector('input').value
+  const submit=form.querySelector('button')
+  submit.disabled=true
+  try{
+   const data=await profileApi('checkCode',{code})
+   if(!active())return
+   const view=syncPanel('<p>このプロフィールを使いますか？</p><strong class="deviceName"></strong><div class="deviceStats"></div><p>'+(p?'今の戦績は合算されません。同期を解除すると元に戻せます。':'両方の端末で名前と戦績を共有します。')+'</p><button class="cta">同期する</button>',join)
+   view.querySelector('strong').textContent=data.nickname
+   view.querySelector('.deviceStats').textContent=data.rank+'　'+data.points+' pt'
+   const accept=view.querySelector('button')
+   accept.onclick=async()=>{
+    if(accountKey()!==current)return showProfile()
+    accept.disabled=true
+    try{
+     const {deviceKey}=await profileApi('useCode',{code,profileKey:current})
+     if(!view.isConnected||!dlg.open||accountKey()!==current)return
+     if(!saved)localStorage.setItem(backupKey,current)
+     localStorage.setItem(nightKey,deviceKey)
+     await showProfile(false)
+    }catch(e){noticeError(view.querySelector('.accountError'),e)}
+    finally{accept.disabled=false}
+   }
+  }catch(e){noticeError(error,e)}finally{submit.disabled=false}
+ }
+ const restore=panel.querySelector('.restore')
+ if(restore)restore.onclick=async()=>{
+  if(!active()||!confirm('この端末を同期前の状態に戻しますか？'))return
+  try{await profileApi('unlinkDevice',{profileKey:current})}
+  catch(e){noticeError(error,e);return}
+  if(accountKey()!==current)return
+  if(saved)localStorage.setItem(nightKey,saved)
+  else localStorage.removeItem(nightKey)
+  localStorage.removeItem(backupKey)
+  showProfile()
+ }
+ const revoke=panel.querySelector('.revoke')
+ if(revoke)revoke.onclick=async()=>{
+  if(!active()||!confirm('他の端末の同期と発行済みコードをすべて無効にしますか？'))return
+  try{await profileApi('unlinkAll');if(active())error.textContent='他の端末の同期を解除しました。'}
+  catch(e){noticeError(error,e)}
+ }
+}
 async function showProfile(join=false){
  modal('<section class="account"><h2>プロフィール</h2><div class="profileBody">読み込み中…</div><div class="accountError" role="alert"></div></section>',button('ランキング','showRanking(0,'+join+')'))
  const box=$('.profileBody'),error=$('.accountError')
  try{
-  const {profile:p}=await profileApi('profile')
+  const {profile:p,linked}=await profileApi('profile')
   if(!box.isConnected||!dlg.open)return
+  const previous=localStorage.getItem(backupKey)
+  if(!p&&!linked&&previous){
+   localStorage.setItem(nightKey,previous)
+   localStorage.removeItem(backupKey)
+   return showProfile(false)
+  }
   if(join&&p){dlg.close();joinMatch();return}
   box.innerHTML=(join?'<p class="prompt">対人戦の前に名前を決めてください。</p>':'')+
    '<form class="nameForm"><input aria-label="名前" placeholder="名前（1〜12文字）" autocomplete="off" required><button type="submit">'+(join?'保存して対戦':'保存')+'</button></form>'+
    (!p&&standalone?'<button type="button" class="importProfile">旧URLのプロフィールを引き継ぐ</button>':'')+
    '<small>対戦後、名前と成績がランキングに載ります。</small>'+
    (p?'<div class="tier"><b>'+p.rank+'</b><strong>'+p.points+' pt</strong><span>'+(p.next<1000?'昇級':'昇段')+'まであと '+(p.next-p.points)+' pt</span></div><div class="accountStats"><div>通算<b>'+p.wins+'勝 '+p.losses+'敗</b></div><div>勝率<b>'+percent(p.rate)+'</b></div><div>直近20戦<b>'+percent(p.recent)+'</b></div><div>連勝<b>'+p.streak+'連勝</b></div></div>':'')+
+   '<button class="deviceLink">'+(linked?'端末同期（同期中）':'端末同期')+'</button>'+
    '<details><summary>ポイントと級・段のしくみ</summary><p>対人戦は原則、集計対象です。勝ち＋10、負け・途中退出は−10。10級から100ptごとに1つ上がり、1級の次は初段（1000pt）です。一度上がった級・段からは下がりません。</p><p>連勝ボーナスは2〜5連勝で＋2、6〜10連勝で＋5、11連勝以上で＋10。負けると連勝はリセットされます。</p></details>'
   const form=box.querySelector('form'),input=form.querySelector('input'),save=form.querySelector('button')
+  box.querySelector('.deviceLink').onclick=()=>showDevices(p,linked,join)
   const transfer=box.querySelector('.importProfile')
   if(transfer)transfer.onclick=()=>importProfile(join)
   input.value=p?.nickname||''

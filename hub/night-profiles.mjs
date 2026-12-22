@@ -1,5 +1,5 @@
 import {DatabaseSync} from 'node:sqlite'
-import {createHash} from 'node:crypto'
+import {createHash,randomBytes,randomInt} from 'node:crypto'
 import {join} from 'node:path'
 export function rank(points){
  const level=Math.max(0,Math.floor(points/100))
@@ -22,12 +22,58 @@ export function openNightProfiles(dir){
  db.exec(`PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,nickname TEXT NOT NULL,normalized TEXT UNIQUE NOT NULL,
  points INTEGER NOT NULL,wins INTEGER DEFAULT 0,losses INTEGER DEFAULT 0,streak INTEGER DEFAULT 0);
+ CREATE TABLE IF NOT EXISTS devices(digest TEXT PRIMARY KEY,player TEXT NOT NULL REFERENCES users(id));
+ CREATE INDEX IF NOT EXISTS linked ON devices(player);
  CREATE TABLE IF NOT EXISTS games(match TEXT,player TEXT,ended INTEGER,seat INTEGER,initial INTEGER,final INTEGER,
  won INTEGER,reason TEXT,before INTEGER,after INTEGER,humans INTEGER,votes TEXT,streak INTEGER,bonus INTEGER,PRIMARY KEY(match,player));
  CREATE INDEX IF NOT EXISTS recent ON games(ended DESC);
  CREATE INDEX IF NOT EXISTS history ON games(player,ended DESC)`)
  db.exec('CREATE INDEX IF NOT EXISTS scores ON users(points DESC,normalized)')
  const find=db.prepare('SELECT * FROM users WHERE id=?')
+ const linked=db.prepare('SELECT player FROM devices WHERE digest=?')
+ const linkDevice=db.prepare('INSERT INTO devices(digest,player) VALUES(?,?)')
+ const pending=new Map()
+ const alphabet='23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+ function resolve(digest){
+  return digest?(linked.get(digest)?.player??digest):null
+ }
+ function pairing(op,digest,input){
+  const now=Date.now(),id=resolve(digest)
+  if(!id)return {error:'プロフィールを確認できません。'}
+  for(const [key,v] of pending)if(v.expires<=now)pending.delete(key)
+  const error='コードが違うか、有効期限が切れています。'
+  if(op==='unlinkDevice'){
+   if(digest!==id)db.prepare('DELETE FROM devices WHERE digest=?').run(digest)
+   return {ok:true}
+  }
+  if(op==='issueCode'||op==='cancelCode'||op==='unlinkAll'){
+   if(!find.get(id))return {error:'先に名前を保存してください。'}
+   if(id!==digest)return {error:'登録した端末から操作してください。'}
+   for(const [key,v] of pending)if(v.id===id)pending.delete(key)
+   if(op==='cancelCode')return {ok:true}
+   if(op==='unlinkAll'){
+    db.prepare('DELETE FROM devices WHERE player=?').run(id)
+    return {ok:true}
+   }
+   if(pending.size>=1000)return {error:'しばらくしてからお試しください。'}
+   let code
+   do{code=Array.from({length:12},()=>alphabet[randomInt(alphabet.length)]).join('')}while(pending.has(code))
+   pending.set(code,{id,expires:now+600000})
+   return {code}
+  }
+  if(typeof input!=='string')return {error}
+  const code=input.normalize('NFKC').replace(/[\s-]/g,'').toUpperCase()
+  const entry=pending.get(code)
+  if(!entry)return {error}
+  if(entry.id===id)return {error:'すでに同じプロフィールです。'}
+  const owner=find.get(entry.id)
+  if(op==='checkCode')return {nickname:owner.nickname,rank:rank(owner.points),points:owner.points}
+  if(op!=='useCode')return {error}
+  const deviceKey=randomBytes(32).toString('hex')
+  linkDevice.run(identity(deviceKey),entry.id)
+  pending.delete(code)
+  return {deviceKey}
+ }
  const recent=db.prepare("SELECT count(*) AS n,sum(won) AS w FROM (SELECT won FROM games WHERE player=? AND reason NOT LIKE '集計対象外%' ORDER BY ended DESC,rowid DESC LIMIT 20)")
  function summary(p){
   if(!p)return null
@@ -100,7 +146,7 @@ export function openNightProfiles(dir){
   const rows=db.prepare('SELECT count(*) AS n FROM games JOIN users ON users.id=games.player WHERE instr(normalized,?)').get(q).n
   return {users,records,offset,total,rows}
  }
- return {register,ranking,markTestPlayers,get:id=>summary(find.get(id)),settle,admin,close:()=>db.close(),
+ return {resolve,pairing,register,ranking,markTestPlayers,get:id=>summary(find.get(id)),settle,admin,close:()=>db.close(),
   score:(match,id)=>{const row=result.get(match,id);if(row?.reason.startsWith('集計対象外'))return {excluded:true}
    return row?{...summary(find.get(id)),before:row.before,after:row.after,delta:row.after-row.before,bonus:row.bonus,streak:row.streak,promoted:rank(row.after)!==rank(row.before)}:null}}
 }

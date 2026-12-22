@@ -284,12 +284,17 @@ export async function oneNight(req,res){
  try{
   let body=''
   for await(const chunk of req){body+=chunk;if(body.length>1200)return reply(413,{})}
-  const {token,op,phase,value,profileKey,nickname,offset}=JSON.parse(body)
+  const {token,op,phase,value,profileKey,nickname,offset,code}=JSON.parse(body)
   if(op==='ranking')return reply(200,nightProfiles.ranking(Number.isSafeInteger(offset)&&offset>0?Math.min(10000,offset):0))
-  const pid=identity(profileKey)
+  const digest=identity(profileKey)
+  const pid=nightProfiles.resolve(digest)
+  if(['issueCode','checkCode','useCode','cancelCode','unlinkAll','unlinkDevice'].includes(op)){
+   const result=nightProfiles.pairing(op,digest,code)
+   return reply(result.error?400:200,result)
+  }
   if(op==='profile'||op==='register'){
    if(!pid)return reply(400,{error:'プロフィールを確認できません。'})
-   if(op==='profile')return reply(200,{profile:nightProfiles.get(pid)})
+   if(op==='profile')return reply(200,{profile:nightProfiles.get(pid),linked:pid!==digest})
    const result=nightProfiles.register(pid,nickname)
    return reply(result.error?400:200,result)
   }

@@ -430,6 +430,51 @@ main:has(>.hero){padding-block:12px 8px}
  .mobile .deck .name{padding:1px 0 5px}
  .mobile .deck .portrait img{height:calc(100% - 4px)}
 }
+dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
+.guide{--tile:clamp(66px,14dvh,94px);font:15px/1.5 system-ui,sans-serif}
+.guideTop,.guideNav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.guideTop{font-weight:700;color:var(--gold);font-size:13px;letter-spacing:.08em}
+.guideTop button{min-height:32px;padding:4px 11px;color:var(--pale)}
+.guide h2{font:700 22px/1.45 "Yu Mincho","Noto Serif CJK JP",serif;margin:3px 0 9px}
+.guideBoard{background:#0c1027;padding:9px;border:1px solid #fff2;border-radius:12px}
+.guideGroup{display:flex;align-items:center;gap:6px}
+.guideGroup+.guideGroup{border-top:1px dashed #b8b8e44a;margin-top:9px;padding-top:9px}
+.guideGroup>small{width:2.4em;flex:none;font-size:13px;color:var(--pale)}
+.guideSeat{flex:1;min-width:0;text-align:center}
+.guideSeat>b{display:block;font:bold 15px/1.4 Georgia;color:#ffdc98}
+.guideGroup:last-child .guideSeat{flex:0 0 calc((100% - 2.4em - 24px)/4)}
+.guideGroup aside{flex:1;font-size:13px;color:#c2c4e4}
+.guideCard{position:relative;height:var(--tile);display:grid;place-content:center;justify-items:center;border:1px solid #ffffff44;border:1px solid color-mix(in srgb,currentColor 48%,transparent);border-radius:7px;background:linear-gradient(#302e4d,#1b1931);font-weight:bold;font-size:14px;white-space:nowrap}
+.guideCard svg{width:calc(var(--tile)*.57);height:calc(var(--tile)*.57)}
+.guideCard.lit{border-color:var(--gold);box-shadow:0 0 10px #f0c47254,inset 0 0 0 2px #f3d08044;background:linear-gradient(#514058,#232139)}
+.guideCard.faceDown{color:#bdb4dd;border:1px solid #736f91;background:repeating-linear-gradient(45deg,#262440 0 5px,#2b2a4a 5px 10px);font-size:23px}
+.guideExample{margin:10px 0 6px;padding:6px 2px;background:#f3cf8d12;color:var(--gold);border-radius:6px;font-weight:700}
+.guide p{margin:0;text-align:left;font:inherit;min-height:4.5em}
+.guideNav{margin-top:10px}
+.guideNav button{width:30%;font-size:15px;font-weight:bold;padding:6px}
+.guideNav button:last-child{background:#8c304c;border-color:#ffc4a0}
+.guideNav button:disabled{opacity:.35}
+.guideNav span{font-variant-numeric:tabular-nums;color:var(--pale)}
+@media(max-width:440px),(max-height:630px){
+ dialog:has(.guide){padding:10px}
+ .guide{font-size:13px;--tile:clamp(53px,12dvh,76px)}
+ .guide h2{font-size:18px;margin:1px 0 6px}
+ .guideBoard{padding:6px}
+ .guideGroup{gap:4px}
+ .guideGroup>small,.guideGroup aside{font-size:11px}
+ .guideCard{font-size:12px}
+ .guideGroup+.guideGroup{margin-top:6px;padding-top:6px}
+ .guide p{min-height:6em}
+ .guideExample{margin:6px 0;padding:5px 0}
+ .guideNav{margin-top:5px}
+}
+@media(max-height:440px) and (orientation:landscape){
+ dialog:has(.guide){width:min(94vw,800px)}
+ .guide{display:grid;grid-template-columns:1.2fr 1fr;gap:4px 12px;--tile:52px}
+ .guideTop,.guideNav{grid-column:1/-1}
+ .guideBoard{grid-column:1;grid-row:2/5}
+ .guide h2,.guideExample,.guide p{margin:0;grid-column:2}
+}
 </style></head>
 <body><canvas aria-hidden="true"></canvas>
 <div id="safe"><section id="game">
@@ -527,9 +572,51 @@ function modal(body,controls=''){
  dlg.innerHTML=body+'<div class="row">'+controls+button('閉じる','dlg.close()')+'</div>'
  if(!dlg.open)dlg.showModal()
 }
+// The guide uses a fixed example, independent of any game in progress.
+const guideSteps=[
+ ['配役','カード1枚が1人分の役職','手札は1人1枚。残りの2枚が墓地','カードには役職が書かれています。自分の前のカードが「手札」です。墓地の2枚は誰のものでもありません。まずは全員のカードを表にした例で見てみましょう。',[]],
+ ['配役','自分にだけ見える手札','You があなた。今回は占い師','実際に最初に見えるのは自分の1枚だけ。夜は最初の役職で1回だけ行動します。村人は何もせず、朝を待ちます。',[0]],
+ ['夜 ①','占い師がカードを見る','You → B の手札を見る','ほかの1人の手札か、墓地の2枚を確認できます。今回はBを見て、人狼だと分かりました。見るだけで、カードは動きません。',[0,2]],
+ ['夜 ②','人狼が仲間を確認する','B の仲間は墓地にいる','ここからは説明のために全員のカードを見せます。人狼はもう1人の人狼が誰かを確認します。この例では、今のところ人狼はBだけです。',[2,5]],
+ ['夜 ③','怪盗が手札を交換する','A（怪盗） ⇄ B（人狼①）','怪盗はほかの1人と必ず交換し、もらったカードを見ます。Aは人狼、Bは怪盗になりました。Bには交換が知らされず、夜の行動も増えません。',[1,2]],
+ ['夜 ④','墓荒らしが墓地と交換する','C（墓荒らし） ⇄ 墓地の人狼②','墓荒らしは墓地のどちらか1枚と必ず交換し、もらったカードを見ます。Cも人狼になりました。ここで夜が終わり、今の手札で陣営が決まります。',[3,5]],
+ ['裁判 ①','最初の役職と行動を話す','You「占い師です。Bは人狼でした」','最初の役職の宣言（CO）と、夜の行動の報告を1回ずつ行います。嘘もつけます。自分の画面だけ、本当の発言は水色、嘘は赤。席を押すと発言を読み返せます。',[0,2]],
+ ['裁判 ②','交換後の今の役職を予想する','A は人狼、B は怪盗、C は人狼','3人の今の役職を1回予想します。人狼を奪ったAは「怪盗→狼」、奪われたBは「狼→怪盗」。不明なら「？」、特に疑う人狼には☆を付けられます。',[1,2,3]],
+ ['裁判 ③','投票の方針を伝える','You「Bは白だと思う。Aに入れたい」','上段で白（村人陣営）だと思う人、下段で投票したい人を選びます。別々の2人を選んで、方針を公開しましょう。',[1,2]],
+ ['投票','自分以外の1人に投票する','A に3票、B に1票 → A を処刑','宣言と違う人に投票してもOK。最多票が1人なら、その人を処刑します。今の手札が人狼なら村人陣営、そうでなければ人狼陣営の勝利です。',[1]],
+ ['勝敗','票が割れたらどうなる？','A と B に2票ずつ → 両吊り','2対2なら誰が吊られても、場の人狼が2人なら村人陣営、1人なら人狼陣営の勝ち。全員1票なら処刑なしで人狼陣営の勝ち。人狼が0人の平和村は常に全員勝利です。',[1,2]]
+]
 function help(k=0){
- const chapters=[['夜の行動','4人に1枚ずつ配り、残り2枚は墓地へ。占い師と人狼の確認、怪盗の交換、墓荒らしの交換の順で進みます。怪盗と墓荒らしは必ず交換します。行動は初期役職で1回だけです。'],['裁判の進め方','自分の席は「You」です。初期役職のCOと夜の行動の報告を1回ずつ行います。自分が確認した内容と一致すれば水色、違えば赤。色は自分だけに見えます。席を押すと発言履歴が開きます。'],['投票の相談','推理は1回。3人の今の役職を予想します。例えば、怪盗が人狼と交換したら、元の怪盗は今は人狼です。人狼候補の☆で最有力を1人強調できます。狼→怪盗は人狼を奪われた人、怪盗→狼は奪った人の予想です。'],['吊りの相談','上段で白（村人陣営）だと思う人、下段で投票したい人を1人ずつ選びます。同じ人は選べません。方針を公開したら、自分以外の1人に投票します。宣言と違う相手にも投票できます。'],['投票と勝敗','2対2は両吊り。誰が吊られても、交換後の4人に人狼が2人なら村人陣営、1人なら人狼陣営の勝利です。全員1票なら処刑なしで人狼陣営の勝利。それ以外は最多票の1人が人狼なら村人陣営の勝利です。人狼がいない平和村は常に全員勝利です。']]
- modal('<div class="eyebrow">GUIDE　'+(k+1)+' / '+chapters.length+'</div><h2>'+chapters[k][0]+'</h2><p>'+chapters[k][1]+'</p>',(k?button('前へ','help('+(k-1)+')'):'')+(k+1<chapters.length?button('次へ','help('+(k+1)+')'):''))
+ const prev=dlg.querySelector('.guide')
+ const old=prev?[...prev.querySelectorAll("[data-tile]")]:[]
+ const [phase,title,example,body,focus]=guideSteps[k]
+ const layout=[1,2,4,3,0,5]
+ if(k>=4)[layout[1],layout[2]]=[layout[2],layout[1]]
+ if(k>=5)[layout[3],layout[5]]=[layout[5],layout[3]]
+ function slot(j){
+  const id=layout[j],r=rank(id),hidden=(k===1||k===2)&&!focus.includes(j)
+  const face=hidden?'？':icon(r)+(id===4?'人狼①':id===5?'人狼②':N[r])
+  const label=j<4?'<b>'+seats[j]+'</b>':''
+  return '<div class="guideSeat">'+label+'<div data-tile="'+id+'" class="guideCard '+(hidden?'faceDown':focus.includes(j)?'lit':'')+'" '+(hidden?'':'style="color:'+C[r]+'"')+'>'+face+'</div></div>'
+ }
+ const board='<div class="guideBoard"><div class="guideGroup"><small>手札</small>'+players.map(slot).join('')+'</div><div class="guideGroup"><small>墓地</small>'+slot(4)+slot(5)+'<aside>'+(k<3?'誰の手札でも<br>ない2枚':'場の人狼<br><b>'+(k<5?'1':'2')+'人</b>')+'</aside></div></div>'
+ const last=k===guideSteps.length-1
+ dlg.innerHTML='<section class="guide" data-step="'+k+'"><div class="guideTop">ルール　／　'+phase+button('閉じる','dlg.close()')+'</div><h2 aria-live="polite">'+title+'</h2>'+board+'<div class="guideExample">'+example+'</div><p>'+body+'</p><div class="guideNav"><button '+(k?'':'disabled')+' onclick="help('+(k-1)+')">前へ</button><span>'+(k+1)+' / '+guideSteps.length+'</span>'+button(last?'最初へ':'次へ','help('+(last?0:k+1)+')')+'</div></section>'
+ if(!dlg.open)dlg.showModal()
+ dlg.scrollTop=0
+ if(!prev||Math.abs(k-Number(prev.dataset.step))!==1||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const tiles=[...dlg.querySelectorAll('[data-tile]')]
+ const positions=tiles.map(tile=>tile.getBoundingClientRect())
+ for(const [index,tile] of tiles.entries()){
+  const source=old.findIndex(el=>el.dataset.tile===tile.dataset.tile)
+  const from=positions[source],to=positions[index]
+  const dx=from.left-to.left,dy=from.top-to.top
+  if(Math.abs(dx)>2||Math.abs(dy)>2){
+   tile.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'translate('+dx/2+'px,'+(dy/2+(dx>0?-19:19))+'px)',zIndex:2},{transform:'none'}],{duration:740,easing:'ease-in-out'})
+  }else if(tile.classList.contains('faceDown')!==old[source].classList.contains('faceDown')){
+   tile.animate([{transform:'rotateY(90deg)'},{transform:'none'}],{duration:420})
+  }
+ }
 }
 function leave(){modal('<h2>タイトルに戻る？</h2><p>進行中の裁判は終了します。</p>',button('戻る','dlg.close();home()'))}
 function card(i,big=false,r=rank(i)){

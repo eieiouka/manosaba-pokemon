@@ -914,7 +914,8 @@ async function runGuide(page,step){
  say('')
 }
 function leave(){modal('<h2>タイトルに戻る？</h2><p>進行中の裁判は終了します。</p>',button('戻る','dlg.close();home()'))}
-function card(i,big=false,r=rank(i)){
+function card(i,big=false){
+ const r=rank(i)
  const el=big?'div':'button'
  return '<'+el+' class="card '+(big?'big':'')+'" style="--tone:'+tones[i]+';--lit:'+lights[i]+'" '+(big?'':'aria-label="'+names[i]+' '+N[r]+'" aria-haspopup="dialog" onclick="showRoleDetails('+i+')"')+'><div class="portrait">'+img(i)+'</div><strong>'+icon(r)+N[r]+'</strong><span class="name">'+names[i]+'</span></'+el+'>'
 }
@@ -1022,8 +1023,8 @@ info[i]=msg;record.push(seats[i]+'（'+N[r]+'）　'+msg)
 claims=players.map(i=>init[i]===4?pick([0,1,2,3]):init[i])
 const original=card(first[0],true)
 const swapped=myCard!==first[0]
-const shown=swapped?'<div class="flipCard"><div class="turning">'+original.replace('<div ','<div aria-hidden="true" ')+card(myCard,true,init[0])+'</div></div>':original
-page(0,'夜の記録','<section class="panel night">'+shown+'<div class="nightText"><div class="eyebrow">PRIVATE　/　You</div><h2>'+info[0]+'</h2><p>'+(swapped?'役職名は初期役職、立ち絵は交換後です。':'表示中のカードは初期役職です。')+'<br>他の人からの交換は通知されません。</p>'+button('裁判に進む','trial()','cta')+'</div></section>')
+const shown=swapped?'<div class="flipCard"><div class="turning">'+original.replace('<div ','<div aria-hidden="true" ')+card(myCard,true)+'</div></div>':original
+page(0,'夜の記録','<section class="panel night">'+shown+'<div class="nightText"><div class="eyebrow">PRIVATE　/　You</div><h2>'+info[0]+'</h2><p>'+(swapped?'初期役職は「'+N[init[0]]+'」です。表示中のカードは交換後のものです。':'表示中のカードは初期役職です。')+'<br>他の人からの交換は通知されません。</p>'+button('裁判に進む','trial()','cta')+'</div></section>')
 }
 function reports(i,r){
  const a=others(i).map(j=>seats[j])

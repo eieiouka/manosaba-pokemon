@@ -660,6 +660,17 @@ dialog:has(.account){overflow:auto;padding:16px;width:min(430px,96vw)}
 .planGrid.ppText{display:block;max-width:25em;color:#ffe3ac;line-height:1.45}
 .log .policy.ppPolicy{font-size:13px;color:#ffcbac}
 .mobile .log .policy.ppPolicy{font-size:11px}
+.dealNote{visibility:hidden;display:block;color:#ffdfaa;margin-top:4px}
+.guide[data-step="13"] .gBallot{font-size:clamp(9px,2.85vw,14px)}
+@media(max-height:630px){
+ .guide[data-step="13"]{--tile:clamp(48px,10dvh,60px)}
+ .guide[data-step="13"] p{line-height:1.32}
+ .guide[data-step="13"] .guideExample{margin:3px 0;padding:3px 0}
+}
+@media(max-height:440px) and (orientation:landscape){
+ .guide[data-step="13"] .gBallot{font-size:10px;letter-spacing:-.4px}
+ .guide[data-step="13"] p{font-size:12px}
+}
 </style></head>
 <body><div id="networkNote" role="status" hidden>再接続中…</div><canvas aria-hidden="true"></canvas>
 <div id="safe"><section id="game">
@@ -858,7 +869,7 @@ const guideSteps=[
  ['昼 ②','夜の行動を報告しよう','You → A → B → C の順に紹介','実際の対戦では、4人の報告が同時に公開されます。自分の発言だけ、本当なら水色、嘘なら赤で表示します（サポート機能）。席を押すと発言を読み返せます。'],
  ['昼 ③','今の役職を予想しよう','白い吹き出しはあなたの予想','「カード交換後の」3人の役職を予想し、人狼を当てにいきます。特に怪しい人には、重要印を付けられます。'],
  ['昼 ④','吊り方針を伝えよう','You「Bは白だと思う。Cに入れたい」','村人サイド、人狼サイドだと予想している人を1人ずつ選び、全員に伝えます。実際の投票先は変えてもOKです。'],
- ['投票','投票先を開票しよう','直接投票するか、他の人にゆだねよう','最多票が1人なら、その人を処刑します。人狼を吊れば村人サイド、それ以外なら人狼サイドの勝ち。票をゆだねると、その人の最終投票先に自分も投票します。'],
+ ['投票','投票先を開票しよう','AにゆだねたYouの票も、Cに入ります','最多票が1人なら、その人を処刑します。人狼を吊れば村人サイド、それ以外なら人狼サイドの勝ち。票をゆだねると、その人の最終投票先に自分も投票します。<span class="dealNote">人狼ヒロは墓地にいました。Bは怪盗ミリアの効果でAの村人エマと交換。占い師ココを名乗ったCは、墓荒らしで人狼ナノカと交換していました。</span>'],
  ['両吊り ①','人狼が2人いる場合','AとCが2票ずつ → 両吊り','2対2なら、同じ票数の2人を両方処刑します。場の人狼が2人なら、片方でも人狼なら村人サイドの勝ちです。'],
  ['両吊り ②','人狼が1人だけの場合','同じ2対2でも、場の人狼が1人なら？','別の配役で見てみましょう。場の人狼が1人のとき、両吊りは人狼サイドの勝ち。人狼自身が処刑されても、この判定が優先されます。'],
  ['全員1票','全員に1票ずつ入ったら','4人が1票ずつ → 処刑なし','全員が1票ずつのときだけ誰も吊りません。場に1人でも人狼がいれば、人狼サイドの勝ちです。'],
@@ -887,7 +898,8 @@ function guideDay(k,replay){
   const name=seats[i]
   let content=''
   if(vote){
-   content='<span class="gBallot">'+seats[vote[0][i]]+'に投票</span><b>'+name+'</b><div class="guideCard faceDown">？</div>'
+   const ballot=k===13&&i===0?'Aにゆだねる':seats[vote[0][i]]+'に投票'
+   content='<span class="gBallot">'+ballot+'</span><b>'+name+'</b><div class="guideCard faceDown">？</div>'
   }else{
    const id=lessonClaims[i]
    const guess=['',img(2),img(0),img(5)+img(4)][i]
@@ -954,7 +966,7 @@ async function runDay(page,k,reduced,wait,active){
  status.textContent=caption+' '+(result.peace?'全員Win！':result.won?'村人Win！':'人狼Win！')
  status.classList.add(result.won?'gWon':'gWolf')
  effect(result.won?'battle/victory':'battle/defeat')
- if(k===13)page.querySelector('p').textContent='人狼ヒロは墓地にいました。Bは怪盗ミリアの効果でAの村人エマと交換。占い師ココを名乗ったCは、墓荒らしで人狼ナノカと交換していました。'
+ if(k===13)page.querySelector('.dealNote').style.visibility='visible'
 }
 function help(k=0){
  const [phase,title,example,body]=guideSteps[k]

@@ -102,7 +102,6 @@ dialog button{min-height:42px}
 .mobile .hero:before{width:150px;height:150px}
 .mobile .line{font-size:13px;margin:2px 0;letter-spacing:.19em}
 .mobile .line:before,.mobile .line:after{width:45px}
-.mobile .hero .eyebrow{display:none}
 .mobile .deck{grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:8px;min-height:0;flex:1;max-height:425px;margin:4px 0}
 .mobile .deck .card{height:100%}
 .mobile .card strong{font-size:15px;padding-top:4px;gap:2px}
@@ -916,7 +915,7 @@ function credits(){
 }
 function home(){
  $('#exit').hidden=true
- main.innerHTML='<div class="hero"><div class="eyebrow">ONE NIGHT WEREWOLF</div><h1>まのさば<span>人狼</span></h1><div class="line">一夜の魔女裁判</div></div><div class="deck">'+ids.map((_,i)=>card(i)).join('')+'</div><div class="play">'+button('ゲーム開始','start()','cta')+'<div class="titleLinks"><button class="rules" aria-haspopup="dialog" onclick="help()">ルール</button><button aria-haspopup="dialog" onclick="credits()">クレジット</button></div></div><div class="titleCredits"><div>計画性のないナノカちゃん作</div><span>立ち絵：緑地モロヘイヤ</span></div>'
+ main.innerHTML='<div class="hero"><h1>まのさば<span>人狼</span></h1><div class="line">一夜の魔女裁判</div></div><div class="deck">'+ids.map((_,i)=>card(i)).join('')+'</div><div class="play">'+button('ゲーム開始','start()','cta')+'<div class="titleLinks"><button class="rules" aria-haspopup="dialog" onclick="help()">ルール</button><button aria-haspopup="dialog" onclick="credits()">クレジット</button></div></div><div class="titleCredits"><div>計画性のないナノカちゃん作</div><span>立ち絵：緑地モロヘイヤ</span></div>'
 }
 function showRoleDetails(i){modal(img(i)+'<h2 style="color:'+tones[i]+'">'+names[i]+'　'+N[rank(i)]+'</h2><p>'+D[rank(i)]+'</p>')}
 const seats=['You','A','B','C','墓地','墓地'],players=[0,1,2,3],pick=a=>a[Math.floor(Math.random()*a.length)],others=i=>players.filter(j=>i!==j)

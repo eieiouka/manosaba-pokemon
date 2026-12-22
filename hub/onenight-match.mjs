@@ -66,8 +66,12 @@ function valid(g,i,v){
  case 1:return targets(g.first[i]).includes(v)
  case 3:return integer(v,5)
  case 4:return reports(g.history[3][i]).includes(v)
- case 5:return Array.isArray(v)&&v.length===4&&v.every(x=>integer(x,9))&&integer(v[3],3)&&(!v[3]||wolfGuess(v[v[3]-1]))
- case 6:return Array.isArray(v)&&v.length===2&&v.every(x=>other.includes(x))&&v[0]!==v[1]
+ case 5:return Array.isArray(v)&&v.length===4&&v.every(x=>integer(x,10))&&v.filter(x=>x===10).length<=1&&integer(v[3],3)&&(!v[3]||wolfGuess(v[v[3]-1]))
+ case 6:
+  if(!Array.isArray(v)||v.length!==2||!other.includes(v[1]))return false
+  // Trusting oneself encodes a PP appeal for the previously announced seat.
+  if(v[0]===0)return g.history[5][i][v[1]-1]===10
+  return other.includes(v[0])&&v[0]!==v[1]
  case 7:return Number.isInteger(v)&&v>=1&&v<=6
  default:return v===true
  }
@@ -159,6 +163,7 @@ export function view(g,i,now){
   return {values:rotate(j=>k===j?7:a[local(k,j)-1]),star:a[3]?local(i,toTable(k,a[3])):null}
  })
  if(p>6)data.plans=rotate(k=>h[6][k].map(j=>local(i,toTable(k,j))))
+ if(p===5)data.canPP=true
  if(p===7)data.canDelegate=true
  if(p===8){
   data.delegates=rotate(k=>g.delegates?.[k]==null?null:local(i,g.delegates[k]))

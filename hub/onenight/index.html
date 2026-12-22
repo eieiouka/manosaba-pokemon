@@ -642,6 +642,24 @@ dialog:has(.account){overflow:auto;padding:16px;width:min(430px,96vw)}
 .scoreLine.reward{animation:award .45s ease-out;color:#aef8cb}
 .mobile .scoreLine{font-size:15px}
 @keyframes award{from{transform:scale(.85);opacity:.3}to{transform:scale(1);opacity:1}}
+.inlinePick.guessPick.withPP{grid-template-columns:repeat(12,minmax(0,1fr))}
+.mobile .inlinePick.guessPick.withPP{grid-template-columns:repeat(6,minmax(0,1fr))}
+.withPP .pair img{width:26px}
+.withPP .swapHint{font-size:12px}
+.withPP button.ppHelp{flex-direction:column;color:#bdf4ff;font:bold 14px/1.2 sans-serif;text-decoration:underline}
+.mobile .withPP .ppHelp{font-size:12px}
+.mobile .withPP .pair img{width:min(19px,5vw)}
+.mobile .withPP .swapHint{white-space:normal;word-break:keep-all;line-height:1.2}
+.mobile .withPP button{padding:0}
+.ppIcon{display:inline-grid;place-items:center;background:linear-gradient(#b53350,#6c1636);color:#fff0b9;border:1px solid #ffd898;border-radius:7px;padding:3px 6px;font:bold 18px Georgia;cursor:pointer}
+.mobile .ppIcon{font-size:15px;padding:2px 4px}
+.predictions .ppIcon{font-size:16px;padding:2px 6px}
+.mobile .predictions .ppIcon{font-size:13px;padding:1px 5px}
+.turnHelp .ppToggle{font:inherit;padding:2px 10px;background:#76233b;border:1px solid #e6bd7c;color:#fff1c5}
+.turnHelp .ppWarning{color:#ffb1ac}
+.planGrid.ppText{display:block;max-width:25em;color:#ffe3ac;line-height:1.45}
+.log .policy.ppPolicy{font-size:13px;color:#ffcbac}
+.mobile .log .policy.ppPolicy{font-size:11px}
 </style></head>
 <body><div id="networkNote" role="status" hidden>再接続中…</div><canvas aria-hidden="true"></canvas>
 <div id="safe"><section id="game">
@@ -1363,6 +1381,7 @@ async function syncMatch(){
  s.last=Date.now()
  s.joining=false
  s.answerPhase=undefined
+ if(data.phase===5)s.canPP=data.canPP
  if(data.phase===7)s.canDelegate=data.canDelegate
  if(data.phase===-1){
   $('#waitingCount').textContent=data.waiting===4?3:(data.waiting??'…')
@@ -1397,7 +1416,7 @@ async function syncMatch(){
      for(const j of others(0))if(answer[j-1]!==7)guesses[j]=guessesList[answer[j-1]]
      favorite=answer[3]||null
     }
-    if(data.phase===6)myPlan={trust:answer[0],target:answer[1]}
+    if(data.phase===6)myPlan={trust:answer[0],target:answer[1],pp:answer[0]===0}
     if(data.phase===7)selectedSeats=[answer]
     restoreControls()
    }
@@ -1411,6 +1430,7 @@ async function syncMatch(){
  if(net===s)s.timer=setTimeout(syncMatch,s.phase<0?800:450)
 }
 function waitButton(answer=net.pending?.value){
+ if($('.ppToggle'))$('.ppToggle').disabled=true
  const area=$('.actions')||$('.nightText')
  const buttons=area.querySelectorAll('button')
  const pressed=area.querySelector('.cta')||area.querySelector('[onclick="night('+answer+')"]')||buttons[0]
@@ -1450,7 +1470,7 @@ function renderMatch(d){
   logs.push(publicGuesses.map((g,i)=>predictionLine(g,stars[i])))
  }
  if(p>=7){
-  requests=d.plans.map(([trust,target])=>({trust,target}))
+  requests=d.plans.map(([trust,target],i)=>({trust,target,pp:trust===i}))
   logs.push(requests.map(appealText))
  }
  if(p<8){effect('status/protect');return trial()}
@@ -1588,6 +1608,7 @@ function actionControls(){
  return '<button id="selection" class="'+reportChoiceTone(k,choices[choice])+'" onclick="picker()">'+option(choice)+'</button>'+button(rounds[k]+'を公開','submitTurn()','cta')
 }
 function restoreControls(){
+ updatePPHelp()
  if(logs.length===1)$('.turnHelp').textContent=turnHelp[1]
  $('.actions').innerHTML=actionControls()
 }
@@ -1634,11 +1655,35 @@ const rounds=['CO','報告','推理','吊り方針']
 const deduction=k=>k===2
 const planning=k=>k===3
 const robbed='元人狼→怪盗',stealer='怪盗→人狼'
-const guessesList=[...coLabels,wolfPair,null,robbed,stealer]
+const PP='PP'
+const guessesList=[...coLabels,wolfPair,null,robbed,stealer,PP]
+const ppMessage=j=>'私は人狼です。人狼のみなさん、'+seats[j]+'に投票してください'
+const ppChoices=()=>others(0).filter(j=>guesses[j]===PP)
+const ppTarget=()=>others(0).find(j=>publicGuesses[0]?.[j]===PP)
+function showPP(i,j){
+ modal('<h2>'+seats[i]+' のPP宣言</h2><p>'+ppMessage(j)+'</p>')
+}
+function updatePPHelp(){
+ const box=$('.turnHelp')
+ if(logs.length===2){
+  const targets=ppChoices()
+  box.innerHTML=targets.length>1?'<strong class="ppWarning">PPの投票先は1人まで。余分なPPを変更してください。</strong>':targets.length?ppMessage(targets[0]):turnHelp[2]
+ }
+ if(logs.length===3&&ppTarget()!=null){
+  box.innerHTML=button(myPlan.pp?'通常の方針に戻る':'PPで'+seats[ppTarget()]+'への投票を呼びかける','togglePP()','ppToggle')
+ }
+}
+function togglePP(){
+ const target=ppTarget()
+ if(logs.length!==3||target==null||net?.locked||net?.pending)return
+ myPlan=myPlan.pp?{}:{trust:0,target,pp:true}
+ restoreControls()
+}
 const wolf=n=>n===wolfPair||n===coLabels[4]||n===coLabels[5]||n===stealer
 let favorite=null,stars=[],requests=[]
 let guesses={},publicGuesses=[],myPlan={},selectedSeats=[]
 function faces(n){
+ if(n===PP)return '<span class="ppIcon">PP</span>'
  if(n===robbed||n===stealer)return '<span class="swapHint" aria-label="'+n+'">'+(n===robbed?'狼→怪盗':'怪盗→狼')+'</span>'
  const pair=n===wolfPair
  return '<span class="faces '+(pair?'pair':'')+'">'+(pair?img(5)+img(4):n?img(coLabels.indexOf(n)):'？')+'</span>'
@@ -1653,10 +1698,16 @@ function guessControls(){
   const star=wolf(guesses[i])?'<button class="star" aria-pressed="'+(favorite===i)+'" aria-label="'+seats[i]+'を最有力にする" onclick="toggleFavorite('+i+')">'+(favorite===i?'★':'☆')+'最有力</button>':''
   return '<div class="guessCell"><button aria-label="'+seats[i]+'の予想 '+(guesses[i]||'？')+'" class="'+(guesses[i]?'picked':'')+'" onclick="guessDialog('+i+')"><b>'+seats[i]+'</b>'+faces(guesses[i])+'</button>'+star+'</div>'
  }).join('')
- return '<div class="panelPick">'+cells+'</div>'+button(rounds[logs.length]+'　OK','submitTurn()','cta')
+ return '<div class="panelPick">'+cells+'</div><button class="cta" '+(ppChoices().length>1?'disabled':'')+' onclick="submitTurn()">'+rounds[logs.length]+'　OK</button>'
+}
+function ppHelp(i){
+ modal('<h2>PPとは？</h2><p>PP（パワープレイ）は、あえて自分が人狼だと名乗り、仲間の人狼に呼びかけて、村人サイドの1人に票を集める作戦です。</p><p>'+seats[i]+'にPPを付けると、全員にこう伝わります。</p><p>「'+ppMessage(i)+'」</p><p>投票先に指定できるのは1人だけです。実際の投票は各自で行います。</p>')
 }
 function guessDialog(i){
- $('.actions').innerHTML='<div class="inlinePick guessPick">'+guessesList.map((n,j)=>'<button class="'+(guesses[i]==n?'selected':'')+'" aria-label="'+(n||'不明')+'" onclick="setGuess('+i+','+j+')">'+faces(n)+'</button>').join('')+'</div>'+button(seats[i]+'　戻る','restoreControls()','cancelPick')
+ const available=soloMatch||net?.canPP
+ if(available)$('.turnHelp').textContent='PPを選ぶと人狼を名乗り、'+seats[i]+'への投票を呼びかけます。'
+ $('.actions').innerHTML='<div class="inlinePick guessPick '+(available?'withPP':'')+'">'+(available?guessesList:guessesList.slice(0,-1)).map((n,j)=>'<button class="'+(guesses[i]==n?'selected':'')+'" aria-label="'+(n||'不明')+'" onclick="setGuess('+i+','+j+')">'+faces(n)+'</button>').join('')+
+  (available?button('<span>PP</span><span>とは？</span>','ppHelp('+i+')','ppHelp'):'')+'</div>'+button(seats[i]+'　戻る','restoreControls()','cancelPick')
 }
 function setGuess(i,j){
  if(guessesList[j])guesses[i]=guessesList[j]
@@ -1665,11 +1716,15 @@ function setGuess(i,j){
  restoreControls()
 }
 function predictionTiles(i){
- return '<span class="predictions" aria-label="'+logs[2][i]+'">'+others(i).map(j=>'<span class="'+(stars[i]===j?'priority':'')+'"><b>'+seats[j]+'</b>'+faces(publicGuesses[i][j])+'</span>').join('')+'</span>'
+ return '<span class="predictions" aria-label="'+logs[2][i]+'">'+others(i).map(j=>'<span class="'+(stars[i]===j?'priority':'')+'"><b>'+seats[j]+'</b>' + (publicGuesses[i][j]===PP?
+  '<span class="ppIcon" tabindex="0" role="button" aria-label="'+seats[i]+'のPP宣言を見る" onclick="event.stopPropagation();showPP('+i+','+j+')" onkeydown="if(event.key===&quot;Enter&quot;||event.key===&quot; &quot;){event.preventDefault();event.stopPropagation();this.click()}">PP</span>':
+  faces(publicGuesses[i][j]))+'</span>').join('')+'</span>'
 }
 function predictionLine(entries,top=null){
- const parts=Object.entries(entries).map(([j,n])=>(Number(j)===top?'★':'')+seats[j]+'は'+n)
- return parts.length?parts.join('、')+'だと思う':'予想なし'
+ const pp=Object.keys(entries).find(j=>entries[j]===PP)
+ const parts=Object.entries(entries).filter(([,n])=>n!==PP).map(([j,n])=>(Number(j)===top?'★':'')+seats[j]+'は'+n)
+ const guess=parts.length?parts.join('、')+'だと思う':''
+ return [guess,pp!=null?ppMessage(pp):''].filter(Boolean).join('。')||'予想なし'
 }
 // Solo practice only. Online tables make their decisions on the server.
 function soloClaim(id,line,card){
@@ -1717,9 +1772,11 @@ function toggleSeat(i){
 }
 function planControls(){
  const row=(field,label)=>others(0).map(i=>'<button class="'+field+'" aria-label="'+seats[i]+label+'" aria-pressed="'+(myPlan[field]===i)+'" onclick="selectPlan(\''+field+'\','+i+')">'+seats[i]+'</button>').join('')+'<span>'+label+'</span>'
+ if(myPlan.pp)return '<div class="planGrid ppText">'+ppMessage(myPlan.target)+'</div>'+button('方針を公開','submitTurn()','cta')
  return '<div class="planGrid">'+row('trust','は白だと思う')+row('target','に入れたい')+'</div><button class="cta" '+(validPlan()?'':'disabled')+' onclick="submitTurn()">方針を公開</button>'
 }
 function validPlan(){
+ if(myPlan.pp)return myPlan.trust===0&&myPlan.target!=null&&myPlan.target===ppTarget()
  return others(0).includes(myPlan.trust)&&others(0).includes(myPlan.target)&&myPlan.trust!==myPlan.target
 }
 function selectPlan(field,i){
@@ -1729,7 +1786,8 @@ function selectPlan(field,i){
  myPlan[field]=i
  restoreControls()
 }
-function appealText({trust,target}){
+function appealText({trust,target,pp}){
+ if(pp)return ppMessage(target)
  return seats[trust]+'は白だと思う。'+seats[target]+'に入れたい'
 }
 function tally(votes,roles){
@@ -1759,7 +1817,7 @@ function testimony(i){
  const line=(k,prefix)=>'<span class="statement '+speechTone(k,logs[k][i],i)+'">'+prefix+logs[k][i]+'</span>'
  const report=logs[1]?line(1,''):''
  const prediction=publicGuesses.length?predictionTiles(i):''
- const plan=logs[3]?'<span class="policy">'+logs[3][i]+'</span>':''
+ const plan=!logs[3]?'':requests[i].pp?'<span class="policy ppPolicy">PP　'+seats[requests[i].target]+'に投票してください</span>':'<span class="policy">'+logs[3][i]+'</span>'
  return '<span class="testimony">'+line(0,'CO　')+report+'</span>'+prediction+plan
 }
 function seatName(i){
@@ -1794,11 +1852,13 @@ function trial(){
  $('#exit').hidden=false
  main.innerHTML='<h2 hidden></h2>'+nightMemo()+'<section class="panel board" aria-label="証言"></section><div class="turnHelp" role="status">'+(k===4&&canDelegate()?'直接投票するか、他の人に<button class="voteHelp" onclick="voteHelp()">ゆだねる</button>か選ぼう。':turnHelp[k])+'</div><div class="actions">'+actionControls()+'</div>'
  showLog()
+ updatePPHelp()
  beginClock($('.actions'),[10,30,60,60,60][k])
 }
 function submitTurn(){
  if(expireClock()||$('.board.judging'))return
  const k=logs.length,x=choice,v=choices[x]
+ if(k===2&&ppChoices().length>1)return
  if(net){
   if(k===3&&!validPlan()||k===4&&selectedSeats.length!==1)return
   const prediction=others(0).map(i=>guessesList.indexOf(guesses[i]??null))

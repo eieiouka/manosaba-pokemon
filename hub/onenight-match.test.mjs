@@ -78,13 +78,13 @@ assert.equal(startTime(5000,rematch,(a,b)=>b?b-1:1),12000)
 const realNow=Date.now
 let now=realNow()
 import {nightProfiles,identity} from './night-profiles.mjs'
-async function request(id,op,seat=id){
+async function request(id,op,seat=id,extra={},expected=200){
  const profileKey=String(id).repeat(64)
  if(op==='join')nightProfiles.register(identity(profileKey),'test'+id)
  const req={method:'POST',headers:{'content-type':'application/json'},
-  async *[Symbol.asyncIterator](){yield JSON.stringify({profileKey,token:String(seat).repeat(48),op})}}
+  async *[Symbol.asyncIterator](){yield JSON.stringify({profileKey,token:String(seat).repeat(48),op,...extra})}}
  let data
- await oneNight(req,{writeHead(status){assert.equal(status,200);return this},end(body){data=JSON.parse(body)}})
+ await oneNight(req,{writeHead(status){assert.equal(status,expected);return this},end(body){data=JSON.parse(body)}})
  return data
 }
 try{
@@ -152,8 +152,11 @@ try{
  now+=1000
  assert.equal((await request(3,'poll')).busy,true)
  assert.equal((await request(2,'join',5)).waiting,3)
- now+=1999
+ // A fast rematch can start after 400 ms, otherwise the 18 s queue cap applies.
+ now+=399
  assert.equal((await request(3,'poll')).phase,-1)
+ now+=1600
+ assert.ok([-1,0].includes((await request(3,'poll')).phase))
  now++
  for(const id of [3,4,5])assert.equal((await request(id,'poll')).phase,0)
  for(const id of [3,4,5])await request(id,'leave')
@@ -176,6 +179,37 @@ try{
  now+=7000
  assert.equal((await request(4,'poll')).phase,0)
  await request(4,'leave')
+ // PP is public only after predictions lock. Only the same target can be repeated.
+ const ids=[1,2,3,4]
+ for(const id of ids)await request(id,'join')
+ for(let t=0;t<5;t++){
+  now+=20000
+  for(const id of ids)await request(id,'poll')
+ }
+ const answer=(id,phase,value,status)=>request(id,'answer',id,{phase,value},status)
+ assert.equal((await request(1,'poll')).canPP,true)
+ await answer(1,5,[10,10,7,0],400)
+ await answer(1,5,[10,7,7,1],400)
+ await answer(1,5,[11,7,7,0],400)
+ await answer(1,5,[10,7,7,0])
+ assert.equal((await request(2,'poll')).guesses,undefined)
+ for(const id of [2,3,4])await answer(id,5,[7,7,7,0])
+ await answer(1,6,[0,2],400)
+ await answer(2,6,[0,1],400)
+ await answer(1,6,[0,1])
+ for(const id of [2,3,4])await answer(id,6,[1,2])
+ const targetsSeen=[]
+ for(const id of ids){
+  const d=await request(id,'poll')
+  assert.equal(d.phase,7)
+  const actor=d.guesses.findIndex(g=>g.values.includes(10))
+  const target=(actor+1)%4
+  assert.equal(d.guesses[actor].values[target],10)
+  assert.deepEqual(d.plans[actor],[actor,target])
+  targetsSeen.push(target)
+ }
+ assert.deepEqual(targetsSeen.sort(),[0,1,2,3])
+ for(const id of ids)await request(id,'leave')
 }finally{Date.now=realNow}
 // A timed-out CO overrides even a genuine seer. Never report the private result as Emma.
 for(let n=0;n<30;n++){

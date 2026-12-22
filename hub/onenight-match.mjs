@@ -1,3 +1,4 @@
+import './onenight/strategy.js'
 import {randomInt} from 'node:crypto'
 
 // Player decisions are stored in the sender's local You/A/B/C coordinates.
@@ -15,10 +16,6 @@ const shuffle=a=>{
 const duration=[10,30,20,10,30,60,60,60]
 const targets=id=>[[-1],[1,2,3,4],other,[4,5],[-1]][role(id)]
 const wolfGuess=n=>[4,5,6,9].includes(n)
-const top=(values,score)=>{
- const best=Math.max(...values.map(score))
- return pick(values.filter(v=>score(v)===best))
-}
 function reports(id){
  const a=labels.slice(1,4),seer=names.filter((_,i)=>i!==1)
  if(!id)return ['行動なし']
@@ -74,38 +71,22 @@ function valid(g,i,v){
  }
 }
 function cpu(g,i){
- const h=g.history,id=g.first[i],note=g.notes?.[i],at=j=>toTable(i,j)
+ const id=g.first[i]
  if(g.phase===1)return pick(targets(id))
  if(g.phase===3)return id>=4?randomInt(4):id
+ if(g.phase<4)return true
+ const data=view(g,i,0)
  if(g.phase===4){
-  if(note.card<4)return note.info
-  const claim=h[3][i],opts=reports(claim)
-  if(claim!==2&&claim!==3)return pick(opts)
-  const prefix=id===claim?note.info.split('と交換して')[0]:''
-  return pick(opts.filter(x=>x.startsWith(prefix)&&!/交換して(ヒロ|ナノカ)/.test(x)))
+  if(data.note.card<4)return data.note.info
+  return OneNightAI.bluff(0,data.claims,data.note.info,reports(data.claims[0]))
  }
- const eligible=other.filter(j=>id<4||g.first[at(j)]<4)
- if(g.phase===5){
-  const suspect=eligible.filter(j=>h[3][at(j)]>=4||h[3].filter(c=>c===h[3][at(j)]).length>1)
-  const candidate=pick(suspect.length?suspect:[...eligible,0])
-  const guess=[7,7,7,0]
-  if(candidate)guess[candidate-1]=6
-  if(id===1&&h[1][i]<4)guess[h[1][i]-1]=g.first[at(h[1][i])]
-  const wolves=other.filter(j=>wolfGuess(guess[j-1]))
-  if(wolves.length)guess[3]=pick(wolves)
-  return guess
- }
- if(g.phase===6){
-  const score=j=>seats.reduce((s,k)=>{
-   const x=local(k,at(j)),guess=h[5][k]
-   return s+(x&&wolfGuess(guess[x-1])?(k===i?3:1):0)+(x&&guess[3]===x?1:0)
-  },0)
-  const target=top(eligible,score),rest=other.filter(j=>j!==target)
-  const white=rest.filter(j=>!wolfGuess(h[5][i][j-1])&&h[3][at(j)]<4)
-  return [pick(white.length?white:rest),target]
- }
- if(g.phase===7)return top(eligible,j=>seats.reduce((s,k)=>s+(toTable(k,h[6][k][1])===at(j)?(i===k||toTable(k,h[6][k][0])===i?3:1):0),0))
- return true
+ g.beliefs??=[]
+ const belief=g.beliefs[i]??=OneNightAI.infer(0,id,data.note.info,data.claims,data.lines)
+ const plans=data.plans?.map(([trust,target])=>({trust,target}))
+ const result=OneNightAI.decide(0,belief,data.guesses,plans)
+ if(g.phase===5)return [...result.values.slice(1),result.star]
+ if(g.phase===6)return [result.trust,result.target]
+ return result
 }
 // Overlapping distributions keep the wait from identifying a side.
 export function thinkTime(phase,black,rand=Math.random){
@@ -183,12 +164,12 @@ function leave(s,now){
   if(g.phase<8&&g.answers[s.index]===null)schedule(g,s.index,now)
  }else{
   queue=queue.filter(x=>x!==s)
-  if(queue.length<2)startAt=0
+  if(!queue.length)startAt=0
  }
 }
 function match(now){
- if(queue.length<2)return
- if(!startAt)startAt=now+8000
+ if(!queue.length)return
+ if(!startAt)startAt=now+randomInt(15000,35001)
  if(queue.length<4&&now<startAt)return
  const people=shuffle([...queue,...Array(4-queue.length).fill(null)])
  const game=createGame(people,now)

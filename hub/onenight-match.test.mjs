@@ -46,4 +46,39 @@ for(let n=0;n<1000;n++){
   assert.deepEqual(x.votes.map(v=>(v+i)%4),g.history[7].map((v,k)=>(v+k)%4).slice(i).concat(g.history[7].map((v,k)=>(v+k)%4).slice(0,i)))
  }
 }
+
+// The seer saw a wolf at A before B stole A's card and lied about the result.
+const observation=OneNightAI.infer(0,1,'Aはヒロ',[1,0,2,3],
+ ['Aはヒロ','行動なし','Aと交換してエマになった','墓地と交換してエマになった'])
+assert.ok(observation.risk[2]>observation.risk[1])
+assert.equal(OneNightAI.decide(0,observation).star,2)
+const knownWhite=OneNightAI.infer(0,2,'Cと交換してヒロになった',[2,0,3,0],
+ ['Cと交換してエマになった','行動なし','墓地と交換してココになった','行動なし'])
+assert.equal(knownWhite.risk[0],1)
+assert.equal(knownWhite.risk[3],0)
+
+// Exercise the lobby through the same endpoint as the browser, without sleeping.
+const {oneNight}=await import('./onenight-match.mjs')
+const realNow=Date.now
+let now=realNow()
+async function request(id,op){
+ const req={method:'POST',headers:{'content-type':'application/json'},
+  async *[Symbol.asyncIterator](){yield JSON.stringify({token:String(id).repeat(48),op})}}
+ let data
+ await oneNight(req,{writeHead(status){assert.equal(status,200);return this},end(body){data=JSON.parse(body)}})
+ return data
+}
+try{
+ Date.now=()=>now
+ for(const size of [1,2,3,4]){
+  for(let id=1;id<=size;id++)assert.equal((await request(id,'join')).phase,id===4?0:-1)
+  if(size<4){
+   now+=14999
+   assert.equal((await request(1,'poll')).phase,-1)
+   now+=20001
+  }
+  for(let id=1;id<=size;id++)assert.equal((await request(id,'poll')).phase,0)
+  for(let id=1;id<=size;id++)await request(id,'leave')
+ }
+}finally{Date.now=realNow}
 console.log('One Night checks passed')

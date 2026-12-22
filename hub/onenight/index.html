@@ -580,6 +580,7 @@ main .lobby{margin:auto;text-align:center;padding:24px;max-width:95%}
 <header><div class="brand"><svg viewBox="0 0 42 42" fill="currentColor"><path d="M29 3A19 19 0 1 0 39 28A17 17 0 0 1 29 3M30 9L32 16L38 18L32 20L30 27L28 20L22 18L28 16Z"/></svg>MOONLIT TRIAL</div>
 <button id="exit" hidden onclick="leave()">戻る</button><button id="audioToggle" onclick="toggleAudio()">音 ON</button><button onclick="help()">遊び方</button></header>
 <main></main></section></div><dialog></dialog>
+<script src="./strategy.js"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),dlg=$('dialog'),N=['村人','占い師','怪盗','墓荒らし','人狼'],E=['VILLAGER','SEER','THIEF','GRAVEDIGGER','WEREWOLF'],C=['#ffd791','#a3e5ff','#d4adff','#8fe4c5','#ff8b96'],D=['夜の行動はありません。証言から人狼を探しましょう。','他の1人か、墓地の2枚を確認します。','他の1人と交換し、受け取った役職を確認します。','墓地の1枚と交換し、受け取った役職を確認します。','もう1人の人狼が誰かを確認します。墓地にいる場合もあります。']
 let audible=true,audioContext,volume
@@ -981,7 +982,7 @@ function timeOutTrial(){
 }
 let net=null
 function modeMenu(){
- modal('<h2>対戦モードを選択</h2><div class="modes">'+button('対人戦','dlg.close();joinMatch()','cta')+button('CPU戦','dlg.close();start()')+'</div><p>対人戦は2〜4人で遊べます。空席にはCPUが入ります。</p>')
+ modal('<h2>対戦モードを選択</h2><div class="modes">'+button('対人戦','dlg.close();joinMatch()','cta')+button('CPU戦','dlg.close();start()')+'</div>')
 }
 function disconnect(){
  if(!net)return
@@ -997,7 +998,7 @@ function joinMatch(){
  const token=Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('')
  net={token,phase:-1,joining:true,last:Date.now()}
  $('#exit').hidden=true
- main.innerHTML='<section class="panel lobby"><h2>対戦相手を探しています…</h2><p>2人そろうと最大8秒で開始します。<br>4人そろえばすぐに開始します。</p>'+button('キャンセル','home()')+'</section>'
+ main.innerHTML='<section class="panel lobby"><h2>対戦相手を探しています…</h2>'+button('キャンセル','home()')+'</section>'
  syncMatch()
 }
 async function syncMatch(){
@@ -1057,7 +1058,7 @@ function renderMatch(d){
  const p=d.phase
  first=[d.card];init=[rank(d.card)];myCard=d.note?.card??d.card
  known=[rank(myCard)];observations=d.note?.observations||[];info=d.note?[d.note.info]:[]
- logs=[];record=[];seen=[];claims=d.claims||[]
+ logs=[];record=[];beliefs=[];claims=d.claims||[]
  if(p<=1){
   showNight(p===0)
   if(d.locked)waitButton()
@@ -1100,7 +1101,7 @@ function home(){
 }
 function showRoleDetails(i){modal(img(i)+'<h2 style="color:'+tones[i]+'">'+names[i]+'　'+N[rank(i)]+'</h2><p>'+D[rank(i)]+'</p>')}
 const seats=['You','A','B','C','墓地','墓地'],players=[0,1,2,3],pick=a=>a[Math.floor(Math.random()*a.length)],others=i=>players.filter(j=>i!==j)
-let observations,init,deck,info,known,claims,logs,record,seen,first,final,myCard
+let observations,init,deck,info,known,claims,logs,record,beliefs,first,final,myCard
 const coLabels=['エマ','ココ','ミリア','シェリー','ナノカ','ヒロ']
 function claimMarkup(label){
  const [role,name]=label.split('・')
@@ -1125,7 +1126,7 @@ function start(){
  first=[0,1,2,3,4,5]
  for(let i=5;i;i--){let j=Math.floor(Math.random()*(i+1));[first[i],first[j]]=[first[j],first[i]]}
  observations=[];myCard=first[0];final=first.slice();init=first.map(rank)
- deck=init.slice();info=[];known=init.slice();logs=[];record=[];seen=[]
+ deck=init.slice();info=[];known=init.slice();logs=[];record=[];beliefs=[]
  showNight(true)
 }
 function showNight(confirming){
@@ -1142,7 +1143,7 @@ function night(choice){
 for(let r of [0,1,4,2,3])for(let i of players.filter(i=>init[i]===r)){
 let t=i===0?choice:pick(targetsFor(r,i)),msg='行動なし'
 if(i===0&&r===1)observations=(t===4?[4,5]:[t]).map(j=>[seats[j],first[j]])
-if(r===1){msg=t===4?'墓地は'+coLabels[first[4]]+'と'+coLabels[first[5]]:seats[t]+'は'+coLabels[first[t]];if(t<4)seen[i]=t}
+if(r===1){msg=t===4?'墓地は'+coLabels[first[4]]+'と'+coLabels[first[5]]:seats[t]+'は'+coLabels[first[t]]}
 if(r===4){let mate=others(i).find(j=>init[j]===4);msg=mate===undefined?'仲間は墓地':seats[mate]+'は'+coLabels[first[mate]]}
 if(r===2||r===3){[final[i],final[t]]=[final[t],final[i]];[deck[i],deck[t]]=[deck[t],deck[i]];known[i]=deck[i];if(i===0){myCard=final[i];observations=[[seats[t]+'と交換',myCard]]}msg=seats[t]+'と交換して'+coLabels[final[i]]+'になった'}
 info[i]=msg;record.push(seats[i]+'（'+N[r]+'）　'+msg)
@@ -1167,17 +1168,8 @@ function reports(i,r){
 }
 function cpuReport(i){
  if(init[i]!==4&&known[i]!==4)return info[i]
- const role=rank(claims[i])
- const options=reports(i,role)
- if(role!==2&&role!==3)return pick(options)
- // Keep the actual swap partner when possible, without revealing a wolf card.
- const prefix=init[i]===role?info[i].split('と交換して')[0]+'と交換して':''
- return pick(options.filter(line=>line.startsWith(prefix)&&!coLabels.slice(4).some(name=>line.endsWith('と交換して'+name+'になった'))))
+ return OneNightAI.bluff(i,claims,info[i],reports(i,rank(claims[i])))
 }
-function suspect(i){let a=others(i);if(known[i]===4)return pick(a.filter(j=>init[i]!==4||init[j]!==4))
-if(seen[i]!=null&&init[seen[i]]===4)return seen[i]
-let dubious=a.filter(j=>rank(claims[j])===4||claims[j]===claims[i]&&claims[i]!==4)
-return dubious.length?pick(dubious):pick([...a,4])}
 function nightMemo(){
  const cards=observations.map(([label,id])=>'<span class="observed">'+img(id)+'<span>'+label+'<strong style="color:'+tones[id]+'">'+(id===4?'人狼①':id===5?'人狼②':N[id])+'<span class="nickname">・'+coLabels[id]+'</span></strong></span></span>').join('')
  return '<aside class="bar" aria-label="自分だけの夜の記録">'+img(first[0])+'<span class="initial">初期<br>'+N[init[0]]+'</span><div class="evidence">'+(cards||info[0])+'</div></aside>'
@@ -1296,17 +1288,12 @@ function predictionLine(entries,top=null){
  const parts=Object.entries(entries).map(([j,n])=>(Number(j)===top?'★':'')+seats[j]+'は'+n)
  return parts.length?parts.join('、')+'だと思う':'予想なし'
 }
-function predict(i){
- if(!i)return {...guesses}
- const entries={}
- const candidate=suspect(i)
- if(candidate!==4)entries[candidate]=wolfPair
- if(seen[i]!=null)entries[seen[i]]=coLabels[first[seen[i]]]
- if(init[i]===4){
-  const thief=others(i).find(j=>claims[j]===2&&logs[1][j].startsWith(seats[i]+'と交換して')&&logs[1][j].includes(coLabels[first[i]]))
-  if(thief!=null)entries[thief]=stealer
- }
- return entries
+function cpuDecision(i,phase){
+ const belief=beliefs[i]??=OneNightAI.infer(i,first[i],info[i],claims,logs[1])
+ const hints=phase>=3?publicGuesses.map((row,k)=>({
+  star:stars[k],values:players.map(j=>guessesList.indexOf(row[j]??null))
+ })):undefined
+ return OneNightAI.decide(i,belief,hints,phase===4?requests:undefined)
 }
 function seatControls(){
  return '<div class="seatPick">'+others(0).map(i=>'<button aria-pressed="'+selectedSeats.includes(i)+'" onclick="toggleSeat('+i+')">'+seats[i]+'</button>').join('')+'</div><button class="cta" '+(!selectedSeats.length?'disabled':'')+' onclick="submitTurn()">投票を確定</button>'
@@ -1332,33 +1319,6 @@ function selectPlan(field,i){
 }
 function appealText({trust,target}){
  return seats[trust]+'は白だと思う。'+seats[target]+'に入れたい'
-}
-function cpuAppeal(i){
- const target=cpuPlan(i)
- const rest=others(i).filter(j=>j!==target)
- const trusted=rest.filter(j=>!wolf(publicGuesses[i][j])&&rank(claims[j])!==4)
- return {target,trust:pick(trusted.length?trusted:rest)}
-}
-function cpuPlan(i){
- const guessesBySeat=publicGuesses
- const eligible=others(i).filter(j=>init[i]!==4||init[j]!==4)
- const scores=eligible.map(j=>{
-  const mentions=guessesBySeat.filter(g=>wolf(g[j])).length
-  return {j,score:mentions+stars.filter(n=>n===j).length+(wolf(guessesBySeat[i][j])?2:0)}
- })
- const best=Math.max(...scores.map(s=>s.score))
- const tied=scores.filter(s=>s.score===best).map(s=>s.j)
- return pick(tied)
-}
-function cpuChoice(i){
- const options=others(i).filter(j=>init[i]!==4||init[j]!==4)
- const score=j=>{
-  const support=requests.filter(a=>a.target===j).length
-  const direct=requests.filter((a,p)=>a.trust===i&&a.target===j&&!wolf(publicGuesses[i][p])).length
-  return support+direct*2+(requests[i].target===j?2:0)+(stars[i]===j?2:0)
- }
- const max=Math.max(...options.map(score))
- return pick(options.filter(j=>score(j)===max))
 }
 function tally(votes,roles){
  if(votes.length!==4||players.some(i=>!others(i).includes(votes[i])))throw Error('投票先が不正です')
@@ -1434,18 +1394,13 @@ function submitTurn(){
   claims[0]=x
   logs.push(claims.map(r=>claimLabels[r]))
  }else if(deduction(k)){
-  const predictions=players.map(predict)
-  publicGuesses=predictions
-  const highlights=players.map(i=>{
-   if(!i)return favorite
-   const candidates=others(i).filter(j=>wolf(predictions[i][j]))
-   return candidates.find(j=>seen[i]===j||predictions[i][j]===stealer)??(candidates.length===1?candidates[0]:null)
-  })
-  stars=highlights
-  logs.push(predictions.map((g,i)=>predictionLine(g,highlights[i])))
+  const decisions=players.map(i=>i?cpuDecision(i,2):null)
+  stars=decisions.map(d=>d?d.star:favorite)
+  publicGuesses=decisions.map(d=>d?Object.fromEntries(d.values.flatMap((n,j)=>n===7?[]:[[j,guessesList[n]]])):{...guesses})
+  logs.push(publicGuesses.map((g,i)=>predictionLine(g,stars[i])))
  }else if(planning(k)){
   if(!validPlan())return
-  requests=players.map(i=>i?cpuAppeal(i):myPlan)
+  requests=players.map(i=>i?cpuDecision(i,3):myPlan)
   logs.push(requests.map(appealText))
  }else if(k===1){
   logs.push(players.map(i=>{
@@ -1456,7 +1411,7 @@ function submitTurn(){
  if(k<rounds.length){effect('status/protect');return trial()}
  if(selectedSeats.length!==1||!others(0).includes(selectedSeats[0]))return
  stopClock()
- judgement=tally(players.map(i=>i?cpuChoice(i):selectedSeats[0]),deck)
+ judgement=tally(players.map(i=>i?cpuDecision(i,4):selectedSeats[0]),deck)
  showVerdict(judgement)
 }
 let judgement

@@ -1210,6 +1210,7 @@ function trial(){
  choice=0
  if(isCO()){
   choices=claimLabels
+  if(init[0]!==4&&known[0]!==4)choice=first[0]
   guesses={};publicGuesses=[];myPlan={};selectedSeats=[];stars=[];favorite=null;requests=[];
  }else if(k===1){
   const options=reports(0,rank(claims[0])).filter(line=>speechTone(k,line)!=='honest')

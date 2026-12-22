@@ -182,6 +182,8 @@ export function startTime(now,head,draw=randomInt){
  const earliest=Math.max(now+4500,head.third+1100)
  return draw(earliest,Math.max(earliest+1,now+10501))
 }
+// Leave room for the 1 s scheduler tick and 800 ms client polling.
+const maxQueueMs=18000
 const sessions=new Map()
 let queue=[],startAt=0,saveNight
 export function enableNightResume(dir){
@@ -192,6 +194,7 @@ export function enableNightResume(dir){
   const {value,elapsed}=stored,delay=elapsed+3000
   queue=value.queue
   for(const s of queue){
+   s.queuedAt??=s.last
    if(s.second&&s.third){s.second+=delay;s.third+=delay}
    else Object.assign(s,fillTimes(Date.now()))
   }
@@ -263,10 +266,19 @@ function waitingView(s,now){
  return {phase:-1,waiting:Math.max(humanCount,reserved),busy:offset>0||occupied()||reviewing(now)}
 }
 function match(now){
- if(!queue.length)return
- if(occupied()||queue.length<4&&reviewing(now)){startAt=0;return}
- if(!startAt)startAt=startTime(now,queue[0])
- if(queue.length<4&&now<startAt)return
+ while(queue.length){
+  const head=queue[0]
+  // A full human table needs no backfill. Never reset the oldest wait
+  // when other tables enter review or players return for a rematch.
+  if(queue.length<4&&now-head.queuedAt<maxQueueMs){
+   if(occupied()||reviewing(now)){startAt=0;return}
+   if(!startAt)startAt=startTime(now,head)
+   if(now<startAt)return
+  }
+  startTable(now)
+ }
+}
+function startTable(now){
  const people=queue.splice(0,4)
  while(people.length<4)people.push(null)
  shuffle(people)
@@ -328,7 +340,7 @@ export async function oneNight(req,res){
    const previous=[...sessions.values()].find(x=>x.pid===pid&&x.game?.phase===8)
    if(previous)leave(previous,now)
    if(sessions.size>=1000)return reply(503,{})
-   s={token,pid,last:now,...fillTimes(now)}
+   s={token,pid,last:now,queuedAt:now,...fillTimes(now)}
    sessions.set(token,s)
    queue.push(s)
    if(previous){

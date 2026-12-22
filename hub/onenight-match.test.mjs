@@ -116,20 +116,16 @@ try{
  assert.equal((await request(1,'poll')).waiting,3)
  for(const id of [2,3])assert.equal((await request(id,'join')).phase,-1)
  assert.equal((await request(4,'join')).phase,0)
- for(const id of [5,6,7,8,9])assert.equal((await request(id,'join')).busy,true)
- now+=11000
- assert.equal((await request(5,'poll')).waiting,4)
- assert.equal((await request(9,'poll')).waiting,3)
- for(const id of [1,2,3])await request(id,'leave')
- assert.equal((await request(5,'poll')).phase,-1)
- await request(4,'leave')
+ // A second complete table starts right away during another game.
+ for(const id of [5,6,7])assert.equal((await request(id,'join')).busy,true)
+ assert.equal((await request(8,'join')).phase,0)
  for(const id of [5,6,7,8])assert.equal((await request(id,'poll')).phase,0)
- assert.equal((await request(9,'poll')).busy,true)
- for(const id of [5,6,7,8])await request(id,'leave')
- assert.equal((await request(9,'poll')).busy,false)
- now+=10500
+ assert.equal((await request(9,'join')).busy,true)
+ now+=17999
+ assert.equal((await request(9,'poll')).phase,-1)
+ now++
  assert.equal((await request(9,'poll')).phase,0)
- await request(9,'leave')
+ for(const id of [1,2,3,4,5,6,7,8,9])await request(id,'leave')
  // Two humans in the previous table, one waiting. Keep both CPU seats replaceable.
  await request(1,'join')
  await request(2,'join')
@@ -140,22 +136,25 @@ try{
   state=await request(1,'poll')
  }
  assert.equal(state.phase,7)
+ now+=state.left-12000
  await request(3,'join')
  now+=10000
  assert.deepEqual(await request(3,'poll'),{phase:-1,busy:true,waiting:3})
- now+=state.left-10000
+ now+=2000
  assert.equal((await request(1,'poll')).phase,8)
  await request(2,'poll')
  for(let k=0;k<3;k++){
-  now+=10000
+  now+=1000
   await request(2,'review')
   assert.deepEqual(await request(3,'poll'),{phase:-1,busy:true,waiting:3})
  }
  await request(1,'join',4)
- now+=10000
+ now+=1000
  assert.equal((await request(3,'poll')).busy,true)
  assert.equal((await request(2,'join',5)).waiting,3)
- now+=10500
+ now+=1999
+ assert.equal((await request(3,'poll')).phase,-1)
+ now++
  for(const id of [3,4,5])assert.equal((await request(id,'poll')).phase,0)
  for(const id of [3,4,5])await request(id,'leave')
  // A lone rematch fills to three quickly without starting past an active reviewer.

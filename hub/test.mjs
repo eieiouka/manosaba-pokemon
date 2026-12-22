@@ -20,5 +20,15 @@ try{
  assert.equal((await request('/shogi-api/profile',{headers:{origin:'https://example.org'}})).status,403);
  assert.match(await (await request('/onenight/')).text(),/まのさば人狼/);
  assert.match(await (await request('/')).text(),/ゲーム広場/);
+ const origin='https://manosaba-online.onrender.com'
+ const check=await request('/onenight-api',{method:'OPTIONS',headers:{origin,'access-control-request-method':'POST'}})
+ assert.equal(check.status,204)
+ assert.equal(check.headers.get('access-control-allow-origin'),origin)
+ const post=origin=>request('/onenight-api',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({op:'ranking'})})
+ assert.equal((await post(origin)).headers.get('access-control-allow-origin'),origin)
+ assert.equal((await post('https://other.invalid')).headers.get('access-control-allow-origin'),null)
+ assert.equal((await request('/admin',{headers:{origin}})).headers.get('access-control-allow-origin'),null)
+ assert.equal((await request('/night-profile-link')).headers.get('cache-control'),'no-store')
+ assert.match(await (await request('/')).text(),/https:\/\/manosaba-online.onrender.com\/onenight\//)
  console.log('route checks passed')
 }finally{server.close();rmSync(root,{recursive:true,force:true})}

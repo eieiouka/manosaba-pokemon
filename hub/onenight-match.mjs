@@ -268,9 +268,19 @@ setInterval(()=>{
  }catch(e){console.error('Night settlement retry',e.code??e.name)}
 },1000).unref()
 
+export const nightOrigin='https://manosaba-online.onrender.com'
 export async function oneNight(req,res){
+ const client=req.headers.origin===nightOrigin
+ if(client){
+  res.setHeader('Access-Control-Allow-Origin',nightOrigin)
+  res.setHeader('Vary','Origin')
+  if(req.method==='OPTIONS'){
+   res.writeHead(204,{'Access-Control-Allow-Methods':'POST','Access-Control-Allow-Headers':'Content-Type','Access-Control-Max-Age':'3600'}).end()
+   return
+  }
+ }
  const reply=(code,data)=>res.writeHead(code,{'Cache-Control':'no-store','Content-Type':'application/json'}).end(JSON.stringify(data))
- if(req.method!=='POST'||req.headers['content-type']!=='application/json'||req.headers['sec-fetch-site']==='cross-site')return reply(403,{})
+ if(req.method!=='POST'||req.headers['content-type']!=='application/json'||(!client&&req.headers['sec-fetch-site']==='cross-site'))return reply(403,{})
  try{
   let body=''
   for await(const chunk of req){body+=chunk;if(body.length>1200)return reply(413,{})}

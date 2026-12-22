@@ -3,6 +3,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0c0b1c">
 <title>まのさば人狼 ｜ 一夜の魔女裁判</title>
+<link rel="canonical" href="https://manosaba-online.onrender.com/onenight/">
+<meta property="og:url" content="https://manosaba-online.onrender.com/onenight/">
+<meta property="og:title" content="まのさば人狼 ｜ 一夜の魔女裁判">
+<meta property="og:description" content="4人で遊ぶ、一夜限りの人狼ゲーム。">
+<meta name="twitter:card" content="summary">
 <style>
 :root{color-scheme:dark;--gold:#f2d69d;--edge:#d4b87a65;--ink:#111329;--pale:#cac7df}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -602,6 +607,7 @@ dialog:has(.account){overflow:auto;padding:16px;width:min(430px,96vw)}
 .account th{color:var(--gold);position:sticky;top:0;background:#1e1d35;white-space:nowrap}
 .account td:nth-child(2){overflow-wrap:anywhere;text-align:left}
 .account td:first-child,.account td:nth-child(3){color:var(--gold)}
+.importProfile{display:block;width:100%;font-size:13px;margin-top:8px;padding:6px 0}
 .scoreLine{color:#ffe0a6;font:bold 18px/1.25 system-ui;text-align:center}
 .scoreLine.reward{animation:award .45s ease-out;color:#aef8cb}
 .mobile .scoreLine{font-size:15px}
@@ -717,7 +723,8 @@ const tones=['#ffc3c7','#ffb48a','#ffdf99','#96d5ff','#bcb9ff','#ff8a9e']
 const lights=['#ab567f','#b65b39','#bd8847','#387dbd','#70559e','#922440']
 const rank=i=>Math.min(i,4)
 // Keep one loaded image per character across redraws, including the verdict.
-const assetHost=location.protocol==='file:'?'https://manosaba-pokemon-online.onrender.com':''
+const standalone=location.origin==='https://manosaba-online.onrender.com'
+const assetHost=standalone||location.protocol==='file:'?'https://manosaba-pokemon-online.onrender.com':''
 const portraits=ids.map(()=>({}))
 async function loadPortrait(id,i){
  const portrait=portraits[i]
@@ -1041,7 +1048,7 @@ async function profileApi(op,params={}){
  const ctrl=new AbortController()
  const timeout=setTimeout(()=>ctrl.abort(),10000)
  try{
-  const res=await fetch('/onenight-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,profileKey:op==='ranking'?undefined:accountKey(),...params}),signal:ctrl.signal})
+  const res=await fetch(assetHost+'/onenight-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,profileKey:op==='ranking'?undefined:accountKey(),...params}),signal:ctrl.signal})
   const data=await res.json()
   if(!res.ok)throw Error(data.error||'通信に失敗しました。')
   return data
@@ -1050,6 +1057,36 @@ async function profileApi(op,params={}){
 const percent=value=>value==null?'―':value.toFixed(1)+'%'
 function noticeError(node,error){
  node.textContent=error.name==='SecurityError'?'ブラウザの保存を許可してください。':error.name==='Error'?error.message:'接続を確認して、もう一度お試しください。'
+}
+function importProfile(join){
+ const box=$('.profileBody'),error=$('.accountError')
+ const popup=window.open(assetHost+'/night-profile-link','_blank','popup,width=440,height=280')
+ if(!popup){error.textContent='引き継ぎにはポップアップを許可してください。';return}
+ const controls=box.querySelectorAll('input,button')
+ controls.forEach(el=>el.disabled=true)
+ error.textContent='旧プロフィールを確認中…'
+ const clean=()=>{
+  clearTimeout(timer)
+  window.removeEventListener('message',receive)
+  popup.close()
+  controls.forEach(el=>el.disabled=false)
+ }
+ const timer=setTimeout(()=>{clean();error.textContent='引き継ぎがタイムアウトしました。'},12000)
+ async function receive(event){
+  if(event.source!==popup||event.origin!==assetHost||event.data?.kind!=='oneNightTransfer')return
+  const key=event.data.key
+  clearTimeout(timer)
+  window.removeEventListener('message',receive)
+  popup.close()
+  try{
+   const profile=typeof key==='string'&&/^[a-f0-9]{64}$/.test(key)&&(await profileApi('profile',{profileKey:key})).profile
+   if(!profile){error.textContent='このブラウザに旧プロフィールが見つかりません。';return}
+   if(!box.isConnected||!dlg.open)return
+   localStorage.setItem(nightKey,key)
+   await showProfile(join)
+  }catch(e){noticeError(error,e)}finally{clean()}
+ }
+ window.addEventListener('message',receive)
 }
 async function showProfile(join=false){
  modal('<section class="account"><h2>プロフィール</h2><div class="profileBody">読み込み中…</div><div class="accountError" role="alert"></div></section>',button('ランキング','showRanking(0,'+join+')'))
@@ -1060,10 +1097,13 @@ async function showProfile(join=false){
   if(join&&p){dlg.close();joinMatch();return}
   box.innerHTML=(join?'<p class="prompt">対人戦の前に名前を決めてください。</p>':'')+
    '<form class="nameForm"><input aria-label="名前" placeholder="名前（1〜12文字）" autocomplete="off" required><button type="submit">'+(join?'保存して対戦':'保存')+'</button></form>'+
+   (!p&&standalone?'<button type="button" class="importProfile">旧URLのプロフィールを引き継ぐ</button>':'')+
    '<small>対戦後、名前と成績がランキングに載ります。</small>'+
    (p?'<div class="tier"><b>'+p.rank+'</b><strong>'+p.points+' pt</strong><span>次の段まで '+(p.next-p.points)+' pt</span></div><div class="accountStats"><div>通算<b>'+p.wins+'勝 '+p.losses+'敗</b></div><div>勝率<b>'+percent(p.rate)+'</b></div><div>直近20戦<b>'+percent(p.recent)+'</b></div><div>連勝<b>'+p.streak+'連勝</b></div></div>':'')+
    '<details><summary>ポイントと昇段のしくみ</summary><p>対人戦は原則、集計対象です。勝ち＋10、負け・途中退出は−10。100ptごとに昇段し、昇段した段の下限で降段を防ぎます。</p><p>連勝ボーナスは2〜5連勝で＋2、6〜10連勝で＋5、11連勝以上で＋10。負けると連勝はリセットされます。</p></details>'
   const form=box.querySelector('form'),input=form.querySelector('input'),save=form.querySelector('button')
+  const transfer=box.querySelector('.importProfile')
+  if(transfer)transfer.onclick=()=>importProfile(join)
   input.value=p?.nickname||''
   form.onsubmit=async event=>{
    event.preventDefault()
@@ -1121,7 +1161,7 @@ function modeMenu(){
 let reviewToken,reviewTimer
 function reviewRequest(op){
  if(!reviewToken)return
- fetch('/onenight-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,token:reviewToken}),keepalive:op==='leave'}).catch(()=>{})
+ fetch(assetHost+'/onenight-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,token:reviewToken}),keepalive:op==='leave'}).catch(()=>{})
 }
 function endReview(rejoining=false){
  clearInterval(reviewTimer)
@@ -1143,7 +1183,7 @@ function disconnect(review=false){
   reviewTimer=setInterval(()=>{if(!document.hidden)reviewRequest('review')},4000)
   return
  }
- fetch('/onenight-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'leave',token}),keepalive:true}).catch(()=>{})
+ fetch(assetHost+'/onenight-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'leave',token}),keepalive:true}).catch(()=>{})
 }
 function joinMatch(saved){
  endReview(true)
@@ -1166,7 +1206,7 @@ async function syncMatch(){
  const timeout=setTimeout(()=>controller.abort(),5500)
  let data
  try{
-  const res=await fetch('/onenight-api',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({profileKey:s.joining?accountKey():undefined,op:s.joining?'join':s.pending?'answer':'poll',token:s.token,phase:s.answerPhase??s.phase,value:s.pending?.value})})
+  const res=await fetch(assetHost+'/onenight-api',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({profileKey:s.joining?accountKey():undefined,op:s.joining?'join':s.pending?'answer':'poll',token:s.token,phase:s.answerPhase??s.phase,value:s.pending?.value})})
   if([403,409].includes(res.status)){
    await res.json()
    if(net!==s||s.controller!==controller)return

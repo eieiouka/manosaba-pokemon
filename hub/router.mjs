@@ -1,5 +1,5 @@
 import {liveDisplay} from './display.mjs';
-import {oneNight} from './onenight-match.mjs';
+import {oneNight,nightOrigin} from './onenight-match.mjs';
 import {createReadStream,statSync,realpathSync,existsSync} from 'node:fs';
 import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -38,6 +38,21 @@ export function mount(server,root=resolve(here,'public-build'),shogi=null,dir=nu
  server.removeAllListeners('request');
  server.on('request',(req,res)=>{
   const path=req.url.split('?')[0];
+  if(req.method==='GET'&&path==='/night-profile-link'){
+   // Only a popup opened by the new game can receive a profile. Never put the key in a URL.
+   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; frame-ancestors 'none'"})
+   return res.end(`<!doctype html><html lang="ja"><meta charset="utf-8"><title>まのさば人狼</title>プロフィールを確認中…<script>
+    if(window.opener&&window.top===window.self){
+     let key=null
+     try{key=localStorage.getItem('oneNight.player.v1')}catch{}
+     window.opener.postMessage({kind:'oneNightTransfer',key},'${nightOrigin}')
+    }
+   </script></html>`)
+  }
+  if(req.headers.origin===nightOrigin&&/^\/(?:pokemon\/)?characters\/(ema|coco|miria|sherry|nanoka|hiro)\.png$/.test(path)){
+   res.setHeader('Access-Control-Allow-Origin',nightOrigin)
+   res.setHeader('Vary','Origin')
+  }
   if(path==='/onenight-api')return oneNight(req,res)
   if(path==='/stage-shogi')return res.writeHead(404).end()
   if(path.startsWith('/shogi-api/')){

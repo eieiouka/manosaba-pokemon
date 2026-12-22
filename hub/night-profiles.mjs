@@ -26,7 +26,7 @@ export function openNightProfiles(dir){
  CREATE INDEX IF NOT EXISTS history ON games(player,ended DESC)`)
  db.exec('CREATE INDEX IF NOT EXISTS scores ON users(points DESC,normalized)')
  const find=db.prepare('SELECT * FROM users WHERE id=?')
- const recent=db.prepare('SELECT count(*) AS n,sum(won) AS w FROM (SELECT won FROM games WHERE player=? ORDER BY ended DESC,rowid DESC LIMIT 20)')
+ const recent=db.prepare("SELECT count(*) AS n,sum(won) AS w FROM (SELECT won FROM games WHERE player=? AND reason NOT LIKE '集計対象外%' ORDER BY ended DESC,rowid DESC LIMIT 20)")
  function summary(p){
   if(!p)return null
   const {n,w}=recent.get(p.id)
@@ -52,12 +52,16 @@ export function openNightProfiles(dir){
   db.prepare('INSERT INTO users(id,nickname,normalized,points) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET nickname=excluded.nickname,normalized=excluded.normalized').run(id,name,key,0)
   return {profile:summary(find.get(id))}
  }
- function isTestTable(members){
+ function markTestPlayers(members){
   const names=new Set(members.filter(Boolean).map(p=>find.get(p.id)?.normalized))
-  return names.has('ナノちゃんテスト')&&names.has('計画性のないナノカちゃん')
+  const staff=['ナノちゃんテスト','計画性のないナノカちゃん']
+  if(!staff.every(name=>names.has(name)))return false
+  for(const p of members)if(p&&staff.includes(find.get(p.id)?.normalized))p.excluded=true
+  return true
  }
  function settle(g,quit=null){
-  if(g.testTable||!g.members||!g.matchId)return
+  if(!g.members||!g.matchId)return
+  if(g.testTable)markTestPlayers(g.members)
   const final=g.final??g.first
   const voters=[0,1,2,3],wolves=voters.filter(i=>final[i]>=4)
   const votes=g.history[7]?.map((j,i)=>(j+i)%4)??[]
@@ -72,6 +76,10 @@ export function openNightProfiles(dir){
     if(!p||quit!==null&&quit!==i||result.get(g.matchId,p.id))continue
     const won=quit===null&&(!wolves.length||village!==wolves.includes(i))
     const user=find.get(p.id),before=user.points,streak=won?user.streak+1:0
+    if(p.excluded){
+     add.run(g.matchId,p.id,Date.now(),i,g.first[i],g.final?.[i]??null,+won,'集計対象外・'+reason,before,before,g.members.filter(Boolean).length,JSON.stringify(votes),user.streak,0)
+     continue
+    }
     const bonus=streak>=11?10:streak>=6?5:streak>=2?2:0
     const floor=before>=100?Math.floor(before/100)*100:-Infinity
     const after=won?before+10+bonus:Math.max(floor,before-10)
@@ -90,8 +98,9 @@ export function openNightProfiles(dir){
   const rows=db.prepare('SELECT count(*) AS n FROM games JOIN users ON users.id=games.player WHERE instr(normalized,?)').get(q).n
   return {users,records,offset,total,rows}
  }
- return {register,ranking,isTestTable,get:id=>summary(find.get(id)),settle,admin,close:()=>db.close(),
-  score:(match,id)=>{const row=result.get(match,id);return row?{...summary(find.get(id)),before:row.before,after:row.after,delta:row.after-row.before,bonus:row.bonus,streak:row.streak,promoted:rank(row.after)!==rank(row.before)}:null}}
+ return {register,ranking,markTestPlayers,get:id=>summary(find.get(id)),settle,admin,close:()=>db.close(),
+  score:(match,id)=>{const row=result.get(match,id);if(row?.reason.startsWith('集計対象外'))return {excluded:true}
+   return row?{...summary(find.get(id)),before:row.before,after:row.after,delta:row.after-row.before,bonus:row.bonus,streak:row.streak,promoted:rank(row.after)!==rank(row.before)}:null}}
 }
 export let nightProfiles=openNightProfiles()
 export function useNightDisk(dir){

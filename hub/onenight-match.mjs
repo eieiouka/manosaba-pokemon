@@ -253,7 +253,7 @@ function match(now){
  const game=createGame(people,now)
  game.matchId=randomUUID()
  game.members=people.map(s=>s?.pid?{id:s.pid}:null)
- game.testTable=nightProfiles.isTestTable(game.members)
+ nightProfiles.markTestPlayers(game.members)
  people.forEach((s,index)=>{if(s)Object.assign(s,{index,game})})
  startAt=0
 }
@@ -329,7 +329,7 @@ export async function oneNight(req,res){
   if(g.phase===8){record(g);match(now)}
   if(op!=='poll')saveNight?.()
   const data=view(g,i,now)
-  if(s.pid&&g.phase===8)data.score=g.testTable?{excluded:true}:nightProfiles.score(g.matchId,s.pid)
+  if(s.pid&&g.phase===8)data.score=nightProfiles.score(g.matchId,s.pid)
   return reply(200,data)
  }catch(e){
   if(e instanceof SyntaxError)return reply(400,{})

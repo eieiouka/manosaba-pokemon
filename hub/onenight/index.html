@@ -1030,6 +1030,7 @@ async function runGuide(page,step){
  await wait(450);if(!active())return
  say('④ 墓荒らしの交換')
  await swap(3,5);if(!active())return
+ await wait(2000);if(!active())return
  say('')
 }
 function leave(){modal('<h2>タイトルに戻る？</h2><p>'+(net?'途中退出は敗北として記録されます。':'進行中の裁判は終了します。')+'</p>',button('戻る','dlg.close();home()'))}

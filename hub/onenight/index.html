@@ -1046,7 +1046,7 @@ window.addEventListener('pageshow',expireClock)
 document.addEventListener('click',e=>{
  if(expireClock()){e.preventDefault();e.stopImmediatePropagation()}
 },true)
-let net=null
+let net=null,soloMatch=false
 const resumeKey='oneNight.session.v1'
 function storeSession(){
  try{
@@ -1410,6 +1410,7 @@ function sendDecision(value){
  syncMatch()
 }
 function renderMatch(d){
+ soloMatch=false
  const p=d.phase
  first=[d.card];init=[rank(d.card)];myCard=d.note?.card??d.card
  known=[rank(myCard)];observations=d.note?.observations||[];info=d.note?[d.note.info]:[]
@@ -1480,6 +1481,7 @@ function page(k,title,body){
  main.innerHTML='<div class="steps">'+['夜','裁判','投票','判決'].map((s,i)=>'<b class="'+(k===i?'now':'')+'">'+s+'</b>').join('<i>✦</i>')+'</div><h2>'+title+'</h2>'+body
 }
 function start(){
+ soloMatch=true
  endReview()
  stopClock()
  effect('battle/switch')
@@ -1732,7 +1734,7 @@ function testimony(i){
  return '<span class="testimony">'+line(0,'CO　')+report+'</span>'+prediction+plan
 }
 function seatName(i){
- if(net||i===0||i>=4)return seats[i]
+ if(!soloMatch||i===0||i>=4)return seats[i]
  return '<b class="soloSeat">'+seats[i]+'<small>(CPU)</small></b>'
 }
 function showLog(){

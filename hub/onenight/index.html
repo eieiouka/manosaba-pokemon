@@ -1268,7 +1268,7 @@ async function showScore(score,title){
  }
 }
 function modeMenu(){
- modal('<h2>対戦モードを選択</h2><div class="modes">'+button('対人戦','showProfile(true)','cta')+button('CPU戦','dlg.close();start()')+'</div><p style="font-size:14px;margin:8px auto">特定の人を狙うスナイプを防ぐため、<br>自分はYou、対戦相手は<br>A・B・Cと表示します。<br>対人戦の勝敗は、プロフィールに保存されます。</p>')
+ modal('<h2>対戦モードを選択</h2><div class="modes">'+button('対人戦','showProfile(true)','cta')+button('CPU戦','dlg.close();start()')+'</div><p style="font-size:14px;margin:8px auto">特定の人を狙うスナイプを防ぐため、<br>自分はYou、対戦相手は<br>A・B・Cと表示します。<br>対人戦の成績は、プロフィールに保存されます。</p>')
 }
 let reviewToken,reviewTimer
 function reviewRequest(op){

@@ -481,7 +481,7 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
 
 .guideCard.moving{z-index:2;border-color:#ffd89e;box-shadow:0 0 10px #ffd89eaa;color:var(--gold)}
 .guideGroup aside{display:grid;gap:4px;justify-items:center}
-.guide .guideReplay{width:5.8em;min-height:46px;padding:4px 2px;font:bold 16px/1.25 system-ui,sans-serif;white-space:nowrap;color:#94ffb9;border-color:#68dd9f99;background:#103531}
+.guide .guideReplay{width:7em;min-height:64px;padding:6px 4px;font:bold 18px/1.25 system-ui,sans-serif;white-space:nowrap;color:#94ffb9;border-color:#68dd9f99;background:#103531}
 .guideLower{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;border-top:1px dashed #b8b8e44a;margin-top:9px;padding-top:9px}
 .guideLower .gGrave,.guideLower .gKey,.guideLower .gReports{margin:0;padding:0;border:0}
 .guideLower .gKey:only-child{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:center;gap:2px 18px}
@@ -490,11 +490,11 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
 .guideLower .gReports div:first-child{box-shadow:inset 0 0 0 1.5px var(--truth-blue);border-radius:5px}
 .guideLower .gReports b{width:2.25em}
 @media(max-width:440px),(max-height:630px){
- .guide .guideReplay{font-size:14px}
+ .guide .guideReplay{width:6.5em;min-height:56px;font-size:16px}
  .guideLower{margin-top:6px;padding-top:6px}
  .guideLower .gGrave{gap:3px}
 }
-@media(max-height:440px){.guide .guideReplay{min-height:36px;padding:1px;font-size:13px}}
+@media(max-height:440px){.guide .guideReplay{min-height:44px;padding:2px;font-size:15px}}
 .guideTeams section+section{margin-top:6px;color:#ffadb7}
 .guideTeams section>div,.gPlayers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:3px}
 .guideTeams section+section>div{width:calc(50% - 3px);margin-inline:auto;grid-template-columns:1fr 1fr}

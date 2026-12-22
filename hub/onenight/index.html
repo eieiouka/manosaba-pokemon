@@ -484,6 +484,8 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
 .guide .guideReplay{width:5.8em;min-height:46px;padding:4px 2px;font:bold 16px/1.25 system-ui,sans-serif;white-space:nowrap;color:#94ffb9;border-color:#68dd9f99;background:#103531}
 .guideLower{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;border-top:1px dashed #b8b8e44a;margin-top:9px;padding-top:9px}
 .guideLower .gGrave,.guideLower .gKey,.guideLower .gReports{margin:0;padding:0;border:0}
+.guideLower .gKey:only-child{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:center;gap:2px 18px}
+.gKey span{white-space:nowrap}
 .guideLower .gGrave .guideCard{width:32%}
 .guideLower .gReports div:first-child{box-shadow:inset 0 0 0 1.5px var(--truth-blue);border-radius:5px}
 .guideLower .gReports b{width:2.25em}
@@ -531,6 +533,7 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
 .gHit .faceDown:after{position:absolute;content:'✷';color:#fff4be;font-size:45px;text-shadow:0 0 10px #ff3c39}
 .gHit .faceDown{color:transparent}
 .gStatus.gWon{color:#ffe098}
+.gStatus.gWolf{color:#ff808b}
 @media(max-width:440px),(max-height:630px){
  .gKey,.gStatus{font-size:12px;margin-top:7px}
  .gReports{font-size:12px}
@@ -551,6 +554,8 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
  .guideTop{gap:4px;font-size:12px;letter-spacing:0;white-space:nowrap}
  .guide .guideTop button{padding:4px 6px}
 }
+.guideTop .guideAudio{margin-left:auto;letter-spacing:0;color:#a4fabb}
+.guideTop .guideAudio[aria-pressed=false]{color:#ffc89e}
 </style></head>
 <body><canvas aria-hidden="true"></canvas>
 <div id="safe"><section id="game">
@@ -559,29 +564,89 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
 <main></main></section></div><dialog></dialog>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),dlg=$('dialog'),N=['村人','占い師','怪盗','墓荒らし','人狼'],E=['VILLAGER','SEER','THIEF','GRAVEDIGGER','WEREWOLF'],C=['#ffd791','#a3e5ff','#d4adff','#8fe4c5','#ff8b96'],D=['夜の行動はありません。証言から人狼を探しましょう。','他の1人か、墓地の2枚を確認します。','他の1人と交換し、受け取った役職を確認します。','墓地の1枚と交換し、受け取った役職を確認します。','もう1人の人狼が誰かを確認します。墓地にいる場合もあります。']
-let audible=true,playing;
+let audible=true,audioContext,volume
+const audioFiles=new Map(),activeSounds=new Set()
+const resultSounds=['attacks/hit','attacks/cut','battle/victory','battle/defeat']
+const soundUrl=name=>'./sounds/'+name+'.mp3'
 try{audible=localStorage.getItem('onenight-muted')!=='1'}catch{}
 function syncAudio(){
- const b=$('#audioToggle');b.textContent=audible?'音 ON':'音 OFF';b.setAttribute('aria-pressed',String(audible))
+ for(const b of document.querySelectorAll('#audioToggle,.guideAudio')){
+  b.textContent=audible?'音 ON':'音 OFF'
+  b.setAttribute('aria-pressed',String(audible))
+ }
 }
-function effect(name){
- if(!audible)return;
+function prepareSound(name){
+ if(!audioFiles.has(name)){
+  const task=fetch(soundUrl(name)).then(response=>{
+   if(!response.ok)throw Error('Missing audio')
+   return response.arrayBuffer()
+  }).then(data=>audioContext.decodeAudioData(data)).catch(()=>{audioFiles.delete(name);return null})
+  audioFiles.set(name,task)
+ }
+ return audioFiles.get(name)
+}
+function unlockAudio(){
+ if(!audible)return
  try{
-  playing?.pause();
-  playing=new Audio('./sounds/'+name+'.mp3');playing.volume=.48;
-  playing.play().catch(()=>{})
+  const Context=window.AudioContext||window.webkitAudioContext
+  if(!Context)return
+  if(!audioContext){
+   audioContext=new Context()
+   volume=audioContext.createGain()
+   volume.gain.value=.55
+   volume.connect(audioContext.destination)
+   const silent=audioContext.createBufferSource()
+   silent.buffer=audioContext.createBuffer(1,1,audioContext.sampleRate)
+   silent.connect(volume)
+   silent.start()
+  }
+  if(audioContext.state!=='running')audioContext.resume().catch(()=>{})
+  for(const name of resultSounds)prepareSound(name)
  }catch{}
 }
-function toggleAudio(){
- audible=!audible;syncAudio();
- try{localStorage.setItem('onenight-muted',audible?'0':'1')}catch{}
- if(audible)effect('ui/button-click-v2');else playing?.pause()
+function stopSounds(){
+ for(const node of activeSounds){
+  if(node.stop)node.stop()
+  else node.pause()
+ }
+ activeSounds.clear()
 }
-syncAudio();
+let audioEpoch=0
+async function effect(name){
+ if(!audible)return
+ const epoch=audioEpoch
+ const data=audioContext?await prepareSound(name):null
+ if(!audible||epoch!==audioEpoch)return
+ if(data&&audioContext.state==='running'){
+  const source=audioContext.createBufferSource()
+  source.buffer=data
+  source.connect(volume)
+  activeSounds.add(source)
+  source.onended=()=>activeSounds.delete(source)
+  source.start()
+ }else{
+  const sound=new Audio(soundUrl(name))
+  sound.volume=.55
+  activeSounds.add(sound)
+  sound.onended=()=>activeSounds.delete(sound)
+  sound.play().catch(()=>activeSounds.delete(sound))
+ }
+}
+function toggleAudio(){
+ audible=!audible;syncAudio()
+ try{localStorage.setItem('onenight-muted',audible?'0':'1')}catch{}
+ if(audible){unlockAudio();effect('ui/button-click-v2')}
+ else{audioEpoch++;stopSounds()}
+}
+syncAudio()
 document.addEventListener('click',e=>{
- const b=e.target.closest('button');
- if(b&&b.id!=='audioToggle')effect('ui/button-click-v2')
-},true);
+ const b=e.target.closest('button')
+ if(!b||b.matches('#audioToggle,.guideAudio'))return
+ audioEpoch++
+ stopSounds()
+ unlockAudio()
+ effect('ui/button-click-v2')
+},true)
 function sky(){
 let a=$('canvas'),w=a.width=innerWidth,h=a.height=innerHeight,g=a.getContext('2d'),s=87,r=()=>((s=s*16807%2147483647)/2147483647)
 let b=g.createRadialGradient(w/2,h*.45,4,w/2,h*.42,Math.max(w*.62,h*.7));['#594973','#242c53','#080b1d'].forEach((c,i)=>b.addColorStop(i/2,c));g.fillStyle=b;g.fillRect(0,0,w,h)
@@ -704,7 +769,7 @@ function guideDay(k,replay){
  let detail=''
  if(vote)detail='<div class="gGrave">墓地<div class="guideCard faceDown">？</div><div class="guideCard faceDown">？</div></div>'
  else if(k===10)detail='<div class="gReports">'+lessonReports.map((line,i)=>'<div><b>'+seats[i]+'</b>'+line+'</div>').join('')+'</div>'
- else detail='<div class="gKey">'+({9:'COは自称。手札はまだ秘密です',11:'Bの報告を信じた場合の予想',12:'白枠　白だと思う人　　赤枠　投票先'})[k]+'</div>'
+ else detail='<div class="gKey">'+({9:'COは自称。手札はまだ秘密です',11:'Bの報告を信じた場合の予想',12:'<span>白枠　白だと思う人</span><span>赤枠　人狼だと思う人</span>'})[k]+'</div>'
  return '<div class="guideBoard gDay"><div class="gPlayers">'+players.map(seat).join('')+'</div><div class="guideLower">'+detail+replay+'</div><div class="gStatus" aria-live="polite"></div></div>'
 }
 async function runDay(page,k,reduced,wait,active){
@@ -757,19 +822,20 @@ async function runDay(page,k,reduced,wait,active){
  if(!reduced)for(const t of page.querySelectorAll('.guideCard'))t.animate([{transform:'rotateY(90deg)'},{transform:'none'}],{duration:490})
  await wait(520);if(!active())return
  status.textContent=caption+' '+(result.peace?'全員Win！':result.won?'村人Win！':'人狼Win！')
- status.classList.add('gWon')
+ status.classList.add(result.won?'gWon':'gWolf')
  effect(result.won?'battle/victory':'battle/defeat')
  if(k===13)page.querySelector('p').textContent='エマは墓地にいました。BがAから受け取ったのはナノカで、Aはミリアに。占い師を名乗ったCは墓地からヒロを引いていました。'
 }
 function help(k=0){
  const [phase,title,example,body]=guideSteps[k]
  const slot=j=>'<div class="guideSeat">'+(j<4?'<b>'+seats[j]+'</b>':'')+'<div class="guideCard faceDown">？</div></div>'
- const replay=k>0&&k!==2?button('もう一度<br>動きを見る','help('+k+')','guideReplay'):''
+ const replay=k>0&&k!==2&&k!==12?button('もう一度<br>動きを見る','help('+k+')','guideReplay'):''
  const board=k===0?guideTeams():k>=9?guideDay(k,replay):'<div class="guideBoard"><div class="guideGroup"><small>手札</small>'+players.map(slot).join('')+'</div><div class="guideGroup"><small>墓地</small>'+slot(4)+slot(5)+'<aside><div class="nightStatus"></div>'+replay+'</aside></div></div>'
  const last=k===guideSteps.length-1
- dlg.innerHTML='<section class="guide" data-step="'+k+'"><div class="guideTop">ルール　／　'+phase+button('閉じる','dlg.close()')+'</div><h2>'+title+'</h2>'+board+'<div class="guideExample" aria-live="polite">'+example+'</div><p>'+body+'</p><div class="guideNav"><button '+(k?'':'disabled')+' onclick="help('+(k-1)+')">前へ</button><span>'+(k+1)+' / '+guideSteps.length+'</span>'+button(last?'閉じる':k===8?'昼へ':'次へ',last?'dlg.close()':'help('+(k+1)+')')+'</div></section>'
+ dlg.innerHTML='<section class="guide" data-step="'+k+'"><div class="guideTop">ルール　／　'+phase+(k>=13?button('音','toggleAudio()','guideAudio'):'')+button('閉じる','dlg.close()')+'</div><h2>'+title+'</h2>'+board+'<div class="guideExample" aria-live="polite">'+example+'</div><p>'+body+'</p><div class="guideNav"><button '+(k?'':'disabled')+' onclick="help('+(k-1)+')">前へ</button><span>'+(k+1)+' / '+guideSteps.length+'</span>'+button(last?'閉じる':k===8?'昼へ':'次へ',last?'dlg.close()':'help('+(k+1)+')')+'</div></section>'
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
+ syncAudio()
  const page=dlg.querySelector('.guide')
  runGuide(page,k)
 }

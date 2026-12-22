@@ -826,7 +826,7 @@ async function runDay(page,k,reduced,wait,active){
  status.textContent=caption+' '+(result.peace?'全員Win！':result.won?'村人Win！':'人狼Win！')
  status.classList.add(result.won?'gWon':'gWolf')
  effect(result.won?'battle/victory':'battle/defeat')
- if(k===13)page.querySelector('p').textContent='村人エマは墓地にいました。AとBは怪盗ミリアの効果で交換。占い師ココを名乗ったCは、墓荒らしで人狼ナノカと交換していました。'
+ if(k===13)page.querySelector('p').textContent='村人エマは墓地にいました。Bは怪盗ミリアの効果でAの人狼ヒロと交換。占い師ココを名乗ったCは、墓荒らしで人狼ナノカと交換していました。'
 }
 function help(k=0){
  const [phase,title,example,body]=guideSteps[k]

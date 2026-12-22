@@ -194,6 +194,25 @@ try{
  now+=7000
  assert.equal((await request(4,'poll')).phase,0)
  await request(4,'leave')
+ // A missing tab token must not create another seat, forfeit, or reset a locked answer.
+ await request(1,'resume',5,{},410)
+ await request(1,'join')
+ assert.equal((await request(1,'resume',5)).waiting,1)
+ await request(1,'leave',1,{},410)
+ for(const id of [2,3,4])await request(id,'join')
+ const before=await request(1,'answer',5,{phase:0,value:true})
+ assert.equal(before.locked,true)
+ await request(2,'resume',5,{},403)
+ await request(1,'join',6,{},409)
+ const restored=await request(1,'join',6,{resume:true})
+ assert.deepEqual(restored,before)
+ await request(1,'leave',5,{},410)
+ assert.deepEqual(await request(1,'poll',6),before)
+ for(const id of [2,3,4])await request(id,'answer',id,{phase:0,value:true})
+ assert.equal((await request(1,'poll',6)).phase,1)
+ await request(1,'leave',6)
+ await request(1,'resume',7,{},410)
+ for(const id of [2,3,4])await request(id,'leave')
  // PP is public only after predictions lock. Only the same target can be repeated.
  const ids=[1,2,3,4]
  for(const id of ids)await request(id,'join')

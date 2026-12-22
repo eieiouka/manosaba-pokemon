@@ -326,7 +326,7 @@ export async function oneNight(req,res){
  try{
   let body=''
   for await(const chunk of req){body+=chunk;if(body.length>1200)return reply(413,{})}
-  const {token,op,phase,value,profileKey,nickname,offset,code}=JSON.parse(body)
+  const {token,op,phase,value,profileKey,nickname,offset,code,resume}=JSON.parse(body)
   if(op==='ranking')return reply(200,nightProfiles.ranking(Number.isSafeInteger(offset)&&offset>0?Math.min(10000,offset):0))
   const digest=identity(profileKey)
   const pid=nightProfiles.resolve(digest)
@@ -343,9 +343,21 @@ export async function oneNight(req,res){
   if(typeof token!=='string'||! /^[a-f0-9]{48}$/.test(token))return reply(400,{})
   const now=Date.now()
   let s=sessions.get(token)
+  // Rebind the existing seat in place. The old tab can no longer submit or leave.
+  if(op==='join'||op==='resume'){
+   if(!pid||!nightProfiles.get(pid)||s&&s.pid!==pid)return reply(403,{})
+   if(!s){
+    const active=[...sessions.values()].find(x=>x.pid===pid&&(!x.game||x.game.phase<8))
+    if(active){
+     if(op==='join'&&resume!==true)return reply(409,{error:'すでに待機中か対戦中です。'})
+     sessions.delete(active.token)
+     active.token=token
+     sessions.set(token,active)
+     s=active
+    }
+   }
+  }
   if(!s&&op==='join'){
-   if(!pid||!nightProfiles.get(pid))return reply(403,{error:'プロフィールで名前を決めてください。'})
-   if([...sessions.values()].some(x=>x.pid===pid&&(!x.game||x.game.phase<8)))return reply(409,{error:'すでに待機中か対戦中です。'})
    // Retire the returning player's result session atomically with requeue.
    const previous=[...sessions.values()].find(x=>x.pid===pid&&x.game?.phase===8)
    if(previous)leave(previous,now)
@@ -375,7 +387,7 @@ export async function oneNight(req,res){
   }
   s.last=now
   match(now)
-  if(!s.game){if(op==='join')saveNight?.();return reply(200,waitingView(s,now))}
+  if(!s.game){if(op==='join'||op==='resume')saveNight?.();return reply(200,waitingView(s,now))}
   const g=s.game,i=s.index
   advance(g,now)
   if(op==='answer'&&phase===g.phase&&phase<8&&g.answers[i]===null){

@@ -1085,10 +1085,16 @@ document.addEventListener('click',e=>{
 },true)
 let net=null,soloMatch=false
 const resumeKey='oneNight.session.v1'
+const activeKey='oneNight.activeUntil'
 function storeSession(){
+ // Only a short-lived hint crosses tabs. The server verifies the profile before restoring a seat.
+ try{
+  if(net)localStorage.setItem(activeKey,String(Date.now()+120000))
+  else localStorage.removeItem(activeKey)
+ }catch{}
  try{
   if(!net)sessionStorage.removeItem(resumeKey)
-  else sessionStorage.setItem(resumeKey,JSON.stringify({token:net.token,at:Date.now(),phase:net.answerPhase??net.phase,pending:net.pending,joining:net.joining}))
+  else sessionStorage.setItem(resumeKey,JSON.stringify({token:net.token,at:Date.now(),phase:net.answerPhase??net.phase,pending:net.pending,joining:net.joining,recovering:net.recovering}))
  }catch{}
 }
 function savedSession(){
@@ -1319,7 +1325,7 @@ function endReview(rejoining=false){
 }
 window.addEventListener('pagehide',()=>endReview())
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)reviewRequest('review')})
-function disconnect(review=false){
+function disconnect(review=false,notify=true){
  if(!net)return
  const {token,timer,controller}=net
  net=null
@@ -1327,6 +1333,7 @@ function disconnect(review=false){
  $('#networkNote').hidden=true
  clearTimeout(timer)
  controller?.abort()
+ if(!notify)return
  if(review){
   reviewToken=token
   reviewTimer=setInterval(()=>{if(!document.hidden)reviewRequest('review')},4000)
@@ -1339,11 +1346,12 @@ function joinMatch(saved){
  disconnect()
  stopClock()
  const token=saved?.token??Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('')
- net={token,phase:-1,joining:saved?saved.joining:true,last:Date.now(),pending:saved?.pending,answerPhase:saved?.phase}
+ net={token,phase:-1,joining:saved?!!saved.joining:true,recovering:!!saved?.recovering,last:Date.now(),pending:saved?.pending,answerPhase:saved?.phase}
  if(saved)$('#networkNote').hidden=false
  storeSession()
  $('#exit').hidden=true
- main.innerHTML='<section class="panel lobby"><h2 id="lobbyTitle">対戦相手を探しています…</h2><p class="waitingCount" role="status">待機：<span id="waitingCount">…</span>/4人</p><p class="waitingStatus">4人揃うと開始します。</p>'+button('キャンセル','home()')+'</section>'
+ main.innerHTML='<section class="panel lobby"><h2 id="lobbyTitle">'+(saved?'対戦に再接続しています…':'対戦相手を探しています…')+'</h2><p class="waitingCount" role="status">待機：<span id="waitingCount">…</span>/4人</p><p class="waitingStatus">4人揃うと開始します。</p>'+button('キャンセル','home()')+'</section>'
+ if(saved)$('.lobby button').hidden=true
  syncMatch()
 }
 async function syncMatch(){
@@ -1355,13 +1363,29 @@ async function syncMatch(){
  const timeout=setTimeout(()=>controller.abort(),5500)
  let data
  try{
-  const res=await fetch(assetHost+'/onenight-api',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({profileKey:s.joining?accountKey():undefined,op:s.joining?'join':s.pending?'answer':'poll',token:s.token,phase:s.answerPhase??s.phase,value:s.pending?.value})})
+  const res=await fetch(assetHost+'/onenight-api',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({profileKey:s.joining||s.recovering?accountKey():undefined,resume:s.joining||undefined,op:s.recovering?'resume':s.joining?'join':s.pending?'answer':'poll',token:s.token,phase:s.answerPhase??s.phase,value:s.pending?.value})})
+  if(net!==s||s.controller!==controller)return
+  if(s.recovering&&[403,410].includes(res.status)){
+   disconnect(false,false)
+   home()
+   return
+  }
   if([403,409].includes(res.status)){
    await res.json()
    if(net!==s||s.controller!==controller)return
+   disconnect(false,false)
    home()
    if(res.status===403)showProfile()
    else modal('<h2>対人戦</h2><p>すでに待機中か対戦中です。</p>')
+   return
+  }
+  // A rejected in-flight action must not forfeit the match. Fetch the authoritative state.
+  if(res.status===400&&s.pending){
+   s.pending=null
+   s.answerPhase=undefined
+   s.phase=-2
+   storeSession()
+   s.timer=setTimeout(syncMatch,100)
    return
   }
   if(res.status===400||res.status===410)s.failed=true
@@ -1371,8 +1395,9 @@ async function syncMatch(){
   if(net!==s||s.controller!==controller)return
   $('#networkNote').hidden=false
   if(s.failed||Date.now()-s.last>90000){
+   disconnect(false,false)
    home()
-   modal('<h2>対戦に接続できませんでした</h2><p>もう一度対人戦を選んでください。</p>')
+   modal('<h2>対戦に接続できませんでした</h2><p>対戦が続いていれば元の席に戻れます。</p>',button('対戦に戻る','dlg.close();joinMatch({recovering:true})'))
   }else s.timer=setTimeout(syncMatch,900)
   return
  }finally{clearTimeout(timeout)}
@@ -1380,10 +1405,12 @@ async function syncMatch(){
  $('#networkNote').hidden=true
  s.last=Date.now()
  s.joining=false
+ s.recovering=false
  s.answerPhase=undefined
  if(data.phase===5)s.canPP=data.canPP
  if(data.phase===7)s.canDelegate=data.canDelegate
  if(data.phase===-1){
+  $('.lobby button').hidden=false
   $('#waitingCount').textContent=data.waiting===4?3:(data.waiting??'…')
   $('#lobbyTitle').textContent=data.busy?'次の対戦を待っています…':'対戦相手を探しています…'
  }
@@ -1964,5 +1991,11 @@ function reveal(){modal('<h2>夜の行動</h2>'+record.map(t=>'<div class="event
 portraits.forEach(loadPortrait)
 const previousSession=savedSession()
 if(previousSession)joinMatch(previousSession)
-else home()
+else{
+ // A reload can lose tab storage. Never start a fresh match during automatic recovery.
+ let recover=false
+ try{recover=Number(localStorage.getItem(activeKey))>Date.now()&&!!localStorage.getItem(nightKey)&&performance.getEntriesByType('navigation')[0]?.type==='reload'}catch{}
+ if(recover)joinMatch({recovering:true})
+ else home()
+}
 </script></body></html>

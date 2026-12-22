@@ -445,7 +445,7 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
 .guideGroup:last-child .guideSeat{flex:0 0 calc((100% - 2.4em - 24px)/4)}
 .guideGroup aside{flex:1;font-size:13px;color:#c2c4e4}
 .guideCard{position:relative;height:var(--tile);display:grid;place-content:center;justify-items:center;border:1px solid #ffffff44;border:1px solid color-mix(in srgb,currentColor 48%,transparent);border-radius:7px;background:linear-gradient(#302e4d,#1b1931);font-weight:bold;font-size:14px;white-space:nowrap}
-.guideCard svg{width:calc(var(--tile)*.57);height:calc(var(--tile)*.57)}
+
 .guideCard.lit{border-color:var(--gold);box-shadow:0 0 10px #f0c47254,inset 0 0 0 2px #f3d08044;background:linear-gradient(#514058,#232139)}
 .guideCard.faceDown{color:#bdb4dd;border:1px solid #736f91;background:repeating-linear-gradient(45deg,#262440 0 5px,#2b2a4a 5px 10px);font-size:23px}
 .guideExample{margin:10px 0 6px;padding:6px 2px;background:#f3cf8d12;color:var(--gold);border-radius:6px;font-weight:700}
@@ -475,6 +475,13 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
  .guideBoard{grid-column:1;grid-row:2/5}
  .guide h2,.guideExample,.guide p{margin:0;grid-column:2}
 }
+.guideCard img{display:block;width:100%;height:calc(var(--tile) - 26px);object-fit:contain;min-width:0}
+.guideCard.lit{grid-template-columns:100%;line-height:1.35}
+.guideCard.viewed{background:#ffedc7;color:#452744;font-size:24px}
+.guideCard.moving{z-index:2;border-color:#ffd89e;box-shadow:0 0 10px #ffd89eaa;color:var(--gold)}
+.guideGroup aside{display:grid;gap:4px;justify-items:center}
+.guideReplay{padding:4px 2px;min-height:31px;width:100%;font-size:12px;white-space:nowrap}
+@media(max-height:440px){.guideReplay{min-height:24px;padding:2px;font-size:11px}}
 </style></head>
 <body><canvas aria-hidden="true"></canvas>
 <div id="safe"><section id="game">
@@ -572,51 +579,99 @@ function modal(body,controls=''){
  dlg.innerHTML=body+'<div class="row">'+controls+button('閉じる','dlg.close()')+'</div>'
  if(!dlg.open)dlg.showModal()
 }
-// The guide uses a fixed example, independent of any game in progress.
+// Each role lesson is a separate deal. No guide action reads or changes the live game.
 const guideSteps=[
- ['配役','カード1枚が1人分の役職','手札は1人1枚。残りの2枚が墓地','カードには役職が書かれています。自分の前のカードが「手札」です。墓地の2枚は誰のものでもありません。まずは全員のカードを表にした例で見てみましょう。',[]],
- ['配役','自分にだけ見える手札','You があなた。今回は占い師','実際に最初に見えるのは自分の1枚だけ。夜は最初の役職で1回だけ行動します。村人は何もせず、朝を待ちます。',[0]],
- ['夜 ①','占い師がカードを見る','You → B の手札を見る','ほかの1人の手札か、墓地の2枚を確認できます。今回はBを見て、人狼だと分かりました。見るだけで、カードは動きません。',[0,2]],
- ['夜 ②','人狼が仲間を確認する','B の仲間は墓地にいる','ここからは説明のために全員のカードを見せます。人狼はもう1人の人狼が誰かを確認します。この例では、今のところ人狼はBだけです。',[2,5]],
- ['夜 ③','怪盗が手札を交換する','A（怪盗） ⇄ B（人狼①）','怪盗はほかの1人と必ず交換し、もらったカードを見ます。Aは人狼、Bは怪盗になりました。Bには交換が知らされず、夜の行動も増えません。',[1,2]],
- ['夜 ④','墓荒らしが墓地と交換する','C（墓荒らし） ⇄ 墓地の人狼②','墓荒らしは墓地のどちらか1枚と必ず交換し、もらったカードを見ます。Cも人狼になりました。ここで夜が終わり、今の手札で陣営が決まります。',[3,5]],
- ['裁判 ①','最初の役職と行動を話す','You「占い師です。Bは人狼でした」','最初の役職の宣言（CO）と、夜の行動の報告を1回ずつ行います。嘘もつけます。自分の画面だけ、本当の発言は水色、嘘は赤。席を押すと発言を読み返せます。',[0,2]],
- ['裁判 ②','交換後の今の役職を予想する','A は人狼、B は怪盗、C は人狼','3人の今の役職を1回予想します。人狼を奪ったAは「怪盗→狼」、奪われたBは「狼→怪盗」。不明なら「？」、特に疑う人狼には☆を付けられます。',[1,2,3]],
- ['裁判 ③','投票の方針を伝える','You「Bは白だと思う。Aに入れたい」','上段で白（村人陣営）だと思う人、下段で投票したい人を選びます。別々の2人を選んで、方針を公開しましょう。',[1,2]],
- ['投票','自分以外の1人に投票する','A に3票、B に1票 → A を処刑','宣言と違う人に投票してもOK。最多票が1人なら、その人を処刑します。今の手札が人狼なら村人陣営、そうでなければ人狼陣営の勝利です。',[1]],
- ['勝敗','票が割れたらどうなる？','A と B に2票ずつ → 両吊り','2対2なら誰が吊られても、場の人狼が2人なら村人陣営、1人なら人狼陣営の勝ち。全員1票なら処刑なしで人狼陣営の勝ち。人狼が0人の平和村は常に全員勝利です。',[1,2]]
+ ['役職確認','自分のカードをめくろう','You があなた。最初に見るのは自分の1枚','カード1枚が1人分の役職です。4人に1枚ずつ配り、残り2枚は墓地へ。次のページから、自分の役職が違う場合を順番に見てみましょう。'],
+ ['夜 ①','自分が村人なら','エマは朝まで待つ','村人に夜の行動はありません。他の人が何をしたかは見えないので、昼になったらみんなの話を聞いて推理しましょう。'],
+ ['夜 ②','自分が人狼なら','ナノカがもう1人の人狼を確認','Bがヒロだと分かりました。仲間が墓地にいる場合は、プレイヤーの中にいる人狼は自分だけです。カードは交換しません。'],
+ ['夜 ③','自分が占い師なら','ココが占うのは1人、または墓地の2枚','ほかの1人の手札か、墓地の2枚を見られます。この例ではAを占います。結果は自分だけが見られます。まだ交換前の役職です。'],
+ ['夜 ④','自分が怪盗なら','ミリアがBと手札を交換','ほかの1人と必ず交換し、手に入れた札を自分だけが確認します。この例では自分が人狼、Bが怪盗になります。Bには交換が通知されません。'],
+ ['夜 ⑤','自分が墓荒らしなら','シェリーが墓地の1枚と交換','墓地のどちらか1枚と必ず交換し、新しい札を確認します。夜の行動は最初の役職で1回だけ。占い師になっても、もう占えません。'],
+ ['夜の実演','占い師の席から夜を見よう','あなたはココ。今夜は墓地の2枚を占います','「表」は人狼だけが見た札です。自分が占った2枚は立ち絵で見えます。交換の動きは説明用で、実際には誰が何を交換したかは見えません。'],
+ ['昼 ①','最初の役職と行動を話す','You「占い師です。墓地はエマとヒロ」','最初の役職の宣言（CO）と、夜の報告を1回ずつ行います。嘘もつけます。自分の画面だけ、本当の発言は水色、嘘は赤。席を押すと発言を読み返せます。'],
+ ['昼 ②','交換後の今の役職を予想する','墓地にいたヒロも、今は誰かの手札かも','3人の今の役職を1回予想します。人狼を奪った人は「怪盗→狼」、奪われた人は「狼→怪盗」。不明なら「？」、特に疑う人狼には☆を付けられます。'],
+ ['昼 ③','投票の方針を伝える','You「Aは白だと思う。Cに入れたい」','上段で白（村人陣営）だと思う人、下段で投票したい人を選びます。別々の2人を選んで、方針を公開しましょう。'],
+ ['投票','自分以外の1人に投票する','Cに3票、Aに1票 → Cを処刑','宣言と違う人に投票してもOK。最多票が1人なら、その人を処刑します。交換後の役職が人狼なら村人陣営、それ以外なら人狼陣営の勝利です。'],
+ ['勝敗','票が割れたらどうなる？','2対2なら両吊り。全員1票なら処刑なし','両吊りは場の人狼が2人なら村人陣営、1人なら人狼陣営の勝ち。全員1票なら人狼陣営の勝ちです。場に人狼がいない平和村は、投票結果にかかわらず全員勝利です。']
 ]
 function help(k=0){
- const prev=dlg.querySelector('.guide')
- const old=prev?[...prev.querySelectorAll("[data-tile]")]:[]
- const [phase,title,example,body,focus]=guideSteps[k]
- const layout=[1,2,4,3,0,5]
- if(k>=4)[layout[1],layout[2]]=[layout[2],layout[1]]
- if(k>=5)[layout[3],layout[5]]=[layout[5],layout[3]]
- function slot(j){
-  const id=layout[j],r=rank(id),hidden=(k===1||k===2)&&!focus.includes(j)
-  const face=hidden?'？':icon(r)+(id===4?'人狼①':id===5?'人狼②':N[r])
-  const label=j<4?'<b>'+seats[j]+'</b>':''
-  return '<div class="guideSeat">'+label+'<div data-tile="'+id+'" class="guideCard '+(hidden?'faceDown':focus.includes(j)?'lit':'')+'" '+(hidden?'':'style="color:'+C[r]+'"')+'>'+face+'</div></div>'
- }
- const board='<div class="guideBoard"><div class="guideGroup"><small>手札</small>'+players.map(slot).join('')+'</div><div class="guideGroup"><small>墓地</small>'+slot(4)+slot(5)+'<aside>'+(k<3?'誰の手札でも<br>ない2枚':'場の人狼<br><b>'+(k<5?'1':'2')+'人</b>')+'</aside></div></div>'
+ const [phase,title,example,body]=guideSteps[k]
+ const slot=j=>'<div class="guideSeat">'+(j<4?'<b>'+seats[j]+'</b>':'')+'<div class="guideCard faceDown">？</div></div>'
+ const replay=k<=6?button('もう一度','help('+k+')','guideReplay'):''
+ const board='<div class="guideBoard"><div class="guideGroup"><small>手札</small>'+players.map(slot).join('')+'</div><div class="guideGroup"><small>墓地</small>'+slot(4)+slot(5)+'<aside>'+(replay||'誰の手札でも<br>ない2枚')+'</aside></div></div>'
  const last=k===guideSteps.length-1
- dlg.innerHTML='<section class="guide" data-step="'+k+'"><div class="guideTop">ルール　／　'+phase+button('閉じる','dlg.close()')+'</div><h2 aria-live="polite">'+title+'</h2>'+board+'<div class="guideExample">'+example+'</div><p>'+body+'</p><div class="guideNav"><button '+(k?'':'disabled')+' onclick="help('+(k-1)+')">前へ</button><span>'+(k+1)+' / '+guideSteps.length+'</span>'+button(last?'最初へ':'次へ','help('+(last?0:k+1)+')')+'</div></section>'
+ dlg.innerHTML='<section class="guide" data-step="'+k+'"><div class="guideTop">ルール　／　'+phase+button('閉じる','dlg.close()')+'</div><h2>'+title+'</h2>'+board+'<div class="guideExample" aria-live="polite">'+example+'</div><p>'+body+'</p><div class="guideNav"><button '+(k?'':'disabled')+' onclick="help('+(k-1)+')">前へ</button><span>'+(k+1)+' / '+guideSteps.length+'</span>'+button(last?'最初へ':k===6?'昼へ':'次へ','help('+(last?0:k+1)+')')+'</div></section>'
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
- if(!prev||Math.abs(k-Number(prev.dataset.step))!==1||matchMedia('(prefers-reduced-motion: reduce)').matches)return
- const tiles=[...dlg.querySelectorAll('[data-tile]')]
- const positions=tiles.map(tile=>tile.getBoundingClientRect())
- for(const [index,tile] of tiles.entries()){
-  const source=old.findIndex(el=>el.dataset.tile===tile.dataset.tile)
-  const from=positions[source],to=positions[index]
-  const dx=from.left-to.left,dy=from.top-to.top
-  if(Math.abs(dx)>2||Math.abs(dy)>2){
-   tile.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'translate('+dx/2+'px,'+(dy/2+(dx>0?-19:19))+'px)',zIndex:2},{transform:'none'}],{duration:740,easing:'ease-in-out'})
-  }else if(tile.classList.contains('faceDown')!==old[source].classList.contains('faceDown')){
-   tile.animate([{transform:'rotateY(90deg)'},{transform:'none'}],{duration:420})
-  }
+ const page=dlg.querySelector('.guide')
+ runGuide(page,k)
+}
+async function runGuide(page,k){
+ const tiles=[...page.querySelectorAll('.guideCard')]
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+ const active=()=>dlg.open&&page.isConnected
+ const say=text=>page.querySelector('.guideExample').textContent=text
+ function show(j,id,flip=true){
+  const t=tiles[j],hidden=id==null,viewed=id==='表'
+  t.className='guideCard '+(hidden?'faceDown':viewed?'viewed':'lit')
+  t.style.color=hidden||viewed?'':tones[id]
+  t.innerHTML=hidden?'？':viewed?'表':img(id)+'<span>'+N[rank(id)]+'</span>'
+  if(flip&&!reduced)t.animate([{transform:'rotateY(90deg)'},{transform:'none'}],{duration:350})
  }
+ async function swap(a,b){
+  const left=tiles[a],right=tiles[b]
+  const from=left.getBoundingClientRect(),to=right.getBoundingClientRect()
+  const dx=to.left-from.left,dy=to.top-from.top
+  left.classList.add('moving');right.classList.add('moving')
+  if(!reduced){
+   const move=(el,d)=>el.animate([{transform:'none'},{transform:'translate('+dx*d/2+'px,'+(dy/2-16)*d+'px)'},{transform:'translate('+dx*d+'px,'+dy*d+'px)'}],{duration:950,easing:'ease-in-out',fill:'forwards'})
+   const animations=[move(left,1),move(right,-1)]
+   await Promise.allSettled(animations.map(anim=>anim.finished))
+   animations.forEach(anim=>anim.cancel())
+  }else await wait(850)
+  if(!active())return
+  left.classList.remove('moving');right.classList.remove('moving')
+  show(a,null,false);show(b,null,false)
+ }
+ if(k===0){await wait(420);if(active())show(0,0);return}
+ show(0,[0,0,4,1,2,3][k]??1,false)
+ if(k===1||k>=7){
+  if(k===9)tiles[3].classList.add('moving')
+  if(k>=10){
+   const result=[1,2,4,5,0,3]
+   result.forEach((id,j)=>show(j,id))
+   say(k===10?'Cに3票、Aに1票。Cは人狼 → 村人の勝ち':'この例は人狼2人。両吊りは村人の勝ち')
+  }
+  return
+ }
+ await wait(750);if(!active())return
+ if(k===2){show(2,5);say('B が仲間のヒロ！');return}
+ if(k===3){show(1,4);say('A の手札は人狼のナノカ');return}
+ if(k===4||k===5){
+  show(0,null,false)
+  await swap(0,k===4?2:5);if(!active())return
+  show(0,k===4?4:1)
+  say(k===4?'自分の今の役職は人狼（ナノカ）':'自分の今の役職は占い師（ココ）')
+  return
+ }
+ // Initial deal: You = seer, A = wolf, B = thief, C = gravedigger.
+ say('① 人狼が仲間を確認。もう1人は墓地です')
+ show(5,'表')
+ await wait(1800);if(!active())return
+ say('② あなたの占い結果はエマとヒロ')
+ show(4,0);show(5,5)
+ await wait(2400);if(!active())return
+ show(4,null);show(5,null)
+ say('③ 怪盗がほかの1人と手札を交換')
+ await wait(600);if(!active())return
+ await swap(2,1);if(!active())return
+ await wait(650);if(!active())return
+ say('④ 墓荒らしが墓地の1枚と交換')
+ await wait(450);if(!active())return
+ await swap(3,5);if(!active())return
+ await wait(600);if(!active())return
+ say('夜明け。覚えているのは交換前のエマとヒロ')
 }
 function leave(){modal('<h2>タイトルに戻る？</h2><p>進行中の裁判は終了します。</p>',button('戻る','dlg.close();home()'))}
 function card(i,big=false,r=rank(i)){

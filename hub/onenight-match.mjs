@@ -68,7 +68,7 @@ function valid(g,i,v){
  case 4:return reports(g.history[3][i]).includes(v)
  case 5:return Array.isArray(v)&&v.length===4&&v.every(x=>integer(x,9))&&integer(v[3],3)&&(!v[3]||wolfGuess(v[v[3]-1]))
  case 6:return Array.isArray(v)&&v.length===2&&v.every(x=>other.includes(x))&&v[0]!==v[1]
- case 7:return other.includes(v)
+ case 7:return Number.isInteger(v)&&v>=1&&v<=6
  default:return v===true
  }
 }
@@ -115,7 +115,17 @@ function schedule(g,i,now){
 function begin(g,phase,now){
  g.phase=phase
  if(phase===2)resolveNight(g)
- if(phase===8){g.end=now;return}
+ if(phase===8){
+  // Local choices 1..3 vote directly, 4..6 follow A..C respectively.
+  const choices=g.history[7]
+  const targets=choices.map((v,i)=>toTable(i,v>3?v-3:v))
+  const follow=choices.map(v=>v>3)
+  g.delegates=targets.map((j,i)=>follow[i]?j:null)
+  const votes=OneNightAI.resolveVotes(targets,follow,pick)
+  g.history[7]=votes.map((j,i)=>local(i,j))
+  g.end=now
+  return
+ }
  g.end=now+duration[phase]*1000
  g.answers=Array(4).fill(null)
  g.due=Array(4).fill(Infinity)
@@ -149,7 +159,9 @@ export function view(g,i,now){
   return {values:rotate(j=>k===j?7:a[local(k,j)-1]),star:a[3]?local(i,toTable(k,a[3])):null}
  })
  if(p>6)data.plans=rotate(k=>h[6][k].map(j=>local(i,toTable(k,j))))
+ if(p===7)data.canDelegate=true
  if(p===8){
+  data.delegates=rotate(k=>g.delegates?.[k]==null?null:local(i,g.delegates[k]))
   data.votes=rotate(k=>local(i,toTable(k,h[7][k])))
   for(const key of ['first','final'])data[key]=rotate(k=>g[key][k]).concat(g[key].slice(4))
   data.record=rotate(k=>labels[local(i,k)]+'（'+roles[role(g.first[k])]+'）　'+translate(g.notes[k].info,k,i))

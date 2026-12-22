@@ -142,5 +142,37 @@ globalThis.OneNightAI=(()=>{
   const missing=safe.filter(line=>claims.every(c=>!line.includes(names[c])))
   return pick(missing.length?missing:safe)
  }
- return {infer,decide,claim,bluff}
+ // Targets are absolute seat indices. Resolve once, before scoring or rotating seats.
+ function resolveVotes(targets,follow,choose=pick){
+  const direct=seats.filter(i=>!follow[i])
+  const votes=targets.map((j,i)=>follow[i]?null:j)
+  const draw=i=>choose(direct.length?direct:others(i))
+  // Mutual delegations always share a draw from the other two seats, even
+  // when one or both of those seats also delegated.
+  for(const i of seats){
+   const j=targets[i]
+   if(votes[i]===null&&follow[j]&&targets[j]===i){
+    votes[i]=votes[j]=choose(others(i).filter(k=>k!==j))
+   }
+  }
+  while(votes.includes(null)){
+   const pending=seats.filter(i=>votes[i]===null)
+   const ready=pending.filter(i=>votes[targets[i]]!==null)
+   if(ready.length){
+    for(const i of ready){
+     const target=votes[targets[i]]
+     votes[i]=target===i?draw(i):target
+    }
+    continue
+   }
+   // A remaining cycle has no leader. Start at a random member of the cycle.
+   const chain=[]
+   let j=pending[0]
+   while(!chain.includes(j)){chain.push(j);j=targets[j]}
+   const start=choose(chain.slice(chain.indexOf(j)))
+   votes[start]=draw(start)
+  }
+  return votes
+ }
+ return {infer,decide,claim,bluff,resolveVotes}
 })()

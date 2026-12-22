@@ -187,4 +187,52 @@ for(let n=0;n<30;n++){
  advance(g,g.end)
  assert.deepEqual(g.history[4],Array(4).fill('行動なし'))
 }
+// Each of four seats has three direct and three delegated choices.
+const resolve=OneNightAI.resolveVotes
+for(let code=0;code<6**4;code++){
+ const choices=Array.from({length:4},(_,i)=>1+Math.floor(code/6**i)%6)
+ const targets=choices.map((v,i)=>(i+1+(v-1)%3)%4)
+ const follow=choices.map(v=>v>3)
+ for(const draw of [a=>a[0],a=>a.at(-1)]){
+  const votes=resolve(targets,follow,draw)
+  for(const [i,j] of targets.entries()){
+   assert.ok([0,1,2,3].includes(votes[i])&&votes[i]!==i)
+   if(!follow[i])assert.equal(votes[i],j)
+   else if(follow[j]&&targets[j]===i)assert.equal(votes[i],votes[j])
+   if(follow[i]&&!follow.every(Boolean)){
+    if(votes[j]===i)assert.equal(follow[votes[i]],false)
+    else assert.equal(votes[i],votes[j])
+   }
+  }
+ }
+}
+for(const target of [2,3]){
+ const pick=pool=>{assert.deepEqual(pool,[2,3]);return target}
+ assert.deepEqual(resolve([1,0,1,2],[true,true,false,false],pick),[target,target,1,2])
+ assert.deepEqual(resolve([1,2,0,2],[true,true,false,false],pick),[target,0,0,2])
+}
+const delegated=createGame([{}, {}, {}, {}],0)
+while(delegated.phase<7)advance(delegated,delegated.end)
+assert.equal(view(delegated,0,delegated.end-1).canDelegate,true)
+delegated.answers=[4,6,2,1]
+advance(delegated,delegated.end-1)
+assert.equal(delegated.phase,8)
+const result=view(delegated,0,delegated.end)
+assert.deepEqual(result.delegates,[1,0,null,null])
+assert.equal(result.votes[0],result.votes[1])
+assert.ok([2,3].includes(result.votes[0]))
+for(let i=0;i<4;i++){
+ const d=view(delegated,i,delegated.end+50)
+ for(let j=0;j<4;j++){
+  assert.equal((d.votes[j]+i)%4,result.votes[(i+j)%4])
+  assert.equal(d.delegates[j]===null?null:(d.delegates[j]+i)%4,result.delegates[(i+j)%4])
+ }
+}
+for(const target of [2,3]){
+ const votes=resolve([1,0,0,2],[true,true,true,false],pool=>{
+  if(pool.length===1){assert.deepEqual(pool,[3]);return 3}
+  assert.deepEqual(pool,[2,3]);return target
+ })
+ assert.deepEqual(votes,[target,target,3,2])
+}
 console.log('One Night checks passed')

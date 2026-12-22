@@ -237,11 +237,30 @@ button.log:after{content:'›';font:22px Georgia;color:var(--gold)}
 @media(prefers-reduced-motion:reduce){.ballot{animation:none}}
  .mobile .tabs{gap:3px}
 .mobile .tabs button{font-size:13px;padding:8px 0;white-space:nowrap}
-.seatPick{display:flex;gap:10px;width:360px;max-width:100%}
+.seatPick{display:grid;grid-template-columns:repeat(3,64px) auto;gap:6px;align-items:center;text-align:left;font:bold 16px sans-serif}
+.seatPick .delegate{color:#adebea;border-color:#7bb6be}
+.seatPick .delegate[aria-pressed=true]{background:#ace5fc;color:#16223a}
+.seatPick .delegateLabel{color:#adebea}
+.mobile .seatPick{grid-template-columns:repeat(3,minmax(0,1fr)) auto;width:100%;max-width:230px;gap:4px;font-size:12px}
+.ballot small{font:600 13px system-ui;color:#adebea}
+.voteHelp{font:inherit;padding:0 4px;background:none;color:#adebea;border:none;text-decoration:underline}
+body:not(.mobile) #game main:has(.seatPick) .log{padding-block:0;grid-template-rows:minmax(0,1fr)}
+body:not(.mobile) #game main:has(.seatPick) .log em img{height:60px}
+body:not(.mobile) #game main:has(.seatPick) .log .bubble{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;align-content:center;align-items:center;gap:1px 6px;padding-block:1px}
+body:not(.mobile) #game main:has(.seatPick) .testimony{grid-column:1/-1;font-size:15px;line-height:1.1}
+body:not(.mobile) #game main:has(.seatPick) .predictions{padding:0;border:0}
+body:not(.mobile) #game main:has(.seatPick) .predictions :is(.faces,img){height:29px}
+body:not(.mobile) #game .seatPick button{height:39px;padding:0}
+@media(max-height:620px){
+ .mobile #game main:has(.seatPick) .board .log em img{height:32px}
+ .mobile #game main:has(.seatPick) .board .log .bubble{gap:0;padding-block:0;line-height:1.04}
+ .mobile #game main:has(.seatPick) .bubble .predictions .faces,.mobile #game main:has(.seatPick) .board .log .predictions img{height:19px}
+}
+
 .seatPick button{flex:1;height:48px;font:bold 18px Georgia}
 .seatPick button[aria-pressed=true]{background:#ffe2a6;color:#241b33;border-color:#fff7e6}
 .seatPick button:disabled,.actions .cta:disabled{opacity:.42;cursor:default}
-.mobile .seatPick button{height:42px;padding:6px}
+.mobile .seatPick button{height:35px;min-width:0;padding:0}
 .mobile .speech{padding-block:6px}
 @media(max-height:430px){dialog .speech{padding-block:2px;font-size:12px}dialog .speaker+.speech~.row{margin-top:3px}}
 .panelPick,.guessGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;width:470px;max-width:100%}
@@ -629,7 +648,7 @@ dialog:has(.account){overflow:auto;padding:16px;width:min(430px,96vw)}
 <header><div class="brand"><svg viewBox="0 0 42 42" fill="currentColor"><path d="M29 3A19 19 0 1 0 39 28A17 17 0 0 1 29 3M30 9L32 16L38 18L32 20L30 27L28 20L22 18L28 16Z"/></svg>MOONLIT TRIAL</div>
 <button id="exit" hidden onclick="leave()">戻る</button><button id="audioToggle" onclick="toggleAudio()">音 ON</button><button onclick="help()">遊び方</button></header>
 <main></main></section></div><dialog></dialog>
-<script src="/onenight/strategy.js?v=3"></script>
+<script src="/onenight/strategy.js?v=4"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),dlg=$('dialog'),N=['村人','占い師','怪盗','墓荒らし','人狼'],E=['VILLAGER','SEER','THIEF','GRAVEDIGGER','WEREWOLF'],C=['#ffd791','#a3e5ff','#d4adff','#8fe4c5','#ff8b96'],D=['夜の行動はありません。証言から人狼を探しましょう。','他の1人か、墓地の2枚を確認します。','他の1人と交換し、受け取った役職を確認します。','墓地の1枚と交換し、受け取った役職を確認します。','もう1人の人狼が誰かを確認します。墓地にいる場合もあります。']
 let audible=true,audioContext,volume
@@ -821,7 +840,7 @@ const guideSteps=[
  ['昼 ②','夜の行動を報告しよう','You → A → B → C の順に紹介','実際の対戦では、4人の報告が同時に公開されます。自分の発言だけ、本当なら水色、嘘なら赤で表示します（サポート機能）。席を押すと発言を読み返せます。'],
  ['昼 ③','今の役職を予想しよう','白い吹き出しはあなたの予想','「カード交換後の」3人の役職を予想し、人狼を当てにいきます。特に怪しい人には、重要印を付けられます。'],
  ['昼 ④','吊り方針を伝えよう','You「Bは白だと思う。Cに入れたい」','村人サイド、人狼サイドだと予想している人を1人ずつ選び、全員に伝えます。実際の投票先は変えてもOKです。'],
- ['投票','投票先を開票しよう','自分以外の1人に必ず投票','最多票が1人なら、その人を処刑します。人狼を吊れば村人サイド、それ以外なら人狼サイドの勝ち。最後に本当の手札とCOを比べてみましょう。'],
+ ['投票','投票先を開票しよう','直接投票するか、他の人にゆだねよう','最多票が1人なら、その人を処刑します。人狼を吊れば村人サイド、それ以外なら人狼サイドの勝ち。票をゆだねると、その人の最終投票先に自分も投票します。'],
  ['両吊り ①','人狼が2人いる場合','AとCが2票ずつ → 両吊り','2対2なら、同じ票数の2人を両方処刑します。場の人狼が2人なら、片方でも人狼なら村人サイドの勝ちです。'],
  ['両吊り ②','人狼が1人だけの場合','同じ2対2でも、場の人狼が1人なら？','別の配役で見てみましょう。場の人狼が1人のとき、両吊りは人狼サイドの勝ち。人狼自身が処刑されても、この判定が優先されます。'],
  ['全員1票','全員に1票ずつ入ったら','4人が1票ずつ → 処刑なし','全員が1票ずつのときだけ誰も吊りません。場に1人でも人狼がいれば、人狼サイドの勝ちです。'],
@@ -1344,6 +1363,7 @@ async function syncMatch(){
  s.last=Date.now()
  s.joining=false
  s.answerPhase=undefined
+ if(data.phase===7)s.canDelegate=data.canDelegate
  if(data.phase===-1){
   $('#waitingCount').textContent=data.waiting===4?3:(data.waiting??'…')
   $('#lobbyTitle').textContent=data.busy?'次の対戦を待っています…':'対戦相手を探しています…'
@@ -1436,6 +1456,7 @@ function renderMatch(d){
  if(p<8){effect('status/protect');return trial()}
  first=d.first;final=d.final;deck=final.map(rank);record=d.record
  judgement=tally(d.votes,deck)
+ judgement.delegates=d.delegates
  judgement.score=d.score
  disconnect(true)
  trial()
@@ -1678,11 +1699,19 @@ function cpuDecision(i,phase){
  })):undefined
  return soloMove(i,belief,hints,phase===4?requests:undefined)
 }
+function canDelegate(){return soloMatch||net?.canDelegate}
+function voteHelp(){
+ modal('<h2>票をゆだねる</h2><p>選んだ人の実際の投票先に、あなたも1票を入れます。相手も他の人にゆだねた場合は、最後の投票先までたどります。</p><p>お互いにゆだねた2人は、残りの2人から抽選した同じ相手に投票します。連鎖で自分に票が戻る場合は、直接投票した人の中から抽選します。</p><p>全員がゆだねた場合は抽選で投票先を決め、順番に票を合わせます。自分には投票しません。</p>')
+}
 function seatControls(){
- return '<div class="seatPick">'+others(0).map(i=>'<button aria-pressed="'+selectedSeats.includes(i)+'" onclick="toggleSeat('+i+')">'+seats[i]+'</button>').join('')+'</div><button class="cta" '+(!selectedSeats.length?'disabled':'')+' onclick="submitTurn()">投票を確定</button>'
+ const row=delegate=>others(0).map(i=>{
+  const v=delegate?i+3:i
+  return '<button class="'+(delegate?'delegate':'direct')+'" aria-label="'+seats[i]+(delegate?'にゆだねる':'に投票')+'" aria-pressed="'+selectedSeats.includes(v)+'" onclick="toggleSeat('+v+')">'+seats[i]+'</button>'
+ }).join('')+(delegate?'<span class="delegateLabel">にゆだねる</span>':'<span>に投票</span>')
+ return '<div class="seatPick">'+row(false)+(canDelegate()?row(true):'')+'</div><button class="cta" '+(!selectedSeats.length?'disabled':'')+' onclick="submitTurn()">投票を確定</button>'
 }
 function toggleSeat(i){
- if(logs.length!==rounds.length||!others(0).includes(i))return
+ if(logs.length!==rounds.length||net?.locked||!Number.isInteger(i)||i<1||i>(canDelegate()?6:3))return
  selectedSeats=[i]
  $('.actions').innerHTML=seatControls()
 }
@@ -1763,7 +1792,7 @@ function trial(){
    :options
  }else choices=[]
  $('#exit').hidden=false
- main.innerHTML='<h2 hidden></h2>'+nightMemo()+'<section class="panel board" aria-label="証言"></section><div class="turnHelp" role="status">'+turnHelp[k]+'</div><div class="actions">'+actionControls()+'</div>'
+ main.innerHTML='<h2 hidden></h2>'+nightMemo()+'<section class="panel board" aria-label="証言"></section><div class="turnHelp" role="status">'+(k===4&&canDelegate()?'直接投票するか、他の人に<button class="voteHelp" onclick="voteHelp()">ゆだねる</button>か選ぼう。':turnHelp[k])+'</div><div class="actions">'+actionControls()+'</div>'
  showLog()
  beginClock($('.actions'),[10,30,60,60,60][k])
 }
@@ -1794,9 +1823,12 @@ function submitTurn(){
   }))
  }
  if(k<rounds.length){effect('status/protect');return trial()}
- if(selectedSeats.length!==1||!others(0).includes(selectedSeats[0]))return
+ if(selectedSeats.length!==1)return
  stopClock()
- judgement=tally(players.map(i=>i?cpuDecision(i,4):selectedSeats[0]),deck)
+ const choiceId=selectedSeats[0],delegate=choiceId>3
+ const targets=players.map(i=>i?cpuDecision(i,4):delegate?choiceId-3:choiceId)
+ judgement=tally(OneNightAI.resolveVotes(targets,[delegate,false,false,false]),deck)
+ judgement.delegates=[delegate?targets[0]:null,null,null,null]
  showVerdict(judgement)
 }
 let judgement
@@ -1817,13 +1849,14 @@ async function showVerdict({votes,out,won,outcome,tied}){
  label.hidden=false
  label.textContent='投票先'
  const target=i=>seats[votes[i]]
+ const via=i=>judgement.delegates?.[i]==null?'':'<small>'+seats[judgement.delegates[i]]+'にゆだねた </small>'
  for(const i of players){
   rows[i].disabled=true
   rows[i].classList.remove('honest','bluff')
   rows[i].innerHTML='<em>'+seatName(i)+img(claims[i])+'</em><span>…</span>'
  }
  for(const i of players){
-  rows[i].innerHTML='<em>'+seatName(i)+img(claims[i])+'</em><span class="ballot">→　'+target(i)+'</span>'
+  rows[i].innerHTML='<em>'+seatName(i)+img(claims[i])+'</em><span class="ballot">'+via(i)+'→　'+target(i)+'</span>'
   effect('battle/activate')
   await pause(320)
  }

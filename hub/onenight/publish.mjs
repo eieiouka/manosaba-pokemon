@@ -17,7 +17,7 @@ for(const id of ['ema','coco','miria','sherry','nanoka','hiro']){
 }
 const html=source.replace('const portraitFiles={}', 'const portraitFiles='+JSON.stringify(portraits))
 const strategy=readFileSync('strategy.js','utf8')
-const tag='<script src="/onenight/strategy.js?v=3"></script>'
+const tag='<script src="/onenight/strategy.js?v=4"></script>'
 if(!html.includes(tag)||strategy.toLowerCase().includes('</script'))throw Error('Invalid One Night script')
 writeFileSync('share/onenight/index.html',html.replace(tag,()=>'<script>\n'+strategy+'\n</script>'))
 copyFileSync('strategy.js','share/onenight/strategy.js')

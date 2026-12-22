@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {openNightProfiles,identity} from './night-profiles.mjs'
+import {openNightProfiles,identity,rank} from './night-profiles.mjs'
+assert.deepEqual([-20,0,99,100,900,999,1000,1100,1900,2000].map(rank),
+ ['10級','10級','10級','9級','1級','1級','初段','二段','十段','11段'])
 const dir=mkdtempSync(tmpdir()+'/night-test-')
 let db=openNightProfiles(dir)
 try{
@@ -29,7 +31,7 @@ try{
  db.close()
  db=openNightProfiles(dir)
  const p=db.register(id,'Renamed').profile
- assert.deepEqual([p.points,p.rank,p.rate,p.recent,p.sample,p.streak],[100,'二段',50,40,20,0])
+ assert.deepEqual([p.points,p.rank,p.rate,p.recent,p.sample,p.streak],[100,'9級',50,40,20,0])
  const quit=game(24,true,other)
  db.settle({...quit,final:null,history:[]},0)
  db.settle(quit)

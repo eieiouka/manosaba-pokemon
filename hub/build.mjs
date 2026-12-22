@@ -1,3 +1,4 @@
+import {attachRecovery,attachProfileLookup,retryStream} from './shogi-hooks.mjs';
 import {execFileSync} from 'node:child_process';
 import {mkdirSync,readFileSync,rmSync,cpSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -20,6 +21,10 @@ for(const [game,sha] of Object.entries(versions)){
  run('git','fetch','-q','--depth=1','https://github.com/eieiouka/manosaba-'+game+'.git',sha);
  run('git','checkout','-q','--detach',sha);
  run('npm','ci','--include=dev','--ignore-scripts','--no-fund','--no-audit');
+ if(game==='shogi'){
+  const client=resolve(cwd,'src/online/useOnline.js')
+  writeFileSync(client,retryStream(readFileSync(client,'utf8')))
+ }
  run('npm','run','build','--','--base=/'+game+'/');
  const html=readFileSync(resolve(cwd,'dist/index.html'),'utf8');
  if(!html.includes('/'+game+'/assets/'))throw Error('Unexpected asset paths for '+game);
@@ -30,8 +35,10 @@ for(const [game,sha] of Object.entries(versions)){
   mkdirSync(resolve(rt,'server'),{recursive:true})
   for(const f of ['index.js','admin.html','history.js','profiles.js']){
    let src=readFileSync(resolve(cwd,'server',f),'utf8')
+   if(f==='index.js')src=attachRecovery(src)
    if(f==='admin.html')src=src.replaceAll("'/admin/","'/shogi-api/admin/")
    if(f==='profiles.js'){
+    src=attachProfileLookup(src)
     const anchor='const before=pair.map(p=>view(p));'
     if(!src.includes(anchor))throw Error('Missing settlement hook')
     src=src.replace(anchor,`if(process.env.SHOGI_OPERATOR_ID&&pair.some(p=>p.id===process.env.SHOGI_OPERATOR_ID)){

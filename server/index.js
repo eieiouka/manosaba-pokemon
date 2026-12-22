@@ -530,7 +530,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   // snapshot forever and taking profile reads offline.
   onStaleWriter:()=>process.exit(1)
  }):{};
- let resumeDir,saveNight;
+ let resumeDir,saveNight,saveShogi;
  const app=createServer({...store,origins:[...(origins||defaultOrigins),'https://manosaba-pokemon-online.onrender.com']});
  if(process.env.RENDER==='true'||process.env.RENDER_SERVICE_ID){
   const {mount}=await import('../hub/router.mjs');
@@ -539,6 +539,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   resumeDir='/var/data/live-matches';
   const {enableNightResume}=await import('../hub/onenight-match.mjs');
   saveNight=enableNightResume(resumeDir);
+  shogi?.enableRecovery(resumeDir);
+  saveShogi=shogi?.saveShogi;
   mount(app,undefined,shogi,resumeDir);
   if(shogi)app.once('close',()=>shogi.emit('close'));
  }
@@ -546,6 +548,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   try{
    app.close();
    saveNight?.(true);
+   saveShogi?.();
    if(!resumeDir||app.saveMatches()===false)await app.finishForUpdate();
    if(!await store.flush())console.error('PvP update shutdown: profile snapshot not fully saved');
   }catch(error){console.error('PvP update shutdown failed',error?.message??'unknown')}

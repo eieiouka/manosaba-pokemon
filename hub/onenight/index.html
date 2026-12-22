@@ -1099,8 +1099,8 @@ async function showProfile(join=false){
    '<form class="nameForm"><input aria-label="名前" placeholder="名前（1〜12文字）" autocomplete="off" required><button type="submit">'+(join?'保存して対戦':'保存')+'</button></form>'+
    (!p&&standalone?'<button type="button" class="importProfile">旧URLのプロフィールを引き継ぐ</button>':'')+
    '<small>対戦後、名前と成績がランキングに載ります。</small>'+
-   (p?'<div class="tier"><b>'+p.rank+'</b><strong>'+p.points+' pt</strong><span>次の段まで '+(p.next-p.points)+' pt</span></div><div class="accountStats"><div>通算<b>'+p.wins+'勝 '+p.losses+'敗</b></div><div>勝率<b>'+percent(p.rate)+'</b></div><div>直近20戦<b>'+percent(p.recent)+'</b></div><div>連勝<b>'+p.streak+'連勝</b></div></div>':'')+
-   '<details><summary>ポイントと昇段のしくみ</summary><p>対人戦は原則、集計対象です。勝ち＋10、負け・途中退出は−10。100ptごとに昇段し、昇段した段の下限で降段を防ぎます。</p><p>連勝ボーナスは2〜5連勝で＋2、6〜10連勝で＋5、11連勝以上で＋10。負けると連勝はリセットされます。</p></details>'
+   (p?'<div class="tier"><b>'+p.rank+'</b><strong>'+p.points+' pt</strong><span>次のランクまで '+(p.next-p.points)+' pt</span></div><div class="accountStats"><div>通算<b>'+p.wins+'勝 '+p.losses+'敗</b></div><div>勝率<b>'+percent(p.rate)+'</b></div><div>直近20戦<b>'+percent(p.recent)+'</b></div><div>連勝<b>'+p.streak+'連勝</b></div></div>':'')+
+   '<details><summary>ポイントと級・段のしくみ</summary><p>対人戦は原則、集計対象です。勝ち＋10、負け・途中退出は−10。10級から100ptごとに1つ上がり、1級の次は初段（1000pt）です。一度上がった級・段からは下がりません。</p><p>連勝ボーナスは2〜5連勝で＋2、6〜10連勝で＋5、11連勝以上で＋10。負けると連勝はリセットされます。</p></details>'
   const form=box.querySelector('form'),input=form.querySelector('input'),save=form.querySelector('button')
   const transfer=box.querySelector('.importProfile')
   if(transfer)transfer.onclick=()=>importProfile(join)
@@ -1140,7 +1140,7 @@ async function showScore(score,title){
  title.after(line)
  if(score.excluded){line.textContent='この試合は戦績の対象外です';return}
  const basic=score.delta-score.bonus
- line.textContent=basic>0?'勝利 ＋10　'+(score.before+10)+' pt':'敗北 '+(basic===0?'±0':basic)+'　'+score.after+' pt'+(basic>-10?'　降段ブロック':'')
+ line.textContent=basic>0?'勝利 ＋10　'+(score.before+10)+' pt':'敗北 '+(basic===0?'±0':basic)+'　'+score.after+' pt'+(basic>-10?(score.rank.endsWith('級')?'　降級ブロック':'　降段ブロック'):'')
  if(score.bonus){
   await pause(1050)
   if(!line.isConnected)return
@@ -1151,7 +1151,7 @@ async function showScore(score,title){
  if(score.promoted){
   await pause(1200)
   if(!line.isConnected)return
-  line.textContent=score.rank+'に昇段！　'+score.after+' pt'
+  line.textContent=score.rank+(score.rank.endsWith('級')?'に昇級！　':'に昇段！　')+score.after+' pt'
   effect('status/protect')
  }
 }

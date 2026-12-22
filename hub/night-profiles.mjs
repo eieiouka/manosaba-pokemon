@@ -1,8 +1,10 @@
 import {DatabaseSync} from 'node:sqlite'
 import {createHash} from 'node:crypto'
 import {join} from 'node:path'
-function rank(points){
- const n=Math.max(1,1+Math.floor(points/100))
+export function rank(points){
+ const level=Math.max(0,Math.floor(points/100))
+ if(level<10)return (10-level)+'級'
+ const n=level-9
  return ['','初段','二段','三段','四段','五段','六段','七段','八段','九段','十段'][n]??n+'段'
 }
 const canonical=s=>s.normalize('NFKC').toLowerCase().replace(/\s+/gu,' ')

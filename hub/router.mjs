@@ -1,3 +1,4 @@
+import {oneNight} from './onenight-match.mjs';
 import {createReadStream,statSync,realpathSync,existsSync} from 'node:fs';
 import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -31,6 +32,7 @@ export function mount(server,root=resolve(here,'public-build'),shogi=null){
  server.removeAllListeners('request');
  server.on('request',(req,res)=>{
   const path=req.url.split('?')[0];
+  if(path==='/onenight-api')return oneNight(req,res)
   if(path==='/stage-shogi')return res.writeHead(404).end()
   if(path.startsWith('/shogi-api/')){
    if(!shogi){

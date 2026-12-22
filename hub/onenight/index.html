@@ -501,7 +501,9 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
 .guideTeams .guideCard{border-color:#ffffff80}
 .guideTeams section+section .guideCard{border-color:#ff7e91}
 
-.nightStatus{font-weight:bold;color:var(--gold);line-height:1.25}
+.guide[data-step="8"] .guideGroup aside{grid-template-rows:1.25em auto 1.25em;min-width:0}
+.guide[data-step="8"] .guideReplay{grid-row:2}
+.nightStatus{grid-row:1;white-space:nowrap;font-weight:bold;color:var(--gold);line-height:1.25}
 .nightStatus:empty,.gDay:not(:has(.gGrave)) .gStatus:empty{display:none}
 .gDay:has(.gGrave) .gStatus{min-height:1.5em}
 .gPlayers{gap:6px}
@@ -776,7 +778,7 @@ async function runDay(page,k,reduced,wait,active){
  const people=[...page.querySelectorAll('.gPlayer')]
  const status=page.querySelector('.gStatus')
  if(k===9){
-  for(const claim of page.querySelectorAll('.gClaim'))if(!reduced)claim.animate([{opacity:0},{opacity:1}],{duration:900})
+  for(const claim of page.querySelectorAll('.gClaim'))if(!reduced)claim.animate([{opacity:0},{opacity:1}],{duration:450})
   return
  }
  if(k===10){

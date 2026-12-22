@@ -1065,7 +1065,12 @@ function speechTone(k,line,i=0){
  const same=matches(line)
  return same?'honest':'bluff'
 }
-function pickStyle(i){return (choice===i?'selected ':'')+speechTone(logs.length,choices[i])}
+// Keep the report picker in standard order for a known wolf, without changing the log.
+function reportChoiceTone(k,line){
+ const tone=speechTone(k,line)
+ return k===1&&known[0]===4&&tone==='honest'?'':tone
+}
+function pickStyle(i){return (choice===i?'selected ':'')+reportChoiceTone(logs.length,choices[i])}
 function option(i){
  return !isCO()?choices[i]:'<span class="co">'+choices[i]+img(i)+'</span>'
 }
@@ -1074,7 +1079,7 @@ function actionControls(){
  if(planning(k))return planControls()
  if(deduction(k))return guessControls()
  if(k===rounds.length)return seatControls()
- return '<button id="selection" class="'+speechTone(k,choices[choice])+'" onclick="picker()">'+option(choice)+'</button>'+button(rounds[k]+'を公開','submitTurn()','cta')
+ return '<button id="selection" class="'+reportChoiceTone(k,choices[choice])+'" onclick="picker()">'+option(choice)+'</button>'+button(rounds[k]+'を公開','submitTurn()','cta')
 }
 function restoreControls(){
  if(logs.length===1)$('.turnHelp').textContent=turnHelp[1]
@@ -1102,11 +1107,11 @@ function seerPicker(target=null,firstIndex=null){
  let cells
  if(menu){
   cells=[1,2,3,4].map(j=>button(seats[j],'seerPicker('+j+')')).join('')
-  if(first[0]!==1)cells+=button('実際の行動','choose('+choices.indexOf(info[0])+')','honest')
+  if(first[0]!==1)cells+=button('実際の行動','choose('+choices.indexOf(info[0])+')',reportChoiceTone(1,info[0]))
  }else{
   cells=seerNames.map((name,index)=>{
    const line=grave?'墓地は'+firstPick+'と'+name:seats[target]+'は'+name
-   const tone=grave&&firstPick===null?'':speechTone(1,line)
+   const tone=grave&&firstPick===null?'':reportChoiceTone(1,line)
    const action=grave&&firstPick===null?'seerPicker(4,'+index+')':'selectReading('+target+','+seerNames.indexOf(firstPick)+','+index+')'
    return name===firstPick?button(name,'seerPicker(4)','selected'):button(name,action,tone)
   }).join('')
@@ -1274,8 +1279,12 @@ function trial(){
   if(init[0]!==4&&known[0]!==4)choice=first[0]
   guesses={};publicGuesses=[];myPlan={};selectedSeats=[];stars=[];favorite=null;requests=[];
  }else if(k===1){
-  const options=reports(0,rank(claims[0])).filter(line=>speechTone(k,line)!=='honest')
-  choices=[...new Set([...(claims[0]===first[0]?[info[0]]:[]),...options,info[0]])]
+  const options=reports(0,rank(claims[0]))
+  if(known[0]===4)choices=[...new Set([...options,info[0]])]
+  else{
+   const alternatives=options.filter(line=>speechTone(k,line)!=='honest')
+   choices=claims[0]===first[0]?[info[0],...alternatives]:[...alternatives,info[0]]
+  }
  }else choices=[]
  $('#exit').hidden=false
  main.innerHTML='<h2 hidden></h2>'+nightMemo()+'<section class="panel board" aria-label="証言"></section><div class="turnHelp" role="status">'+turnHelp[k]+'</div><div class="actions">'+actionControls()+'</div>'

@@ -480,14 +480,26 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
 
 .guideCard.moving{z-index:2;border-color:#ffd89e;box-shadow:0 0 10px #ffd89eaa;color:var(--gold)}
 .guideGroup aside{display:grid;gap:4px;justify-items:center}
-.guideReplay{padding:4px 2px;min-height:31px;width:100%;font-size:12px;white-space:nowrap}
-@media(max-height:440px){.guideReplay{min-height:24px;padding:2px;font-size:11px}}
+.guide .guideReplay{width:100%;min-height:46px;padding:4px 2px;font:bold 16px/1.25 system-ui,sans-serif;white-space:nowrap;color:#94ffb9;border-color:#68dd9f99;background:#103531}
+.guideLower{display:grid;grid-template-columns:minmax(0,1fr) 42%;align-items:center;gap:6px;border-top:1px dashed #b8b8e44a;margin-top:9px;padding-top:9px}
+.guideLower .gGrave,.guideLower .gKey,.guideLower .gReports{margin:0;padding:0;border:0}
+.guideLower .gGrave .guideCard{width:32%}
+.guideLower .gReports div:first-child{border:1px solid #92eaff;background:#173e58;color:#b8f1ff;border-radius:5px}
+.guideLower .gReports div:first-child b{color:#92eaff}
+.guideLower .gReports b{width:2.25em}
+@media(max-width:440px),(max-height:630px){
+ .guide .guideReplay{font-size:14px}
+ .guideLower{margin-top:6px;padding-top:6px}
+ .guideLower:has(.gReports){grid-template-columns:minmax(0,1fr) 32%}
+ .guideLower .gGrave{gap:3px}
+}
+@media(max-height:440px){.guide .guideReplay{min-height:36px;padding:1px;font-size:13px}}
 .guideTeams section+section{margin-top:6px;color:#ffadb7}
 .guideTeams section>div,.gPlayers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:3px}
 .guideTeams section+section>div{width:calc(50% - 3px);margin-inline:auto;grid-template-columns:1fr 1fr}
 .guideTeams .guideCard{border-color:#ffffff80}
 .guideTeams section+section .guideCard{border-color:#ff7e91}
-.guideTop .dayReplay{margin-left:auto}
+
 .nightStatus{font-weight:bold;color:var(--gold);line-height:1.25}
 .nightStatus:empty,.gDay:not(:has(.gGrave)) .gStatus:empty{display:none}
 .gDay:has(.gGrave) .gStatus{min-height:1.5em}
@@ -499,7 +511,7 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
 .gClaim span{white-space:nowrap;font-size:clamp(10px,3.25vw,15px);letter-spacing:-.04em}
 .gKey,.gStatus{font-weight:600;margin-top:14px;color:#e3d9f6;font-size:14px}
 .gReports{margin-top:5px;text-align:left;font-size:14px}
-.gReports div{padding:1px 4px}
+.gReports div{display:grid;grid-template-columns:2.25em 1fr;padding:1px 4px}
 .gReports b{display:inline-block;width:3em;color:var(--gold)}
 .gReports div,.gBallot{opacity:0}
 .gReports .spoken,.gBallot.spoken{opacity:1}
@@ -508,7 +520,7 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
 .gThought:before,.gThought:after{position:absolute;content:'';background:white;border-radius:50%;width:7px;height:7px;top:-6px;left:10%}
 .gThought:after{width:4px;height:4px;top:-12px;left:1%}
 .gThought img{display:block;min-width:0;width:100%;height:95%;object-fit:contain}
-.guide[data-step="10"] .gKey{margin-top:calc(var(--tile)*.55 + 16px)}
+.guide[data-step="11"] .guideLower{margin-top:calc(var(--tile)*.55 + 16px)}
 .gWhite .gClaim{border-color:white;box-shadow:0 0 9px #ffffff55}
 .gBlack .gClaim{border-color:#ff5368;box-shadow:0 0 9px #fe385366}
 .gBallot{display:block;position:relative;background:#fff8e8;color:#252237;font-weight:bold;border-radius:8px;margin-bottom:6px;padding:5px 0;white-space:nowrap;font-size:clamp(10px,3.1vw,14px)}
@@ -525,10 +537,13 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
  .gReports{font-size:12px}
  .gPlayer>b{font-size:14px}
  .gPlayers{gap:3px}
- .guideTop .dayReplay{padding-inline:6px}
+
 }
 @media(max-height:440px) and (orientation:landscape){
  .gReports{line-height:1.15}
+ dialog:has(.guide){padding-block:5px}
+ .guide .guideNav{margin-top:1px}
+ .guide .guideLower{margin-top:3px;padding-top:3px}
  .gClaim span,.gBallot{font-size:10px}
  .gGrave{margin-top:4px;padding-top:3px}
  .gPlayer>b{line-height:1.2}
@@ -640,14 +655,15 @@ const guideSteps=[
  ['役職確認','自分のカードをめくろう','You があなた。最初に見るのは自分の1枚','カード1枚が1人分の役職です。4人に1枚ずつ配り、残り2枚は墓地へ。次のページから、自分の役職が違う場合を順番に見てみましょう。'],
  ['夜 ①','自分が村人なら','エマは朝まで待つ','村人に夜の行動はありません。他の人が何をしたかは見えないので、昼になったらみんなの話を聞いて推理しましょう。'],
  ['夜 ②','自分が人狼なら','ナノカがもう1人の人狼を確認','Bがヒロだと分かりました。仲間が墓地にいる場合は、プレイヤーの中にいる人狼は自分だけです。カードは交換しません。'],
- ['夜 ③','自分が占い師なら','ココが占うのは1人、または墓地の2枚','ほかの1人の手札か、墓地の2枚を見られます。この例ではAを占います。結果は自分だけが見られます。'],
+ ['夜 ③','占い師がほかの人を見る場合','ココがAの手札を確認','占えるのは、ほかの1人か墓地の2枚のどちらかです。この例ではAを選び、ナノカだと分かりました。結果は自分だけが見られます。'],
+ ['夜 ③','占い師が中央を見る場合','ココが墓地の2枚を確認','中央の2枚を選ぶと、両方の役職が分かります。この例ではエマとヒロです。ほかの人の手札は見られません。'],
  ['夜 ④','自分が怪盗なら','ミリアがBと手札を交換','ほかの1人と必ず交換し、手に入れた札を自分だけが確認します。この例では自分が人狼、Bが怪盗になります。Bには交換が通知されません。'],
  ['夜 ⑤','自分が墓荒らしなら','シェリーが墓地の1枚と交換','墓地のどちらか1枚と必ず交換し、新しい札を確認します。夜の行動は最初の役職で1回だけ。占い師になっても、もう占えません。'],
- ['夜の実演','占い師の席から夜を見よう','あなたはココ。今夜は墓地の2枚を占います','この図では人狼が確認するヒロも見せます。ココは墓地の2枚を占います。交換の動きは説明用で、実際には誰が何を交換したかは見えません。'],
+ ['夜の実演','夜の動き イメージ','あなたはココ。今夜は墓地の2枚を占います','夜の動きのデモンストレーションを見せます。交換の動きは説明用で、実際には誰が何を交換したかは見えません。'],
  ['昼 ①','最初の役職を宣言しよう','YouとCが占い師を名乗った！','COは「最初の役職はこれです」と名乗ること。立ち絵は本人の主張です。占い師は1枚だけなので、対抗する2人のうち少なくとも1人は嘘をついています。'],
- ['昼 ②','夜の行動を報告しよう','You → A → B → C の順に紹介','実際の対戦では、4人の報告が同時に公開されます。自分の発言だけ、本当なら水色、嘘なら赤。席を押すと発言を読み返せます。'],
- ['昼 ③','今の役職を予想しよう','白い吹き出しはあなたの予想','Aはまだ不明、Bはシェリー、Cはヒロかナノカと予想。交換後の3人を1回ずつ選びます。特に疑う人狼には☆を付けられます。'],
- ['昼 ④','吊り方針を伝えよう','You「Bは白だと思う。Cに入れたい」','白枠は村人陣営だと思う人、赤枠は人狼だと疑って投票したい人。上段と下段で別々の人を選びます。実際の投票先は変えてもOKです。'],
+ ['昼 ②','夜の行動を報告しよう','You → A → B → C の順に紹介','実際の対戦では、4人の報告が同時に公開されます。自分の発言だけ、本当なら水色、嘘なら赤で表示します（サポート機能）。席を押すと発言を読み返せます。'],
+ ['昼 ③','今の役職を予想しよう','白い吹き出しはあなたの予想','「カード交換後の」3人の役職を予想し、人狼を当てにいきます。特に怪しい人には、重要印を付けられます。'],
+ ['昼 ④','吊り方針を伝えよう','You「Bは白だと思う。Cに入れたい」','村人サイド、人狼サイドだと予想している人を1人ずつ選び、全員に伝えます。実際の投票先は変えてもOKです。'],
  ['投票','投票先を開票しよう','自分以外の1人に必ず投票','最多票が1人なら、その人を処刑します。人狼を吊れば村人陣営、それ以外なら人狼陣営の勝ち。最後に本当の手札とCOを比べてみましょう。'],
  ['両吊り ①','人狼が2人いる場合','BとCが2票ずつ → 両吊り','2対2なら、同じ票数の2人を両方処刑します。場の人狼が2人なら、誰が吊られても村人陣営の勝ちです。'],
  ['両吊り ②','人狼が1人だけの場合','同じ2対2でも、場の人狼が1人なら？','別の配役で見てみましょう。場の人狼が1人のとき、両吊りは人狼陣営の勝ち。人狼自身が処刑されても、この判定が優先されます。'],
@@ -671,8 +687,8 @@ function guideTeams(){
  const team=(title,ids)=>'<section><b>'+title+'</b><div>'+ids.map(guideFace).join('')+'</div></section>'
  return '<div class="guideBoard guideTeams">'+team('村人サイド',[0,1,2,3])+team('人狼サイド',[4,5])+'</div>'
 }
-function guideDay(k){
- const vote=lessonVotes[k-12]
+function guideDay(k,replay){
+ const vote=lessonVotes[k-13]
  const seat=i=>{
   const name=seats[i]
   let content=''
@@ -681,25 +697,25 @@ function guideDay(k){
   }else{
    const id=lessonClaims[i]
    const guess=['','？',img(3),img(5)+img(4)][i]
-   content='<b>'+name+'</b><div class="gClaim" style="color:'+tones[id]+'">'+img(id)+'<span>自称・'+N[rank(id)]+'</span></div>'
-   if(k===10&&i)content+='<div class="gThought" aria-label="'+['','不明','シェリー','ヒロかナノカ'][i]+'">'+guess+'</div>'
+   content='<b>'+name+'</b><div class="gClaim" style="color:'+tones[id]+'">'+img(id)+'<span>'+(i?'自称・':'')+N[rank(id)]+'</span></div>'
+   if(k===11&&i)content+='<div class="gThought" aria-label="'+['','不明','シェリー','ヒロかナノカ'][i]+'">'+guess+'</div>'
   }
   return '<div class="gPlayer">'+content+'</div>'
  }
  let detail=''
  if(vote)detail='<div class="gGrave">墓地<div class="guideCard faceDown">？</div><div class="guideCard faceDown">？</div></div>'
- else if(k===9)detail='<div class="gReports">'+lessonReports.map((line,i)=>'<div><b>'+seats[i]+'</b>'+line+'</div>').join('')+'</div>'
- else detail='<div class="gKey">'+({8:'COは自称。手札はまだ秘密です',10:'？ 不明　／　立ち絵2人はどちらか',11:'白枠　白だと思う人　　赤枠　投票先'})[k]+'</div>'
- return '<div class="guideBoard gDay"><div class="gPlayers">'+players.map(seat).join('')+'</div>'+detail+'<div class="gStatus" aria-live="polite"></div></div>'
+ else if(k===10)detail='<div class="gReports">'+lessonReports.map((line,i)=>'<div><b>'+seats[i]+'</b>'+line+'</div>').join('')+'</div>'
+ else detail='<div class="gKey">'+({9:'COは自称。手札はまだ秘密です',11:'？ 不明　／　立ち絵2人はどちらか',12:'白枠　白だと思う人　　赤枠　投票先'})[k]+'</div>'
+ return '<div class="guideBoard gDay"><div class="gPlayers">'+players.map(seat).join('')+'</div><div class="guideLower">'+detail+replay+'</div><div class="gStatus" aria-live="polite"></div></div>'
 }
 async function runDay(page,k,reduced,wait,active){
  const people=[...page.querySelectorAll('.gPlayer')]
  const status=page.querySelector('.gStatus')
- if(k===8){
+ if(k===9){
   for(const claim of page.querySelectorAll('.gClaim'))if(!reduced)claim.animate([{opacity:0},{opacity:1}],{duration:900})
   return
  }
- if(k===9){
+ if(k===10){
   const lines=page.querySelectorAll('.gReports div')
   for(const i of players){
    if(!active())return
@@ -710,16 +726,16 @@ async function runDay(page,k,reduced,wait,active){
   people.forEach(p=>p.classList.remove('speaking'))
   return
  }
- if(k===10){
+ if(k===11){
   if(!reduced)for(const bubble of page.querySelectorAll('.gThought'))bubble.animate([{opacity:0,transform:'scale(.3)'},{opacity:1,transform:'scale(1)'}],{duration:550})
   return
  }
- if(k===11){
+ if(k===12){
   people[2].classList.add('gWhite')
   people[3].classList.add('gBlack')
   return
  }
- const [votes,deal,caption]=lessonVotes[k-12]
+ const [votes,deal,caption]=lessonVotes[k-13]
  const result=tally(votes,deal.map(rank))
  for(const seat of people){
   if(!active())return
@@ -743,15 +759,16 @@ async function runDay(page,k,reduced,wait,active){
  await wait(520);if(!active())return
  status.textContent=caption+' '+(result.peace?'全員Win！':result.won?'村人Win！':'人狼Win！')
  status.classList.add('gWon')
- if(k===12)page.querySelector('p').textContent='Cが占い師を騙っていました。嘘をついたのは人狼のAとC。YouとBは最初の役職も夜の行動も正直に話しました。'
+ effect(result.won?'battle/victory':'battle/defeat')
+ if(k===13)page.querySelector('p').textContent='Cが占い師を騙っていました。嘘をついたのは人狼のAとC。YouとBは最初の役職も夜の行動も正直に話しました。'
 }
 function help(k=0){
  const [phase,title,example,body]=guideSteps[k]
  const slot=j=>'<div class="guideSeat">'+(j<4?'<b>'+seats[j]+'</b>':'')+'<div class="guideCard faceDown">？</div></div>'
- const replay=k>=1&&k<=7?button('もう一度','help('+k+')','guideReplay'):''
- const board=k===0?guideTeams():k>=8?guideDay(k):'<div class="guideBoard"><div class="guideGroup"><small>手札</small>'+players.map(slot).join('')+'</div><div class="guideGroup"><small>墓地</small>'+slot(4)+slot(5)+'<aside><div class="nightStatus"></div>'+replay+'</aside></div></div>'
+ const replay=k>0?button('もう一度<br>動きを見る','help('+k+')','guideReplay'):''
+ const board=k===0?guideTeams():k>=9?guideDay(k,replay):'<div class="guideBoard"><div class="guideGroup"><small>手札</small>'+players.map(slot).join('')+'</div><div class="guideGroup"><small>墓地</small>'+slot(4)+slot(5)+'<aside><div class="nightStatus"></div>'+replay+'</aside></div></div>'
  const last=k===guideSteps.length-1
- dlg.innerHTML='<section class="guide" data-step="'+k+'"><div class="guideTop">ルール　／　'+phase+(k>=8?button('もう一度','help('+k+')','dayReplay'):'')+button('閉じる','dlg.close()')+'</div><h2>'+title+'</h2>'+board+'<div class="guideExample" aria-live="polite">'+example+'</div><p>'+body+'</p><div class="guideNav"><button '+(k?'':'disabled')+' onclick="help('+(k-1)+')">前へ</button><span>'+(k+1)+' / '+guideSteps.length+'</span>'+button(last?'最初へ':k===7?'昼へ':'次へ','help('+(last?0:k+1)+')')+'</div></section>'
+ dlg.innerHTML='<section class="guide" data-step="'+k+'"><div class="guideTop">ルール　／　'+phase+button('閉じる','dlg.close()')+'</div><h2>'+title+'</h2>'+board+'<div class="guideExample" aria-live="polite">'+example+'</div><p>'+body+'</p><div class="guideNav"><button '+(k?'':'disabled')+' onclick="help('+(k-1)+')">前へ</button><span>'+(k+1)+' / '+guideSteps.length+'</span>'+button(last?'閉じる':k===8?'昼へ':'次へ',last?'dlg.close()':'help('+(k+1)+')')+'</div></section>'
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
  const page=dlg.querySelector('.guide')
@@ -764,7 +781,7 @@ async function runGuide(page,step){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
  const active=()=>dlg.open&&page.isConnected
- if(step>=8)return runDay(page,step,reduced,wait,active)
+ if(step>=9)return runDay(page,step,reduced,wait,active)
  const say=text=>page.querySelector('.nightStatus').textContent=text
  function show(j,id,flip=true){
   const t=tiles[j],hidden=id==null
@@ -789,15 +806,16 @@ async function runGuide(page,step){
   show(a,null,false);show(b,null,false)
  }
  if(k===0){await wait(420);if(active())show(0,0);return}
- show(0,[0,0,4,1,2,3][k]??1,false)
+ show(0,[0,0,4,1,1,2,3][k]??1,false)
  if(k===1)return
  await wait(750);if(!active())return
  if(k===2){show(2,5);return}
  if(k===3){show(1,4);return}
- if(k===4||k===5){
+ if(k===4){show(4,0);show(5,5);return}
+ if(k===5||k===6){
   show(0,null,false)
-  await swap(0,k===4?2:5);if(!active())return
-  show(0,k===4?4:1)
+  await swap(0,k===5?2:5);if(!active())return
+  show(0,k===5?4:1)
   return
  }
  // Initial deal: You = seer, A = wolf, B = thief, C = gravedigger.
@@ -815,8 +833,7 @@ async function runGuide(page,step){
  say('④ 墓荒らしの交換')
  await wait(450);if(!active())return
  await swap(3,5);if(!active())return
- await wait(600);if(!active())return
- say('夜明け。昼へ進もう')
+ say('')
 }
 function leave(){modal('<h2>タイトルに戻る？</h2><p>進行中の裁判は終了します。</p>',button('戻る','dlg.close();home()'))}
 function card(i,big=false,r=rank(i)){
@@ -830,7 +847,7 @@ function home(){
  $('#exit').hidden=true
  main.innerHTML='<div class="hero"><div class="eyebrow">ONE NIGHT WEREWOLF</div><h1>まのさば<span>人狼</span></h1><div class="line">一夜の魔女裁判</div></div><div class="deck">'+ids.map((_,i)=>card(i)).join('')+'</div><div class="play">'+button('ゲーム開始','start()','cta')+'<div class="titleLinks"><button class="rules" aria-haspopup="dialog" onclick="help()">ルール</button><button aria-haspopup="dialog" onclick="credits()">クレジット</button></div></div><div class="titleCredits"><div>計画性のないナノカちゃん作</div><span>立ち絵：緑地モロヘイヤ</span></div>'
 }
-function showRoleDetails(i){modal(img(i)+'<h2>'+names[i]+'　'+N[rank(i)]+'</h2><p>'+D[rank(i)]+'</p>')}
+function showRoleDetails(i){modal(img(i)+'<h2 style="color:'+tones[i]+'">'+names[i]+'　'+N[rank(i)]+'</h2><p>'+D[rank(i)]+'</p>')}
 const seats=['You','A','B','C','墓地','墓地'],players=[0,1,2,3],pick=a=>a[Math.floor(Math.random()*a.length)],others=i=>players.filter(j=>i!==j)
 let observations,init,deck,info,known,claims,logs,record,seen,first,final,myCard
 const coLabels=['エマ','ココ','ミリア','シェリー','ナノカ','ヒロ']

@@ -743,61 +743,55 @@ const standalone=location.origin==='https://manosaba-online.onrender.com'
 const assetHost=standalone||location.protocol==='file:'?'https://manosaba-pokemon-online.onrender.com':''
 // The static publisher fills in content-versioned paths from the shared artwork.
 const portraitFiles={}
-const portraits=ids.map(()=>({}))
-const portraitCache=Promise.resolve().then(()=>caches.open('onenight-portraits-v1')).catch(()=>null)
-async function loadPortrait(id,i){
- const portrait=portraits[i]
- if(portrait.src||portrait.loading)return
- portrait.loading=true
- const path='/characters/'+id+'.png'
- const local=portraitFiles[id]
- const urls=local?[local,assetHost+path,local]:[assetHost+path,assetHost+'/pokemon'+path,assetHost+path]
- const show=async blob=>{
-  const src=URL.createObjectURL(blob)
-  const image=new Image()
-  image.src=src
-  try{await image.decode()}catch(error){
-   if(!image.naturalWidth){URL.revokeObjectURL(src);throw error}
-  }
-  portrait.src=src
-  portrait.image=image
-  document.querySelectorAll('[data-portrait="'+i+'"]').forEach(el=>{el.src=src;el.style.visibility=''})
+// Give every visible image a real URL immediately. Keep a native image alive
+// for redraws, without depending on Cache Storage, blob URLs or decode().
+const portraits=ids.map(id=>{
+ const original=assetHost+'/characters/'+id+'.png'
+ const urls=[portraitFiles[id]||original,original,assetHost+'/pokemon/characters/'+id+'.png']
+ return {urls:[...new Set(urls)],image:new Image(),index:0}
+})
+function loadPortrait(p,i){
+ clearTimeout(p.retry)
+ const src=p.urls[p.index]
+ p.image.onerror=()=>retryPortrait(i,src)
+ p.image.onload=()=>{clearTimeout(p.retry);p.retry=null}
+ p.retry=null
+ p.image.src=src
+ for(const el of document.querySelectorAll('[data-portrait="'+i+'"]')){
+  if(el.getAttribute('src')!==src||!el.naturalWidth)el.src=src
  }
- try{
-  if(local){
-   try{
-    const saved=await (await portraitCache)?.match(local)
-    if(saved){await show(await saved.blob());return}
-   }catch{} // Storage may be disabled or contain an incomplete response.
-  }
-  for(const [attempt,url] of urls.entries()){
-   if(attempt)await new Promise(resolve=>setTimeout(resolve,attempt*400))
-   const controller=new AbortController()
-   const timer=setTimeout(()=>controller.abort(),12000)
-   try{
-    const response=await fetch(url,{signal:controller.signal,cache:attempt?'reload':'default'})
-    if(!response.ok)continue
-    const blob=await response.blob()
-    await show(blob)
-    if(local&&url===local)portraitCache.then(cache=>cache?.put(local,new Response(blob))).catch(()=>{})
-    return
-   }catch{}finally{clearTimeout(timer)}
-  }
-  document.querySelectorAll('[data-portrait="'+i+'"]').forEach(el=>{el.style.visibility=''})
-  clearTimeout(portrait.retry)
-  portrait.retry=setTimeout(()=>{if(!document.hidden&&navigator.onLine)loadPortrait(id,i)},30000)
- }finally{portrait.loading=false}
 }
+function retryPortrait(i,src){
+ const p=portraits[i]
+ if(p.retry||src!==p.urls[p.index])return
+ const next=(p.index+1)%p.urls.length
+ p.retry=setTimeout(()=>{
+  if(!next&&document.hidden){p.retry=null;return}
+  p.index=next
+  loadPortrait(p,i)
+ },next?200:10000)
+}
+document.addEventListener('error',event=>{
+ const el=event.target
+ if(el instanceof HTMLImageElement&&el.hasAttribute('data-portrait')){
+  retryPortrait(Number(el.dataset.portrait),el.getAttribute('src'))
+ }
+},true)
 function retryPortraits(){
- if(!document.hidden)ids.forEach(loadPortrait)
+ if(document.hidden)return
+ portraits.forEach((p,i)=>{
+  if(p.image.complete&&!p.image.naturalWidth){
+   p.index=0
+   loadPortrait(p,i)
+  }
+ })
 }
 window.addEventListener('online',retryPortraits)
 window.addEventListener('pageshow',retryPortraits)
 document.addEventListener('visibilitychange',retryPortraits)
 function img(i){
- const portrait=portraits[i]
- const src=portrait.src?'src="'+portrait.src+'"':portrait.loading?'style="visibility:hidden"':''
- return '<img data-portrait="'+i+'" class="'+ids[i]+'" '+src+' alt="'+names[i]+'" draggable="false">'
+ const p=portraits[i]
+ return '<img data-portrait="'+i+'" class="'+ids[i]+'" src="'+p.urls[p.index]+'" alt="'+names[i]+'" draggable="false">'
 }
 const button=(label,action,cl='')=>'<button class="'+cl+'" onclick="'+action+'">'+label+'</button>'
 function size(){
@@ -1873,7 +1867,7 @@ function voteDetails(){
 page(3,won?'あなたの勝利':'あなたの敗北','<div class="caption">'+(judgement.tied?'両吊り　':'処刑　')+(out.map(i=>seats[i]).join('・')||'なし')+'　／　'+outcome+'</div><section class="panel result"><div class="resultRow"><span>席</span><span>初期役職</span><span></span><span>最終役職</span><span>投票先</span></div>'+final.map((r,i)=>seatRow(i,'resultRow','<em>'+seatName(i)+'</em>'+cell(first[i])+'<span>→</span>'+cell(r)+'<span>'+(i>=4?'―':seats[votes[i]])+'</span>')).join('')+'</section><div class="row">'+button('夜の行動','reveal()')+button('タイトル','home()')+'</div>'+button('もう一度遊ぶ','modeMenu()','cta'))
 }
 function reveal(){modal('<h2>夜の行動</h2>'+record.map(t=>'<div class="event">'+t+'</div>').join(''))}
-ids.forEach(loadPortrait)
+portraits.forEach(loadPortrait)
 const previousSession=savedSession()
 if(previousSession)joinMatch(previousSession)
 else home()

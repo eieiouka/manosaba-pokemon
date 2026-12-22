@@ -480,8 +480,8 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
 
 .guideCard.moving{z-index:2;border-color:#ffd89e;box-shadow:0 0 10px #ffd89eaa;color:var(--gold)}
 .guideGroup aside{display:grid;gap:4px;justify-items:center}
-.guide .guideReplay{width:100%;min-height:46px;padding:4px 2px;font:bold 16px/1.25 system-ui,sans-serif;white-space:nowrap;color:#94ffb9;border-color:#68dd9f99;background:#103531}
-.guideLower{display:grid;grid-template-columns:minmax(0,1fr) 42%;align-items:center;gap:6px;border-top:1px dashed #b8b8e44a;margin-top:9px;padding-top:9px}
+.guide .guideReplay{width:5.8em;min-height:46px;padding:4px 2px;font:bold 16px/1.25 system-ui,sans-serif;white-space:nowrap;color:#94ffb9;border-color:#68dd9f99;background:#103531}
+.guideLower{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;border-top:1px dashed #b8b8e44a;margin-top:9px;padding-top:9px}
 .guideLower .gGrave,.guideLower .gKey,.guideLower .gReports{margin:0;padding:0;border:0}
 .guideLower .gGrave .guideCard{width:32%}
 .guideLower .gReports div:first-child{border:1px solid #92eaff;background:#173e58;color:#b8f1ff;border-radius:5px}
@@ -490,7 +490,6 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
 @media(max-width:440px),(max-height:630px){
  .guide .guideReplay{font-size:14px}
  .guideLower{margin-top:6px;padding-top:6px}
- .guideLower:has(.gReports){grid-template-columns:minmax(0,1fr) 32%}
  .guideLower .gGrave{gap:3px}
 }
 @media(max-height:440px){.guide .guideReplay{min-height:36px;padding:1px;font-size:13px}}
@@ -655,7 +654,7 @@ const guideSteps=[
  ['役職確認','自分のカードをめくろう','You があなた。最初に見るのは自分の1枚','カード1枚が1人分の役職です。4人に1枚ずつ配り、残り2枚は墓地へ。次のページから、自分の役職が違う場合を順番に見てみましょう。'],
  ['夜 ①','自分が村人なら','エマは朝まで待つ','村人に夜の行動はありません。他の人が何をしたかは見えないので、昼になったらみんなの話を聞いて推理しましょう。'],
  ['夜 ②','自分が人狼なら','ナノカがもう1人の人狼を確認','Bがヒロだと分かりました。仲間が墓地にいる場合は、プレイヤーの中にいる人狼は自分だけです。カードは交換しません。'],
- ['夜 ③','占い師がほかの人を見る場合','ココがAの手札を確認','占えるのは、ほかの1人か墓地の2枚のどちらかです。この例ではAを選び、ナノカだと分かりました。結果は自分だけが見られます。'],
+ ['夜 ③','占い師が他の人を見る場合','ココがAの手札を確認','占えるのは、ほかの1人か墓地の2枚のどちらかです。この例ではAを選び、ナノカだと分かりました。結果は自分だけが見られます。'],
  ['夜 ③','占い師が中央を見る場合','ココが墓地の2枚を確認','中央の2枚を選ぶと、両方の役職が分かります。この例ではエマとヒロです。ほかの人の手札は見られません。'],
  ['夜 ④','自分が怪盗なら','ミリアがBと手札を交換','ほかの1人と必ず交換し、手に入れた札を自分だけが確認します。この例では自分が人狼、Bが怪盗になります。Bには交換が通知されません。'],
  ['夜 ⑤','自分が墓荒らしなら','シェリーが墓地の1枚と交換','墓地のどちらか1枚と必ず交換し、新しい札を確認します。夜の行動は最初の役職で1回だけ。占い師になっても、もう占えません。'],
@@ -671,8 +670,8 @@ const guideSteps=[
  ['平和村','人狼が2枚とも墓地にいたら','夜の交換が終わった後の墓地に注目','4人の手札に人狼が1枚もなければ平和村です。誰を吊っても、両吊りでも、誰も吊らなくても、4人全員の勝ちです。']
 ]
 const lessonClaims=[1,0,2,1]
-const lessonReports=['墓地はエマとヒロ','行動なし','Cと交換してシェリーになった','Aはエマ']
-const lessonFinal=[1,4,3,5,0,2]
+const lessonReports=['墓地はエマとヒロ','行動なし','Aと交換してエマになった','Aはエマ']
+const lessonFinal=[1,2,4,5,0,3]
 const lessonVotes=[
  [[3,3,3,2],lessonFinal,'人狼のCを処刑！'],
  [[3,2,3,2],lessonFinal,'人狼が2人で両吊り！'],
@@ -696,16 +695,16 @@ function guideDay(k,replay){
    content='<span class="gBallot">'+seats[vote[0][i]]+'に投票</span><b>'+name+'</b><div class="guideCard faceDown">？</div>'
   }else{
    const id=lessonClaims[i]
-   const guess=['','？',img(3),img(5)+img(4)][i]
+   const guess=['',img(2),img(0),img(5)+img(4)][i]
    content='<b>'+name+'</b><div class="gClaim" style="color:'+tones[id]+'">'+img(id)+'<span>'+(i?'自称・':'')+N[rank(id)]+'</span></div>'
-   if(k===11&&i)content+='<div class="gThought" aria-label="'+['','不明','シェリー','ヒロかナノカ'][i]+'">'+guess+'</div>'
+   if(k===11&&i)content+='<div class="gThought" aria-label="'+['','ミリア','エマ','ヒロかナノカ'][i]+'">'+guess+'</div>'
   }
   return '<div class="gPlayer">'+content+'</div>'
  }
  let detail=''
  if(vote)detail='<div class="gGrave">墓地<div class="guideCard faceDown">？</div><div class="guideCard faceDown">？</div></div>'
  else if(k===10)detail='<div class="gReports">'+lessonReports.map((line,i)=>'<div><b>'+seats[i]+'</b>'+line+'</div>').join('')+'</div>'
- else detail='<div class="gKey">'+({9:'COは自称。手札はまだ秘密です',11:'？ 不明　／　立ち絵2人はどちらか',12:'白枠　白だと思う人　　赤枠　投票先'})[k]+'</div>'
+ else detail='<div class="gKey">'+({9:'COは自称。手札はまだ秘密です',11:'Bの報告を信じた場合の予想',12:'白枠　白だと思う人　　赤枠　投票先'})[k]+'</div>'
  return '<div class="guideBoard gDay"><div class="gPlayers">'+players.map(seat).join('')+'</div><div class="guideLower">'+detail+replay+'</div><div class="gStatus" aria-live="polite"></div></div>'
 }
 async function runDay(page,k,reduced,wait,active){
@@ -760,12 +759,12 @@ async function runDay(page,k,reduced,wait,active){
  status.textContent=caption+' '+(result.peace?'全員Win！':result.won?'村人Win！':'人狼Win！')
  status.classList.add('gWon')
  effect(result.won?'battle/victory':'battle/defeat')
- if(k===13)page.querySelector('p').textContent='Cが占い師を騙っていました。嘘をついたのは人狼のAとC。YouとBは最初の役職も夜の行動も正直に話しました。'
+ if(k===13)page.querySelector('p').textContent='エマは墓地にいました。BがAから受け取ったのはナノカで、Aはミリアに。占い師を名乗ったCは墓地からヒロを引いていました。'
 }
 function help(k=0){
  const [phase,title,example,body]=guideSteps[k]
  const slot=j=>'<div class="guideSeat">'+(j<4?'<b>'+seats[j]+'</b>':'')+'<div class="guideCard faceDown">？</div></div>'
- const replay=k>0?button('もう一度<br>動きを見る','help('+k+')','guideReplay'):''
+ const replay=k>0&&k!==2?button('もう一度<br>動きを見る','help('+k+')','guideReplay'):''
  const board=k===0?guideTeams():k>=9?guideDay(k,replay):'<div class="guideBoard"><div class="guideGroup"><small>手札</small>'+players.map(slot).join('')+'</div><div class="guideGroup"><small>墓地</small>'+slot(4)+slot(5)+'<aside><div class="nightStatus"></div>'+replay+'</aside></div></div>'
  const last=k===guideSteps.length-1
  dlg.innerHTML='<section class="guide" data-step="'+k+'"><div class="guideTop">ルール　／　'+phase+button('閉じる','dlg.close()')+'</div><h2>'+title+'</h2>'+board+'<div class="guideExample" aria-live="polite">'+example+'</div><p>'+body+'</p><div class="guideNav"><button '+(k?'':'disabled')+' onclick="help('+(k-1)+')">前へ</button><span>'+(k+1)+' / '+guideSteps.length+'</span>'+button(last?'閉じる':k===8?'昼へ':'次へ',last?'dlg.close()':'help('+(k+1)+')')+'</div></section>'
@@ -828,7 +827,7 @@ async function runGuide(page,step){
  show(4,null);show(5,null)
  say('③ 怪盗の交換')
  await wait(600);if(!active())return
- await swap(2,3);if(!active())return
+ await swap(2,1);if(!active())return
  await wait(650);if(!active())return
  say('④ 墓荒らしの交換')
  await wait(450);if(!active())return

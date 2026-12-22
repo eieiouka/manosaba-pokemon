@@ -239,7 +239,15 @@ function waitingView(s,now){
  const offset=Math.floor(queue.indexOf(s)/4)*4
  const head=queue[offset]
  const humanCount=Math.min(4,queue.length-offset)
- const reserved=now>=head.third?3:now>=head.second?2:1
+ // Only slow the displayed third seat for a lone player. Preserve the
+ // original start time and drop the extra delay as soon as another joins.
+ let third=head.third
+ if(humanCount===1){
+  const later=head.rematch?Math.max(third,head.second+1000):third+1500
+  const deadline=offset===0&&startAt?startAt-(head.rematch?350:900):Infinity
+  third=Math.max(third,Math.min(later,deadline))
+ }
+ const reserved=now>=third?3:now>=head.second?2:1
  return {phase:-1,waiting:Math.max(humanCount,reserved),busy:offset>0||occupied()||reviewing(now)}
 }
 function match(now){

@@ -109,7 +109,7 @@ try{
  }
  // Staged seats cannot hold humans out of the next table.
  await request(1,'join')
- for(let t=0;t<5750;t+=250){
+ for(let t=0;t<7250;t+=250){
   now+=250
   if((await request(1,'poll')).waiting===3)break
  }

@@ -626,13 +626,13 @@ dialog:has(.account){overflow:auto;padding:16px;width:min(430px,96vw)}
 <header><div class="brand"><svg viewBox="0 0 42 42" fill="currentColor"><path d="M29 3A19 19 0 1 0 39 28A17 17 0 0 1 29 3M30 9L32 16L38 18L32 20L30 27L28 20L22 18L28 16Z"/></svg>MOONLIT TRIAL</div>
 <button id="exit" hidden onclick="leave()">戻る</button><button id="audioToggle" onclick="toggleAudio()">音 ON</button><button onclick="help()">遊び方</button></header>
 <main></main></section></div><dialog></dialog>
-<script src="./strategy.js?v=3"></script>
+<script src="/onenight/strategy.js?v=3"></script>
 <script>
 const $=s=>document.querySelector(s),main=$('main'),dlg=$('dialog'),N=['村人','占い師','怪盗','墓荒らし','人狼'],E=['VILLAGER','SEER','THIEF','GRAVEDIGGER','WEREWOLF'],C=['#ffd791','#a3e5ff','#d4adff','#8fe4c5','#ff8b96'],D=['夜の行動はありません。証言から人狼を探しましょう。','他の1人か、墓地の2枚を確認します。','他の1人と交換し、受け取った役職を確認します。','墓地の1枚と交換し、受け取った役職を確認します。','もう1人の人狼が誰かを確認します。墓地にいる場合もあります。']
 let audible=true,audioContext,volume
 const audioFiles=new Map(),activeSounds=new Set()
 const resultSounds=['attacks/hit','attacks/cut','battle/victory','battle/defeat']
-const soundUrl=name=>'./sounds/'+name+'.mp3'
+const soundUrl=name=>'/onenight/sounds/'+name+'.mp3'
 try{audible=localStorage.getItem('onenight-muted')!=='1'}catch{}
 function syncAudio(){
  for(const b of document.querySelectorAll('#audioToggle,.guideAudio')){
@@ -645,7 +645,7 @@ function prepareSound(name){
   const task=fetch(soundUrl(name)).then(response=>{
    if(!response.ok)throw Error('Missing audio')
    return response.arrayBuffer()
-  }).then(data=>audioContext.decodeAudioData(data)).catch(()=>{audioFiles.delete(name);return null})
+  }).then(data=>new Promise((ok,fail)=>audioContext.decodeAudioData(data,ok,fail))).catch(()=>{audioFiles.delete(name);return null})
   audioFiles.set(name,task)
  }
  return audioFiles.get(name)
@@ -655,7 +655,7 @@ function unlockAudio(){
  try{
   const Context=window.AudioContext||window.webkitAudioContext
   if(!Context)return
-  if(!audioContext){
+  if(!audioContext||audioContext.state==='closed'){
    audioContext=new Context()
    volume=audioContext.createGain()
    volume.gain.value=.55
@@ -665,14 +665,17 @@ function unlockAudio(){
    silent.connect(volume)
    silent.start()
   }
-  if(audioContext.state!=='running')audioContext.resume().catch(()=>{})
+  if(audioContext.state!=='running')audioContext.resume()?.catch(()=>{})
+  prepareSound('ui/button-click-v2')
   for(const name of resultSounds)prepareSound(name)
  }catch{}
 }
 function stopSounds(){
  for(const node of activeSounds){
-  if(node.stop)node.stop()
-  else node.pause()
+  try{
+   if(node.stop)node.stop()
+   else node.pause()
+  }catch{}
  }
  activeSounds.clear()
 }
@@ -704,6 +707,8 @@ function toggleAudio(){
  else{audioEpoch++;stopSounds()}
 }
 syncAudio()
+// Start the audio context inside the touch gesture, before the first click.
+document.addEventListener('touchend',unlockAudio,{passive:true,capture:true})
 document.addEventListener('click',e=>{
  const b=e.target.closest('button')
  if(!b||b.matches('#audioToggle,.guideAudio'))return

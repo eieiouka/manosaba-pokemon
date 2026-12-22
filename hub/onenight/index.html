@@ -998,7 +998,7 @@ function joinMatch(){
  const token=Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('')
  net={token,phase:-1,joining:true,last:Date.now()}
  $('#exit').hidden=true
- main.innerHTML='<section class="panel lobby"><h2>対戦相手を探しています…</h2>'+button('キャンセル','home()')+'</section>'
+ main.innerHTML='<section class="panel lobby"><h2>対戦相手を探しています…</h2><p>4人揃うと開始します。</p>'+button('キャンセル','home()')+'</section>'
  syncMatch()
 }
 async function syncMatch(){

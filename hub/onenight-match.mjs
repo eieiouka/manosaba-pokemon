@@ -1,6 +1,7 @@
 import {checkpoint} from './recovery.mjs'
 import './onenight/strategy.js'
-import {randomInt} from 'node:crypto'
+import {identity,nightProfiles,useNightDisk} from './night-profiles.mjs'
+import {randomInt,randomUUID} from 'node:crypto'
 
 // Player decisions are stored in the sender's local You/A/B/C coordinates.
 const seats=[0,1,2,3], other=[1,2,3], labels=['You','A','B','C','墓地','墓地']
@@ -160,11 +161,16 @@ const sessions=new Map()
 let queue=[],startAt=0,saveNight
 export function enableNightResume(dir){
  const disk=checkpoint(dir,'onenight')
+ useNightDisk(dir)
  const stored=disk.load()
  if(stored){
   const {value,elapsed}=stored,delay=elapsed+3000
   queue=value.queue
-  startAt=value.startAt?value.startAt+delay:0
+  for(const s of queue){
+   s.second=s.second?s.second+delay:Date.now()+1500
+   s.third=s.third?s.third+delay:Date.now()+3500
+  }
+  startAt=value.startAt?Math.min(value.startAt+delay,Date.now()+9000):0
   const games=new Set()
   for(const s of value.players){
    s.last+=delay
@@ -179,40 +185,73 @@ export function enableNightResume(dir){
  }
  saveNight=(force=false)=>{
   const players=[...sessions.values()]
-  const key=players.length?JSON.stringify(players.map(s=>[s.token,s.game?.phase,s.game?.answers[s.index]!==null])):''
+  const key=players.length?JSON.stringify([startAt,players.map(s=>[s.token,s.game?.phase,s.game?.answers[s.index]!==null])]):''
   return disk.save(key,()=>({players,queue,startAt}),force)
  }
  return saveNight
 }
+function record(g){
+ if(g.phase===8&&!g.recorded){
+  nightProfiles.settle(g)
+  g.recorded=true
+ }
+}
 function leave(s,now){
- sessions.delete(s.token)
  if(s.game){
   const g=s.game
   advance(g,now)
+  if(g.phase===8)record(g)
+  else nightProfiles.settle(g,s.index)
   g.people[s.index]=null
   if(g.phase<8&&g.answers[s.index]===null)schedule(g,s.index,now)
  }else{
   queue=queue.filter(x=>x!==s)
   if(!queue.length)startAt=0
  }
+ sessions.delete(s.token)
+}
+// Seats in each group of four are FIFO. CPU reservations are replaceable
+// until the game starts, so they never split two waiting humans.
+function occupied(){
+ for(const s of sessions.values())if(s.game&&s.game.phase<8)return true
+ return false
+}
+function reviewing(now){
+ for(const s of sessions.values()){
+  if(s.game?.phase===8&&now-Math.max(s.last,s.game.end)<15000)return true
+ }
+ return false
+}
+function waitingView(s,now){
+ const offset=Math.floor(queue.indexOf(s)/4)*4
+ const head=queue[offset]
+ const humanCount=Math.min(4,queue.length-offset)
+ const reserved=now>=head.third?3:now>=head.second?2:1
+ return {phase:-1,waiting:Math.max(humanCount,reserved),busy:offset>0||occupied()||reviewing(now)}
 }
 function match(now){
  if(!queue.length)return
- if(!startAt)startAt=now+randomInt(15000,35001)
+ if(occupied()||queue.length<4&&reviewing(now)){startAt=0;return}
+ if(!startAt)startAt=now+randomInt(6000,9001)
  if(queue.length<4&&now<startAt)return
- const people=shuffle([...queue,...Array(4-queue.length).fill(null)])
+ const people=queue.splice(0,4)
+ while(people.length<4)people.push(null)
+ shuffle(people)
  const game=createGame(people,now)
+ game.matchId=randomUUID()
+ game.members=people.map(s=>s?.pid?{id:s.pid}:null)
  people.forEach((s,index)=>{if(s)Object.assign(s,{index,game})})
- queue=[]
  startAt=0
 }
 setInterval(()=>{
+ try{
  const now=Date.now()
  for(const s of sessions.values()){
   if(now-s.last>(s.game?90000:30000))leave(s,now)
  }
  match(now)
  saveNight?.()
+ }catch(e){console.error('Night settlement retry',e.code??e.name)}
 },1000).unref()
 
 export async function oneNight(req,res){
@@ -221,22 +260,38 @@ export async function oneNight(req,res){
  try{
   let body=''
   for await(const chunk of req){body+=chunk;if(body.length>1200)return reply(413,{})}
-  const {token,op,phase,value}=JSON.parse(body)
+  const {token,op,phase,value,profileKey,nickname,offset}=JSON.parse(body)
+  if(op==='ranking')return reply(200,nightProfiles.ranking(Number.isSafeInteger(offset)&&offset>0?Math.min(10000,offset):0))
+  const pid=identity(profileKey)
+  if(op==='profile'||op==='register'){
+   if(!pid)return reply(400,{error:'プロフィールを確認できません。'})
+   if(op==='profile')return reply(200,{profile:nightProfiles.get(pid)})
+   const result=nightProfiles.register(pid,nickname)
+   return reply(result.error?400:200,result)
+  }
   if(typeof token!=='string'||! /^[a-f0-9]{48}$/.test(token))return reply(400,{})
   const now=Date.now()
   let s=sessions.get(token)
   if(!s&&op==='join'){
+   if(!pid||!nightProfiles.get(pid))return reply(403,{error:'プロフィールで名前を決めてください。'})
+   if([...sessions.values()].some(x=>x.pid===pid&&(!x.game||x.game.phase<8)))return reply(409,{error:'すでに待機中か対戦中です。'})
+   // Retire the returning player's result session atomically with requeue.
+   for(const old of sessions.values())if(old.pid===pid&&old.game?.phase===8)leave(old,now)
    if(sessions.size>=1000)return reply(503,{})
-   match(now)
-   s={token,last:now}
+   s={token,pid,last:now,second:now+randomInt(1200,2201),third:now+randomInt(3100,4201)}
    sessions.set(token,s)
    queue.push(s)
   }
   if(!s)return reply(410,{})
-  if(op==='leave'){leave(s,now);saveNight?.();return reply(200,{})}
+  if(op==='leave'){leave(s,now);match(now);saveNight?.();return reply(200,{})}
+  if(op==='review'){
+   if(s.game?.phase!==8)return reply(400,{})
+   s.last=now
+   return reply(200,{})
+  }
   s.last=now
   match(now)
-  if(!s.game){if(op==='join')saveNight?.();return reply(200,{phase:-1})}
+  if(!s.game){if(op==='join')saveNight?.();return reply(200,waitingView(s,now))}
   const g=s.game,i=s.index
   advance(g,now)
   if(op==='answer'&&phase===g.phase&&phase<8&&g.answers[i]===null){
@@ -244,7 +299,14 @@ export async function oneNight(req,res){
    g.answers[i]=value
    advance(g,now)
   }
+  if(g.phase===8){record(g);match(now)}
   if(op!=='poll')saveNight?.()
-  return reply(200,view(g,i,now))
- }catch{return reply(400,{})}
+  const data=view(g,i,now)
+  if(s.pid&&g.phase===8)data.score=nightProfiles.score(g.matchId,s.pid)
+  return reply(200,data)
+ }catch(e){
+  if(e instanceof SyntaxError)return reply(400,{})
+  console.error('Night operation failed',e.code??e.name)
+  return reply(503,{})
+ }
 }

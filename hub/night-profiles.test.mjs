@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict'
+import {mkdtempSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {openNightProfiles,identity} from './night-profiles.mjs'
+const dir=mkdtempSync(tmpdir()+'/night-test-')
+let db=openNightProfiles(dir)
+try{
+ const id=identity('a'.repeat(64)),other=identity('b'.repeat(64))
+ assert.equal(identity('invalid'),null)
+ assert.ok(db.register(id,'  ').error)
+ assert.equal(db.register(id,'Test').profile.points,0)
+ assert.ok(db.register(other,'ＴＥＳＴ').error)
+ db.register(other,'Another')
+ const first=[0,1,4,2,3,5]
+ function game(n,win,p=id){
+  return {matchId:String(n),members:[{id:p},null,null,null],first,final:first,history:{7:win?[2,1,1,3]:[1,3,3,2]}}
+ }
+ assert.equal(db.ranking(0).total,0)
+ for(const [i,value] of [10,22,34,46,58,73,88,103,118,133,153,173].entries()){
+  const g=game(i,true)
+  db.settle(g)
+  db.settle(g)
+  const s=db.score(g.matchId,id)
+  assert.equal(s.after,value)
+  assert.equal(s.promoted,i===7)
+  assert.equal(s.bonus,i===0?0:i<5?2:i<10?5:10)
+ }
+ for(let n=12;n<24;n++)db.settle(game(n,false))
+ db.close()
+ db=openNightProfiles(dir)
+ const p=db.register(id,'Renamed').profile
+ assert.deepEqual([p.points,p.rank,p.rate,p.recent,p.sample,p.streak],[100,'二段',50,40,20,0])
+ const quit=game(24,true,other)
+ db.settle({...quit,final:null,history:[]},0)
+ db.settle(quit)
+ assert.equal(db.get(other).points,-10)
+ assert.equal(db.admin('another',0).records[0].reason,'途中退出')
+ assert.equal(db.admin('renamed',0).rows,24)
+ assert.deepEqual(db.ranking(0).players[0],{position:1,nickname:'Renamed',points:100,recent:40,sample:20})
+ db.settle(game(25,true))
+ assert.equal(db.get(id).points,110)
+ console.log('Night profile checks passed')
+}finally{db.close();rmSync(dir,{recursive:true,force:true})}

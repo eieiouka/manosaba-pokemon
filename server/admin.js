@@ -1,3 +1,4 @@
+import {nightProfiles} from '../hub/night-profiles.mjs';
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {roster} from '../src/data.js';
@@ -56,6 +57,11 @@ export function createAdmin({password='',profiles,handlePersistence,flush,live,r
    return json(401,{error:'パスワードが違います'});
   }
   failures.delete(ip);
+  if(url.pathname==='/admin/onenight'){
+   const offset=Math.max(0,Math.trunc(Number(url.searchParams.get('offset'))||0));
+   try{return json(200,nightProfiles.admin((url.searchParams.get('q')||'').slice(0,100),offset))}
+   catch{return json(503,{error:'人狼の記録を読み込めませんでした'})}
+  }
   if(url.pathname==='/admin/live')return json(200,{...live(),characters:Object.fromEntries(roster.map(c=>[c.id,c.short]))});
   if(!['/admin/users','/admin/history','/admin/parties','/admin/ability-usage','/admin/top3-archives','/admin/owner-archives'].includes(url.pathname))return json(404,{error:'not found'});
   try{

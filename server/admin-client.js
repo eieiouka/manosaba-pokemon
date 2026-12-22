@@ -196,8 +196,27 @@ async function loadOwnerArchives(page=0){
   detail.append(summary,button,document.createTextNode(' '),download,info);return detail;
  }):[el('p','まだ保存済みの対戦はありません。')]));
 }
-function logout(){generation++;clearInterval(interval);interval=null;password='';$('dashboard').hidden=true;$('login').hidden=false;$('password').value='';$('users').replaceChildren();$('records').replaceChildren();$('metrics').replaceChildren();$('abilityUsageRows').replaceChildren();$('abilityUsageSummary').textContent='';$('archives').replaceChildren();ownerSeq++;ownerCursors=[null];ownerPageIds=[];ownerNextCursor=null;$('ownerArchives').replaceChildren();$('ownerArchiveSummary').textContent='';$('ownerArchiveBulk').disabled=true;status('ログアウトしました')}
-async function refresh(){const jobs=await Promise.allSettled([loadLive(),loadUsers(),loadHistory(),loadAbilityUsage(),loadTop3Archives(),loadOwnerArchives()]);const rejected=jobs.find(j=>j.status==='rejected');if(rejected)fail(rejected.reason);else status('')}
+let nightOffset=0,nightQuery='',nightSeq=0;
+async function loadNight(){
+ const seq=++nightSeq;
+ const data=await api('onenight',{q:nightQuery,offset:nightOffset});
+ if(seq!==nightSeq)return;
+ const pct=v=>v===null?'―':v.toFixed(1)+'%';
+ const row=values=>{const tr=el('tr');for(const v of values)tr.append(el('td',v));return tr};
+ const cards=['エマ','ココ','ミリア','シェリー','ナノカ','ヒロ'];
+ $('nightCount').textContent=data.total+'人 ／ 延べ'+data.rows+'件の記録';
+ $('nightPlayers').replaceChildren(...data.users.map(p=>row([p.nickname,p.rank,p.points,p.wins,p.losses,pct(p.rate),pct(p.recent),p.streak])));
+ $('nightRows').replaceChildren(...data.records.map(r=>{
+  const v=JSON.parse(r.votes)[r.seat];
+  return row([dateFormat.format(new Date(r.ended)),r.nickname,r.won?'勝利':'敗北',r.reason,r.humans,cards[r.initial]+' → '+(cards[r.final]||'―'),v==null?'―':['You','A','B','C'][(v-r.seat+4)%4],r.before+' → '+r.after,'+'+r.bonus]);
+ }));
+ pager('night',nightOffset,Math.max(data.total,data.rows));
+}
+$('nightSearch').onsubmit=e=>{e.preventDefault();nightQuery=$('nightName').value;nightOffset=0;loadNight().catch(fail)};
+$('nightPrev').onclick=()=>{nightOffset=Math.max(0,nightOffset-50);loadNight().catch(fail)};
+$('nightNext').onclick=()=>{nightOffset+=50;loadNight().catch(fail)};
+function logout(){nightSeq++;nightOffset=0;nightQuery='';$('nightName').value='';$('nightPlayers').replaceChildren();$('nightRows').replaceChildren();$('nightCount').textContent='';$('nightPage').textContent='';generation++;clearInterval(interval);interval=null;password='';$('dashboard').hidden=true;$('login').hidden=false;$('password').value='';$('users').replaceChildren();$('records').replaceChildren();$('metrics').replaceChildren();$('abilityUsageRows').replaceChildren();$('abilityUsageSummary').textContent='';$('archives').replaceChildren();ownerSeq++;ownerCursors=[null];ownerPageIds=[];ownerNextCursor=null;$('ownerArchives').replaceChildren();$('ownerArchiveSummary').textContent='';$('ownerArchiveBulk').disabled=true;status('ログアウトしました')}
+async function refresh(){const jobs=await Promise.allSettled([loadNight(),loadLive(),loadUsers(),loadHistory(),loadAbilityUsage(),loadTop3Archives(),loadOwnerArchives()]);const rejected=jobs.find(j=>j.status==='rejected');if(rejected)fail(rejected.reason);else status('')}
 $('loginForm').onsubmit=async e=>{e.preventDefault();password=$('password').value;$('password').value='';generation++;status('認証中…');try{await loadLive();$('login').hidden=true;$('dashboard').hidden=false;status('');await refresh();if(password){clearInterval(interval);interval=setInterval(()=>loadLive().catch(fail),10000)}}catch(e){password='';fail(e)}};
 $('logout').onclick=logout;$('refresh').onclick=refresh;
 $('searchForm').onsubmit=e=>{e.preventDefault();query=$('query').value;userOffset=0;loadUsers().catch(fail)};

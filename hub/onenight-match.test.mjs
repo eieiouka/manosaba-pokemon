@@ -70,9 +70,12 @@ assert.equal(knownWhite.risk[3],0)
 const {oneNight}=await import('./onenight-match.mjs')
 const realNow=Date.now
 let now=realNow()
-async function request(id,op){
+import {nightProfiles,identity} from './night-profiles.mjs'
+async function request(id,op,seat=id){
+ const profileKey=String(id).repeat(64)
+ if(op==='join')nightProfiles.register(identity(profileKey),'test'+id)
  const req={method:'POST',headers:{'content-type':'application/json'},
-  async *[Symbol.asyncIterator](){yield JSON.stringify({token:String(id).repeat(48),op})}}
+  async *[Symbol.asyncIterator](){yield JSON.stringify({profileKey,token:String(seat).repeat(48),op})}}
  let data
  await oneNight(req,{writeHead(status){assert.equal(status,200);return this},end(body){data=JSON.parse(body)}})
  return data
@@ -82,13 +85,64 @@ try{
  for(const size of [1,2,3,4]){
   for(let id=1;id<=size;id++)assert.equal((await request(id,'join')).phase,id===4?0:-1)
   if(size<4){
-   now+=14999
-   assert.equal((await request(1,'poll')).phase,-1)
-   now+=20001
+   assert.equal((await request(1,'poll')).waiting,size)
+   now+=2300
+   assert.equal((await request(1,'poll')).waiting,Math.max(2,size))
+   now+=2000
+   assert.equal((await request(1,'poll')).waiting,3)
+   now+=4700
   }
   for(let id=1;id<=size;id++)assert.equal((await request(id,'poll')).phase,0)
   for(let id=1;id<=size;id++)await request(id,'leave')
  }
+ // Staged seats cannot hold humans out of the next table.
+ await request(1,'join')
+ now+=4500
+ assert.equal((await request(1,'poll')).waiting,3)
+ for(const id of [2,3])assert.equal((await request(id,'join')).phase,-1)
+ assert.equal((await request(4,'join')).phase,0)
+ for(const id of [5,6,7,8,9])assert.equal((await request(id,'join')).busy,true)
+ now+=11000
+ assert.equal((await request(5,'poll')).waiting,4)
+ assert.equal((await request(9,'poll')).waiting,3)
+ for(const id of [1,2,3])await request(id,'leave')
+ assert.equal((await request(5,'poll')).phase,-1)
+ await request(4,'leave')
+ for(const id of [5,6,7,8])assert.equal((await request(id,'poll')).phase,0)
+ assert.equal((await request(9,'poll')).busy,true)
+ for(const id of [5,6,7,8])await request(id,'leave')
+ assert.equal((await request(9,'poll')).busy,false)
+ now+=9000
+ assert.equal((await request(9,'poll')).phase,0)
+ await request(9,'leave')
+ // Two humans in the previous table, one waiting. Keep both CPU seats replaceable.
+ await request(1,'join')
+ await request(2,'join')
+ now+=9000
+ let state=await request(1,'poll')
+ while(state.phase<7){
+  now+=state.left
+  state=await request(1,'poll')
+ }
+ assert.equal(state.phase,7)
+ await request(3,'join')
+ now+=10000
+ assert.deepEqual(await request(3,'poll'),{phase:-1,busy:true,waiting:3})
+ now+=state.left-10000
+ assert.equal((await request(1,'poll')).phase,8)
+ await request(2,'poll')
+ for(let k=0;k<3;k++){
+  now+=10000
+  await request(2,'review')
+  assert.deepEqual(await request(3,'poll'),{phase:-1,busy:true,waiting:3})
+ }
+ await request(1,'join',4)
+ now+=10000
+ assert.equal((await request(3,'poll')).busy,true)
+ assert.equal((await request(2,'join',5)).waiting,3)
+ now+=9000
+ for(const id of [3,4,5])assert.equal((await request(id,'poll')).phase,0)
+ for(const id of [3,4,5])await request(id,'leave')
 }finally{Date.now=realNow}
 // A timed-out CO overrides even a genuine seer. Never report the private result as Emma.
 for(let n=0;n<30;n++){

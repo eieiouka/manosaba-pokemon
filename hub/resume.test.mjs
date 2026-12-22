@@ -68,7 +68,12 @@ try{
  const night=await import('./onenight-match.mjs?before')
  const save=night.enableNightResume(dir)
  async function act(api,j,op,phase,value){
-  const req={method:'POST',headers:{'content-type':'application/json'},async *[Symbol.asyncIterator](){yield JSON.stringify({token:String(j).repeat(48),op,phase,value})}}
+  const profileKey=String(j).repeat(64)
+  if(op==='join'){
+   const {nightProfiles,identity}=await import('./night-profiles.mjs')
+   nightProfiles.register(identity(profileKey),'test'+j)
+  }
+  const req={method:'POST',headers:{'content-type':'application/json'},async *[Symbol.asyncIterator](){yield JSON.stringify({profileKey,token:String(j).repeat(48),op,phase,value})}}
   let response
   await api.oneNight(req,{writeHead(n){assert.equal(n,200);return this},end(s){response=JSON.parse(s)}})
   return response

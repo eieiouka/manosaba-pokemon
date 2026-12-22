@@ -572,9 +572,40 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
 main .lobby{margin:auto;text-align:center;padding:24px;max-width:95%}
 .lobby h2{font-size:20px}
 .lobby p{line-height:1.7}
+.lobby .waitingCount{color:var(--gold);font-size:23px;font-weight:700;font-variant-numeric:tabular-nums;margin:16px 0 6px}
+.lobby .waitingStatus{margin:0 0 18px}
 #game button.waiting:disabled{color:#eee;background:#484858;border:1px solid #868699;box-shadow:inset 0 3px 6px #1117;transform:translateY(2px);opacity:1;cursor:wait;white-space:nowrap;letter-spacing:0}
 #game button.waiting:after,#game button.waiting:before{display:none}
 #networkNote{position:fixed;z-index:10;top:6px;left:50%;transform:translateX(-50%);padding:6px 14px;border:1px solid var(--gold);border-radius:16px;background:#181931;color:#ffe6ae;font-size:14px;white-space:nowrap;pointer-events:none}
+.titleLinks{grid-template-columns:.82fr 1.1fr 1.18fr}
+.mobile .titleLinks{gap:4px}
+.mobile .titleLinks button{font-size:14px;letter-spacing:0;white-space:nowrap}
+dialog:has(.account){overflow:auto;padding:16px;width:min(430px,96vw)}
+.account{font-family:system-ui,sans-serif;font-size:14px;line-height:1.5}
+.account h2{margin-bottom:12px;color:var(--gold)}
+.account small{display:block;color:#c8cbe4;margin:7px auto}
+.account .prompt,.accountError{color:#ffbbac;font-size:14px;margin:6px auto}
+.account details{margin-top:10px;text-align:left;color:#efe0b7}
+.account summary{cursor:pointer;text-align:center}
+.account details p{margin:5px auto;color:white;font-size:13px;line-height:1.45}
+.nameForm{display:flex;gap:5px}
+.nameForm input{width:0;flex:1;background:#0e0f23;border:1px solid #9385a7;border-radius:8px;color:white;padding:8px;font-size:16px}
+.nameForm button{color:#fff0c4;padding:5px 10px;font-size:14px}
+.tier{background:linear-gradient(120deg,#4a253c,#29223d);border:1px solid #bc9b64;border-radius:9px;padding:9px;display:grid;grid-template-columns:1fr 1fr;font-size:22px;color:var(--gold);margin:12px auto}
+.tier span{grid-column:1/-1;font-size:13px;color:#fdf0ce}
+.accountStats{display:grid;grid-template-columns:1fr 1fr;gap:6px;color:#c1d5e5;font-size:13px}
+.accountStats div{padding:6px;border-radius:6px;background:#ffffff0c}
+.accountStats b{display:block;color:white;font-size:17px}
+.ladderScroll{max-height:50dvh;overflow:auto}
+.account table{width:100%;border-spacing:0;font-size:14px;font-variant-numeric:tabular-nums}
+.account td,.account th{padding:7px 3px;border-bottom:1px solid #ffffff20}
+.account th{color:var(--gold);position:sticky;top:0;background:#1e1d35;white-space:nowrap}
+.account td:nth-child(2){overflow-wrap:anywhere;text-align:left}
+.account td:first-child,.account td:nth-child(3){color:var(--gold)}
+.scoreLine{color:#ffe0a6;font:bold 18px/1.25 system-ui;text-align:center}
+.scoreLine.reward{animation:award .45s ease-out;color:#aef8cb}
+.mobile .scoreLine{font-size:15px}
+@keyframes award{from{transform:scale(.85);opacity:.3}to{transform:scale(1);opacity:1}}
 </style></head>
 <body><div id="networkNote" role="status" hidden>再接続中…</div><canvas aria-hidden="true"></canvas>
 <div id="safe"><section id="game">
@@ -923,7 +954,7 @@ async function runGuide(page,step){
  await swap(3,5);if(!active())return
  say('')
 }
-function leave(){modal('<h2>タイトルに戻る？</h2><p>進行中の裁判は終了します。</p>',button('戻る','dlg.close();home()'))}
+function leave(){modal('<h2>タイトルに戻る？</h2><p>'+(net?'途中退出は敗北として記録されます。':'進行中の裁判は終了します。')+'</p>',button('戻る','dlg.close();home()'))}
 function card(i,big=false){
  const r=rank(i)
  const el=big?'div':'button'
@@ -997,10 +1028,108 @@ function savedSession(){
 }
 window.addEventListener('online',()=>{if(net)syncMatch()})
 document.addEventListener('visibilitychange',()=>{if(net&&!document.hidden)syncMatch()})
-function modeMenu(){
- modal('<h2>対戦モードを選択</h2><div class="modes">'+button('対人戦','dlg.close();joinMatch()','cta')+button('CPU戦','dlg.close();start()')+'</div>')
+const nightKey='oneNight.player.v1'
+function accountKey(){
+ let key=localStorage.getItem(nightKey)
+ if(!key){
+  key=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
+  localStorage.setItem(nightKey,key)
+ }
+ return key
 }
-function disconnect(){
+async function profileApi(op,params={}){
+ const ctrl=new AbortController()
+ const timeout=setTimeout(()=>ctrl.abort(),10000)
+ try{
+  const res=await fetch('/onenight-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,profileKey:op==='ranking'?undefined:accountKey(),...params}),signal:ctrl.signal})
+  const data=await res.json()
+  if(!res.ok)throw Error(data.error||'通信に失敗しました。')
+  return data
+ }finally{clearTimeout(timeout)}
+}
+const percent=value=>value==null?'―':value.toFixed(1)+'%'
+function noticeError(node,error){
+ node.textContent=error.name==='SecurityError'?'ブラウザの保存を許可してください。':error.name==='Error'?error.message:'接続を確認して、もう一度お試しください。'
+}
+async function showProfile(join=false){
+ modal('<section class="account"><h2>プロフィール</h2><div class="profileBody">読み込み中…</div><div class="accountError" role="alert"></div></section>',button('ランキング','showRanking(0,'+join+')'))
+ const box=$('.profileBody'),error=$('.accountError')
+ try{
+  const {profile:p}=await profileApi('profile')
+  if(!box.isConnected||!dlg.open)return
+  if(join&&p){dlg.close();joinMatch();return}
+  box.innerHTML=(join?'<p class="prompt">対人戦の前に名前を決めてください。</p>':'')+
+   '<form class="nameForm"><input aria-label="名前" placeholder="名前（1〜12文字）" autocomplete="off" required><button type="submit">'+(join?'保存して対戦':'保存')+'</button></form>'+
+   '<small>対戦後、名前と成績がランキングに載ります。</small>'+
+   (p?'<div class="tier"><b>'+p.rank+'</b><strong>'+p.points+' pt</strong><span>次の段まで '+(p.next-p.points)+' pt</span></div><div class="accountStats"><div>通算<b>'+p.wins+'勝 '+p.losses+'敗</b></div><div>勝率<b>'+percent(p.rate)+'</b></div><div>直近20戦<b>'+percent(p.recent)+'</b></div><div>連勝<b>'+p.streak+'連勝</b></div></div>':'')+
+   '<details><summary>ポイントと昇段のしくみ</summary><p>対人戦は全試合が集計対象です。勝ち＋10、負け・途中退出は−10。100ptごとに昇段し、昇段した段の下限で降段を防ぎます。</p><p>連勝ボーナスは2〜5連勝で＋2、6〜10連勝で＋5、11連勝以上で＋10。負けると連勝はリセットされます。</p></details>'
+  const form=box.querySelector('form'),input=form.querySelector('input'),save=form.querySelector('button')
+  input.value=p?.nickname||''
+  form.onsubmit=async event=>{
+   event.preventDefault()
+   save.disabled=true
+   try{
+    await profileApi('register',{nickname:input.value})
+    if(!form.isConnected||!dlg.open)return
+    if(join){dlg.close();joinMatch()}else await showProfile()
+   }catch(e){noticeError(error,e)}finally{save.disabled=false}
+  }
+ }catch(e){box.textContent='';noticeError(error,e)}
+}
+async function showRanking(offset=0,join=false){
+ modal('<section class="account"><h2>ランキング</h2><div id="standings">読み込み中…</div></section>',button('プロフィール','showProfile('+join+')'))
+ const box=$('#standings')
+ try{
+  const data=await profileApi('ranking',{offset})
+  if(!box.isConnected)return
+  if(!data.players.length){box.textContent='まだ対戦記録がありません。';return}
+  box.innerHTML='<div class="ladderScroll"><table><thead><tr><th>順位</th><th>名前</th><th>pt</th><th>直近20戦<br>勝率</th></tr></thead><tbody></tbody></table></div><small>20戦未満の場合は対戦済みの試合で計算</small>'
+  const body=box.querySelector('tbody')
+  for(const p of data.players){
+   const row=body.insertRow()
+   for(const value of [p.position,p.nickname,p.points,percent(p.recent)])row.insertCell().textContent=value
+  }
+  if(data.total>30)box.insertAdjacentHTML('beforeend','<div class="row">'+(offset?button('前へ','showRanking('+(offset-30)+','+join+')'):'')+(offset+30<data.total?button('次へ','showRanking('+(offset+30)+','+join+')'):'')+'</div>')
+ }catch(e){noticeError(box,e)}
+}
+async function showScore(score,title){
+ if(!score)return
+ const line=document.createElement('div')
+ line.className='scoreLine'
+ line.setAttribute('role','status')
+ title.after(line)
+ const basic=score.delta-score.bonus
+ line.textContent=basic>0?'勝利 ＋10　'+(score.before+10)+' pt':'敗北 '+(basic===0?'±0':basic)+'　'+score.after+' pt'+(basic>-10?'　降段ブロック':'')
+ if(score.bonus){
+  await pause(1050)
+  if(!line.isConnected)return
+  line.classList.add('reward')
+  line.textContent=score.streak+'連勝ボーナス ＋'+score.bonus+'　'+score.after+' pt'
+  effect('battle/activate')
+ }
+ if(score.promoted){
+  await pause(1200)
+  if(!line.isConnected)return
+  line.textContent=score.rank+'に昇段！　'+score.after+' pt'
+  effect('status/protect')
+ }
+}
+function modeMenu(){
+ modal('<h2>対戦モードを選択</h2><div class="modes">'+button('対人戦','showProfile(true)','cta')+button('CPU戦','dlg.close();start()')+'</div><p style="font-size:14px;margin:8px auto">特定の人を狙うスナイプを防ぐため、<br>自分はYou、対戦相手は<br>A・B・Cと表示します。<br>対人戦は全試合が戦績に入ります。</p>')
+}
+let reviewToken,reviewTimer
+function reviewRequest(op){
+ if(!reviewToken)return
+ fetch('/onenight-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,token:reviewToken}),keepalive:op==='leave'}).catch(()=>{})
+}
+function endReview(rejoining=false){
+ clearInterval(reviewTimer)
+ if(!rejoining)reviewRequest('leave')
+ reviewToken=null
+}
+window.addEventListener('pagehide',()=>endReview())
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)reviewRequest('review')})
+function disconnect(review=false){
  if(!net)return
  const {token,timer,controller}=net
  net=null
@@ -1008,9 +1137,15 @@ function disconnect(){
  $('#networkNote').hidden=true
  clearTimeout(timer)
  controller?.abort()
+ if(review){
+  reviewToken=token
+  reviewTimer=setInterval(()=>{if(!document.hidden)reviewRequest('review')},4000)
+  return
+ }
  fetch('/onenight-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'leave',token}),keepalive:true}).catch(()=>{})
 }
 function joinMatch(saved){
+ endReview(true)
  disconnect()
  stopClock()
  const token=saved?.token??Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('')
@@ -1018,7 +1153,7 @@ function joinMatch(saved){
  if(saved)$('#networkNote').hidden=false
  storeSession()
  $('#exit').hidden=true
- main.innerHTML='<section class="panel lobby"><h2>対戦相手を探しています…</h2><p>4人揃うと開始します。</p>'+button('キャンセル','home()')+'</section>'
+ main.innerHTML='<section class="panel lobby"><h2 id="lobbyTitle">対戦相手を探しています…</h2><p class="waitingCount" role="status">待機：<span id="waitingCount">…</span>/4人</p><p class="waitingStatus">4人揃うと開始します。</p>'+button('キャンセル','home()')+'</section>'
  syncMatch()
 }
 async function syncMatch(){
@@ -1030,7 +1165,15 @@ async function syncMatch(){
  const timeout=setTimeout(()=>controller.abort(),5500)
  let data
  try{
-  const res=await fetch('/onenight-api',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({op:s.joining?'join':s.pending?'answer':'poll',token:s.token,phase:s.answerPhase??s.phase,value:s.pending?.value})})
+  const res=await fetch('/onenight-api',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({profileKey:s.joining?accountKey():undefined,op:s.joining?'join':s.pending?'answer':'poll',token:s.token,phase:s.answerPhase??s.phase,value:s.pending?.value})})
+  if([403,409].includes(res.status)){
+   await res.json()
+   if(net!==s||s.controller!==controller)return
+   home()
+   if(res.status===403)showProfile()
+   else modal('<h2>対人戦</h2><p>すでに待機中か対戦中です。</p>')
+   return
+  }
   if(res.status===400||res.status===410)s.failed=true
   if(!res.ok)throw Error()
   data=await res.json()
@@ -1048,6 +1191,11 @@ async function syncMatch(){
  s.last=Date.now()
  s.joining=false
  s.answerPhase=undefined
+ if(data.phase===-1){
+  $('#waitingCount').textContent=data.waiting??'…'
+  $('#lobbyTitle').textContent=data.busy?'次の対戦を待っています…':'対戦相手を探しています…'
+  $('.waitingStatus').textContent=data.waiting===4?'前の対戦が終わると開始します。':'4人揃うと開始します。'
+ }
  const end=s.last+data.left
  if(data.phase===s.phase&&data.phase>=0&&Math.abs(s.end-end)>1200){
   s.end=end
@@ -1135,7 +1283,8 @@ function renderMatch(d){
  if(p<8){effect('status/protect');return trial()}
  first=d.first;final=d.final;deck=final.map(rank);record=d.record
  judgement=tally(d.votes,deck)
- disconnect()
+ judgement.score=d.score
+ disconnect(true)
  trial()
  stopClock()
  showVerdict(judgement)
@@ -1150,10 +1299,11 @@ function readyForTrial(){
  trial()
 }
 function home(){
+ endReview()
  disconnect()
  stopClock()
  $('#exit').hidden=true
- main.innerHTML='<div class="hero"><h1>まのさば<span>人狼</span></h1><div class="line">一夜の魔女裁判</div></div><div class="deck">'+ids.map((_,i)=>card(i)).join('')+'</div><div class="play">'+button('ゲーム開始','modeMenu()','cta')+'<div class="titleLinks"><button class="rules" aria-haspopup="dialog" onclick="help()">ルール</button><button aria-haspopup="dialog" onclick="credits()">クレジット</button></div></div><div class="titleCredits"><div>計画性のないナノカちゃん作</div><span>立ち絵：緑地モロヘイヤ</span></div>'
+ main.innerHTML='<div class="hero"><h1>まのさば<span>人狼</span></h1><div class="line">一夜の魔女裁判</div></div><div class="deck">'+ids.map((_,i)=>card(i)).join('')+'</div><div class="play">'+button('ゲーム開始','modeMenu()','cta')+'<div class="titleLinks"><button class="rules" aria-haspopup="dialog" onclick="help()">ルール</button><button aria-haspopup="dialog" onclick="credits()">クレジット</button><button aria-haspopup="dialog" onclick="showProfile()">プロフィール</button></div></div><div class="titleCredits"><div>計画性のないナノカちゃん作</div><span>立ち絵：緑地モロヘイヤ</span></div>'
 }
 function showRoleDetails(i){modal(img(i)+'<h2 style="color:'+tones[i]+'">'+names[i]+'　'+N[rank(i)]+'</h2><p>'+D[rank(i)]+'</p>')}
 const seats=['You','A','B','C','墓地','墓地'],players=[0,1,2,3],pick=a=>a[Math.floor(Math.random()*a.length)],others=i=>players.filter(j=>i!==j)
@@ -1177,6 +1327,7 @@ function page(k,title,body){
  main.innerHTML='<div class="steps">'+['夜','裁判','投票','判決'].map((s,i)=>'<b class="'+(k===i?'now':'')+'">'+s+'</b>').join('<i>✦</i>')+'</div><h2>'+title+'</h2>'+body
 }
 function start(){
+ endReview()
  stopClock()
  effect('battle/switch')
  first=[0,1,2,3,4,5]
@@ -1526,6 +1677,7 @@ async function showVerdict({votes,out,won,outcome,tied}){
  await pause(750)
  effect(won?'battle/victory':'battle/defeat')
  title.textContent=won?'あなたの勝利':'あなたの敗北'
+ void showScore(judgement.score,title)
  label.textContent='最終役職　／　'+outcome
  for(const row of rows)row.disabled=false
  actions.innerHTML=button('投票詳細','voteDetails()')+button('タイトル','home()')+button('もう一度','modeMenu()')

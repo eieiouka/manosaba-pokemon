@@ -558,6 +558,7 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
 }
 .guideTop .guideAudio{margin-left:auto;letter-spacing:0;color:#a4fabb}
 .guideTop .guideAudio[aria-pressed=false]{color:#ffc89e}
+.peaceNote{font-size:.91em;color:var(--gold);text-wrap:balance}
 </style></head>
 <body><canvas aria-hidden="true"></canvas>
 <div id="safe"><section id="game">
@@ -734,7 +735,7 @@ const guideSteps=[
  ['両吊り ①','人狼が2人いる場合','AとCが2票ずつ → 両吊り','2対2なら、同じ票数の2人を両方処刑します。場の人狼が2人なら、片方でも人狼なら村人サイドの勝ちです。'],
  ['両吊り ②','人狼が1人だけの場合','同じ2対2でも、場の人狼が1人なら？','別の配役で見てみましょう。場の人狼が1人のとき、両吊りは人狼サイドの勝ち。人狼自身が処刑されても、この判定が優先されます。'],
  ['全員1票','全員に1票ずつ入ったら','4人が1票ずつ → 処刑なし','全員が1票ずつのときだけ誰も吊りません。場に1人でも人狼がいれば、人狼サイドの勝ちです。'],
- ['平和村','人狼が2枚とも墓地にいたら','夜の交換が終わった後の墓地に注目','4人の手札に人狼が1枚もなければ平和村です。誰を吊っても、両吊りでも、誰も吊らなくても、4人全員の勝ちです。']
+ ['平和村','人狼が2枚とも墓地にいたら','夜の交換が終わった後の墓地に注目','4人の手札に人狼が1枚もなければ平和村です。誰を吊っても、両吊りでも、誰も吊らなくても、4人全員の勝ちです。<br><span class="peaceNote">（※墓荒らしがいるルールでは起こり得ません）</span>']
 ]
 const lessonClaims=[1,0,2,1]
 const lessonReports=['墓地はエマとナノカ','行動なし','Aと交換してエマになった','Aはエマ']

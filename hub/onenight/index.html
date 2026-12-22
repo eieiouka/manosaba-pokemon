@@ -415,8 +415,8 @@ main:has(>.hero){padding-block:12px 8px}
 .play .cta{font-size:20px;font-weight:800}
 .titleLinks{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
 .titleLinks button{min-height:42px;padding:6px 0;border-color:#c9a35e;background:#23182be0;color:white;font-size:16px;font-weight:700}
-.titleCredits{display:grid;justify-items:center;gap:2px;white-space:nowrap;color:#f3d280;font:700 63px/1.2 "Yu Mincho","Hiragino Mincho ProN","Noto Serif JP","Noto Serif CJK JP",serif;letter-spacing:.05em;text-shadow:0 1px 0 #624919,0 2px 12px #dcb34a40}
-.titleCredits span{color:#a8d99a;font-size:32px;font-weight:600;letter-spacing:.045em}
+.titleCredits{display:grid;justify-items:center;gap:2px;white-space:nowrap;color:#f3d280;font:700 31.5px/1.2 "Yu Mincho","Hiragino Mincho ProN","Noto Serif JP","Noto Serif CJK JP",serif;letter-spacing:.05em;text-shadow:0 1px 0 #624919,0 2px 12px #dcb34a40}
+.titleCredits span{color:#a8d99a;font-size:16px;font-weight:600;letter-spacing:.045em}
 .mobile main:has(>.hero){padding-block:6px 9px;gap:8px}
 .mobile .deck{gap:4px;margin:0;grid-template-rows:repeat(2,minmax(0,1fr))}
 .mobile .play{gap:7px;width:82%}
@@ -534,7 +534,7 @@ function help(k=0){
 function leave(){modal('<h2>タイトルに戻る？</h2><p>進行中の裁判は終了します。</p>',button('戻る','dlg.close();home()'))}
 function card(i,big=false,r=rank(i)){
  const el=big?'div':'button'
- return '<'+el+' class="card '+(big?'big':'')+'" style="--tone:'+tones[i]+';--lit:'+lights[i]+'" '+(big?'':'aria-label="'+names[i]+' '+N[r]+'" onclick="role('+i+')"')+'><div class="portrait">'+img(i)+'</div><strong>'+icon(r)+N[r]+'</strong><span class="name">'+names[i]+'</span></'+el+'>'
+ return '<'+el+' class="card '+(big?'big':'')+'" style="--tone:'+tones[i]+';--lit:'+lights[i]+'" '+(big?'':'aria-label="'+names[i]+' '+N[r]+'" aria-haspopup="dialog" onclick="showRoleDetails('+i+')"')+'><div class="portrait">'+img(i)+'</div><strong>'+icon(r)+N[r]+'</strong><span class="name">'+names[i]+'</span></'+el+'>'
 }
 function credits(){
  modal('<h2>クレジット</h2><p>制作：計画性のないナノカちゃん<br>立ち絵：緑地モロヘイヤ</p><p>本ゲームで使用している立ち絵は、ご本人からX（旧Twitter）のDMで提供いただいたゲーム用素材です。<br>これらの素材を本ゲーム以外の用途へ転用すること、無断で転載・再配布することを禁止します。</p>')
@@ -543,7 +543,7 @@ function home(){
  $('#exit').hidden=true
  main.innerHTML='<div class="hero"><div class="eyebrow">ONE NIGHT WEREWOLF</div><h1>まのさば<span>人狼</span></h1><div class="line">一夜の魔女裁判</div></div><div class="deck">'+ids.map((_,i)=>card(i)).join('')+'</div><div class="play">'+button('ゲーム開始','start()','cta')+'<div class="titleLinks"><button class="rules" aria-haspopup="dialog" onclick="help()">ルール</button><button aria-haspopup="dialog" onclick="credits()">クレジット</button></div></div><div class="titleCredits"><div>計画性のないナノカちゃん作</div><span>立ち絵：緑地モロヘイヤ</span></div>'
 }
-function role(i){modal(img(i)+'<h2>'+names[i]+'　'+N[rank(i)]+'</h2><p>'+D[rank(i)]+'</p>')}
+function showRoleDetails(i){modal(img(i)+'<h2>'+names[i]+'　'+N[rank(i)]+'</h2><p>'+D[rank(i)]+'</p>')}
 const seats=['You','A','B','C','墓地','墓地'],players=[0,1,2,3],pick=a=>a[Math.floor(Math.random()*a.length)],others=i=>players.filter(j=>i!==j)
 let observations,init,deck,info,known,claims,logs,record,seen,first,final,myCard
 const coLabels=['エマ','ココ','ミリア','シェリー','ナノカ','ヒロ']

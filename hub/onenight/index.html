@@ -411,18 +411,22 @@ main:has(.turnHelp) .bar img{height:56px}
 .mobile .inlinePick.seerPick{grid-template-columns:repeat(3,1fr)}
 #game:has(main>.hero) header{display:none}
 main:has(>.hero){padding-block:12px 8px}
-.play .rules{width:100%;padding:8px 0;border-color:#d6bb896b;letter-spacing:.12em;font-weight:bold}
-.titleCredits{display:grid;justify-items:center;gap:2px;color:var(--pale);font:14px/1.4 sans-serif}
-.titleCredits strong{color:var(--gold);font-size:16px}
-.titleCredits button{margin-top:4px;padding:6px 22px;color:#fff0d2;font-size:13px}
-.mobile main:has(>.hero){padding-block:6px;gap:4px}
+.play button{font-family:system-ui,"Noto Sans JP",sans-serif;letter-spacing:.035em}
+.play .cta{font-size:20px;font-weight:800}
+.titleLinks{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+.titleLinks button{min-height:42px;padding:6px 0;border-color:#c9a35e;background:#23182be0;color:white;font-size:16px;font-weight:700}
+.titleCredits{display:grid;justify-items:center;gap:1px;color:#f3d280;font:700 21px/1.45 "Yu Mincho","Hiragino Mincho ProN","Noto Serif JP","Noto Serif CJK JP",serif;letter-spacing:.05em;text-shadow:0 1px 0 #624919,0 2px 12px #dcb34a40}
+.titleCredits span{color:#a8d99a;font-size:17px;font-weight:600;letter-spacing:.045em}
+.mobile main:has(>.hero){padding-block:6px 9px;gap:8px}
 .mobile .deck{gap:4px;margin:0;grid-template-rows:repeat(2,minmax(0,1fr))}
-.mobile .play .rules{padding:6px 0;font-size:16px}
-.mobile .titleCredits{gap:0;font-size:12px}
-.mobile .titleCredits strong{font-size:14px}
-.mobile .titleCredits button{margin-top:3px;padding:7px 20px}
+.mobile .play{gap:7px;width:82%}
+.mobile .play .cta{font-size:18px}
+.mobile .titleLinks{gap:8px}
+.mobile .titleLinks button{font-size:15px}
+.mobile .titleCredits{font-size:17px;letter-spacing:.015em}
+.mobile .titleCredits span{font-size:14px}
 @media(max-height:590px){
- .mobile main:has(>.hero){gap:3px}
+ .mobile main:has(>.hero){gap:6px}
  .mobile .deck .name{padding:1px 0 5px}
  .mobile .deck .portrait img{height:calc(100% - 4px)}
 }
@@ -537,7 +541,7 @@ function credits(){
 }
 function home(){
  $('#exit').hidden=true
- main.innerHTML='<div class="hero"><div class="eyebrow">ONE NIGHT WEREWOLF</div><h1>まのさば<span>人狼</span></h1><div class="line">一夜の魔女裁判</div></div><div class="deck">'+ids.map((_,i)=>card(i)).join('')+'</div><div class="caption">カードをタップして役職を確認</div><div class="play">'+button('ゲーム開始','start()','cta')+button('ルールを見る','help()','rules')+'</div><div class="titleCredits"><strong>計画性のないナノカちゃん作</strong><span>立ち絵：緑地モロヘイヤ</span><button aria-haspopup="dialog" onclick="credits()">クレジット</button></div>'
+ main.innerHTML='<div class="hero"><div class="eyebrow">ONE NIGHT WEREWOLF</div><h1>まのさば<span>人狼</span></h1><div class="line">一夜の魔女裁判</div></div><div class="deck">'+ids.map((_,i)=>card(i)).join('')+'</div><div class="play">'+button('ゲーム開始','start()','cta')+'<div class="titleLinks"><button class="rules" aria-haspopup="dialog" onclick="help()">ルール</button><button aria-haspopup="dialog" onclick="credits()">クレジット</button></div></div><div class="titleCredits"><div>計画性のないナノカちゃん作</div><span>立ち絵：緑地モロヘイヤ</span></div>'
 }
 function role(i){modal(img(i)+'<h2>'+names[i]+'　'+N[rank(i)]+'</h2><p>'+D[rank(i)]+'</p>')}
 const seats=['You','A','B','C','墓地','墓地'],players=[0,1,2,3],pick=a=>a[Math.floor(Math.random()*a.length)],others=i=>players.filter(j=>i!==j)

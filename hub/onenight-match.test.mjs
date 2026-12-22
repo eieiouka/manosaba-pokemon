@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {advance,createGame,view,thinkTime} from './onenight-match.mjs'
+import {advance,createGame,view,thinkTime,fillTimes} from './onenight-match.mjs'
 
 const game=createGame([{},null,null,{}],0)
 game.due=[Infinity,1200,7500,Infinity]
@@ -68,6 +68,10 @@ assert.equal(knownWhite.risk[3],0)
 
 // Exercise the lobby through the same endpoint as the browser, without sleeping.
 const {oneNight}=await import('./onenight-match.mjs')
+for(const [a,b,second,third] of [[600,600,600,1100],[5100,600,600,5600],[5100,5100,5100,5600]]){
+ const draws=[a,b]
+ assert.deepEqual(fillTimes(100,()=>draws.shift()),{second:100+second,third:100+third})
+}
 const realNow=Date.now
 let now=realNow()
 import {nightProfiles,identity} from './night-profiles.mjs'
@@ -86,18 +90,26 @@ try{
   for(let id=1;id<=size;id++)assert.equal((await request(id,'join')).phase,id===4?0:-1)
   if(size<4){
    assert.equal((await request(1,'poll')).waiting,size)
-   now+=2300
-   assert.equal((await request(1,'poll')).waiting,Math.max(2,size))
-   now+=2000
-   assert.equal((await request(1,'poll')).waiting,3)
-   now+=4700
+   let last=size,elapsed=0
+   while(elapsed<10500){
+    now+=250
+    elapsed+=250
+    const state=await request(1,'poll')
+    if(state.phase===0){assert.ok(elapsed>=4500);break}
+    assert.ok(state.waiting>=last&&state.waiting<=3)
+    last=state.waiting
+   }
+   assert.equal(last,3)
   }
   for(let id=1;id<=size;id++)assert.equal((await request(id,'poll')).phase,0)
   for(let id=1;id<=size;id++)await request(id,'leave')
  }
  // Staged seats cannot hold humans out of the next table.
  await request(1,'join')
- now+=4500
+ for(let t=0;t<5750;t+=250){
+  now+=250
+  if((await request(1,'poll')).waiting===3)break
+ }
  assert.equal((await request(1,'poll')).waiting,3)
  for(const id of [2,3])assert.equal((await request(id,'join')).phase,-1)
  assert.equal((await request(4,'join')).phase,0)
@@ -112,13 +124,13 @@ try{
  assert.equal((await request(9,'poll')).busy,true)
  for(const id of [5,6,7,8])await request(id,'leave')
  assert.equal((await request(9,'poll')).busy,false)
- now+=9000
+ now+=10500
  assert.equal((await request(9,'poll')).phase,0)
  await request(9,'leave')
  // Two humans in the previous table, one waiting. Keep both CPU seats replaceable.
  await request(1,'join')
  await request(2,'join')
- now+=9000
+ now+=10500
  let state=await request(1,'poll')
  while(state.phase<7){
   now+=state.left
@@ -140,7 +152,7 @@ try{
  now+=10000
  assert.equal((await request(3,'poll')).busy,true)
  assert.equal((await request(2,'join',5)).waiting,3)
- now+=9000
+ now+=10500
  for(const id of [3,4,5])assert.equal((await request(id,'poll')).phase,0)
  for(const id of [3,4,5])await request(id,'leave')
 }finally{Date.now=realNow}

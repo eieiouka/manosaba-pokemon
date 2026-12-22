@@ -157,6 +157,15 @@ export function view(g,i,now){
  return data
 }
 
+// Draw two arrival times from the same window, then order them once per entry.
+export function fillTimes(now,draw=randomInt){
+ const a=draw(600,5101),b=draw(600,5101)
+ return {second:now+Math.min(a,b),third:now+Math.max(a,b)+500}
+}
+function startTime(now,head){
+ const earliest=Math.max(now+4500,head.third+1100)
+ return randomInt(earliest,Math.max(earliest+1,now+10501))
+}
 const sessions=new Map()
 let queue=[],startAt=0,saveNight
 export function enableNightResume(dir){
@@ -167,10 +176,10 @@ export function enableNightResume(dir){
   const {value,elapsed}=stored,delay=elapsed+3000
   queue=value.queue
   for(const s of queue){
-   s.second=s.second?s.second+delay:Date.now()+1500
-   s.third=s.third?s.third+delay:Date.now()+3500
+   if(s.second&&s.third){s.second+=delay;s.third+=delay}
+   else Object.assign(s,fillTimes(Date.now()))
   }
-  startAt=value.startAt?Math.min(value.startAt+delay,Date.now()+9000):0
+  startAt=value.startAt?Math.min(value.startAt+delay,Date.now()+10500):0
   const games=new Set()
   for(const s of value.players){
    s.last+=delay
@@ -232,7 +241,7 @@ function waitingView(s,now){
 function match(now){
  if(!queue.length)return
  if(occupied()||queue.length<4&&reviewing(now)){startAt=0;return}
- if(!startAt)startAt=now+randomInt(6000,9001)
+ if(!startAt)startAt=startTime(now,queue[0])
  if(queue.length<4&&now<startAt)return
  const people=queue.splice(0,4)
  while(people.length<4)people.push(null)
@@ -278,7 +287,7 @@ export async function oneNight(req,res){
    // Retire the returning player's result session atomically with requeue.
    for(const old of sessions.values())if(old.pid===pid&&old.game?.phase===8)leave(old,now)
    if(sessions.size>=1000)return reply(503,{})
-   s={token,pid,last:now,second:now+randomInt(1200,2201),third:now+randomInt(3100,4201)}
+   s={token,pid,last:now,...fillTimes(now)}
    sessions.set(token,s)
    queue.push(s)
   }

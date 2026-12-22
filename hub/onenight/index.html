@@ -563,6 +563,9 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
 .guideTop .guideAudio{margin-left:auto;letter-spacing:0;color:#a4fabb}
 .guideTop .guideAudio[aria-pressed=false]{color:#ffc89e}
 .peaceNote{font-size:.91em;color:var(--gold);text-wrap:balance}
+.soloSeat{display:inline-grid;text-align:center;line-height:1.05}
+.soloSeat small{font:600 11px/1.15 system-ui,sans-serif;color:#c9cce4;white-space:nowrap}
+.mobile .soloSeat small{font-size:9px}
 .turnClock{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;flex:none;color:var(--gold);font:700 16px/1.25 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .turnClock span{min-width:5.3em;text-align:center}
 .turnClock i{flex:1;height:3px;border-radius:3px;background:#ffffff21;overflow:hidden}
@@ -996,18 +999,18 @@ function expireClock(){
  if(!clock||Date.now()<clock.end)return false
  stopClock()
  if(dlg.open)dlg.close()
- if(net){if(!net.locked){net.locked=true;waitButton()}return true}
- clock.timeout()
+ if(net&&!net.locked){net.locked=true;waitButton()}
  return true
 }
-function beginClock(control,seconds,timeout){
+function beginClock(control,seconds){
  stopClock()
+ if(!net)return
  const el=document.createElement('div')
  el.className='turnClock'
  el.setAttribute('role','timer')
  el.innerHTML='<i></i><span></span><i></i>'
  control.before(el)
- const clock=turnClock={el,timeout,end:net?net.end:Date.now()+seconds*1000}
+ const clock=turnClock={el,end:net.end}
  function update(){
   if(clock!==turnClock||expireClock())return
   const ms=clock.end-Date.now()
@@ -1024,14 +1027,6 @@ window.addEventListener('pageshow',expireClock)
 document.addEventListener('click',e=>{
  if(expireClock()){e.preventDefault();e.stopImmediatePropagation()}
 },true)
-function timeOutTrial(){
- const phase=logs.length
- if(phase<=1)choice=0
- else if(deduction(phase)){guesses={};favorite=null}
- else if(planning(phase))myPlan={trust:myPlan.trust===3?3:2,target:1}
- else selectedSeats=[1]
- submitTurn()
-}
 let net=null
 const resumeKey='oneNight.session.v1'
 function storeSession(){
@@ -1478,7 +1473,7 @@ function start(){
 function showNight(confirming){
  const r=init[0],targets=targetsFor(r,0)
  page(0,'あなたの役職','<section class="panel night">'+card(first[0],true)+'<div class="nightText"><div class="eyebrow">YOUR CARD　/　You</div><p>'+D[r]+'</p>'+(confirming?button('役職を確認','confirmRole()','cta'):targets.length?'<div class="choices">'+targets.map(t=>button(r===1&&t===4?'墓地の2枚':r===3?(t===4?'左のカード':'右のカード'):seats[t],'night('+t+')')).join('')+'</div>':button('待機中…','night(-1)','cta'))+'</div></section>')
- beginClock($('.nightText .choices,.nightText .cta'),confirming?10:30,confirming?confirmRole:()=>night(targets[0]??-1))
+ beginClock($('.nightText .choices,.nightText .cta'),confirming?10:30)
 }
 function night(choice){
  const valid=targetsFor(init[0],0)
@@ -1502,7 +1497,7 @@ const original=card(first[0],true)
 const swapped=myCard!==first[0]
 const shown=swapped?'<div class="flipCard"><div class="turning">'+original.replace('<div ','<div aria-hidden="true" ')+card(myCard,true)+'</div></div>':original
 page(0,'夜の記録','<section class="panel night">'+shown+'<div class="nightText"><div class="eyebrow">PRIVATE　/　You</div><h2>'+info[0]+'</h2><p>'+(swapped?'初期役職は「'+N[init[0]]+'」です。表示中のカードは交換後のものです。':'表示中のカードは初期役職です。')+'<br>他の人からの交換は通知されません。</p>'+button('裁判に進む','readyForTrial()','cta')+'</div></section>')
-beginClock($('.nightText .cta'),20,readyForTrial)
+beginClock($('.nightText .cta'),20)
 }
 function reports(i,r){
  const a=others(i).map(j=>seats[j])
@@ -1717,9 +1712,13 @@ function testimony(i){
  const plan=logs[3]?'<span class="policy">'+logs[3][i]+'</span>':''
  return '<span class="testimony">'+line(0,'CO　')+report+'</span>'+prediction+plan
 }
+function seatName(i){
+ if(net||i===0||i>=4)return seats[i]
+ return '<b class="soloSeat">'+seats[i]+'<small>(CPU)</small></b>'
+}
 function showLog(){
  $('.board').innerHTML='<div class="tabs" hidden></div>'+players.map(i=>
-  seatRow(i,'log','<em>'+seats[i]+(logs.length?img(claims[i]):'')+'</em><span class="bubble">'+testimony(i)+'</span>')
+  seatRow(i,'log','<em>'+seatName(i)+(logs.length?img(claims[i]):'')+'</em><span class="bubble">'+testimony(i)+'</span>')
  ).join('')
 }
 const turnHelp=[
@@ -1745,7 +1744,7 @@ function trial(){
  $('#exit').hidden=false
  main.innerHTML='<h2 hidden></h2>'+nightMemo()+'<section class="panel board" aria-label="証言"></section><div class="turnHelp" role="status">'+turnHelp[k]+'</div><div class="actions">'+actionControls()+'</div>'
  showLog()
- beginClock($('.actions'),[10,30,60,60,60][k],timeOutTrial)
+ beginClock($('.actions'),[10,30,60,60,60][k])
 }
 function submitTurn(){
  if(expireClock()||$('.board.judging'))return
@@ -1800,10 +1799,10 @@ async function showVerdict({votes,out,won,outcome,tied}){
  for(const i of players){
   rows[i].disabled=true
   rows[i].classList.remove('honest','bluff')
-  rows[i].innerHTML='<em>'+seats[i]+img(claims[i])+'</em><span>…</span>'
+  rows[i].innerHTML='<em>'+seatName(i)+img(claims[i])+'</em><span>…</span>'
  }
  for(const i of players){
-  rows[i].innerHTML='<em>'+seats[i]+img(claims[i])+'</em><span class="ballot">→　'+target(i)+'</span>'
+  rows[i].innerHTML='<em>'+seatName(i)+img(claims[i])+'</em><span class="ballot">→　'+target(i)+'</span>'
   effect('battle/activate')
   await pause(320)
  }
@@ -1813,7 +1812,7 @@ async function showVerdict({votes,out,won,outcome,tied}){
  actions.textContent=out.length?(tied?'両吊り　':'処刑　')+out.map(i=>seats[i]).join('・'):'処刑なし'
  label.textContent='初期役職のCO'
  function paint(i,id){
-  rows[i].innerHTML='<em>'+seats[i]+img(id)+'</em><span>'+coLabels[id]+'（'+N[rank(id)]+'）</span>'+(out.includes(i)?'<span class="badge">処刑</span>':'')
+  rows[i].innerHTML='<em>'+seatName(i)+img(id)+'</em><span>'+coLabels[id]+'（'+N[rank(id)]+'）</span>'+(out.includes(i)?'<span class="badge">処刑</span>':'')
  }
  for(const i of players){
   rows[i].disabled=true
@@ -1845,7 +1844,7 @@ async function showVerdict({votes,out,won,outcome,tied}){
 function voteDetails(){
  const {votes,out,won,outcome}=judgement
  function cell(i){return '<span class="'+(rank(i)===4?'danger':'')+'">'+img(i)+N[rank(i)]+'</span>'}
-page(3,won?'あなたの勝利':'あなたの敗北','<div class="caption">'+(judgement.tied?'両吊り　':'処刑　')+(out.map(i=>seats[i]).join('・')||'なし')+'　／　'+outcome+'</div><section class="panel result"><div class="resultRow"><span>席</span><span>初期役職</span><span></span><span>最終役職</span><span>投票先</span></div>'+final.map((r,i)=>seatRow(i,'resultRow','<em>'+seats[i]+'</em>'+cell(first[i])+'<span>→</span>'+cell(r)+'<span>'+(i>=4?'―':seats[votes[i]])+'</span>')).join('')+'</section><div class="row">'+button('夜の行動','reveal()')+button('タイトル','home()')+'</div>'+button('もう一度遊ぶ','modeMenu()','cta'))
+page(3,won?'あなたの勝利':'あなたの敗北','<div class="caption">'+(judgement.tied?'両吊り　':'処刑　')+(out.map(i=>seats[i]).join('・')||'なし')+'　／　'+outcome+'</div><section class="panel result"><div class="resultRow"><span>席</span><span>初期役職</span><span></span><span>最終役職</span><span>投票先</span></div>'+final.map((r,i)=>seatRow(i,'resultRow','<em>'+seatName(i)+'</em>'+cell(first[i])+'<span>→</span>'+cell(r)+'<span>'+(i>=4?'―':seats[votes[i]])+'</span>')).join('')+'</section><div class="row">'+button('夜の行動','reveal()')+button('タイトル','home()')+'</div>'+button('もう一度遊ぶ','modeMenu()','cta'))
 }
 function reveal(){modal('<h2>夜の行動</h2>'+record.map(t=>'<div class="event">'+t+'</div>').join(''))}
 ids.forEach(loadPortrait)

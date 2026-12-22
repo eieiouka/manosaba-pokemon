@@ -60,11 +60,16 @@ globalThis.OneNightAI=(()=>{
    }
   }
   const prob=mass.map(row=>row.map(x=>x/(total||1)))
-  return {prob,risk:prob.map(row=>row[4]+row[5]),stolen:stolen.map(x=>x/(total||1))}
+  // A rival CO is a defensible target. Avoid accusing someone we just cleared.
+  const rival=others(me).filter(j=>claims[j]===claims[me])
+  const cleared=others(me).find(j=>claims[me]===1&&lines[me]===labels[j]+'は'+names[claims[j]]&&claims[j]<4)
+  const accused=others(me).find(j=>claims[me]===1&&[4,5].some(n=>lines[me]===labels[j]+'は'+names[n]))
+  const cover=seats.map(j=>(rival.includes(j) ? .32 : 0)+(accused===j ? .48 : 0)-(cleared===j ? .42 : 0))
+  return {cover,prob,risk:prob.map(row=>row[4]+row[5]),stolen:stolen.map(x=>x/(total||1))}
  }
  function decide(me,belief,guesses,plans){
   const {risk,prob,stolen}=belief,black=risk[me]>.5,options=others(me)
-  const value=j=>black?1-risk[j]:risk[j]
+  const value=j=>black?1-risk[j]+belief.cover[j]:risk[j]
   if(!guesses){
    const star=best(options,value)
    const values=seats.map(j=>{
@@ -88,7 +93,7 @@ globalThis.OneNightAI=(()=>{
   },0)
   if(!plans){
    const target=best(options,j=>value(j)+suspicion(j)*.17)
-   const trust=best(options.filter(j=>j!==target),j=>1-risk[j]-suspicion(j)*.15)
+   const trust=best(options.filter(j=>j!==target),j=>black?risk[j]-belief.cover[j]-suspicion(j)*.12:1-risk[j]-suspicion(j)*.15)
    return {target,trust}
   }
   // Project the announced votes, including both 2-2 and 1-1-1-1.
@@ -98,22 +103,42 @@ globalThis.OneNightAI=(()=>{
    const out=seats.filter(k=>counts[k]===Math.max(...counts))
    const two=Math.min(1,Math.max(0,risk.reduce((a,b)=>a+b,0)-1))
    const win=out.length===4?0:out.length===1?risk[out[0]]:two*(1-(1-risk[out[0]])*(1-risk[out[1]]))
-   return value(j)+.95*(black?1-win:win)+suspicion(j)*.08+(plans[me].target===j ? .16 : 0)
+   // With a single wolf a 2-2 split wins. With a partner, keep both
+   // wolves out of the tie. Prefer a viable pile over a wasted vote.
+   if(black)return (1-win)*2.8+(1-risk[j])*.38+suspicion(j)*.1+(plans[me].target===j ? .12 : 0)
+   return value(j)+.95*win+suspicion(j)*.08+(plans[me].target===j ? .16 : 0)
   })
+ }
+ function claim(id,info){
+  if(id<4)return id
+  // Teammates know one another's card but cannot see simultaneous COs.
+  // Use complementary covers and avoid an easily disproved grave claim.
+  if(info==='仲間は墓地')return pick([0,0,1,1,1,2])
+  return id===4?pick([0,0,2]):pick([1,1,3])
  }
  function bluff(me,claims,info,options){
   const claim=claims[me]
   if(!claim||claim>=4)return pick(options)
+  const mate=others(me).find(j=>[4,5].some(n=>info===labels[j]+'は'+names[n]))
   const prefix=info.includes('と交換して')?info.split('と交換して')[0]:''
-  const safe=options.filter(line=>!/交換して(ヒロ|ナノカ)/.test(line))
+  const safe=options.filter(line=>!line.includes(names[claim])&&!/交換して(ヒロ|ナノカ)/.test(line))
+  const rivals=others(me).filter(j=>j!==mate&&claims[j]===claim)
+  if(claim===1&&rivals.length){
+   const j=pick(rivals)
+   return pick(safe.filter(line=>line.startsWith(labels[j]+'は')&&/は(ナノカ|ヒロ)$/.test(line)))
+  }
+  // Prefer an unclaimed card in the grave or a result backed by another CO.
+  // A thief who took a wolf can invent a different, corroborated target.
   const plausible=safe.filter(line=>{
-   if(prefix&&!line.startsWith(prefix+'と交換して'))return false
    if(line.startsWith('墓地'))return claims.every(c=>!line.includes(names[c]))
-   const j=labels.findIndex(x=>line.startsWith(x))
-   return j>=0&&(line.endsWith('は'+names[claims[j]])||line.endsWith('して'+names[claims[j]]+'になった'))
+   const j=others(me).find(x=>line.startsWith(labels[x]))
+   return j!==undefined&&claims[j]<4&&line.endsWith(claim===1?'は'+names[claims[j]]:'して'+names[claims[j]]+'になった')
   })
-  const same=safe.filter(line=>line.startsWith(prefix))
-  return pick(plausible.length?plausible:same.length?same:safe)
+  const same=plausible.filter(line=>line.startsWith(prefix))
+  if(same.length)return pick(same)
+  if(plausible.length)return pick(plausible)
+  const missing=safe.filter(line=>claims.every(c=>!line.includes(names[c])))
+  return pick(missing.length?missing:safe)
  }
- return {infer,decide,bluff}
+ return {infer,decide,claim,bluff}
 })()

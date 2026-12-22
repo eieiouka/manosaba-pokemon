@@ -1,3 +1,4 @@
+import {checkpoint} from './recovery.mjs'
 import './onenight/strategy.js'
 import {randomInt} from 'node:crypto'
 
@@ -20,7 +21,7 @@ function reports(id){
  const a=labels.slice(1,4),seer=names.filter((_,i)=>i!==1)
  if(!id)return ['行動なし']
  if(id===1)return [...a.flatMap(x=>seer.map(n=>x+'は'+n)),...seer.flatMap(n=>seer.filter(m=>n!==m).map(m=>'墓地は'+n+'と'+m))]
- if(id>=4)return [...a.flatMap(x=>names.slice(4).map(n=>x+'は'+n)),'仲間は墓地']
+ if(id>=4)return [...a.flatMap(x=>names.slice(4).filter(n=>n!==names[id]).map(n=>x+'は'+n)),'仲間は墓地']
  return (id===2?a:['墓地']).flatMap(x=>names.filter((_,i)=>i!==id).map(n=>x+'と交換して'+n+'になった'))
 }
 function translate(line,from,to){
@@ -63,7 +64,7 @@ function valid(g,i,v){
  switch(g.phase){
  case 1:return targets(g.first[i]).includes(v)
  case 3:return integer(v,5)
- case 4:return v===g.notes[i].info||reports(g.history[3][i]).includes(v)
+ case 4:return reports(g.history[3][i]).includes(v)
  case 5:return Array.isArray(v)&&v.length===4&&v.every(x=>integer(x,9))&&integer(v[3],3)&&(!v[3]||wolfGuess(v[v[3]-1]))
  case 6:return Array.isArray(v)&&v.length===2&&v.every(x=>other.includes(x))&&v[0]!==v[1]
  case 7:return other.includes(v)
@@ -73,12 +74,13 @@ function valid(g,i,v){
 function cpu(g,i){
  const id=g.first[i]
  if(g.phase===1)return pick(targets(id))
- if(g.phase===3)return id>=4?randomInt(4):id
+ if(g.phase===3)return OneNightAI.claim(id,g.notes[i].info)
  if(g.phase<4)return true
  const data=view(g,i,0)
  if(g.phase===4){
-  if(data.note.card<4)return data.note.info
-  return OneNightAI.bluff(0,data.claims,data.note.info,reports(data.claims[0]))
+  const allowed=reports(data.claims[0])
+  if(data.note.card<4&&allowed.includes(data.note.info))return data.note.info
+  return OneNightAI.bluff(0,data.claims,data.note.info,allowed)
  }
  g.beliefs??=[]
  const belief=g.beliefs[i]??=OneNightAI.infer(0,id,data.note.info,data.claims,data.lines)
@@ -138,6 +140,7 @@ export function view(g,i,now){
  const p=g.phase,h=g.history
  const rotate=fn=>seats.map(j=>fn(toTable(i,j)))
  const data={phase:p,left:Math.max(0,g.end-now),locked:p<8&&g.answers[i]!==null,card:g.first[i],note:g.notes?.[i]}
+ if(data.locked)data.ownAnswer=g.answers[i]
  if(p>3)data.claims=rotate(k=>h[3][k])
  if(p>4)data.lines=rotate(k=>translate(h[4][k],k,i))
  if(p>5)data.guesses=rotate(k=>{
@@ -154,7 +157,33 @@ export function view(g,i,now){
 }
 
 const sessions=new Map()
-let queue=[],startAt=0
+let queue=[],startAt=0,saveNight
+export function enableNightResume(dir){
+ const disk=checkpoint(dir,'onenight')
+ const stored=disk.load()
+ if(stored){
+  const {value,elapsed}=stored,delay=elapsed+3000
+  queue=value.queue
+  startAt=value.startAt?value.startAt+delay:0
+  const games=new Set()
+  for(const s of value.players){
+   s.last+=delay
+   sessions.set(s.token,s)
+   if(s.game)games.add(s.game)
+  }
+  for(const g of games){
+   g.end+=delay
+   g.due=g.due.map(t=>t+delay)
+  }
+  console.info('Restored One Night tables',games.size)
+ }
+ saveNight=(force=false)=>{
+  const players=[...sessions.values()]
+  const key=players.length?JSON.stringify(players.map(s=>[s.token,s.game?.phase,s.game?.answers[s.index]!==null])):''
+  return disk.save(key,()=>({players,queue,startAt}),force)
+ }
+ return saveNight
+}
 function leave(s,now){
  sessions.delete(s.token)
  if(s.game){
@@ -180,9 +209,10 @@ function match(now){
 setInterval(()=>{
  const now=Date.now()
  for(const s of sessions.values()){
-  if(now-s.last>(s.game?30000:10000))leave(s,now)
+  if(now-s.last>(s.game?90000:30000))leave(s,now)
  }
  match(now)
+ saveNight?.()
 },1000).unref()
 
 export async function oneNight(req,res){
@@ -203,10 +233,10 @@ export async function oneNight(req,res){
    queue.push(s)
   }
   if(!s)return reply(410,{})
-  if(op==='leave'){leave(s,now);return reply(200,{})}
+  if(op==='leave'){leave(s,now);saveNight?.();return reply(200,{})}
   s.last=now
   match(now)
-  if(!s.game)return reply(200,{phase:-1})
+  if(!s.game){if(op==='join')saveNight?.();return reply(200,{phase:-1})}
   const g=s.game,i=s.index
   advance(g,now)
   if(op==='answer'&&phase===g.phase&&phase<8&&g.answers[i]===null){
@@ -214,6 +244,7 @@ export async function oneNight(req,res){
    g.answers[i]=value
    advance(g,now)
   }
+  if(op!=='poll')saveNight?.()
   return reply(200,view(g,i,now))
  }catch{return reply(400,{})}
 }

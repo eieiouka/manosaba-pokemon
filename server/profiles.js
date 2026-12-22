@@ -231,7 +231,13 @@ export function createProfiles(data=null,save=()=>{}){
   }))};
  };
  const scoutCandidates=()=>Object.values(db.players).filter(p=>scoutQualification(p).qualified).map(p=>p.nickname);
- return {get,register,settle,history,adminUsers,adminHistory,adminParties,getPartySync,savePartySync,scoutCandidates,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>publicUsageWindowView(db.usage),adminAbilityUsage:()=>adminAbilityUsageView(db.usage)};
+ const playerRef=player=>{
+  const key=Object.keys(db.players).find(k=>db.players[k]===player);
+  if(!key)throw Error('Unknown match participant');
+  return key;
+ };
+ const resolvePlayer=key=>db.players[key];
+ return {playerRef,resolvePlayer,get,register,settle,history,adminUsers,adminHistory,adminParties,getPartySync,savePartySync,scoutCandidates,leaderboard:(order,offset)=>publicLeaderboard(db.players,order,offset),usage:()=>publicUsageWindowView(db.usage),adminAbilityUsage:()=>adminAbilityUsageView(db.usage)};
 }
 
 

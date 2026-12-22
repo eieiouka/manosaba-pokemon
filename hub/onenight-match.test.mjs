@@ -43,6 +43,11 @@ for(let n=0;n<1000;n++){
   assert.ok(x.votes.every((j,k)=>j!==k&&j>=0&&j<4))
   assert.ok(x.plans.every(([a,b],j)=>a!==b&&a!==j&&b!==j))
   assert.ok(x.lines.every(s=>typeof s==='string'))
+  x.claims.forEach((id,j)=>{
+   if(id===0)assert.equal(x.lines[j],'行動なし')
+   if(id===1)assert.match(x.lines[j],/^(?:You|[ABC]|墓地)は(?!.*ココ)(?:エマ|ミリア|シェリー|ナノカ|ヒロ)(?:と(?:エマ|ミリア|シェリー|ナノカ|ヒロ))?$/)
+   if(id===2||id===3)assert.doesNotMatch(x.lines[j],/交換して(ナノカ|ヒロ)になった/)
+  })
   assert.deepEqual(x.votes.map(v=>(v+i)%4),g.history[7].map((v,k)=>(v+k)%4).slice(i).concat(g.history[7].map((v,k)=>(v+k)%4).slice(0,i)))
  }
 }
@@ -81,4 +86,13 @@ try{
   for(let id=1;id<=size;id++)await request(id,'leave')
  }
 }finally{Date.now=realNow}
+// A timed-out CO overrides even a genuine seer. Never report the private result as Emma.
+for(let n=0;n<30;n++){
+ const g=createGame([null,null,null,null],0)
+ while(g.phase<3)advance(g,g.end)
+ g.due.fill(g.end)
+ advance(g,g.end)
+ advance(g,g.end)
+ assert.deepEqual(g.history[4],Array(4).fill('行動なし'))
+}
 console.log('One Night checks passed')

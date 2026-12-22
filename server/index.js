@@ -1,3 +1,4 @@
+import {pokemonRecovery} from '../hub/recovery.mjs';
 import http from 'node:http';
 import {randomUUID,randomInt} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
@@ -253,6 +254,7 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
   else if(clock()-old.last>=disconnectMs)remove(old);
   ensureAvailable(profile);
  };
+ let saveMatches,restoring=false;
  const tick=setInterval(()=>{
   const now=clock();transfers.prune();
   for(const key of [...queue.keys()])matchWaiting(key);
@@ -260,8 +262,14 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    void settle(m).catch(()=>{/* Keep the terminal outcome and retry on the next tick. */});
    if(m.result&&now-m.finished>600000){matches.delete(m.id);m.players.forEach(remove)}
   }
+  saveMatches?.();
  },1000);tick.unref();
  const server=http.createServer(async(req,res)=>{
+  if(restoring&&['/queue','/state','/select','/action','/leave','/queue-setting','/opponent-builds'].includes(req.url.split('?')[0])){
+   res.writeHead(503,{'Content-Type':'application/json','Retry-After':'2'});
+   return res.end(JSON.stringify({error:'対戦を復元中です。'}));
+  }
+  if(req.method==='POST'&&saveMatches)res.once('finish',()=>saveMatches());
   if(await admin(req,res))return;
   const origin=req.headers.origin;
   if(origin&&origins.includes(origin))res.setHeader('Access-Control-Allow-Origin',origin);
@@ -493,6 +501,13 @@ export function createServer({origins=defaultOrigins,selectionMs=120000,turnMs=9
    if(!res.destroyed)return json(500,{error:'処理に失敗しました'});
   }
  });
+ server.enableResume=async(dir,initialize)=>{
+  restoring=true;
+  if(initialize)await initialize();
+  saveMatches=pokemonRecovery({dir,clock,profiles,sessions,matches,queue,playing});
+  restoring=false;
+ };
+ server.saveMatches=()=>saveMatches?.(true);
  server.finishForUpdate=async()=>{
   shuttingDownForUpdate=true;
   const unfinished=[...matches.values()].filter(m=>!m.result&&!m.pendingResult);
@@ -515,25 +530,36 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   // snapshot forever and taking profile reads offline.
   onStaleWriter:()=>process.exit(1)
  }):{};
+ let resumeDir,saveNight;
  const app=createServer({...store,origins:[...(origins||defaultOrigins),'https://manosaba-pokemon-online.onrender.com']});
  if(process.env.RENDER==='true'||process.env.RENDER_SERVICE_ID){
   const {mount}=await import('../hub/router.mjs');
   const {localServer}=await import('../hub/shogi.mjs');
   const shogi=await localServer();
-  mount(app,undefined,shogi);
+  resumeDir='/var/data/live-matches';
+  const {enableNightResume}=await import('../hub/onenight-match.mjs');
+  saveNight=enableNightResume(resumeDir);
+  mount(app,undefined,shogi,resumeDir);
   if(shogi)app.once('close',()=>shogi.emit('close'));
  }
  if(persistent)process.once('SIGTERM',async()=>{
   try{
-   await app.finishForUpdate();
    app.close();
+   saveNight?.(true);
+   if(!resumeDir||app.saveMatches()===false)await app.finishForUpdate();
    if(!await store.flush())console.error('PvP update shutdown: profile snapshot not fully saved');
   }catch(error){console.error('PvP update shutdown failed',error?.message??'unknown')}
   process.exit(0);
  });
  app.listen(Number(process.env.PORT)||8788,'0.0.0.0',()=>{
   console.log('PvP server ready');
-  if(persistent)void store.initialize().catch(e=>console.error('Profile startup restore failed',e.message));
+  if(resumeDir){
+   const resume=()=>app.enableResume(resumeDir,store.initialize).catch(e=>{
+    console.error('Waiting for profile store before match recovery',e.name);
+    setTimeout(resume,4000).unref();
+   });
+   void resume();
+  }else if(persistent)void store.initialize().catch(e=>console.error('Profile startup restore failed',e.message));
  });
 }
 

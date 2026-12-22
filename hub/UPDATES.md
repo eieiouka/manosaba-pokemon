@@ -1,6 +1,17 @@
 # 進行中の対戦を維持する更新方法
 
-表示テキストや CSS だけを変える場合は GitHub の `live-ui` ブランチの
+## 人狼の公開画面
+
+`https://manosaba-online.onrender.com/onenight/` の変更は `feature/online-pvp` で行う。
+人狼の `hub/onenight/index.html`、`hub/onenight/sounds/`、`hub/onenight/publish.mjs` だけを変更すると、Render の静的サイトだけが更新される。
+共通サーバーのビルド除外設定には、この3項目とテストファイル（`.test.js` と `.test.mjs`）、Markdown が入っている。
+旧URLの画面は次の共通サーバー更新まで以前のバージョンを配信する。
+`hub/onenight/strategy.js` はオンライン対戦でも読み込むため、変更時に共通サーバーの更新が必要。
+サーバーと画面を同時に変更する場合は新旧バージョンの混在を考慮し、通信の互換性を保つ。
+
+## 共通サーバー上の画面
+
+まのポケ・将棋などの表示テキストや CSS だけを変える場合は GitHub の `live-ui` ブランチの
 `hub/display.json` のみを編集する。Render の自動デプロイ対象は
 `feature/online-pvp` なので、この操作で対戦サーバーは再起動しない。
 
@@ -16,7 +27,7 @@
 
 ## 再起動時の復帰
 
-既存の単一インスタンスで /var/data/live-matches を非公開で使う。まのポケと人狼の対戦状態を保持する。将棋の進行中の対局は対象外。
+既存の単一インスタンスで /var/data/live-matches を非公開で使う。まのポケ・人狼・将棋の対戦状態を保持する。将棋は復帰時に盤面・残り時間と棋譜を照合し、両者が再接続するまで時計を止める。
 チェックポイントは保存から120秒以内で、互換性のあるバージョンに限り復元する。
 保存ファイルには一時的なセッション情報が含まれる。公開やリポジトリへの追加は禁止。
 永続的な戦績は従来のプロフィール保存先を使用する。再起動を伴う変更は対戦が少ない時間を選ぶ。
@@ -28,4 +39,6 @@ node hub/test.mjs
 node hub/onenight-match.test.mjs
 node hub/display.test.mjs
 node hub/resume.test.mjs
+# hub/build.mjs で将棋ランタイムを用意した後に実行
+node hub/shogi-recovery.test.mjs
 ```

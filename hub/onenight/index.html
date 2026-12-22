@@ -221,7 +221,8 @@ button.log:after{content:'›';font:22px Georgia;color:var(--gold)}
 .mobile .bar .evidence{min-width:0;gap:2px}
 .mobile .bar .observed{flex:1;justify-content:center;white-space:nowrap}
 .mobile .bar .observed strong{font-size:12px}
-.honest{--wash:#8fdfff;--inkText:#08293d}
+:root{--truth-blue:#8fdfff}
+.honest{--wash:var(--truth-blue);--inkText:#08293d}
 .bluff{--wash:#b72b43;--inkText:#fff}
 #selection:is(.honest,.bluff),.picklist button:is(.honest,.bluff),button.log:is(.honest,.bluff),.speech:is(.honest,.bluff){background:var(--wash);color:var(--inkText);border-radius:6px}
 .log:is(.honest,.bluff) :is(em,span),.speech:is(.honest,.bluff) b,#selection:is(.honest,.bluff):after,button.log:is(.honest,.bluff):after{color:inherit}
@@ -484,8 +485,7 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
 .guideLower{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;border-top:1px dashed #b8b8e44a;margin-top:9px;padding-top:9px}
 .guideLower .gGrave,.guideLower .gKey,.guideLower .gReports{margin:0;padding:0;border:0}
 .guideLower .gGrave .guideCard{width:32%}
-.guideLower .gReports div:first-child{border:1px solid #92eaff;background:#173e58;color:#b8f1ff;border-radius:5px}
-.guideLower .gReports div:first-child b{color:#92eaff}
+.guideLower .gReports div:first-child{box-shadow:inset 0 0 0 1.5px var(--truth-blue);border-radius:5px}
 .guideLower .gReports b{width:2.25em}
 @media(max-width:440px),(max-height:630px){
  .guide .guideReplay{font-size:14px}

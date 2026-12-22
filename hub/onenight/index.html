@@ -889,6 +889,9 @@ async function runGuide(page,step){
  say('① 人狼が仲間を確認')
  show(5,5)
  await wait(1800);if(!active())return
+ show(5,null)
+ say('')
+ await wait(1050);if(!active())return
  say('② エマとヒロを確認')
  show(4,0);show(5,5)
  await wait(2400);if(!active())return

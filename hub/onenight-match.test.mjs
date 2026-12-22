@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {advance,createGame,view,thinkTime,fillTimes} from './onenight-match.mjs'
+import {advance,createGame,view,thinkTime,fillTimes,startTime} from './onenight-match.mjs'
 
 const game=createGame([{},null,null,{}],0)
 game.due=[Infinity,1200,7500,Infinity]
@@ -72,6 +72,9 @@ for(const [a,b,second,third] of [[600,600,600,1100],[5100,600,600,5600],[5100,51
  const draws=[a,b]
  assert.deepEqual(fillTimes(100,()=>draws.shift()),{second:100+second,third:100+third})
 }
+const rematch={rematch:true,third:1800}
+assert.equal(startTime(0,rematch,(a,b)=>b?a:0),2200)
+assert.equal(startTime(5000,rematch,(a,b)=>b?b-1:1),12000)
 const realNow=Date.now
 let now=realNow()
 import {nightProfiles,identity} from './night-profiles.mjs'
@@ -155,6 +158,25 @@ try{
  now+=10500
  for(const id of [3,4,5])assert.equal((await request(id,'poll')).phase,0)
  for(const id of [3,4,5])await request(id,'leave')
+ // A lone rematch fills to three quickly without starting past an active reviewer.
+ await request(1,'join')
+ await request(2,'join')
+ now+=10500
+ let gameState=await request(1,'poll')
+ while(gameState.phase<8){
+  now+=gameState.left
+  gameState=await request(1,'poll')
+ }
+ await request(2,'poll')
+ assert.equal((await request(1,'join',4)).waiting,1)
+ now+=1900
+ assert.deepEqual(await request(4,'poll'),{phase:-1,waiting:3,busy:true})
+ now+=9000
+ assert.equal((await request(4,'poll')).phase,-1)
+ await request(2,'leave')
+ now+=7000
+ assert.equal((await request(4,'poll')).phase,0)
+ await request(4,'leave')
 }finally{Date.now=realNow}
 // A timed-out CO overrides even a genuine seer. Never report the private result as Emma.
 for(let n=0;n<30;n++){

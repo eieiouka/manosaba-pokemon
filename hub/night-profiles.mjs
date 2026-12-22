@@ -52,8 +52,12 @@ export function openNightProfiles(dir){
   db.prepare('INSERT INTO users(id,nickname,normalized,points) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET nickname=excluded.nickname,normalized=excluded.normalized').run(id,name,key,0)
   return {profile:summary(find.get(id))}
  }
+ function isTestTable(members){
+  const names=new Set(members.filter(Boolean).map(p=>find.get(p.id)?.normalized))
+  return names.has('ナノちゃんテスト')&&names.has('計画性のないナノカちゃん')
+ }
  function settle(g,quit=null){
-  if(!g.members||!g.matchId)return
+  if(g.testTable||!g.members||!g.matchId)return
   const final=g.final??g.first
   const voters=[0,1,2,3],wolves=voters.filter(i=>final[i]>=4)
   const votes=g.history[7]?.map((j,i)=>(j+i)%4)??[]
@@ -86,7 +90,7 @@ export function openNightProfiles(dir){
   const rows=db.prepare('SELECT count(*) AS n FROM games JOIN users ON users.id=games.player WHERE instr(normalized,?)').get(q).n
   return {users,records,offset,total,rows}
  }
- return {register,ranking,get:id=>summary(find.get(id)),settle,admin,close:()=>db.close(),
+ return {register,ranking,isTestTable,get:id=>summary(find.get(id)),settle,admin,close:()=>db.close(),
   score:(match,id)=>{const row=result.get(match,id);return row?{...summary(find.get(id)),before:row.before,after:row.after,delta:row.after-row.before,bonus:row.bonus,streak:row.streak,promoted:rank(row.after)!==rank(row.before)}:null}}
 }
 export let nightProfiles=openNightProfiles()

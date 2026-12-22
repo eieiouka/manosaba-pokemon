@@ -162,9 +162,13 @@ export function fillTimes(now,draw=randomInt){
  const a=draw(600,5101),b=draw(600,5101)
  return {second:now+Math.min(a,b),third:now+Math.max(a,b)+500}
 }
-function startTime(now,head){
+export function startTime(now,head,draw=randomInt){
+ if(head.rematch){
+  const ready=Math.max(now,head.third)
+  return ready+(draw(2)===0?draw(400,1201):draw(2000,7001))
+ }
  const earliest=Math.max(now+4500,head.third+1100)
- return randomInt(earliest,Math.max(earliest+1,now+10501))
+ return draw(earliest,Math.max(earliest+1,now+10501))
 }
 const sessions=new Map()
 let queue=[],startAt=0,saveNight
@@ -249,6 +253,7 @@ function match(now){
  const game=createGame(people,now)
  game.matchId=randomUUID()
  game.members=people.map(s=>s?.pid?{id:s.pid}:null)
+ game.testTable=nightProfiles.isTestTable(game.members)
  people.forEach((s,index)=>{if(s)Object.assign(s,{index,game})})
  startAt=0
 }
@@ -285,11 +290,24 @@ export async function oneNight(req,res){
    if(!pid||!nightProfiles.get(pid))return reply(403,{error:'プロフィールで名前を決めてください。'})
    if([...sessions.values()].some(x=>x.pid===pid&&(!x.game||x.game.phase<8)))return reply(409,{error:'すでに待機中か対戦中です。'})
    // Retire the returning player's result session atomically with requeue.
-   for(const old of sessions.values())if(old.pid===pid&&old.game?.phase===8)leave(old,now)
+   const previous=[...sessions.values()].find(x=>x.pid===pid&&x.game?.phase===8)
+   if(previous)leave(previous,now)
    if(sessions.size>=1000)return reply(503,{})
    s={token,pid,last:now,...fillTimes(now)}
    sessions.set(token,s)
    queue.push(s)
+   if(previous){
+    // Accelerate the whole group, even when a newcomer was first in line.
+    const offset=Math.floor((queue.length-1)/4)*4
+    const firstReturn=!queue[offset].rematch
+    const second=now+randomInt(200,851),third=now+randomInt(900,1901)
+    for(const member of queue.slice(offset)){
+     member.rematch=true
+     member.second=Math.min(member.second,second)
+     member.third=Math.min(member.third,third)
+    }
+    if(firstReturn&&offset===0&&startAt)startAt=Math.min(startAt,startTime(now,queue[0]))
+   }
   }
   if(!s)return reply(410,{})
   if(op==='leave'){leave(s,now);match(now);saveNight?.();return reply(200,{})}
@@ -311,7 +329,7 @@ export async function oneNight(req,res){
   if(g.phase===8){record(g);match(now)}
   if(op!=='poll')saveNight?.()
   const data=view(g,i,now)
-  if(s.pid&&g.phase===8)data.score=nightProfiles.score(g.matchId,s.pid)
+  if(s.pid&&g.phase===8)data.score=g.testTable?{excluded:true}:nightProfiles.score(g.matchId,s.pid)
   return reply(200,data)
  }catch(e){
   if(e instanceof SyntaxError)return reply(400,{})

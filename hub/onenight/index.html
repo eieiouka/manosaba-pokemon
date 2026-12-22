@@ -1062,7 +1062,7 @@ async function showProfile(join=false){
    '<form class="nameForm"><input aria-label="名前" placeholder="名前（1〜12文字）" autocomplete="off" required><button type="submit">'+(join?'保存して対戦':'保存')+'</button></form>'+
    '<small>対戦後、名前と成績がランキングに載ります。</small>'+
    (p?'<div class="tier"><b>'+p.rank+'</b><strong>'+p.points+' pt</strong><span>次の段まで '+(p.next-p.points)+' pt</span></div><div class="accountStats"><div>通算<b>'+p.wins+'勝 '+p.losses+'敗</b></div><div>勝率<b>'+percent(p.rate)+'</b></div><div>直近20戦<b>'+percent(p.recent)+'</b></div><div>連勝<b>'+p.streak+'連勝</b></div></div>':'')+
-   '<details><summary>ポイントと昇段のしくみ</summary><p>対人戦は全試合が集計対象です。勝ち＋10、負け・途中退出は−10。100ptごとに昇段し、昇段した段の下限で降段を防ぎます。</p><p>連勝ボーナスは2〜5連勝で＋2、6〜10連勝で＋5、11連勝以上で＋10。負けると連勝はリセットされます。</p></details>'
+   '<details><summary>ポイントと昇段のしくみ</summary><p>対人戦は原則、集計対象です。勝ち＋10、負け・途中退出は−10。100ptごとに昇段し、昇段した段の下限で降段を防ぎます。</p><p>連勝ボーナスは2〜5連勝で＋2、6〜10連勝で＋5、11連勝以上で＋10。負けると連勝はリセットされます。</p></details>'
   const form=box.querySelector('form'),input=form.querySelector('input'),save=form.querySelector('button')
   input.value=p?.nickname||''
   form.onsubmit=async event=>{
@@ -1098,6 +1098,7 @@ async function showScore(score,title){
  line.className='scoreLine'
  line.setAttribute('role','status')
  title.after(line)
+ if(score.excluded){line.textContent='この試合は戦績の対象外です';return}
  const basic=score.delta-score.bonus
  line.textContent=basic>0?'勝利 ＋10　'+(score.before+10)+' pt':'敗北 '+(basic===0?'±0':basic)+'　'+score.after+' pt'+(basic>-10?'　降段ブロック':'')
  if(score.bonus){
@@ -1115,7 +1116,7 @@ async function showScore(score,title){
  }
 }
 function modeMenu(){
- modal('<h2>対戦モードを選択</h2><div class="modes">'+button('対人戦','showProfile(true)','cta')+button('CPU戦','dlg.close();start()')+'</div><p style="font-size:14px;margin:8px auto">特定の人を狙うスナイプを防ぐため、<br>自分はYou、対戦相手は<br>A・B・Cと表示します。<br>対人戦は全試合が戦績に入ります。</p>')
+ modal('<h2>対戦モードを選択</h2><div class="modes">'+button('対人戦','showProfile(true)','cta')+button('CPU戦','dlg.close();start()')+'</div><p style="font-size:14px;margin:8px auto">特定の人を狙うスナイプを防ぐため、<br>自分はYou、対戦相手は<br>A・B・Cと表示します。<br>対人戦は原則、戦績に入ります。</p>')
 }
 let reviewToken,reviewTimer
 function reviewRequest(op){

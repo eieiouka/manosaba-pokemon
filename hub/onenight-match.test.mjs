@@ -15,9 +15,15 @@ advance(game,7700)
 assert.equal(game.phase,1)
 assert.equal(game.end,37700)
 const human=createGame([{}, {}, {}, {}],0)
+human.first=[2,1,3,4,0,5]
 advance(human,285000)
 assert.equal(human.phase,8)
-assert.deepEqual(human.history[3],[0,0,0,0])
+assert.deepEqual(human.history[3],[2,1,3,0])
+assert.deepEqual(human.history[4],human.notes.map(n=>n.card<4?n.info:'行動なし'))
+const swapped=createGame([{}, {}, {}, {}],0)
+swapped.first=[2,4,3,0,5,1]
+while(swapped.phase<4)advance(swapped,swapped.end)
+assert.deepEqual(swapped.history[3],[0,0,0,0]) // Both swaps drew wolves. The original wolf cannot see the theft.
 assert.deepEqual(human.history[5][0],[7,7,7,0])
 assert.deepEqual(human.history[7],[1,1,1,1])
 assert.equal(thinkTime(5,false,()=>0),60000)
@@ -42,7 +48,7 @@ for(let n=0;n<1000;n++){
   assert.equal(x.card,x.first[0])
   if(x.card===2||x.card===3){
    if(x.note.card>=4)assert.ok([0,1,2].includes(x.claims[0]))
-   else assert.ok(x.claims[0]===x.card||x.claims[0]===0) // A timed-out CO defaults to Emma.
+   else assert.equal(x.claims[0],x.card)
   }
   assert.ok(x.votes.every((j,k)=>j!==k&&j>=0&&j<4))
   assert.ok(x.plans.every(([a,b],j)=>a!==b&&b!==j&&(a!==j||x.guesses[j].values[b]===10)))
@@ -286,14 +292,15 @@ try{
  assert.equal((await request(1,'poll')).phase,8)
  for(const id of ids)await request(id,'leave')
 }finally{Date.now=realNow}
-// A timed-out CO overrides even a genuine seer. Never report the private result as Emma.
+// Timed-out claims use the observed alignment and never reveal a wolf's private result.
 for(let n=0;n<30;n++){
  const g=createGame([null,null,null,null],0)
  while(g.phase<3)advance(g,g.end)
  g.due.fill(g.end)
  advance(g,g.end)
  advance(g,g.end)
- assert.deepEqual(g.history[4],Array(4).fill('行動なし'))
+ assert.deepEqual(g.history[3],g.notes.map((n,i)=>n.card<4?g.first[i]:0))
+ assert.deepEqual(g.history[4],g.notes.map(n=>n.card<4?n.info:'行動なし'))
 }
 // Each of four seats has three direct and three delegated choices.
 const resolve=OneNightAI.resolveVotes

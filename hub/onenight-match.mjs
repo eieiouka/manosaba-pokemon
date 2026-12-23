@@ -55,7 +55,7 @@ function resolveNight(g){
 function fallback(g,i){
  switch(g.phase){
  case 1:return targets(g.first[i])[0]
- case 3:return 0
+ case 3:return g.notes[i].card<4?g.first[i]:0
  case 4:return g.notes[i].card<4&&g.history[3][i]===g.first[i]?g.notes[i].info:reports(g.history[3][i])[0]
  case narrow:return pick(candidates(g.history[5][i]))
  case 5:return [7,7,7,0]

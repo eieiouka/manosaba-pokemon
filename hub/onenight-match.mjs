@@ -15,7 +15,7 @@ const shuffle=a=>{
  for(let n=a.length;n>1;n--){const j=randomInt(n);[a[j],a[n-1]]=[a[n-1],a[j]]}
  return a
 }
-const duration=[10,30,20,10,30,60,60,60]
+const duration=[10,30,20,15,30,60,60,60]
 const targets=id=>[[-1],[1,2,3,4],other,[4,5],[-1]][role(id)]
 // Between predictions and appeals. Keep history indices 0..7 stable for resumed games.
 const narrow=5.5, PP=10

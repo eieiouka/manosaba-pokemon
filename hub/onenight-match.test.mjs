@@ -15,7 +15,7 @@ advance(game,7700)
 assert.equal(game.phase,1)
 assert.equal(game.end,37700)
 const human=createGame([{}, {}, {}, {}],0)
-advance(human,280000)
+advance(human,285000)
 assert.equal(human.phase,8)
 assert.deepEqual(human.history[3],[0,0,0,0])
 assert.deepEqual(human.history[5][0],[7,7,7,0])
@@ -221,6 +221,9 @@ try{
   now+=20000
   for(const id of ids)await request(id,'poll')
  }
+ assert.equal((await request(1,'poll')).left,15000)
+ now+=11000
+ assert.equal((await request(1,'poll')).left,4000)
  for(const wolf of [4,5])await answer(1,3,wolf,400)
  for(const id of ids)await answer(id,3,id-1)
  now+=30000
@@ -250,7 +253,7 @@ try{
  // All tentative targets are public. Early picks are private until everyone locks.
  for(const id of ids)await request(id,'join')
  for(let t=0;t<5;t++){
-  now+=20000
+  now+=(await request(1,"poll")).left
   for(const id of ids)await request(id,'poll')
  }
  assert.equal((await request(1,'poll')).multiPP,true)

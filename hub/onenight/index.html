@@ -1919,7 +1919,7 @@ function trial(){
  main.innerHTML='<h2 hidden></h2>'+nightMemo()+'<section class="panel board" aria-label="証言"></section><div class="turnHelp" role="status">'+(k===4&&canDelegate()?'直接投票するか、他の人に<button class="voteHelp" onclick="voteHelp()">ゆだねる</button>か選ぼう。':turnHelp[k])+'</div><div class="actions">'+actionControls()+'</div>'
  showLog()
  updatePPHelp()
- beginClock($('.actions'),narrowing()?10:[10,30,60,60,60][k])
+ beginClock($('.actions'),narrowing()?10:[15,30,60,60,60][k])
 }
 function submitTurn(){
  if(expireClock()||$('.board.judging'))return

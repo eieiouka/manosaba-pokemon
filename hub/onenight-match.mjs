@@ -17,6 +17,9 @@ const shuffle=a=>{
 }
 const duration=[10,30,20,10,30,60,60,60]
 const targets=id=>[[-1],[1,2,3,4],other,[4,5],[-1]][role(id)]
+// Between predictions and appeals. Keep history indices 0..7 stable for resumed games.
+const narrow=5.5, PP=10
+const candidates=row=>other.filter(j=>row[j-1]===PP)
 const wolfGuess=n=>[4,5,6,9].includes(n)
 function reports(id){
  const a=labels.slice(1,4),seer=names.filter((_,i)=>i!==1)
@@ -54,6 +57,7 @@ function fallback(g,i){
  case 1:return targets(g.first[i])[0]
  case 3:return 0
  case 4:return g.notes[i].card<4&&g.history[3][i]===g.first[i]?g.notes[i].info:reports(g.history[3][i])[0]
+ case narrow:return pick(candidates(g.history[5][i]))
  case 5:return [7,7,7,0]
  case 6:return [2,1]
  case 7:return 1
@@ -66,7 +70,8 @@ function valid(g,i,v){
  case 1:return targets(g.first[i]).includes(v)
  case 3:return integer(v,5)
  case 4:return reports(g.history[3][i]).includes(v)
- case 5:return Array.isArray(v)&&v.length===4&&v.every(x=>integer(x,10))&&v.filter(x=>x===10).length<=1&&integer(v[3],3)&&(!v[3]||wolfGuess(v[v[3]-1]))
+ case 5:return Array.isArray(v)&&v.length===4&&v.every(x=>integer(x,10))&&integer(v[3],3)&&(!v[3]||wolfGuess(v[v[3]-1]))
+ case narrow:return candidates(g.history[5][i]).includes(v)
  case 6:
   if(!Array.isArray(v)||v.length!==2||!other.includes(v[1]))return false
   // Trusting oneself encodes a PP appeal for the previously announced seat.
@@ -74,6 +79,48 @@ function valid(g,i,v){
   return other.includes(v[0])&&v[0]!==v[1]
  case 7:return Number.isInteger(v)&&v>=1&&v<=6
  default:return v===true
+ }
+}
+// Online opponents see only their own night action and the shared statements.
+// A thief who received a wolf knows the robbed seat is now white.
+function onlinePP(phase,id,move,data,belief){
+ const {risk}=belief
+ const thief=id===2&&data.note.card>=4
+ const likely=other.reduce((sum,j)=>sum+risk[j],0)
+ const best=(pool,score)=>pool.reduce((a,b)=>score(b)>score(a)?b:a)
+ if(phase===5){
+  if(!thief||likely<.8)return
+  // When the partner is clear, call for the known white seat immediately.
+  const options=other.filter(j=>j!==move)
+  const uncertain=options.every(j=>risk[j]>=.3)
+  const second=uncertain?best(options,j=>1-risk[j]+belief.cover[j]):null
+  return [...other.map(j=>j===move||j===second?PP:7),0]
+ }
+ const {guesses}=data
+ const own=other.filter(j=>guesses[0].values[j]===PP)
+ if(phase===narrow){
+  // Prefer a safe target that another likely wolf already suspects.
+  return best(own,j=>{
+   let support=0
+   for(const k of other)if(k!==j){
+    const a=guesses[k]
+    support+=(.25+risk[k])*(a.values[j]===PP?1.2:a.star===j?1:wolfGuess(a.values[j]) ? .4 : 0)
+   }
+   return support-1.5*risk[j]+(thief&&j===move ? .25 : 0)
+  })
+ }
+ if(own.length&&thief)return phase===6?[0,own[0]]:own[0]
+ if(risk[0]<.6||data.note.card<4)return
+ for(const speaker of other){
+  const j=guesses[speaker].values.indexOf(PP)
+  if(j<1||j===speaker)continue
+  const mate=id>=4?labels.indexOf(data.note.info[0]):-1
+  // A PP against the original partner can signal the thief took their wolf.
+  const stolen=mate===j&&speaker!==mate
+  if(thief&&j!==move&&speaker!==move&&risk[j]>.45)continue
+  if(!stolen&&(risk[speaker]<.35||risk[j]>.55))continue
+  if(phase===7&&data.plans[speaker][1]!==j)continue
+  return phase===6?[speaker,j]:j
  }
 }
 function cpu(g,i){
@@ -89,6 +136,8 @@ function cpu(g,i){
  }
  g.beliefs??=[]
  const belief=g.beliefs[i]??=OneNightAI.infer(0,id,data.note.info,data.claims,data.lines)
+ const pp=onlinePP(g.phase,id,g.history[1][i],data,belief)
+ if(pp!==undefined)return pp
  const plans=data.plans?.map(([trust,target])=>({trust,target}))
  const result=OneNightAI.decide(0,belief,data.guesses,plans)
  if(g.phase===5)return [...result.values.slice(1),result.star]
@@ -97,6 +146,7 @@ function cpu(g,i){
 }
 // Overlapping distributions keep the wait from identifying a side.
 export function thinkTime(phase,black,rand=Math.random){
+ if(phase===narrow)return 1500+Math.floor(rand()*5000)
  const limit=duration[phase]*1000,roll=rand()
  if(roll<.006)return limit
  if(roll<.02)return Math.floor(limit*(.89+.1*rand()))
@@ -111,6 +161,7 @@ export function thinkTime(phase,black,rand=Math.random){
  return Math.floor(Math.min(limit*.88,base*1000+rand()**1.5*(range*1000+tail)*(black?1.32:1)))
 }
 function schedule(g,i,now){
+ if(g.phase===narrow&&candidates(g.history[5][i]).length<2){g.answers[i]=0;return}
  if(g.phase===1&&targets(g.first[i])[0]===-1){g.answers[i]=-1;return}
  if(g.people[i])return
  const black=(g.notes?.[i]?.card??g.first[i])>=4
@@ -130,7 +181,7 @@ function begin(g,phase,now){
   g.end=now
   return
  }
- g.end=now+duration[phase]*1000
+ g.end=now+(phase===narrow?10:duration[phase])*1000
  g.answers=Array(4).fill(null)
  g.due=Array(4).fill(Infinity)
  for(const i of seats)schedule(g,i,now)
@@ -147,8 +198,19 @@ export function advance(g,now){
    else if(now>=g.due[i])g.answers[i]=cpu(g,i)
   }
   if(g.answers.includes(null))return
-  g.history.push(g.answers)
-  begin(g,g.phase+1,Math.min(now,g.end))
+  const nextAt=Math.min(now,g.end)
+  if(g.phase===narrow){
+   // Publish all final choices together, never leak an early answer.
+   for(const i of seats)if(g.answers[i]){
+    const row=g.history[5][i]
+    for(const j of candidates(row))if(j!==g.answers[i])row[j-1]=7
+   }
+   begin(g,6,nextAt)
+  }else{
+   g.history.push(g.answers)
+   const multi=g.phase===5&&g.answers.some(row=>candidates(row).length>1)
+   begin(g,multi?narrow:g.phase+1,nextAt)
+  }
  }
 }
 export function view(g,i,now){
@@ -163,7 +225,7 @@ export function view(g,i,now){
   return {values:rotate(j=>k===j?7:a[local(k,j)-1]),star:a[3]?local(i,toTable(k,a[3])):null}
  })
  if(p>6)data.plans=rotate(k=>h[6][k].map(j=>local(i,toTable(k,j))))
- if(p===5)data.canPP=true
+ if(p===5){data.canPP=true;data.multiPP=true}
  if(p===7)data.canDelegate=true
  if(p===8){
   data.delegates=rotate(k=>g.delegates?.[k]==null?null:local(i,g.delegates[k]))

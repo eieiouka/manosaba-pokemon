@@ -45,7 +45,7 @@ for(let n=0;n<1000;n++){
    else assert.ok(x.claims[0]===x.card||x.claims[0]===0) // A timed-out CO defaults to Emma.
   }
   assert.ok(x.votes.every((j,k)=>j!==k&&j>=0&&j<4))
-  assert.ok(x.plans.every(([a,b],j)=>a!==b&&a!==j&&b!==j))
+  assert.ok(x.plans.every(([a,b],j)=>a!==b&&b!==j&&(a!==j||x.guesses[j].values[b]===10)))
   assert.ok(x.lines.every(s=>typeof s==='string'))
   x.claims.forEach((id,j)=>{
    if(id===0)assert.equal(x.lines[j],'行動なし')
@@ -222,7 +222,7 @@ try{
  }
  const answer=(id,phase,value,status)=>request(id,'answer',id,{phase,value},status)
  assert.equal((await request(1,'poll')).canPP,true)
- await answer(1,5,[10,10,7,0],400)
+ await answer(1,5,[10,10,7,1],400)
  await answer(1,5,[10,7,7,1],400)
  await answer(1,5,[11,7,7,0],400)
  await answer(1,5,[10,7,7,0])
@@ -243,6 +243,41 @@ try{
   targetsSeen.push(target)
  }
  assert.deepEqual(targetsSeen.sort(),[0,1,2,3])
+ for(const id of ids)await request(id,'leave')
+ // All tentative targets are public. Early picks are private until everyone locks.
+ for(const id of ids)await request(id,'join')
+ for(let t=0;t<5;t++){
+  now+=20000
+  for(const id of ids)await request(id,'poll')
+ }
+ assert.equal((await request(1,'poll')).multiPP,true)
+ await answer(1,5,[10,10,6,3])
+ await answer(2,5,[10,10,10,0])
+ await answer(3,5,[7,10,7,0])
+ const waiting=await answer(4,5,[7,7,7,0])
+ assert.equal(waiting.phase,5.5)
+ assert.equal(waiting.left,10000)
+ assert.equal(waiting.locked,true)
+ assert.deepEqual(waiting.guesses.map(a=>a.values.filter(x=>x===10).length).sort(),[0,1,2,3])
+ await answer(1,5.5,3,400)
+ await answer(1,5.5,0,400)
+ const early=await answer(1,5.5,2)
+ assert.equal(early.ownAnswer,2)
+ assert.equal((await request(1,'poll')).ownAnswer,2)
+ assert.deepEqual((await request(2,'poll')).guesses.map(a=>a.values.filter(x=>x===10).length).sort(),[0,1,2,3])
+ now+=9999
+ assert.equal((await request(2,'poll')).phase,5.5)
+ now++
+ const done=await request(1,'poll')
+ assert.equal(done.phase,6)
+ assert.equal(done.left,60000)
+ assert.deepEqual(done.guesses[0],{values:[7,7,10,6],star:3})
+ assert.deepEqual(done.guesses.map(a=>a.values.filter(x=>x===10).length).sort(),[0,1,1,1])
+ await answer(1,6,[0,1],400)
+ await answer(1,6,[0,2])
+ for(const id of [2,3,4])await answer(id,6,[1,2])
+ for(const id of ids)await answer(id,7,1)
+ assert.equal((await request(1,'poll')).phase,8)
  for(const id of ids)await request(id,'leave')
 }finally{Date.now=realNow}
 // A timed-out CO overrides even a genuine seer. Never report the private result as Emma.
@@ -301,5 +336,52 @@ for(const target of [2,3]){
   assert.deepEqual(pool,[2,3]);return target
  })
  assert.deepEqual(votes,[target,target,3,2])
+}
+// A thief only considers PP after seeing a wolf and strong evidence of a partner.
+for(const [card,prob,expectPP] of [[5,.5,true],[4,.32,false],[0,.98,false]]){
+ const g=createGame([null,{}, {}, {}],0)
+ g.first=[2,card,1,3,card===5?0:5,card===4?0:4]
+ advance(g,g.end)
+ g.answers=[1,-1,2,4]
+ advance(g,g.end-1)
+ while(g.phase<5)advance(g,g.end)
+ g.beliefs=[{risk:[card>=4?1:0,0,prob,.35],prob:Array.from({length:4},()=>Array(6).fill(0)),cover:[0,0,0,0],stolen:[0,0,0,0]}]
+ g.due[0]=0
+ g.answers=[null,[7,7,7,0],[7,6,7,2],[7,7,7,0]]
+ advance(g,g.end-1)
+ assert.equal(g.phase,expectPP?5.5:6)
+ if(expectPP){
+  assert.deepEqual(g.history[5][0],[10,7,10,0])
+  advance(g,g.due[0])
+  assert.equal(g.phase,6)
+  assert.deepEqual(g.history[5][0],[10,7,7,0])
+  g.due[0]=0
+  advance(g,g.end-1)
+  assert.deepEqual(g.answers[0],[0,1])
+ }
+}
+// With an identifiable partner the thief can go straight to one PP target.
+// The original wolf can follow the call against their former partner.
+{
+ const g=createGame([null,{},null,{}],0)
+ g.first=[2,4,5,0,1,3]
+ advance(g,g.end)
+ g.answers=[1,-1,-1,-1]
+ advance(g,g.end-1)
+ while(g.phase<5)advance(g,g.end)
+ g.beliefs=[{risk:[1,0,.95,.02],cover:[0,0,0,0]},null,{risk:[1,.02,.1,.88]}]
+ g.due[0]=0
+ g.answers=[null,[7,7,7,0],[7,7,7,0],[7,7,7,0]]
+ advance(g,g.end-1)
+ assert.equal(g.phase,6)
+ assert.deepEqual(g.history[5][0],[10,7,7,0])
+ g.answers=[null,[1,2],null,[1,2]]
+ g.due.fill(0)
+ advance(g,g.end-1)
+ assert.deepEqual(g.history[6][2],[2,3])
+ g.due.fill(0)
+ advance(g,g.end-1)
+ assert.equal(g.answers[0],1)
+ assert.equal(g.answers[2],3)
 }
 console.log('One Night checks passed')

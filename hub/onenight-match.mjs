@@ -68,7 +68,7 @@ function valid(g,i,v){
  const integer=(x,max)=>Number.isInteger(x)&&x>=0&&x<=max
  switch(g.phase){
  case 1:return targets(g.first[i]).includes(v)
- case 3:return integer(v,5)
+ case 3:return integer(v,3)
  case 4:return reports(g.history[3][i]).includes(v)
  case 5:return Array.isArray(v)&&v.length===4&&v.every(x=>integer(x,10))&&integer(v[3],3)&&(!v[3]||wolfGuess(v[v[3]-1]))
  case narrow:return candidates(g.history[5][i]).includes(v)

@@ -216,11 +216,14 @@ try{
  // PP is public only after predictions lock. Only the same target can be repeated.
  const ids=[1,2,3,4]
  for(const id of ids)await request(id,'join')
- for(let t=0;t<5;t++){
+ const answer=(id,phase,value,status)=>request(id,'answer',id,{phase,value},status)
+ for(let t=0;t<3;t++){
   now+=20000
   for(const id of ids)await request(id,'poll')
  }
- const answer=(id,phase,value,status)=>request(id,'answer',id,{phase,value},status)
+ for(const wolf of [4,5])await answer(1,3,wolf,400)
+ for(const id of ids)await answer(id,3,id-1)
+ now+=30000
  assert.equal((await request(1,'poll')).canPP,true)
  await answer(1,5,[10,10,7,1],400)
  await answer(1,5,[10,7,7,1],400)

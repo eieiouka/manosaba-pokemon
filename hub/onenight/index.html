@@ -611,6 +611,7 @@ dialog:has(.account){overflow:auto;padding:16px;width:min(430px,96vw)}
 .account{font-family:system-ui,sans-serif;font-size:14px;line-height:1.5}
 .account h2{margin-bottom:12px;color:var(--gold)}
 .account small{display:block;color:#c8cbe4;margin:7px auto}
+.account small a{color:#bde8ff;text-decoration:underline}
 .account .prompt,.accountError{color:#ffbbac;font-size:14px;margin:6px auto}
 .account details{margin-top:10px;text-align:left;color:#efe0b7}
 .account summary{cursor:pointer;text-align:center}
@@ -1121,9 +1122,68 @@ function savedSession(){
 window.addEventListener('online',()=>{if(net)syncMatch()})
 document.addEventListener('visibilitychange',()=>{if(net&&!document.hidden)syncMatch()})
 const nightKey='oneNight.player.v1'
+const backupKey='oneNight.previous.v1'
+const oldNightUrl='https://manosaba-pokemon-online.onrender.com/onenight/'
+const validProfileKey=key=>typeof key==='string'&&/^[a-f0-9]{64}$/.test(key)
+// A second storage mechanism on this origin, only for a server-verified profile.
+// Never overwrite a working backup when generating a new, unregistered device key.
+function profileBackup(action,key){
+ return new Promise(resolve=>{
+  let db,done=false
+  const finish=value=>{
+   if(done)return
+   done=true
+   clearTimeout(timer)
+   db?.close()
+   resolve(value)
+  }
+  const timer=setTimeout(()=>finish(null),1200)
+  try{
+   const open=indexedDB.open('oneNight.profile-backup.v1',1)
+   open.onupgradeneeded=()=>open.result.createObjectStore('profile')
+   open.onerror=open.onblocked=()=>finish(null)
+   open.onsuccess=()=>{
+    db=open.result
+    if(done){db.close();return}
+    try{
+     const tx=db.transaction('profile',action==='read'?'readonly':'readwrite')
+     const store=tx.objectStore('profile')
+     const req=action==='read'?store.get('current'):action==='clear'?store.delete('current'):store.put(key,'current')
+     tx.oncomplete=()=>finish(action==='read'&&validProfileKey(req.result)?req.result:null)
+     tx.onerror=tx.onabort=()=>finish(null)
+    }catch{finish(null)}
+   }
+  }catch{finish(null)}
+ })
+}
+async function rememberProfile(key){
+ if(validProfileKey(key)&&localStorage.getItem(nightKey)===key)await profileBackup('write',key)
+}
+async function loadProfile(){
+ const current=accountKey()
+ const result=await profileApi('profile',{profileKey:current})
+ if(localStorage.getItem(nightKey)!==current)return loadProfile()
+ if(result.profile){await rememberProfile(current);return result}
+ // A backup is only accepted if the server still recognizes the credential.
+ const previous=localStorage.getItem(backupKey)
+ const backup=await profileBackup('read')
+ if(localStorage.getItem(nightKey)!==current)return loadProfile()
+ for(const candidate of [...new Set([previous,backup])]){
+  if(result.linked||!validProfileKey(candidate)||candidate===current)continue
+  const restored=await profileApi('profile',{profileKey:candidate})
+  if(localStorage.getItem(nightKey)!==current)return loadProfile()
+  if(restored.profile){
+   localStorage.setItem(nightKey,candidate)
+   if(candidate===previous)localStorage.removeItem(backupKey)
+   await rememberProfile(candidate)
+   return restored
+  }
+ }
+ return result
+}
 function accountKey(){
  let key=localStorage.getItem(nightKey)
- if(!key){
+ if(!validProfileKey(key)){
   key=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
   localStorage.setItem(nightKey,key)
  }
@@ -1165,15 +1225,15 @@ function importProfile(join){
   popup.close()
   try{
    const profile=typeof key==='string'&&/^[a-f0-9]{64}$/.test(key)&&(await profileApi('profile',{profileKey:key})).profile
-   if(!profile){error.textContent='このブラウザに旧プロフィールが見つかりません。';return}
+   if(!profile){error.textContent='旧プロフィールが見つかりません。以前プレイしたブラウザで旧URLを開くか、端末同期をご利用ください。';return}
    if(!box.isConnected||!dlg.open)return
    localStorage.setItem(nightKey,key)
+   await rememberProfile(key)
    await showProfile(join)
   }catch(e){noticeError(error,e)}finally{clean()}
  }
  window.addEventListener('message',receive)
 }
-const backupKey='oneNight.previous.v1'
 function syncPanel(body,join){
  modal('<section class="account device"><h2>端末同期</h2>'+body+'<div class="accountError" role="alert"></div></section>',button('プロフィール','showProfile('+join+')'))
  return $('.device')
@@ -1226,6 +1286,7 @@ function showDevices(p,linked,join){
      if(!view.isConnected||!dlg.open||accountKey()!==current)return
      if(!saved)localStorage.setItem(backupKey,current)
      localStorage.setItem(nightKey,deviceKey)
+     await rememberProfile(deviceKey)
      await showProfile(false)
     }catch(e){noticeError(view.querySelector('.accountError'),e)}
     finally{accept.disabled=false}
@@ -1241,6 +1302,7 @@ function showDevices(p,linked,join){
   if(saved)localStorage.setItem(nightKey,saved)
   else localStorage.removeItem(nightKey)
   localStorage.removeItem(backupKey)
+  await profileBackup('clear')
   showProfile()
  }
  const revoke=panel.querySelector('.revoke')
@@ -1254,18 +1316,13 @@ async function showProfile(join=false){
  modal('<section class="account"><h2>プロフィール</h2><div class="profileBody">読み込み中…</div><div class="accountError" role="alert"></div></section>',button('ランキング','showRanking(0,'+join+')'))
  const box=$('.profileBody'),error=$('.accountError')
  try{
-  const {profile:p,linked}=await profileApi('profile')
+  const {profile:p,linked}=await loadProfile()
   if(!box.isConnected||!dlg.open)return
-  const previous=localStorage.getItem(backupKey)
-  if(!p&&!linked&&previous){
-   localStorage.setItem(nightKey,previous)
-   localStorage.removeItem(backupKey)
-   return showProfile(false)
-  }
   if(join&&p){dlg.close();joinMatch();return}
   box.innerHTML=(join?'<p class="prompt">対人戦の前に名前を決めてください。</p>':'')+
    '<form class="nameForm"><input aria-label="名前" placeholder="名前（1〜12文字）" autocomplete="off" required><button type="submit">'+(join?'保存して対戦':'保存')+'</button></form>'+
-   (!p&&standalone?'<button type="button" class="importProfile">旧URLのプロフィールを引き継ぐ</button>':'')+
+   (!p?'<p class="prompt">以前の名前がある方は、登録し直さず、前回と同じブラウザをご利用ください。または端末同期で引き継げます。</p>':'')+
+   (!p&&standalone?'<button type="button" class="importProfile">旧URLのプロフィールを引き継ぐ</button><small>うまくいかない場合：<a href="'+oldNightUrl+'" target="_blank" rel="noopener noreferrer">旧URLでプロフィールを確認</a></small>':'')+
    '<small>対戦後、名前と成績がランキングに載ります。</small>'+
    (p?'<div class="tier"><b>'+p.rank+'</b><strong>'+p.points+' pt</strong><span>'+(p.next<1000?'昇級':'昇段')+'まであと '+(p.next-p.points)+' pt</span></div><div class="accountStats"><div>通算<b>'+p.wins+'勝 '+p.losses+'敗</b></div><div>勝率<b>'+percent(p.rate)+'</b></div><div>直近20戦<b>'+percent(p.recent)+'</b></div><div>連勝<b>'+p.streak+'連勝</b></div></div>':'')+
    '<button class="deviceLink">'+(linked?'端末同期（同期中）':'端末同期')+'</button>'+
@@ -1279,10 +1336,15 @@ async function showProfile(join=false){
    event.preventDefault()
    save.disabled=true
    try{
-    await profileApi('register',{nickname:input.value})
+    const key=accountKey()
+    const registered=await profileApi('register',{nickname:input.value,profileKey:key})
+    if(registered.profile)await rememberProfile(key)
     if(!form.isConnected||!dlg.open)return
     if(join){dlg.close();joinMatch()}else await showProfile()
-   }catch(e){noticeError(error,e)}finally{save.disabled=false}
+   }catch(e){
+    if(!p&&/使われています/.test(e.message))error.textContent='この名前は登録済みです。以前と同じブラウザで開くか、'+(standalone?'「旧URLのプロフィールを引き継ぐ」または':'')+'「端末同期」をご利用ください。'
+    else noticeError(error,e)
+   }finally{save.disabled=false}
   }
  }catch(e){box.textContent='';noticeError(error,e)}
 }

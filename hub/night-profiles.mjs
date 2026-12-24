@@ -28,6 +28,9 @@ export function openNightProfiles(dir){
  won INTEGER,reason TEXT,before INTEGER,after INTEGER,humans INTEGER,votes TEXT,streak INTEGER,bonus INTEGER,PRIMARY KEY(match,player));
  CREATE INDEX IF NOT EXISTS recent ON games(ended DESC);
  CREATE INDEX IF NOT EXISTS history ON games(player,ended DESC)`)
+ // Normalize every existing negative balance once the persistent DB opens.
+ // Keep past result rows and win/loss statistics intact.
+ db.exec('UPDATE users SET points=0 WHERE points<0')
  db.exec('CREATE INDEX IF NOT EXISTS scores ON users(points DESC,normalized)')
  const find=db.prepare('SELECT * FROM users WHERE id=?')
  const linked=db.prepare('SELECT player FROM devices WHERE digest=?')
@@ -129,7 +132,7 @@ export function openNightProfiles(dir){
      continue
     }
     const bonus=streak>=11?10:streak>=6?5:streak>=2?2:0
-    const floor=before>=100?Math.floor(before/100)*100:-Infinity
+    const floor=Math.max(0,Math.floor(before/100)*100)
     const after=won?before+10+bonus:Math.max(floor,before-10)
     add.run(g.matchId,p.id,Date.now(),i,g.first[i],g.final?.[i]??null,+won,reason,before,after,g.members.filter(Boolean).length,JSON.stringify(votes),streak,bonus)
     update.run(after,+won,+!won,streak,p.id)

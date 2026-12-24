@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
+import {DatabaseSync} from 'node:sqlite'
+import {join} from 'node:path'
 import {openNightProfiles,identity,rank} from './night-profiles.mjs'
 assert.deepEqual([-20,0,99,100,900,999,1000,1100,1900,2000].map(rank),
  ['10級','10級','10級','9級','1級','1級','初段','二段','十段','11段'])
@@ -35,7 +37,9 @@ try{
  const quit=game(24,true,other)
  db.settle({...quit,final:null,history:[]},0)
  db.settle(quit)
- assert.equal(db.get(other).points,-10)
+ assert.equal(db.get(other).points,0)
+ assert.equal(db.score(quit.matchId,other).delta,0)
+ assert.equal(db.get(other).losses,1)
  assert.equal(db.admin('another',0).records[0].reason,'途中退出')
  assert.equal(db.admin('renamed',0).rows,24)
  assert.deepEqual(db.ranking(0).players[0],{position:1,nickname:'Renamed',points:100,recent:40,sample:20})
@@ -108,5 +112,33 @@ try{
  db.pairing('unlinkAll',id)
  assert.equal(db.resolve(phone),phone)
  assert.equal(db.get(id).wins,prior+1)
+ // Legacy database migration: only negative current points are reset.
+ const legacy=identity('e'.repeat(64)),partial=identity('f'.repeat(64))
+ db.register(legacy,'Legacy')
+ db.register(partial,'Partial')
+ db.settle(game('legacy-loss',false,legacy))
+ db.settle(game('partial-win',true,partial))
+ db.close()
+ const raw=new DatabaseSync(join(dir,'night-stats.sqlite'))
+ raw.prepare('UPDATE users SET points=? WHERE id=?').run(-35,legacy)
+ raw.prepare('UPDATE users SET points=? WHERE id=?').run(5,partial)
+ raw.prepare('UPDATE games SET before=?,after=? WHERE match=? AND player=?').run(-25,-35,'legacy-loss',legacy)
+ raw.close()
+ db=openNightProfiles(dir)
+ assert.deepEqual([db.get(legacy).points,db.get(legacy).losses,db.get(partial).points],[0,1,5])
+ assert.equal(db.admin('legacy',0).records[0].after,-35)
+ assert.equal(db.ranking(0).players.find(p=>p.nickname==='Legacy').points,0)
+ db.settle(game('partial-loss',false,partial))
+ assert.equal(db.score('partial-loss',partial).delta,-5)
+ assert.equal(db.get(partial).points,0)
+ db.settle(game('legacy-loss-2',false,legacy))
+ assert.equal(db.score('legacy-loss-2',legacy).delta,0)
+ assert.equal(db.get(legacy).points,0)
+ db.settle(game('legacy-win',true,legacy))
+ assert.equal(db.get(legacy).points,10)
+ db.close()
+ db=openNightProfiles(dir)
+ assert.equal(db.get(legacy).points,10)
+ assert.equal(db.get(partial).points,0)
  console.log('Night profile checks passed')
 }finally{db.close();rmSync(dir,{recursive:true,force:true})}

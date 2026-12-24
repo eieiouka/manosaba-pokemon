@@ -1287,19 +1287,22 @@ async function showProfile(join=false){
  }catch(e){box.textContent='';noticeError(error,e)}
 }
 async function showRanking(offset=0,join=false){
+ const limit=100,pageSize=30
+ offset=Math.max(0,Math.min(offset,Math.floor((limit-1)/pageSize)*pageSize))
  modal('<section class="account"><h2>ランキング</h2><div id="standings">読み込み中…</div></section>',button('プロフィール','showProfile('+join+')'))
  const box=$('#standings')
  try{
   const data=await profileApi('ranking',{offset})
   if(!box.isConnected)return
-  if(!data.players.length){box.textContent='まだ対戦記録がありません。';return}
+  const total=Math.min(limit,data.total),players=data.players.slice(0,Math.max(0,total-offset))
+  if(!players.length){box.textContent='まだ対戦記録がありません。';return}
   box.innerHTML='<div class="ladderScroll"><table><thead><tr><th>順位</th><th>名前</th><th>pt</th><th>直近20戦<br>勝率</th></tr></thead><tbody></tbody></table></div><small>20戦未満の場合は対戦済みの試合で計算</small>'
   const body=box.querySelector('tbody')
-  for(const p of data.players){
+  for(const p of players){
    const row=body.insertRow()
    for(const value of [p.position,p.nickname,p.points,percent(p.recent)])row.insertCell().textContent=value
   }
-  if(data.total>30)box.insertAdjacentHTML('beforeend','<div class="row">'+(offset?button('前へ','showRanking('+(offset-30)+','+join+')'):'')+(offset+30<data.total?button('次へ','showRanking('+(offset+30)+','+join+')'):'')+'</div>')
+  if(total>pageSize)box.insertAdjacentHTML('beforeend','<div class="row">'+(offset?button('前へ','showRanking('+(offset-pageSize)+','+join+')'):'')+(offset+pageSize<total?button('次へ','showRanking('+(offset+pageSize)+','+join+')'):'')+'</div>')
  }catch(e){noticeError(box,e)}
 }
 async function showScore(score,title){

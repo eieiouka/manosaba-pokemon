@@ -228,6 +228,9 @@ export function view(g,i,now){
  if(p===5){data.canPP=true;data.multiPP=true}
  if(p===7)data.canDelegate=true
  if(p===8){
+  const identities=rotate(k=>nightProfiles.publicResult(g.members?.[k]?.id,g.matchId))
+  data.resultNames=identities.map(p=>p?.nickname??null)
+  data.resultPoints=identities.map(p=>p?.points??null)
   data.delegates=rotate(k=>g.delegates?.[k]==null?null:local(i,g.delegates[k]))
   data.votes=rotate(k=>local(i,toTable(k,h[7][k])))
   for(const key of ['first','final'])data[key]=rotate(k=>g[key][k]).concat(g[key].slice(4))
@@ -388,7 +391,7 @@ export async function oneNight(req,res){
  try{
   let body=''
   for await(const chunk of req){body+=chunk;if(body.length>1200)return reply(413,{})}
-  const {token,op,phase,value,profileKey,nickname,offset,code,resume}=JSON.parse(body)
+  const {token,op,phase,value,profileKey,nickname,revealName,offset,code,resume}=JSON.parse(body)
   if(op==='ranking')return reply(200,nightProfiles.ranking(Number.isSafeInteger(offset)&&offset>0?Math.min(10000,offset):0))
   const digest=identity(profileKey)
   const pid=nightProfiles.resolve(digest)
@@ -399,7 +402,7 @@ export async function oneNight(req,res){
   if(op==='profile'||op==='register'){
    if(!pid)return reply(400,{error:'プロフィールを確認できません。'})
    if(op==='profile')return reply(200,{profile:nightProfiles.get(pid),linked:pid!==digest})
-   const result=nightProfiles.register(pid,nickname)
+   const result=nightProfiles.register(pid,nickname,revealName)
    return reply(result.error?400:200,result)
   }
   if(typeof token!=='string'||! /^[a-f0-9]{48}$/.test(token))return reply(400,{})
@@ -468,3 +471,4 @@ export async function oneNight(req,res){
   return reply(503,{})
  }
 }
+

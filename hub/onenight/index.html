@@ -585,6 +585,15 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
 .soloSeat{display:inline-grid;text-align:center;line-height:1.05}
 .soloSeat small{font:600 11px/1.15 system-ui,sans-serif;color:#c9cce4;white-space:nowrap}
 .mobile .soloSeat small{font-size:9px}
+.resultSeat{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere;font:600 14px/1.2 system-ui,sans-serif;color:var(--gold);font-style:normal}
+.board.namesRevealed .log{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto;gap:12px}
+.board.namesRevealed .log em{grid-template-columns:minmax(0,1fr) 44px}
+.result.namesRevealed .resultRow{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 16px minmax(0,1fr) minmax(0,1fr);gap:10px}
+.speaker h2{overflow-wrap:anywhere}
+.mobile .resultSeat{font-size:11px;line-height:1.15}
+.mobile .board.namesRevealed .log{gap:4px}
+.mobile .board.namesRevealed .log em{grid-template-columns:minmax(0,1fr) 28px}
+.mobile .result.namesRevealed .resultRow{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) 9px minmax(0,1fr) minmax(0,.9fr);gap:3px}
 .turnClock{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;flex:none;color:var(--gold);font:700 16px/1.25 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .turnClock span{min-width:5.3em;text-align:center}
 .turnClock i{flex:1;height:3px;border-radius:3px;background:#ffffff21;overflow:hidden}
@@ -619,6 +628,10 @@ dialog:has(.account){overflow:auto;padding:16px;width:min(430px,96vw)}
 .nameForm{display:flex;gap:5px}
 .nameForm input{width:0;flex:1;background:#0e0f23;border:1px solid #9385a7;border-radius:8px;color:white;padding:8px;font-size:16px}
 .nameForm button{color:#fff0c4;padding:5px 10px;font-size:14px}
+.profileNameForm{display:block}
+.nameEntry{display:flex;gap:5px}
+.nameReveal{display:flex;align-items:center;gap:8px;text-align:left;margin:12px 0 4px;color:#fff0c4;cursor:pointer}
+.nameForm .nameReveal input{width:18px;height:18px;flex:0 0 18px;padding:0;accent-color:#dfb875}
 .tier{background:linear-gradient(120deg,#4a253c,#29223d);border:1px solid #bc9b64;border-radius:9px;padding:9px;display:grid;grid-template-columns:1fr 1fr;font-size:22px;color:var(--gold);margin:12px auto}
 .tier span{grid-column:1/-1;font-size:13px;color:#fdf0ce}
 .accountStats{display:grid;grid-template-columns:1fr 1fr;gap:6px;color:#c1d5e5;font-size:13px}
@@ -846,6 +859,7 @@ function img(i){
  return '<img data-portrait="'+i+'" class="'+ids[i]+'" src="'+p.urls[p.index]+'" alt="'+names[i]+'" draggable="false">'
 }
 const button=(label,action,cl='')=>'<button class="'+cl+'" onclick="'+action+'">'+label+'</button>'
+const escapeHtml=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]))
 function size(){
  const w=$('#safe').clientWidth,h=$('#safe').clientHeight
  const m=w<=680&&h>w
@@ -1123,6 +1137,15 @@ window.addEventListener('online',()=>{if(net)syncMatch()})
 document.addEventListener('visibilitychange',()=>{if(net&&!document.hidden)syncMatch()})
 const nightKey='oneNight.player.v1'
 const backupKey='oneNight.previous.v1'
+const nameRevealNoticeKey='oneNight.nameRevealNotice.v1'
+let nameRevealNoticeShown=false
+function showNameRevealNotice(){
+ if(nameRevealNoticeShown||net||dlg.open||!$('.titleLinks'))return
+ try{if(localStorage.getItem(nameRevealNoticeKey)==='1'){nameRevealNoticeShown=true;return}}catch{}
+ nameRevealNoticeShown=true
+ try{localStorage.setItem(nameRevealNoticeKey,'1')}catch{}
+ modal('<section class="account"><h2>名前とポイントの公開設定を追加しました</h2><p>プロフィールで「対戦終了後に名前とポイントを公開する」を選べるようになりました。公開は任意です。</p><p>公開したい場合はチェックを入れて「保存」してください。対戦中はこれまでどおりYou・A・B・Cで表示します。</p></section>',button('プロフィールを開く','showProfile()','cta'))
+}
 const oldNightUrl='https://manosaba-pokemon-online.onrender.com/onenight/'
 const validProfileKey=key=>typeof key==='string'&&/^[a-f0-9]{64}$/.test(key)
 // A second storage mechanism on this origin, only for a server-verified profile.
@@ -1320,26 +1343,33 @@ async function showProfile(join=false){
   if(!box.isConnected||!dlg.open)return
   if(join&&p){dlg.close();joinMatch();return}
   box.innerHTML=(join?'<p class="prompt">対人戦の前に名前を決めてください。</p>':'')+
-   '<form class="nameForm"><input aria-label="名前" placeholder="名前（1〜12文字）" autocomplete="off" required><button type="submit">'+(join?'保存して対戦':'保存')+'</button></form>'+
+   '<form class="nameForm profileNameForm"><div class="nameEntry"><input name="nickname" aria-label="名前" placeholder="名前（1〜12文字）" autocomplete="off" required><button type="submit">'+(join?'保存して対戦':'保存')+'</button></div><label class="nameReveal"><input type="checkbox" name="revealName"><span>対戦終了後に名前とポイントを公開する</span></label><small>公開は任意です。対戦中はYou・A・B・Cで表示します。</small></form>'+
    (!p?'<p class="prompt">以前の名前がある方は、登録し直さず、前回と同じブラウザをご利用ください。または端末同期で引き継げます。</p>':'')+
    (!p&&standalone?'<button type="button" class="importProfile">旧URLのプロフィールを引き継ぐ</button><small>うまくいかない場合：<a href="'+oldNightUrl+'" target="_blank" rel="noopener noreferrer">旧URLでプロフィールを確認</a></small>':'')+
    '<small>対戦後、名前と成績がランキングに載ります。</small>'+
    (p?'<div class="tier"><b>'+p.rank+'</b><strong>'+p.points+' pt</strong><span>'+(p.next<1000?'昇級':'昇段')+'まであと '+(p.next-p.points)+' pt</span></div><div class="accountStats"><div>通算<b>'+p.wins+'勝 '+p.losses+'敗</b></div><div>勝率<b>'+percent(p.rate)+'</b></div><div>直近20戦<b>'+percent(p.recent)+'</b></div><div>連勝<b>'+p.streak+'連勝</b></div></div>':'')+
    '<button class="deviceLink">'+(linked?'端末同期（同期中）':'端末同期')+'</button>'+
    '<details><summary>ポイントと級・段のしくみ</summary><p>対人戦は原則、集計対象です。勝ち＋10、負け・途中退出は−10。10級から100ptごとに1つ上がり、1級の次は初段（1000pt）です。一度上がった級・段からは下がりません。</p><p>連勝ボーナスは2〜5連勝で＋2、6〜10連勝で＋5、11連勝以上で＋10。負けると連勝はリセットされます。</p></details>'
-  const form=box.querySelector('form'),input=form.querySelector('input'),save=form.querySelector('button')
+  const form=box.querySelector('form'),input=form.querySelector('[name="nickname"]'),reveal=form.querySelector('[name="revealName"]'),save=form.querySelector('button')
   box.querySelector('.deviceLink').onclick=()=>showDevices(p,linked,join)
   const transfer=box.querySelector('.importProfile')
   if(transfer)transfer.onclick=()=>importProfile(join)
   input.value=p?.nickname||''
+  reveal.checked=p?.revealName===true
   form.onsubmit=async event=>{
    event.preventDefault()
    save.disabled=true
+   error.textContent=''
    try{
     const key=accountKey()
-    const registered=await profileApi('register',{nickname:input.value,profileKey:key})
+    const revealName=reveal.checked
+    const registered=await profileApi('register',{nickname:input.value,revealName,profileKey:key})
     if(registered.profile)await rememberProfile(key)
     if(!form.isConnected||!dlg.open)return
+    if(registered.profile?.revealName!==revealName){
+     error.textContent='名前は保存しました。名前とポイントの公開設定は更新中のため保存を確認できませんでした。少し時間をおいて、もう一度保存してください。'
+     return
+    }
     if(join){dlg.close();joinMatch()}else await showProfile()
    }catch(e){
     if(!p&&/使われています/.test(e.message))error.textContent='この名前は登録済みです。以前と同じブラウザで開くか、'+(standalone?'「旧URLのプロフィールを引き継ぐ」または':'')+'「端末同期」をご利用ください。'
@@ -1422,6 +1452,7 @@ function disconnect(review=false,notify=true){
  fetch(assetHost+'/onenight-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'leave',token}),keepalive:true}).catch(()=>{})
 }
 function joinMatch(saved){
+ resetResultNames()
  endReview(true)
  disconnect()
  stopClock()
@@ -1561,6 +1592,7 @@ function sendDecision(value){
  syncMatch()
 }
 function renderMatch(d){
+ resetResultNames()
  soloMatch=false
  const p=d.phase
  first=[d.card];init=[rank(d.card)];myCard=d.note?.card??d.card
@@ -1587,6 +1619,8 @@ function renderMatch(d){
  if(p<8){effect('status/protect');return trial()}
  first=d.first;final=d.final;deck=final.map(rank);record=d.record
  judgement=tally(d.votes,deck)
+ judgement.resultNames=players.map(i=>typeof d.resultNames?.[i]==='string'?d.resultNames[i]:null)
+ judgement.resultPoints=players.map(i=>Number.isSafeInteger(d.resultPoints?.[i])&&d.resultPoints[i]>=0?d.resultPoints[i]:null)
  judgement.delegates=d.delegates
  judgement.score=d.score
  disconnect(true)
@@ -1604,12 +1638,15 @@ function readyForTrial(){
  trial()
 }
 function home(){
+ resetResultNames()
+ soloMatch=false
  retryPortraits()
  endReview()
  disconnect()
  stopClock()
  $('#exit').hidden=true
  main.innerHTML='<div class="hero"><h1>まのさば<span>人狼</span></h1><div class="line">一夜の魔女裁判</div></div><div class="deck">'+ids.map((_,i)=>card(i)).join('')+'</div><div class="play">'+button('ゲーム開始','modeMenu()','cta')+'<div class="titleLinks"><button class="rules" aria-haspopup="dialog" onclick="help()">ルール</button><button aria-haspopup="dialog" onclick="credits()">クレジット</button><button aria-haspopup="dialog" onclick="showProfile()">プロフィール</button></div></div><div class="titleCredits"><div>計画性のないナノカちゃん作</div><span>立ち絵：緑地モロヘイヤ</span></div>'
+ setTimeout(showNameRevealNotice,0)
 }
 function showRoleDetails(i){modal(img(i)+'<h2 style="color:'+tones[i]+'">'+names[i]+'　'+N[rank(i)]+'</h2><p>'+D[rank(i)]+'</p>')}
 const seats=['You','A','B','C','墓地','墓地'],players=[0,1,2,3],pick=a=>a[Math.floor(Math.random()*a.length)],others=i=>players.filter(j=>i!==j)
@@ -1633,6 +1670,7 @@ function page(k,title,body){
  main.innerHTML='<div class="steps">'+['夜','裁判','投票','判決'].map((s,i)=>'<b class="'+(k===i?'now':'')+'">'+s+'</b>').join('<i>✦</i>')+'</div><h2>'+title+'</h2>'+body
 }
 function start(){
+ resetResultNames()
  soloMatch=true
  endReview()
  stopClock()
@@ -1936,12 +1974,12 @@ function tally(votes,roles){
 }
 function seatRow(i,style,body){
  if(i>=4)return '<div class="'+style+'">'+body+'</div>'
- return '<button class="seat '+style+'" aria-haspopup="dialog" title="'+seats[i]+'の発言ログ" onclick="speakerLog('+i+')">'+body+'</button>'
+ return '<button class="seat '+style+'" aria-haspopup="dialog" title="'+escapeHtml(displayName(i))+'の発言ログ" onclick="speakerLog('+i+')">'+body+'</button>'
 }
 function speakerLog(i){
  const portrait=logs.length?img(claims[i]):''
  const history=logs.map((lines,k)=>'<div class="speech '+speechTone(k,lines[i],i)+'"><b>'+rounds[k]+'</b><span>'+lines[i]+'</span></div>').join('')
- modal('<div class="speaker">'+portrait+'<h2>'+seats[i]+' の発言ログ</h2></div>'+(history||'<p>まだ発言はありません。</p>'))
+ modal('<div class="speaker">'+portrait+'<h2>'+escapeHtml(displayName(i))+' の発言ログ</h2></div>'+(history||'<p>まだ発言はありません。</p>'))
 }
 function testimony(i){
  if(!logs.length)return '<span class="pending">CO待ち</span>'
@@ -1951,7 +1989,15 @@ function testimony(i){
  const plan=!logs[3]?'':requests[i].pp?'<span class="policy ppPolicy">PP　'+seats[requests[i].target]+'に投票してください</span>':'<span class="policy">'+logs[3][i]+'</span>'
  return '<span class="testimony">'+line(0,'CO　')+report+'</span>'+prediction+plan
 }
+function displayName(i){
+ if(!resultNamesVisible||i>=4)return seats[i]
+ const name=judgement?.resultNames?.[i]
+ if(typeof name!=='string'||!name)return '（非公開）'
+ const points=judgement?.resultPoints?.[i]
+ return name+(Number.isSafeInteger(points)&&points>=0?'（'+points+'pt）':'')
+}
 function seatName(i){
+ if(resultNamesVisible&&i<4)return '<b class="resultSeat">'+escapeHtml(displayName(i))+'</b>'
  if(!soloMatch||i===0||i>=4)return seats[i]
  return '<b class="soloSeat">'+seats[i]+'<small>(CPU)</small></b>'
 }
@@ -2020,14 +2066,22 @@ function submitTurn(){
  const choiceId=selectedSeats[0],delegate=choiceId>3
  const targets=players.map(i=>i?cpuDecision(i,4):delegate?choiceId-3:choiceId)
  judgement=tally(OneNightAI.resolveVotes(targets,[delegate,false,false,false]),deck)
+ judgement.resultNames=players.map(()=>null)
+ judgement.resultPoints=players.map(()=>null)
  judgement.delegates=[delegate?targets[0]:null,null,null,null]
  showVerdict(judgement)
 }
-let judgement
+let judgement,resultNamesVisible=false
+function resetResultNames(){
+ judgement=null
+ resultNamesVisible=false
+}
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 async function showVerdict({votes,out,won,outcome,tied}){
  const board=$('.board'),title=$('main h2'),actions=$('.actions')
  if(board.classList.contains('judging'))return
+ const result=judgement
+ resultNamesVisible=false
  $('#exit').hidden=true
  $('.turnHelp').remove()
  title.hidden=false
@@ -2041,7 +2095,7 @@ async function showVerdict({votes,out,won,outcome,tied}){
  label.hidden=false
  label.textContent='投票先'
  const target=i=>seats[votes[i]]
- const via=i=>judgement.delegates?.[i]==null?'':'<small>'+seats[judgement.delegates[i]]+'にゆだねた </small>'
+ const via=i=>result.delegates?.[i]==null?'':'<small>'+seats[result.delegates[i]]+'にゆだねた </small>'
  for(const i of players){
   rows[i].disabled=true
   rows[i].classList.remove('honest','bluff')
@@ -2080,9 +2134,16 @@ async function showVerdict({votes,out,won,outcome,tied}){
   rows[i].classList.remove('changing')
  }
  await pause(750)
+ if(judgement!==result||!board.isConnected)return
  effect(won?'battle/victory':'battle/defeat')
  title.textContent=won?'あなたの勝利':'あなたの敗北'
- void showScore(judgement.score,title)
+ resultNamesVisible=true
+ board.classList.add('namesRevealed')
+ for(const i of players){
+  paint(i,final[i])
+  rows[i].title=displayName(i)+'の発言ログ'
+ }
+ void showScore(result.score,title)
  label.textContent='最終役職　／　'+outcome
  for(const row of rows)row.disabled=false
  actions.innerHTML=button('投票詳細','voteDetails()')+button('タイトル','home()')+button('もう一度','modeMenu()')
@@ -2090,7 +2151,7 @@ async function showVerdict({votes,out,won,outcome,tied}){
 function voteDetails(){
  const {votes,out,won,outcome}=judgement
  function cell(i){return '<span class="'+(rank(i)===4?'danger':'')+'">'+img(i)+N[rank(i)]+'</span>'}
-page(3,won?'あなたの勝利':'あなたの敗北','<div class="caption">'+(judgement.tied?'両吊り　':'処刑　')+(out.map(i=>seats[i]).join('・')||'なし')+'　／　'+outcome+'</div><section class="panel result"><div class="resultRow"><span>席</span><span>初期役職</span><span></span><span>最終役職</span><span>投票先</span></div>'+final.map((r,i)=>seatRow(i,'resultRow','<em>'+seatName(i)+'</em>'+cell(first[i])+'<span>→</span>'+cell(r)+'<span>'+(i>=4?'―':seats[votes[i]])+'</span>')).join('')+'</section><div class="row">'+button('夜の行動','reveal()')+button('タイトル','home()')+'</div>'+button('もう一度遊ぶ','modeMenu()','cta'))
+page(3,won?'あなたの勝利':'あなたの敗北','<div class="caption">'+(judgement.tied?'両吊り　':'処刑　')+(out.map(i=>escapeHtml(displayName(i))).join('・')||'なし')+'　／　'+outcome+'</div><section class="panel result namesRevealed"><div class="resultRow"><span>名前</span><span>初期役職</span><span></span><span>最終役職</span><span>投票先</span></div>'+final.map((r,i)=>seatRow(i,'resultRow','<em>'+seatName(i)+'</em>'+cell(first[i])+'<span>→</span>'+cell(r)+'<span>'+(i>=4?'―':seatName(votes[i]))+'</span>')).join('')+'</section><div class="row">'+button('夜の行動','reveal()')+button('タイトル','home()')+'</div>'+button('もう一度遊ぶ','modeMenu()','cta'))
 }
 function reveal(){modal('<h2>夜の行動</h2>'+record.map(t=>'<div class="event">'+t+'</div>').join(''))}
 portraits.forEach(loadPortrait)
@@ -2104,3 +2165,4 @@ else{
  else home()
 }
 </script></body></html>
+

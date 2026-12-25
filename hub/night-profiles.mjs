@@ -15,19 +15,23 @@ export function identity(key){
 function profile(p){
  if(!p)return null
  const {nickname,points,wins,losses,streak}=p
- return {nickname,points,wins,losses,streak,rank:rank(points),next:Math.max(100,(1+Math.floor(points/100))*100),rate:wins+losses?Math.round(wins*1000/(wins+losses))/10:null}
+ return {nickname,points,wins,losses,streak,revealName:p.reveal_name===1,rank:rank(points),next:Math.max(100,(1+Math.floor(points/100))*100),rate:wins+losses?Math.round(wins*1000/(wins+losses))/10:null}
 }
 export function openNightProfiles(dir){
  const db=new DatabaseSync(dir?join(dir,'night-stats.sqlite'):':memory:')
  db.exec(`PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,nickname TEXT NOT NULL,normalized TEXT UNIQUE NOT NULL,
- points INTEGER NOT NULL,wins INTEGER DEFAULT 0,losses INTEGER DEFAULT 0,streak INTEGER DEFAULT 0);
+ points INTEGER NOT NULL,wins INTEGER DEFAULT 0,losses INTEGER DEFAULT 0,streak INTEGER DEFAULT 0,
+ reveal_name INTEGER NOT NULL DEFAULT 0 CHECK(reveal_name IN(0,1)));
  CREATE TABLE IF NOT EXISTS devices(digest TEXT PRIMARY KEY,player TEXT NOT NULL REFERENCES users(id));
  CREATE INDEX IF NOT EXISTS linked ON devices(player);
  CREATE TABLE IF NOT EXISTS games(match TEXT,player TEXT,ended INTEGER,seat INTEGER,initial INTEGER,final INTEGER,
  won INTEGER,reason TEXT,before INTEGER,after INTEGER,humans INTEGER,votes TEXT,streak INTEGER,bonus INTEGER,PRIMARY KEY(match,player));
  CREATE INDEX IF NOT EXISTS recent ON games(ended DESC);
  CREATE INDEX IF NOT EXISTS history ON games(player,ended DESC)`)
+ if(!db.prepare('PRAGMA table_info(users)').all().some(column=>column.name==='reveal_name')){
+  db.exec('ALTER TABLE users ADD COLUMN reveal_name INTEGER NOT NULL DEFAULT 0 CHECK(reveal_name IN(0,1))')
+ }
  // Normalize every existing negative balance once the persistent DB opens.
  // Keep past result rows and win/loss statistics intact.
  db.exec('UPDATE users SET points=0 WHERE points<0')
@@ -94,13 +98,14 @@ export function openNightProfiles(dir){
  const result=db.prepare('SELECT * FROM games WHERE match=? AND player=?')
  const add=db.prepare('INSERT INTO games VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
  const update=db.prepare('UPDATE users SET points=?,wins=wins+?,losses=losses+?,streak=? WHERE id=?')
- function register(id,value){
+ function register(id,value,revealName){
+  if(revealName!==undefined&&typeof revealName!=='boolean')return {error:'公開設定を確認してください。'}
   if(typeof value!=='string'||/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value))return {error:'名前に使用できない文字があります。'}
   const name=value.normalize('NFC').trim()
   if(!name||Array.from(name).length>12||!/[\p{L}\p{N}\p{P}\p{S}]/u.test(name))return {error:'名前を1〜12文字で入力してください。'}
   const key=canonical(name)
   if(db.prepare('SELECT 1 FROM users WHERE normalized=? AND id<>?').get(key,id))return {error:'この名前はすでに使われています。'}
-  db.prepare('INSERT INTO users(id,nickname,normalized,points) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET nickname=excluded.nickname,normalized=excluded.normalized').run(id,name,key,0)
+  db.prepare('INSERT INTO users(id,nickname,normalized,points,reveal_name) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET nickname=excluded.nickname,normalized=excluded.normalized,reveal_name=COALESCE(?,users.reveal_name)').run(id,name,key,0,+(revealName===true),revealName===undefined?null:+revealName)
   return {profile:summary(find.get(id))}
  }
  function markTestPlayers(members){
@@ -150,6 +155,11 @@ export function openNightProfiles(dir){
   return {users,records,offset,total,rows}
  }
  return {resolve,pairing,register,ranking,markTestPlayers,get:id=>summary(find.get(id)),settle,admin,close:()=>db.close(),
+  publicResult:(id,match)=>{
+   const p=id?find.get(id):null
+   if(p?.reveal_name!==1)return null
+   return {nickname:p.nickname,points:(match?result.get(match,id)?.after:null)??p.points}
+  },
   score:(match,id)=>{const row=result.get(match,id);if(row?.reason.startsWith('集計対象外'))return {excluded:true}
    return row?{...summary(find.get(id)),before:row.before,after:row.after,delta:row.after-row.before,bonus:row.bonus,streak:row.streak,promoted:rank(row.after)!==rank(row.before)}:null}}
 }
@@ -159,3 +169,4 @@ export function useNightDisk(dir){
  nightProfiles.close()
  nightProfiles=next
 }
+

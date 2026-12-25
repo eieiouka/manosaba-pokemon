@@ -399,10 +399,10 @@ export async function oneNight(req,res){
    const result=nightProfiles.pairing(op,digest,code)
    return reply(result.error?400:200,result)
   }
-  if(op==='profile'||op==='register'){
+  if(op==='profile'||op==='register'||op==='revealName'){
    if(!pid)return reply(400,{error:'プロフィールを確認できません。'})
    if(op==='profile')return reply(200,{profile:nightProfiles.get(pid),linked:pid!==digest})
-   const result=nightProfiles.register(pid,nickname,revealName)
+   const result=op==='revealName'?nightProfiles.setRevealName(pid,revealName):nightProfiles.register(pid,nickname,revealName)
    return reply(result.error?400:200,result)
   }
   if(typeof token!=='string'||! /^[a-f0-9]{48}$/.test(token))return reply(400,{})

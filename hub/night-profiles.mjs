@@ -108,6 +108,11 @@ export function openNightProfiles(dir){
   db.prepare('INSERT INTO users(id,nickname,normalized,points,reveal_name) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET nickname=excluded.nickname,normalized=excluded.normalized,reveal_name=COALESCE(?,users.reveal_name)').run(id,name,key,0,+(revealName===true),revealName===undefined?null:+revealName)
   return {profile:summary(find.get(id))}
  }
+ function setRevealName(id,value){
+  if(typeof value!=='boolean')return {error:'公開設定を確認してください。'}
+  if(!db.prepare('UPDATE users SET reveal_name=? WHERE id=?').run(+value,id).changes)return {error:'先に名前を保存してください。'}
+  return {profile:summary(find.get(id))}
+ }
  function markTestPlayers(members){
   const names=new Set(members.filter(Boolean).map(p=>find.get(p.id)?.normalized))
   const staff=['ナノちゃんテスト','計画性のないナノカちゃん']
@@ -154,7 +159,7 @@ export function openNightProfiles(dir){
   const rows=db.prepare('SELECT count(*) AS n FROM games JOIN users ON users.id=games.player WHERE instr(normalized,?)').get(q).n
   return {users,records,offset,total,rows}
  }
- return {resolve,pairing,register,ranking,markTestPlayers,get:id=>summary(find.get(id)),settle,admin,close:()=>db.close(),
+ return {resolve,pairing,register,setRevealName,ranking,markTestPlayers,get:id=>summary(find.get(id)),settle,admin,close:()=>db.close(),
   publicResult:(id,match)=>{
    const p=id?find.get(id):null
    if(p?.reveal_name!==1)return null

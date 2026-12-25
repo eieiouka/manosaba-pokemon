@@ -1144,7 +1144,7 @@ function showNameRevealNotice(){
  try{if(localStorage.getItem(nameRevealNoticeKey)==='1'){nameRevealNoticeShown=true;return}}catch{}
  nameRevealNoticeShown=true
  try{localStorage.setItem(nameRevealNoticeKey,'1')}catch{}
- modal('<section class="account"><h2>名前とポイントの公開設定を追加しました</h2><p>プロフィールで「対戦終了後に名前とポイントを公開する」を選べるようになりました。公開は任意です。</p><p>公開したい場合はチェックを入れて「保存」してください。対戦中はこれまでどおりYou・A・B・Cで表示します。</p></section>',button('プロフィールを開く','showProfile()','cta'))
+ modal('<section class="account"><h2>名前とポイントの公開設定を追加しました</h2><p>プロフィールで「対戦終了後に名前とポイントを公開する」を選べるようになりました。公開は任意です。</p><p>チェックの切り替えは自動で保存されます。対戦中はこれまでどおりYou・A・B・Cで表示します。</p></section>',button('プロフィールを開く','showProfile()','cta'))
 }
 const oldNightUrl='https://manosaba-pokemon-online.onrender.com/onenight/'
 const validProfileKey=key=>typeof key==='string'&&/^[a-f0-9]{64}$/.test(key)
@@ -1343,38 +1343,57 @@ async function showProfile(join=false){
   if(!box.isConnected||!dlg.open)return
   if(join&&p){dlg.close();joinMatch();return}
   box.innerHTML=(join?'<p class="prompt">対人戦の前に名前を決めてください。</p>':'')+
-   '<form class="nameForm profileNameForm"><div class="nameEntry"><input name="nickname" aria-label="名前" placeholder="名前（1〜12文字）" autocomplete="off" required><button type="submit">'+(join?'保存して対戦':'保存')+'</button></div><label class="nameReveal"><input type="checkbox" name="revealName"><span>対戦終了後に名前とポイントを公開する</span></label><small>公開は任意です。対戦中はYou・A・B・Cで表示します。</small></form>'+
+   '<form class="nameForm profileNameForm"><div class="nameEntry"><input name="nickname" aria-label="名前" placeholder="名前（1〜12文字）" autocomplete="off" required><button type="submit">'+(join?'保存して対戦':'名前を保存')+'</button></div><label class="nameReveal"><input type="checkbox" name="revealName"'+(!p?' disabled':'')+'><span>対戦終了後に名前とポイントを公開する</span></label><small class="revealStatus" role="status" aria-live="polite">'+(p?'チェックを切り替えると自動で保存されます。':'名前を保存すると公開設定を変更できます。')+'</small><small>公開は任意です。対戦中はYou・A・B・Cで表示します。</small></form>'+
    (!p?'<p class="prompt">以前の名前がある方は、登録し直さず、前回と同じブラウザをご利用ください。または端末同期で引き継げます。</p>':'')+
    (!p&&standalone?'<button type="button" class="importProfile">旧URLのプロフィールを引き継ぐ</button><small>うまくいかない場合：<a href="'+oldNightUrl+'" target="_blank" rel="noopener noreferrer">旧URLでプロフィールを確認</a></small>':'')+
    '<small>対戦後、名前と成績がランキングに載ります。</small>'+
    (p?'<div class="tier"><b>'+p.rank+'</b><strong>'+p.points+' pt</strong><span>'+(p.next<1000?'昇級':'昇段')+'まであと '+(p.next-p.points)+' pt</span></div><div class="accountStats"><div>通算<b>'+p.wins+'勝 '+p.losses+'敗</b></div><div>勝率<b>'+percent(p.rate)+'</b></div><div>直近20戦<b>'+percent(p.recent)+'</b></div><div>連勝<b>'+p.streak+'連勝</b></div></div>':'')+
    '<button class="deviceLink">'+(linked?'端末同期（同期中）':'端末同期')+'</button>'+
    '<details><summary>ポイントと級・段のしくみ</summary><p>対人戦は原則、集計対象です。勝ち＋10、負け・途中退出は−10。10級から100ptごとに1つ上がり、1級の次は初段（1000pt）です。一度上がった級・段からは下がりません。</p><p>連勝ボーナスは2〜5連勝で＋2、6〜10連勝で＋5、11連勝以上で＋10。負けると連勝はリセットされます。</p></details>'
-  const form=box.querySelector('form'),input=form.querySelector('[name="nickname"]'),reveal=form.querySelector('[name="revealName"]'),save=form.querySelector('button')
+  const form=box.querySelector('form'),input=form.querySelector('[name="nickname"]'),reveal=form.querySelector('[name="revealName"]'),save=form.querySelector('button'),status=form.querySelector('.revealStatus')
+  const key=accountKey(),active=()=>form.isConnected&&dlg.open&&accountKey()===key
+  let savedReveal=p?.revealName===true,saving=false
+  const setSaving=value=>{saving=value;save.disabled=value;reveal.disabled=value||!p}
   box.querySelector('.deviceLink').onclick=()=>showDevices(p,linked,join)
   const transfer=box.querySelector('.importProfile')
   if(transfer)transfer.onclick=()=>importProfile(join)
   input.value=p?.nickname||''
-  reveal.checked=p?.revealName===true
+  reveal.checked=savedReveal
+  reveal.disabled=!p
+  reveal.onchange=async()=>{
+   if(saving||!p||!active())return
+   const revealName=reveal.checked
+   setSaving(true)
+   error.textContent=''
+   status.textContent='公開設定を保存中…'
+   try{
+    const result=await profileApi('revealName',{revealName,profileKey:key})
+    if(!active())return
+    if(result.profile?.revealName!==revealName)throw Error('公開設定の保存を確認できませんでした。')
+    savedReveal=revealName
+    status.textContent=revealName?'公開する設定を保存しました。':'非公開の設定を保存しました。'
+   }catch(e){
+    if(!active())return
+    reveal.checked=savedReveal
+    status.textContent='保存を確認できませんでした。もう一度チェックを切り替えてください。'
+    noticeError(error,e)
+   }finally{if(active())setSaving(false)}
+  }
   form.onsubmit=async event=>{
    event.preventDefault()
-   save.disabled=true
+   if(saving||!active())return
+   setSaving(true)
    error.textContent=''
    try{
-    const key=accountKey()
-    const revealName=reveal.checked
-    const registered=await profileApi('register',{nickname:input.value,revealName,profileKey:key})
+    const registered=await profileApi('register',{nickname:input.value,profileKey:key})
     if(registered.profile)await rememberProfile(key)
-    if(!form.isConnected||!dlg.open)return
-    if(registered.profile?.revealName!==revealName){
-     error.textContent='名前は保存しました。名前とポイントの公開設定は更新中のため保存を確認できませんでした。少し時間をおいて、もう一度保存してください。'
-     return
-    }
+    if(!active())return
     if(join){dlg.close();joinMatch()}else await showProfile()
    }catch(e){
+    if(!active())return
     if(!p&&/使われています/.test(e.message))error.textContent='この名前は登録済みです。以前と同じブラウザで開くか、'+(standalone?'「旧URLのプロフィールを引き継ぐ」または':'')+'「端末同期」をご利用ください。'
     else noticeError(error,e)
-   }finally{save.disabled=false}
+   }finally{if(active())setSaving(false)}
   }
  }catch(e){box.textContent='';noticeError(error,e)}
 }

@@ -26,11 +26,20 @@ try{
  // An old client that only renames the account does not silently alter consent.
  profiles.register('legacy','Renamed')
  assert.deepEqual(profiles.publicResult('legacy'),{nickname:'Renamed',points:123})
+ const beforeSetting=profiles.get('legacy')
+ assert.deepEqual(profiles.setRevealName('legacy',false).profile,{...beforeSetting,revealName:false})
+ assert.deepEqual(profiles.setRevealName('legacy',true).profile,beforeSetting)
+ assert.ok(profiles.setRevealName('missing',true).error)
+ assert.equal(profiles.get('missing'),null)
+ for(const invalid of [undefined,'true','false',1,0,null,{}]){
+  assert.ok(profiles.setRevealName('legacy',invalid).error)
+  assert.deepEqual(profiles.get('legacy'),beforeSetting)
+ }
  for(const invalid of ['true','false',1,0,null,{}]){
   assert.ok(profiles.register('legacy','Wrong',invalid).error)
   assert.deepEqual(profiles.publicResult('legacy'),{nickname:'Renamed',points:123})
  }
- profiles.register('legacy','Renamed',false)
+ profiles.setRevealName('legacy',false)
  profiles.register('new','New')
  assert.equal(profiles.get('new').revealName,false)
  profiles.close()
@@ -51,6 +60,9 @@ async function request(profileKey,op,extra={},expected=200){
 }
 const key='e'.repeat(64),hiddenKey='f'.repeat(64),thirdKey='c'.repeat(64)
 const id=identity(key),hidden=identity(hiddenKey),third=identity(thirdKey)
+await request('invalid','revealName',{revealName:true},400)
+await request(key,'revealName',{revealName:true},400)
+assert.equal((await request(key,'profile')).profile,null)
 assert.equal((await request(key,'register',{nickname:'<Ema&>',revealName:true})).profile.revealName,true)
 assert.equal((await request(hiddenKey,'register',{nickname:'Hidden'})).profile.revealName,false)
 await request(thirdKey,'register',{nickname:'Coco',revealName:true})
@@ -59,9 +71,14 @@ assert.equal((await request(key,'profile')).profile.nickname,'<Ema&>')
 const code=(await request(key,'issueCode')).code
 const device=(await request(hiddenKey,'useCode',{code})).deviceKey
 assert.equal((await request(device,'profile')).profile.revealName,true)
-await request(device,'register',{nickname:'<Ema&>',revealName:false})
+const profileBeforeSetting=(await request(key,'profile')).profile
+for(const invalid of [undefined,'false',1,null,{}])await request(device,'revealName',{revealName:invalid},400)
+assert.deepEqual((await request(key,'profile')).profile,profileBeforeSetting)
+assert.deepEqual((await request(device,'revealName',{nickname:'Must not rename',revealName:false})).profile,{...profileBeforeSetting,revealName:false})
 assert.equal((await request(key,'profile')).profile.revealName,false)
-await request(device,'register',{nickname:'<Ema&>',revealName:true})
+await request(device,'register',{nickname:'<Ema&>'})
+assert.equal((await request(key,'profile')).profile.revealName,false)
+assert.deepEqual((await request(device,'revealName',{revealName:true})).profile,profileBeforeSetting)
 
 // Result names follow each viewer's local seat order. Anonymous users and
 // unoccupied/backfilled seats have exactly the same public representation.
@@ -102,4 +119,4 @@ assert.deepEqual(view(game,0,game.end).resultNames,[null,null,null,'Coco'])
 assert.deepEqual(view(game,0,game.end).resultPoints,[null,null,null,points[3]])
 assert.deepEqual(view({...game,members:undefined},0,game.end).resultNames,[null,null,null,null])
 assert.deepEqual(view({...game,members:undefined},0,game.end).resultPoints,[null,null,null,null])
-console.log('Name disclosure: migration, consent, linked devices, phase boundary and four-seat rotation passed')
+console.log('Name disclosure: migration, isolated autosave, validation, linked devices, phase boundary and four-seat rotation passed')

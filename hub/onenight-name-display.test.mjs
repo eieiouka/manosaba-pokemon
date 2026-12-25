@@ -37,71 +37,253 @@ test('the inline browser script remains valid JavaScript',()=>{
  assert.doesNotThrow(()=>new vm.Script(script))
 })
 
-function profileHarness(initial=null,{supportsReveal=true}={}){
- let profile=initial
- const input={value:''},checkbox={checked:false},save={disabled:false}
- const form=element(),box=element(),error=element(),device={}
- const inputFor=selector=>/checkbox|reveal/i.test(selector)?checkbox:/input|nickname/.test(selector)?input:/button/.test(selector)?save:null
- form.querySelector=inputFor
- form.querySelectorAll=()=>[input,checkbox]
- box.querySelector=selector=>selector==='form'?form:selector==='.deviceLink'?device:inputFor(selector)
+function profileHarness(initial=null,{request}={}){
+ const defaults={points:0,next:100,rank:'10級',wins:0,losses:0,streak:0,revealName:false}
+ let profile=initial?{...defaults,...initial}:null,key='profile-key',current
+ function view(){
+  const input={value:''},checkbox={checked:false,disabled:false},save={disabled:false}
+  const form=element(),box=element(),error=element(),status=element(),device={}
+  const inputFor=selector=>selector==='.revealStatus'?status:/checkbox|reveal/i.test(selector)?checkbox:/input|nickname/.test(selector)?input:/button/.test(selector)?save:null
+  form.querySelector=inputFor
+  form.querySelectorAll=()=>[input,checkbox]
+  box.querySelector=selector=>selector==='form'?form:selector==='.deviceLink'?device:inputFor(selector)
+  return {input,checkbox,save,form,box,error,status,device}
+ }
  const calls=[],dialog={open:false,close(){this.open=false}}
  const context=browser(['showProfile'],{
-  $:selector=>selector==='.profileBody'?box:selector==='.accountError'?error:null,
+  $:selector=>selector==='.profileBody'?current.box:selector==='.accountError'?current.error:null,
   dlg:dialog,standalone:false,oldNightUrl:'',
-  loadProfile:async()=>({profile,linked:false}),
+  loadProfile:async()=>({profile:profile?{...profile}:null,linked:false}),
   profileApi:async(op,params)=>{
-   calls.push({op,params})
-   profile={...(profile??{points:0,next:100,rank:'10級',wins:0,losses:0,streak:0}),nickname:params.nickname}
-   if(supportsReveal)profile.revealName=params.revealName
-   else delete profile.revealName
-   return {profile}
+   calls.push({op,params:{...params}})
+   if(request){const result=await request(op,params);if(result!==undefined)return result}
+   if(op==='revealName'){
+    assert.ok(profile,'A disclosure-only update requires a registered profile')
+    profile={...profile,revealName:params.revealName}
+   }else if(op==='register'){
+    profile={...(profile??defaults),nickname:params.nickname}
+    if(params.revealName!==undefined)profile.revealName=params.revealName
+   }else throw Error('Unexpected profile operation: '+op)
+   return {profile:{...profile}}
   },
-  modal(){dialog.open=true},button:()=>'',percent:()=>'-',showDevices(){},
-  accountKey:()=> 'profile-key',rememberProfile:async()=>{},
+  modal(){
+   if(current){current.form.isConnected=false;current.box.isConnected=false}
+   current=view();dialog.open=true
+  },button:()=>'',percent:()=>'-',showDevices(){},
+  accountKey:()=>key,rememberProfile:async()=>{},
   noticeError(node,error){node.textContent=error.message},joinMatch(){context.joins++},joins:0
  })
- return {context,input,checkbox,save,form,box,error,dialog,calls}
+ return {
+  context,dialog,calls,setKey(value){key=value},get profile(){return profile},get current(){return current},
+  get input(){return current.input},get checkbox(){return current.checkbox},get save(){return current.save},
+  get form(){return current.form},get box(){return current.box},get error(){return current.error},get status(){return current.status}
+ }
 }
 
-test('a new profile defaults to private and saves an explicit opt-in',async()=>{
+test('a new profile is private and enables autosave after its name is registered',async()=>{
  const h=profileHarness()
  await h.context.showProfile()
  assert.match(h.box.innerHTML,/対戦終了後に名前とポイントを公開する/)
+ assert.match(h.box.innerHTML,/名前を保存すると公開設定を変更できます/)
  assert.equal(h.checkbox.checked,false)
- h.input.value='公開する人'
- h.checkbox.checked=true
+ assert.equal(h.checkbox.disabled,true)
+ await h.checkbox.onchange()
+ assert.equal(h.calls.length,0)
+ h.input.value='新しい人'
+ const oldForm=h.form
  await h.form.onsubmit({preventDefault(){}})
  assert.equal(h.calls.length,1)
  assert.equal(h.calls[0].op,'register')
- assert.equal(h.calls[0].params.nickname,'公開する人')
- assert.equal(h.calls[0].params.revealName,true)
+ assert.equal(h.calls[0].params.nickname,'新しい人')
+ assert.equal(Object.hasOwn(h.calls[0].params,'revealName'),false)
+ assert.equal(oldForm.isConnected,false,'A redraw must disconnect the previous form')
  assert.equal(h.error.textContent,'')
- assert.equal(h.checkbox.checked,true)
-})
-
-test('an existing opt-in can be turned off and persisted',async()=>{
- const h=profileHarness({nickname:'名前',revealName:true,points:0,next:100,rank:'10級',wins:0,losses:0,streak:0})
- await h.context.showProfile()
- assert.equal(h.checkbox.checked,true)
- h.checkbox.checked=false
- await h.form.onsubmit({preventDefault(){}})
- assert.equal(h.calls[0].params.revealName,false)
  assert.equal(h.checkbox.checked,false)
+ assert.equal(h.checkbox.disabled,false)
+ h.checkbox.checked=true
+ await h.checkbox.onchange()
+ assert.equal(h.profile.revealName,true)
+ assert.equal(h.calls[1].op,'revealName')
 })
 
-test('an older API cannot silently accept an unsupported opt-in',async()=>{
- const h=profileHarness(null,{supportsReveal:false})
- await h.context.showProfile(true)
- h.input.value='新しい人'
+test('both checkbox changes save immediately without saving an edited nickname or starting a match',async()=>{
+ const h=profileHarness({nickname:'保存済みの名前',revealName:false,points:123})
+ await h.context.showProfile()
+ const form=h.form
+ h.input.value='未保存の名前'
  h.checkbox.checked=true
- await h.form.onsubmit({preventDefault(){}})
- assert.equal(h.calls[0].params.revealName,true)
- assert.notEqual(h.error.textContent,'')
- assert.match(h.error.textContent,/更新|対応|公開/)
+ await h.checkbox.onchange()
+ assert.equal(h.calls.length,1)
+ assert.deepEqual(h.calls[0],{op:'revealName',params:{revealName:true,profileKey:'profile-key'}})
+ assert.equal(h.profile.nickname,'保存済みの名前')
+ assert.equal(h.profile.points,123)
+ assert.equal(h.input.value,'未保存の名前')
+ assert.equal(h.checkbox.checked,true)
+ assert.match(h.status.textContent,/公開する設定を保存しました/)
+ h.input.value=''
+ h.checkbox.checked=false
+ await h.checkbox.onchange()
+ assert.equal(h.calls.length,2)
+ assert.deepEqual(h.calls[1],{op:'revealName',params:{revealName:false,profileKey:'profile-key'}})
+ assert.equal(h.profile.nickname,'保存済みの名前')
+ assert.equal(h.profile.revealName,false)
+ assert.equal(h.input.value,'','An empty, unsaved name must not block opt-out')
+ assert.match(h.status.textContent,/非公開の設定を保存しました/)
+ assert.equal(h.form,form,'Autosave must not discard current input by redrawing')
  assert.equal(h.context.joins,0)
  assert.equal(h.dialog.open,true)
+})
+
+test('saving a nickname omits disclosure and preserves even an intervening server-side setting change',async()=>{
+ const h=profileHarness({nickname:'名前',revealName:true})
+ await h.context.showProfile()
+ assert.equal(h.checkbox.checked,true)
+ h.input.value='新しい名前'
+ h.profile.revealName=false
+ await h.form.onsubmit({preventDefault(){}})
+ assert.deepEqual(h.calls[0],{op:'register',params:{nickname:'新しい名前',profileKey:'profile-key'}})
+ assert.equal(h.profile.nickname,'新しい名前')
+ assert.equal(h.profile.revealName,false)
+ assert.equal(h.checkbox.checked,false)
+ assert.equal(h.checkbox.disabled,false)
  assert.equal(h.save.disabled,false)
+})
+
+test('pending autosave blocks duplicate changes and name saves until it settles',async()=>{
+ let release
+ const gate=new Promise(resolve=>{release=resolve})
+ const h=profileHarness({nickname:'名前'},{request:async()=>{await gate}})
+ await h.context.showProfile()
+ h.checkbox.checked=true
+ const saving=h.checkbox.onchange()
+ assert.equal(h.checkbox.disabled,true)
+ assert.equal(h.save.disabled,true)
+ assert.match(h.status.textContent,/保存中/)
+ await h.checkbox.onchange()
+ await h.form.onsubmit({preventDefault(){}})
+ assert.equal(h.calls.length,1)
+ release()
+ await saving
+ assert.equal(h.profile.revealName,true)
+ assert.equal(h.checkbox.disabled,false)
+ assert.equal(h.save.disabled,false)
+})
+
+test('pending name save also blocks disclosure updates and duplicate submissions',async()=>{
+ let release
+ const gate=new Promise(resolve=>{release=resolve})
+ const h=profileHarness({nickname:'名前',revealName:true},{request:async()=>{await gate}})
+ await h.context.showProfile()
+ h.input.value='新しい名前'
+ const saving=h.form.onsubmit({preventDefault(){}})
+ assert.equal(h.checkbox.disabled,true)
+ assert.equal(h.save.disabled,true)
+ await h.checkbox.onchange()
+ await h.form.onsubmit({preventDefault(){}})
+ assert.equal(h.calls.length,1)
+ release()
+ await saving
+ assert.equal(h.profile.nickname,'新しい名前')
+ assert.equal(h.checkbox.checked,true)
+ assert.equal(h.checkbox.disabled,false)
+ assert.equal(h.save.disabled,false)
+})
+
+test('failed autosave restores the most recently confirmed choice and permits retry',async()=>{
+ let fail=false
+ const h=profileHarness({nickname:'名前'},{request:async()=>{if(fail)throw Error('通信が途切れました')}})
+ await h.context.showProfile()
+ h.checkbox.checked=true
+ await h.checkbox.onchange()
+ fail=true
+ h.checkbox.checked=false
+ await h.checkbox.onchange()
+ assert.equal(h.checkbox.checked,true,'Restore the preceding successful change, not the initial value')
+ assert.equal(h.profile.revealName,true)
+ assert.match(h.status.textContent,/保存を確認できません/)
+ assert.match(h.error.textContent,/通信が途切れました/)
+ assert.equal(h.checkbox.disabled,false)
+ assert.equal(h.save.disabled,false)
+ fail=false
+ h.checkbox.checked=false
+ await h.checkbox.onchange()
+ assert.equal(h.profile.revealName,false)
+ assert.equal(h.error.textContent,'')
+})
+
+test('an unsupported or mismatched API result cannot silently confirm disclosure',async()=>{
+ for(const profile of [{nickname:'名前'},{nickname:'名前',revealName:false}]){
+  const h=profileHarness({nickname:'名前'},{request:async()=>({profile})})
+  await h.context.showProfile()
+  h.checkbox.checked=true
+  await h.checkbox.onchange()
+  assert.equal(h.calls[0].params.revealName,true)
+  assert.equal(h.checkbox.checked,false)
+  assert.notEqual(h.error.textContent,'')
+  assert.match(h.status.textContent,/保存を確認できません/)
+  assert.equal(h.context.joins,0)
+  assert.equal(h.dialog.open,true)
+  assert.equal(h.checkbox.disabled,false)
+  assert.equal(h.save.disabled,false)
+ }
+})
+
+test('a stale form never writes an autosave completion or error into a replacement profile dialog',async()=>{
+ for(const fails of [false,true]){
+  let release
+  const gate=new Promise(resolve=>{release=resolve})
+  const h=profileHarness({nickname:'名前'},{request:async()=>{await gate;if(fails)throw Error('古いリクエストの失敗')}})
+  await h.context.showProfile()
+  const old=h.current
+  h.checkbox.checked=true
+  const saving=h.checkbox.onchange()
+  await h.context.showProfile()
+  const fresh=h.current
+  assert.equal(old.form.isConnected,false)
+  const status=fresh.status.textContent
+  release()
+  await saving
+  assert.equal(h.current,fresh)
+  assert.equal(fresh.checkbox.checked,false)
+  assert.equal(fresh.status.textContent,status)
+  assert.equal(fresh.error.textContent,'')
+  assert.equal(fresh.save.disabled,false)
+  assert.equal(fresh.checkbox.disabled,false)
+ }
+})
+
+test('account changes or a closed dialog ignore pending autosave results',async()=>{
+ for(const reason of ['account','close'])for(const fails of [false,true]){
+  let release
+  const gate=new Promise(resolve=>{release=resolve})
+  const h=profileHarness({nickname:'名前'},{request:async()=>{await gate;if(fails)throw Error('古いリクエストの失敗')}})
+  await h.context.showProfile()
+  h.checkbox.checked=true
+  const saving=h.checkbox.onchange()
+  const status=h.status.textContent
+  if(reason==='account')h.setKey('different-profile-key')
+  else h.dialog.close()
+  await h.checkbox.onchange()
+  await h.form.onsubmit({preventDefault(){}})
+  assert.equal(h.calls.length,1)
+  release()
+  await saving
+  assert.equal(h.status.textContent,status)
+  assert.equal(h.error.textContent,'')
+  assert.equal(h.context.joins,0)
+ }
+})
+
+test('new-player registration still starts a requested match with the private default',async()=>{
+ const h=profileHarness()
+ await h.context.showProfile(true)
+ h.input.value='新しい人'
+ await h.form.onsubmit({preventDefault(){}})
+ assert.equal(h.calls[0].op,'register')
+ assert.equal(Object.hasOwn(h.calls[0].params,'revealName'),false)
+ assert.equal(h.profile.revealName,false)
+ assert.equal(h.context.joins,1)
+ assert.equal(h.dialog.open,false)
 })
 
 const seats=Object.freeze(['You','A','B','C','墓地','墓地'])
@@ -314,7 +496,8 @@ test('the optional disclosure notice appears once and describes only the request
  assert.match(body,/名前とポイント/)
  assert.match(body,/任意/)
  assert.match(body,/プロフィール/)
- assert.match(body,/保存/)
+ assert.match(body,/自動で保存/)
+ assert.doesNotMatch(body,/チェックを入れて「保存」/)
  assert.match(body,/You・A・B・C/)
  assert.doesNotMatch(body,/CPU|AI|補充|数合わせ/)
  assert.match(controls,/showProfile\(\)/)

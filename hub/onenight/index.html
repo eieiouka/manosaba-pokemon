@@ -585,13 +585,16 @@ dialog:has(.guide){width:min(520px,95vw);padding:16px;overflow:auto}
 .soloSeat{display:inline-grid;text-align:center;line-height:1.05}
 .soloSeat small{font:600 11px/1.15 system-ui,sans-serif;color:#c9cce4;white-space:nowrap}
 .mobile .soloSeat small{font-size:9px}
-.resultSeat{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere;font:600 14px/1.2 system-ui,sans-serif;color:var(--gold);font-style:normal}
-.board.namesRevealed .log{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto;gap:12px}
-.board.namesRevealed .log em{grid-template-columns:minmax(0,1fr) 44px}
+.resultSeat{display:block;min-width:0;overflow-wrap:anywhere;font:600 14px/1.2 system-ui,sans-serif;color:var(--gold);font-style:normal}
+.resultSeat .resultPoints{display:inline-block;width:max-content;max-width:100%;color:#fff}
+.board.namesRevealed .log{grid-template-columns:minmax(0,2fr) minmax(0,1fr) 3.2em;gap:12px}
+.board.namesRevealed .log em{min-width:0;grid-template-columns:minmax(0,1fr) 44px}
+.board.namesRevealed .log>span:not(.badge){min-width:0;overflow-wrap:anywhere}
+.board.namesRevealed .log .badge{white-space:nowrap}
 .result.namesRevealed .resultRow{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 16px minmax(0,1fr) minmax(0,1fr);gap:10px}
 .speaker h2{overflow-wrap:anywhere}
 .mobile .resultSeat{font-size:11px;line-height:1.15}
-.mobile .board.namesRevealed .log{gap:4px}
+.mobile .board.namesRevealed .log{grid-template-columns:minmax(0,2fr) minmax(0,1fr) 3.2em;gap:4px}
 .mobile .board.namesRevealed .log em{grid-template-columns:minmax(0,1fr) 28px}
 .mobile .result.namesRevealed .resultRow{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) 9px minmax(0,1fr) minmax(0,.9fr);gap:3px}
 .turnClock{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;flex:none;color:var(--gold);font:700 16px/1.25 system-ui,sans-serif;font-variant-numeric:tabular-nums}
@@ -2016,7 +2019,11 @@ function displayName(i){
  return name+(Number.isSafeInteger(points)&&points>=0?'（'+points+'pt）':'')
 }
 function seatName(i){
- if(resultNamesVisible&&i<4)return '<b class="resultSeat">'+escapeHtml(displayName(i))+'</b>'
+ if(resultNamesVisible&&i<4){
+  const name=judgement?.resultNames?.[i],points=judgement?.resultPoints?.[i]
+  if(typeof name!=='string'||!name)return '<b class="resultSeat">（非公開）</b>'
+  return '<b class="resultSeat">'+escapeHtml(name)+(Number.isSafeInteger(points)&&points>=0?'<span class="resultPoints">（'+points+'pt）</span>':'')+'</b>'
+ }
  if(!soloMatch||i===0||i>=4)return seats[i]
  return '<b class="soloSeat">'+seats[i]+'<small>(CPU)</small></b>'
 }

@@ -80,17 +80,15 @@ await request(device,'register',{nickname:'<Ema&>'})
 assert.equal((await request(key,'profile')).profile.revealName,false)
 assert.deepEqual((await request(device,'revealName',{revealName:true})).profile,profileBeforeSetting)
 
-// Result names follow each viewer's local seat order. Anonymous users and
-// unoccupied/backfilled seats have exactly the same public representation.
+// Retired result disclosure must not expose any identity or opponent points,
+// even when a legacy client previously opted in.
 const game=createGame([{}, {}, null, {}],0)
 game.members=[{id},{id:hidden},null,{id:third}]
 game.matchId='disclosure-result'
 while(game.phase<8)advance(game,game.end)
 nightProfiles.settle(game)
-const names=['<Ema&>',null,null,'Coco']
-const points=[nightProfiles.score(game.matchId,id).after,null,null,nightProfiles.score(game.matchId,third).after]
 for(let viewer=0;viewer<4;viewer++){
- for(const phase of [0,1,2,3,4,5,5.5,6,7]){
+ for(const phase of [0,1,2,3,4,5,5.5,6,7,8]){
   const state=view({...game,phase},viewer,game.end)
   assert.equal(Object.hasOwn(state,'resultNames'),false)
   assert.equal(Object.hasOwn(state,'resultPoints'),false)
@@ -98,25 +96,17 @@ for(let viewer=0;viewer<4;viewer++){
   for(const name of ['<Ema&>','Hidden','Coco'])assert.equal(json.includes(name),false)
   assert.equal(Object.hasOwn(state,'members'),false)
   assert.equal(Object.hasOwn(state,'people'),false)
+  assert.equal(Object.hasOwn(state,'revealName'),false)
  }
- const state=view(game,viewer,game.end)
- assert.deepEqual(state.resultNames,names.slice(viewer).concat(names.slice(0,viewer)))
- assert.deepEqual(state.resultPoints,points.slice(viewer).concat(points.slice(0,viewer)))
- assert.equal(JSON.stringify(state).includes('Hidden'),false)
- assert.equal(Object.hasOwn(state,'revealName'),false)
- assert.equal(Object.hasOwn(state,'members'),false)
 }
-// Leaving does not turn the recorded participant into an unrelated identity.
+// Disconnects and legacy games do not re-enable the retired result payload.
 game.people[0]=null
-assert.equal(view(game,0,game.end).resultNames[0],'<Ema&>')
-// A later game must not change the points shown for this finished game.
+assert.equal(Object.hasOwn(view(game,0,game.end),'resultNames'),false)
+assert.equal(Object.hasOwn(view({...game,members:undefined},0,game.end),'resultPoints'),false)
+// The player's own score remains available and tied to the finished match.
+const points=nightProfiles.score(game.matchId,id).after
 const next={matchId:'disclosure-later',members:[{id},null,null,null],first:[0,1,4,2,3,5],final:[0,1,4,2,3,5],history:{7:[2,1,1,3]}}
 nightProfiles.settle(next)
-assert.ok(nightProfiles.get(id).points>points[0])
-assert.equal(view(game,0,game.end).resultPoints[0],points[0])
-nightProfiles.register(id,'<Ema&>',false)
-assert.deepEqual(view(game,0,game.end).resultNames,[null,null,null,'Coco'])
-assert.deepEqual(view(game,0,game.end).resultPoints,[null,null,null,points[3]])
-assert.deepEqual(view({...game,members:undefined},0,game.end).resultNames,[null,null,null,null])
-assert.deepEqual(view({...game,members:undefined},0,game.end).resultPoints,[null,null,null,null])
-console.log('Name disclosure: migration, isolated autosave, validation, linked devices, phase boundary and four-seat rotation passed')
+assert.ok(nightProfiles.get(id).points>points)
+assert.equal(nightProfiles.score(game.matchId,id).after,points)
+console.log('Retired disclosure: legacy profiles preserved, all game phases anonymous, own score unchanged')

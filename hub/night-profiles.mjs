@@ -150,6 +150,66 @@ export function openNightProfiles(dir){
    db.exec('COMMIT')
   }catch(e){db.exec('ROLLBACK');throw e}
  }
+ function statistics(now=Date.now()){
+  if(!Number.isSafeInteger(now)||now<0)throw Error('Invalid statistics timestamp')
+  // Aggregate every row of a table before applying a lower time bound. A quit
+  // or a test-exclusion row may have been recorded before the other players.
+  const tableStats=`table_stats AS (
+   SELECT match,MAX(ended) AS ended,
+    CASE WHEN count(humans)=count(*) AND min(humans)=max(humans)
+     AND min(humans) BETWEEN 1 AND 4 AND count(*)<=max(humans)
+     THEN max(humans) END AS humans,
+    max(CASE WHEN reason LIKE '集計対象外%' THEN 1 ELSE 0 END) AS excluded,
+    max(CASE WHEN reason IS NOT NULL AND instr(reason,'途中退出')=0 THEN 1 ELSE 0 END) AS completed
+   FROM games GROUP BY match)`
+  const durations={'1h':3600000,'6h':21600000,'24h':86400000,'7d':604800000}
+  const bounds=Object.values(durations).map(ms=>Math.max(0,now-ms))
+  const limits=`limits(label,since) AS (VALUES ('all',0),('1h',?2),('6h',?3),('24h',?4),('7d',?5))`
+  const totals=db.prepare(`WITH ${tableStats}
+   SELECT (SELECT count(*) FROM users) AS registeredProfiles,count(DISTINCT g.player) AS playedProfiles,
+    min(g.ended) AS firstRecordedAt,max(g.ended) AS lastRecordedAt
+   FROM games g JOIN table_stats t ON g.match=t.match
+   WHERE t.excluded=0 AND t.ended<=? AND g.ended>=0`).get(now)
+  const counts=db.prepare(`WITH ${tableStats},${limits}
+   SELECT l.label,t.excluded,t.completed,t.humans,count(*) AS n
+   FROM limits l JOIN table_stats t ON t.ended>=l.since AND t.ended<=?1
+   GROUP BY l.label,t.excluded,t.completed,t.humans`).all(now,...bounds)
+  const active=db.prepare(`WITH ${tableStats},${limits}
+   SELECT l.label,count(DISTINCT g.player) AS n
+   FROM limits l JOIN games g ON g.ended>=l.since AND g.ended<=?1
+   JOIN table_stats t ON g.match=t.match
+   WHERE t.excluded=0 AND t.ended<=?1 GROUP BY l.label`).all(now,...bounds)
+  const emptyTables=()=>({tables:0,validHumanCountTables:0,unknownHumanCountTables:0,
+   humansPerTable:{1:0,2:0,3:0,4:0},humanSeats:0,multiplayerTables:0,humanSeatsWithOthers:0,
+   tableHitRate:null,playerHitRate:null,meanOtherHumans:null})
+  const period=from=>({from,to:now,activeProfiles:0,allRecorded:emptyTables(),completed:emptyTables(),quitOnly:emptyTables(),excludedTestTables:0})
+  const lifetime=period(null),windows=Object.fromEntries(Object.entries(durations).map(([label,ms])=>[label,period(Math.max(0,now-ms))]))
+  const periods={all:lifetime,...windows}
+  const addTables=(bucket,{humans,n})=>{
+   bucket.tables+=n
+   if(!Number.isInteger(humans)||humans<1||humans>4){bucket.unknownHumanCountTables+=n;return}
+   bucket.validHumanCountTables+=n
+   bucket.humansPerTable[humans]+=n
+   bucket.humanSeats+=humans*n
+   if(humans>=2){bucket.multiplayerTables+=n;bucket.humanSeatsWithOthers+=humans*n}
+  }
+  for(const row of counts){
+   const p=periods[row.label]
+   if(row.excluded){p.excludedTestTables+=row.n;continue}
+   addTables(p.allRecorded,row)
+   addTables(row.completed?p.completed:p.quitOnly,row)
+  }
+  for(const row of active)periods[row.label].activeProfiles=row.n
+  for(const p of Object.values(periods))for(const bucket of [p.allRecorded,p.completed,p.quitOnly]){
+   bucket.tableHitRate=bucket.validHumanCountTables?bucket.multiplayerTables/bucket.validHumanCountTables:null
+   bucket.playerHitRate=bucket.humanSeats?bucket.humanSeatsWithOthers/bucket.humanSeats:null
+   bucket.meanOtherHumans=bucket.humanSeats?Object.entries(bucket.humansPerTable).reduce((sum,[h,n])=>sum+Number(h)*(Number(h)-1)*n,0)/bucket.humanSeats:null
+  }
+  // Counts are profiles, not identified real-world people. quitOnly can include
+  // a table still in progress; its last quit record is not a completion time.
+  return {asOf:now,timeBasis:'inclusive; tables=max(record ended), activeProfiles=individual record ended',
+   ...totals,lifetime,windows}
+ }
  function admin(query,offset){
   const q=canonical(query)
   const users=db.prepare('SELECT * FROM users WHERE instr(normalized,?) ORDER BY points DESC,nickname LIMIT 50 OFFSET ?').all(q,offset).map(summary)
@@ -159,7 +219,7 @@ export function openNightProfiles(dir){
   const rows=db.prepare('SELECT count(*) AS n FROM games JOIN users ON users.id=games.player WHERE instr(normalized,?)').get(q).n
   return {users,records,offset,total,rows}
  }
- return {resolve,pairing,register,setRevealName,ranking,markTestPlayers,get:id=>summary(find.get(id)),settle,admin,close:()=>db.close(),
+ return {resolve,pairing,register,setRevealName,ranking,markTestPlayers,get:id=>summary(find.get(id)),settle,statistics,admin,close:()=>db.close(),
   publicResult:(id,match)=>{
    const p=id?find.get(id):null
    if(p?.reveal_name!==1)return null

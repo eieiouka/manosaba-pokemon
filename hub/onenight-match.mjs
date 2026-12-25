@@ -228,9 +228,6 @@ export function view(g,i,now){
  if(p===5){data.canPP=true;data.multiPP=true}
  if(p===7)data.canDelegate=true
  if(p===8){
-  const identities=rotate(k=>nightProfiles.publicResult(g.members?.[k]?.id,g.matchId))
-  data.resultNames=identities.map(p=>p?.nickname??null)
-  data.resultPoints=identities.map(p=>p?.points??null)
   data.delegates=rotate(k=>g.delegates?.[k]==null?null:local(i,g.delegates[k]))
   data.votes=rotate(k=>local(i,toTable(k,h[7][k])))
   for(const key of ['first','final'])data[key]=rotate(k=>g[key][k]).concat(g[key].slice(4))
@@ -262,6 +259,17 @@ export function startTime(now,head,draw=randomInt){
 const maxQueueMs=18000
 const sessions=new Map()
 let queue=[],startAt=0,saveNight
+export function nightPopulation(now=Date.now()){
+ const active=[...sessions.values()].filter(s=>now-s.last<=(s.game?90000:30000))
+ const count=list=>new Set(list.map(s=>s.pid)).size
+ return {
+  waiting:count(active.filter(s=>!s.game)),
+  playing:count(active.filter(s=>s.game&&s.game.phase<8)),
+  viewingResult:count(active.filter(s=>s.game?.phase===8)),
+  total:count(active),
+  tables:new Set(active.filter(s=>s.game&&s.game.phase<8).map(s=>s.game)).size
+ }
+}
 export function enableNightResume(dir){
  const disk=checkpoint(dir,'onenight')
  useNightDisk(dir)
@@ -292,6 +300,13 @@ export function enableNightResume(dir){
   const key=players.length?JSON.stringify([startAt,players.map(s=>[s.token,s.game?.phase,s.game?.answers[s.index]!==null])]):''
   return disk.save(key,()=>({players,queue,startAt}),force)
  }
+ // Private operational logs contain aggregate counts only, never player identities.
+ setTimeout(()=>{
+  try{
+   const now=Date.now()
+   console.info('[onenight-population]',JSON.stringify({asOf:new Date(now).toISOString(),live:nightPopulation(now),history:nightProfiles.statistics(now)}))
+  }catch(e){console.error('One Night population summary unavailable',e.code??e.name)}
+ },5000).unref()
  return saveNight
 }
 function record(g){

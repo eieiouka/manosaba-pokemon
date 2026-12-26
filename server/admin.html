@@ -14,6 +14,18 @@
 <div class="bar"><label>集計期間 <select id="nightAuditPeriod"><option value="all">全期間</option><option value="24h">直近24時間</option><option value="7d">直近7日</option></select></label><button id="nightAuditRefresh" type="button">勝率・対局を更新</button><button id="nightStatsExport" type="button" disabled>勝率JSONを保存</button></div>
 <div id="nightFactionMetrics" class="metrics"></div><p id="nightFactionSummary" class="muted"></p>
 <div class="scroll"><table><thead><tr><th>記録元</th><th>人間数</th><th>最終人狼数</th><th>対局数</th><th>人狼勝利</th><th>村勝利</th><th>人狼勝率</th><th>村勝率</th></tr></thead><tbody id="nightFactionRows"></tbody></table></div>
+<h3>人間4人・最終人狼2人：対局時段位別</h3>
+<p id="nightRankSummary" class="muted"></p>
+<p class="muted">各人の勝敗反映前のポイントで分類し、現在の段位は使いません。1卓に狼2人いるため、延べ件数は独立した卓数ではありません。相方・相手の段位差は未調整です。村側と狼側は別の人の成績なので、村勝率は「100％−狼勝率」にはなりません。人数はプロフィール数です。</p>
+<p class="muted">100ptごとに降級を防ぐ下限があるため、段位は実力だけでなくプレイ量も反映します。</p>
+<div class="scroll"><table><thead><tr><th rowspan="2">対局時の級・段</th><th rowspan="2">ポイント帯</th><th colspan="5">最終人狼の成績</th><th colspan="5">最終村側の成績</th></tr><tr><th>勝利</th><th>延べ件数</th><th>勝率</th><th>関係卓数</th><th>人数</th><th>勝利</th><th>延べ件数</th><th>勝率</th><th>関係卓数</th><th>人数</th></tr></thead><tbody id="nightRankRows"></tbody></table></div>
+<details id="nightRankMeans"><summary>4人・狼2人の平均ポイント帯で見る（1卓1件）</summary>
+<p class="muted">対局前の平均ポイントを級・段の帯に当てはめた集計です。全員がその段位という意味ではありません。各表は1卓を1件として数えます。狼側・村側平均ptは、その帯に含まれる各陣営の対局前ポイントの平均です。</p>
+<h4>4人の平均ポイント帯</h4>
+<div class="scroll"><table><thead><tr><th>平均の級・段の帯</th><th>平均ポイント帯</th><th>対局数</th><th>人狼勝利</th><th>村勝利</th><th>人狼勝率</th><th>村勝率</th><th>狼側平均pt</th><th>村側平均pt</th></tr></thead><tbody id="nightRankTableMeanRows"></tbody></table></div>
+<h4>狼2人の平均ポイント帯</h4>
+<div class="scroll"><table><thead><tr><th>平均の級・段の帯</th><th>平均ポイント帯</th><th>対局数</th><th>人狼勝利</th><th>村勝利</th><th>人狼勝率</th><th>村勝率</th><th>狼側平均pt</th><th>村側平均pt</th></tr></thead><tbody id="nightRankWolfMeanRows"></tbody></table></div>
+</details>
 <h3>対局ごとの記録</h3>
 <form id="nightAuditSearch" class="bar"><input id="nightAuditQuery" placeholder="名前・プレイヤーID・対戦ID" aria-label="人狼の対局検索"><label>人間数 <select id="nightAuditHumans"><option value="">すべて</option><option value="4">4人（CPUなしで開始）</option><option value="3">3人</option><option value="2">2人</option><option value="1">1人</option></select></label><label>最終人狼数 <select id="nightAuditWolves"><option value="">すべて</option><option value="2">2人狼</option><option value="1">1人狼</option><option value="0">平和村</option></select></label><button>検索</button><button id="nightAuditExport" type="button" disabled>このページの調査記録をJSON保存</button></form>
 <p id="nightAuditCount" class="muted"></p><p id="nightAuditRetention" class="muted"></p><div id="nightAuditMatches"></div>

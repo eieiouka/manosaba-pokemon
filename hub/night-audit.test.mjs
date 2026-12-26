@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {createNightAudit,auditOutcome,NIGHT_AUDIT_RETENTION_DAYS} from './night-audit.mjs'
-import {openNightProfiles} from './night-profiles.mjs'
+import {openNightProfiles,rank} from './night-profiles.mjs'
 const NOW=Date.now(),DAY=86400000
 const wolf2=[4,0,5,1,2,3],wolf1=[4,0,2,1,5,3],peace=[0,1,2,3,4,5],tied=[1,0,0,1],cycle=[1,2,3,0]
 function fixture(limits){
@@ -16,8 +16,8 @@ function game(id,{humans=4,final=wolf2,votes=tied,at=NOW}={}){
   final:final.slice(),rawVotes:[4,3,2,2],delegates:[1,null,null,null],notes:[0,1,2,3].map(i=>({card:final[i],info:'行動なし',observations:[]})),
   complete(time=at+100){this.phase=8;this.end=time-10;this.history[7]=votes.map((j,i)=>(j-i+4)%4);return this}}
 }
-function addLegacy(db,id,{final=wolf2,village=true,humans=4,reason='両吊り',at=NOW,quit=-1,excluded=-1,rows=humans,badSeat=false,inconsistent=false}={}){
- for(let i=0;i<rows;i++)db.prepare('INSERT INTO games VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,'p'+i,at+i,badSeat&&i===1?0:i,final[i],final[i],i===quit?0:+((inconsistent&&i===3?!village:village)!==!!(final[i]>=4)),i===quit?'途中退出':i===excluded?'集計対象外・'+reason:reason,0,10,humans,JSON.stringify(tied),0,0)
+function addLegacy(db,id,{final=wolf2,village=true,humans=4,reason='両吊り',at=NOW,quit=-1,excluded=-1,rows=humans,badSeat=false,inconsistent=false,votes=tied}={}){
+ for(let i=0;i<rows;i++)db.prepare('INSERT INTO games VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,'p'+i,at+i,badSeat&&i===1?0:i,final[i],final[i],i===quit?0:+((inconsistent&&i===3?!village:village)!==!!(final[i]>=4)),i===quit?'途中退出':i===excluded?'集計対象外・'+reason:reason,0,10,humans,JSON.stringify(votes),0,0)
 }
 const cells=(audit,now=NOW+1000)=>audit.statistics(now).periods.all.cells.filter(c=>c.tables)
 assert.equal(auditOutcome(wolf2,tied).winner,'village')
@@ -148,6 +148,90 @@ assert.equal(auditOutcome([4,4,5,1,2,3],tied),null)
  audit.snapshot(invalid,NOW+100)
  assert.equal(audit.detail(invalid.matchId).gameRevision,null)
  assert.doesNotMatch(JSON.stringify(db.prepare('SELECT detail FROM night_audit_matches WHERE id=?').get(invalid.matchId)),/must-not-save-env/)
+ db.close()
+}
+{
+ const {db,audit}=fixture(),finished=NOW-2*DAY
+ // An already-settled result screen can be restored before it has an audit row.
+ addLegacy(db,'restored-result',{at:finished})
+ const restored=game('restored-result').complete()
+ restored.recorded=true;restored.startedAt=null;restored.auditCoverage='partial'
+ restored.end=NOW+5000 // Resume shifts the in-memory deadline; it is not an end timestamp.
+ audit.snapshot(restored,NOW+100)
+ assert.equal(audit.detail(restored.matchId).endedAt,finished+3)
+ assert.equal(audit.detail(restored.matchId).effectiveEndAt,NOW+5000)
+ const stats=audit.statistics(NOW+1000)
+ assert.equal(stats.periods.all.knownTables,1)
+ assert.equal(stats.periods['24h'].knownTables,0)
+ assert.equal(stats.periods.all.twoWolfRanks.eligibleTables,1)
+ assert.equal(stats.periods['24h'].twoWolfRanks.eligibleTables,0)
+ // A quit recorded before actual completion must not backdate a new result.
+ addLegacy(db,'quit-before-finish',{at:finished,rows:1,quit:0})
+ const later=game('quit-before-finish').complete()
+ audit.snapshot(later,NOW+200)
+ assert.equal(audit.detail(later.matchId).endedAt,NOW+200)
+ db.close()
+}
+{
+ const {db,audit}=fixture()
+ db.exec('ALTER TABLE users ADD COLUMN points INTEGER;UPDATE users SET points=50000')
+ addLegacy(db,'rank-win',{village:false,reason:'処刑なし',votes:cycle})
+ addLegacy(db,'rank-loss')
+ for(const [id,values] of [['rank-win',[0,1000,0,1000]],['rank-loss',[0,1000,100,1000]]]){
+  for(let seat=0;seat<4;seat++)db.prepare('UPDATE games SET before=?,after=? WHERE match=? AND seat=?').run(values[seat],20000+seat,id,seat)
+ }
+ // The archive and the four original result rows remain one table.
+ audit.snapshot(game('rank-win',{votes:cycle}).complete(),NOW+100)
+ const stats=audit.statistics(NOW+1000),r=stats.periods.all.twoWolfRanks
+ assert.equal(r.basis,'pre_result_points');assert.equal(r.humans,4);assert.equal(r.wolves,2)
+ assert.equal(r.eligibleTables,2);assert.equal(r.rankKnownTables,2);assert.equal(r.unknownRankTables,0)
+ assert.deepEqual(r.byPlayerRank.map(x=>x.level),[0,1,10])
+ const low=r.byPlayerRank.find(x=>x.level===0),mid=r.byPlayerRank.find(x=>x.level===1),high=r.byPlayerRank.find(x=>x.level===10)
+ assert.equal(low.wolfGames,3);assert.equal(low.wolfWins,2);assert.equal(low.wolfTables,2);assert.equal(low.wolfPlayers,2)
+ assert.equal(mid.wolfGames,1);assert.equal(mid.wolfWins,0)
+ assert.equal(high.villageGames,4);assert.equal(high.villageWins,2);assert.equal(high.villageTables,2);assert.equal(high.villagePlayers,2)
+ assert.equal(r.byPlayerRank.reduce((n,x)=>n+x.wolfGames,0),2*r.rankKnownTables)
+ assert.deepEqual(r.byTableMean.map(x=>[x.level,x.tables,x.wolfWins,x.villageWins]),[[5,2,1,1]])
+ assert.equal(r.byTableMean[0].wolfMeanPoints,25);assert.equal(r.byTableMean[0].villageMeanPoints,1000)
+ assert.deepEqual(r.byWolfTeamMean.map(x=>[x.level,x.tables,x.wolfWins,x.villageWins]),[[0,2,1,1]])
+ assert.equal(r.byWolfTeamMean[0].villageMeanPoints,1000)
+ assert.deepEqual(stats.periods['24h'].twoWolfRanks,r);assert.deepEqual(stats.periods['7d'].twoWolfRanks,r)
+ db.close()
+}
+{
+ const {db,audit}=fixture()
+ for(const [id,value] of [['rank-null',null],['rank-text','missing'],['rank-infinite',Infinity]]){
+  addLegacy(db,id)
+  db.prepare('UPDATE games SET before=?,after=500 WHERE match=? AND seat=0').run(value,id)
+ }
+ audit.snapshot(game('rank-absent-records').complete(),NOW+100)
+ // Other wolf counts, CPU tables, quits, and excluded tests do not enter this denominator.
+ addLegacy(db,'rank-one-wolf',{final:wolf1,village:false})
+ addLegacy(db,'rank-quit',{quit:0});addLegacy(db,'rank-excluded',{excluded:0})
+ audit.snapshot(game('rank-cpu-table',{humans:2}).complete(),NOW+100)
+ const r=audit.statistics(NOW+1000).periods.all.twoWolfRanks
+ assert.equal(r.eligibleTables,4);assert.equal(r.rankKnownTables,0);assert.equal(r.unknownRankTables,4)
+ assert.equal(r.byPlayerRank.length,0);assert.equal(r.byTableMean.length,0);assert.equal(r.byWolfTeamMean.length,0)
+ db.close()
+}
+{
+ const {db,audit}=fixture()
+ const points=[-100,0,100,900,1000,1100,1900,2000]
+ for(const value of points){
+  const id='rank-label-'+value;addLegacy(db,id)
+  db.prepare('UPDATE games SET before=? WHERE match=?').run(value,id)
+ }
+ const r=audit.statistics(NOW+1000).periods.all.twoWolfRanks
+ assert.equal(r.eligibleTables,points.length);assert.equal(r.rankKnownTables,points.length);assert.equal(r.unknownRankTables,0)
+ for(const bucket of r.byPlayerRank)assert.equal(bucket.rank,rank(bucket.level*100))
+ const bottom=r.byPlayerRank.find(x=>x.level===0)
+ assert.equal(bottom.minPoints,null);assert.equal(bottom.maxPoints,99);assert.equal(bottom.rank,'10級')
+ assert.equal(bottom.wolfGames,4);assert.equal(bottom.wolfTables,2)
+ assert.equal(r.byTableMean.find(x=>x.level===0).wolfMeanPoints,-50)
+ assert.equal(r.byWolfTeamMean.find(x=>x.level===0).villageMeanPoints,-50)
+ assert.equal(r.byPlayerRank.find(x=>x.level===10).rank,'初段')
+ assert.equal(r.byPlayerRank.find(x=>x.level===19).rank,'十段')
+ assert.equal(r.byPlayerRank.find(x=>x.level===20).rank,'11段')
  db.close()
 }
 console.log('One Night audit checks passed')

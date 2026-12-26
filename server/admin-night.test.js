@@ -56,3 +56,69 @@ test('audit display renders faction totals and user-controlled names as text',as
  const details=$('nightAuditMatches').children[0],open=details.children.find(n=>n.tagName==='button');await open.onclick();assert.match(text(details),/ナノカ/);assert.match(text(details),/ヒロ/);
  context.clearNightAuditPanel();assert.equal($('nightAuditMatches').children.length,0);assert.equal($('nightStatsExport').disabled,true);
 });
+
+test('two-wolf rank display uses pre-result player counts, table means, periods, and clears old data',async()=>{
+ class Element{
+  constructor(tag='div'){this.tagName=tag;this.children=[];this.textContent='';this.value='';this.disabled=false;this.open=false}
+  append(...nodes){this.children.push(...nodes)}replaceChildren(...nodes){this.children=[...nodes]}
+  set innerHTML(value){throw Error('HTML injection is not permitted: '+value)}
+ }
+ const html=readFileSync(new URL('./admin.html',import.meta.url),'utf8');
+ const nodes=new Map([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new Element()]));
+ const $=id=>{assert(nodes.has(id),'missing element '+id);return nodes.get(id)};
+ const el=(tag,value)=>{const n=new Element(tag);if(value!==undefined)n.textContent=String(value);return n};
+ const text=node=>[node.textContent??'',...(node.children??[]).map(text)].join(' ');
+ const values=row=>row.children.map(cell=>cell.textContent);
+ const base={knownTables:6,unknownWolfTables:0,quitTables:0,excludedTestTables:0,unfinishedTables:0,cells:[
+  {source:'recorded',humans:4,wolves:2,tables:6,wolfWins:2,villageWins:4,wolfWinRate:1/3,villageWinRate:2/3}]};
+ const ranks={basis:'pre_result_points',humans:4,wolves:2,eligibleTables:6,rankKnownTables:5,unknownRankTables:1,
+  byPlayerRank:[
+   {level:10,rank:'初段',minPoints:1000,maxPoints:1099,wolfGames:2,wolfWins:2,wolfTables:2,wolfPlayers:2,villageGames:5,villageWins:3,villageTables:4,villagePlayers:4},
+   {level:0,rank:'10級',minPoints:null,maxPoints:99,wolfGames:8,wolfWins:2,wolfTables:5,wolfPlayers:3,villageGames:5,villageWins:3,villageTables:4,villagePlayers:2}],
+  byTableMean:[{level:0,rank:'10級',minPoints:null,maxPoints:99,tables:3,wolfWins:1,villageWins:2,wolfMeanPoints:12.25,villageMeanPoints:77.75},{level:10,rank:'初段',minPoints:1000,maxPoints:1099,tables:2,wolfWins:1,villageWins:1,wolfMeanPoints:0,villageMeanPoints:null}],
+  byWolfTeamMean:[{level:0,rank:'10級',minPoints:null,maxPoints:99,tables:4,wolfWins:1,villageWins:3,wolfMeanPoints:-5.25,villageMeanPoints:70.5},{level:10,rank:'初段',minPoints:1000,maxPoints:1099,tables:1,wolfWins:1,villageWins:0}]};
+ const recent={...ranks,eligibleTables:1,rankKnownTables:1,unknownRankTables:0,
+  byPlayerRank:[{level:10,rank:'初段',minPoints:1000,maxPoints:1099,wolfGames:2,wolfWins:2,wolfTables:1,wolfPlayers:2,villageGames:2,villageWins:0,villageTables:1,villagePlayers:2}],
+  byTableMean:[{level:10,rank:'初段',minPoints:1000,maxPoints:1099,tables:1,wolfWins:1,villageWins:0}],
+  byWolfTeamMean:[{level:10,rank:'初段',minPoints:1000,maxPoints:1099,tables:1,wolfWins:1,villageWins:0}]};
+ let stats={asOf:Date.now(),retentionDays:30,periods:{all:{...base,twoWolfRanks:ranks},'24h':{...base,twoWolfRanks:recent},'7d':{...base,twoWolfRanks:{...ranks,eligibleTables:0,rankKnownTables:0,unknownRankTables:0,byPlayerRank:[],byTableMean:[],byWolfTeamMean:[]}}}};
+ $('nightAuditPeriod').value='all';
+ const context={$,el,Intl,console,generation:1,document:{createTextNode:s=>({textContent:s}),body:new Element('body')},status:()=>{},fail:e=>{throw e},pager:()=>{},
+  api:async path=>path==='onenight-statistics'?stats:path==='onenight-matches'?{matches:[],total:0,offset:0}:{events:[],total:0,offset:0}};
+ runInNewContext(readFileSync(new URL('./admin-night.js',import.meta.url),'utf8'),context);
+ await context.loadNightAuditPanel();
+ assert.match(text($('nightRankSummary')),/対象 6卓.*確認できた 5卓.*段位不明 1卓/);
+ assert.deepEqual(values($('nightRankRows').children[0]),['10級','100 pt未満（旧負ptを含む）','2','8','25.0％','5','3','3','5','60.0％','4','2']);
+ assert.deepEqual(values($('nightRankTableMeanRows').children[0]),['10級','100 pt未満（旧負ptを含む）','3','1','2','33.3％','66.7％','12.3','77.8']);
+ assert.deepEqual(values($('nightRankWolfMeanRows').children[0]),['10級','100 pt未満（旧負ptを含む）','4','1','3','25.0％','75.0％','-5.3','70.5']);
+ assert.deepEqual(values($('nightRankTableMeanRows').children[1]).slice(-2),['0.0','—']);
+ assert.match(html,/勝敗反映前.*現在の段位は使いません/);
+ assert.match(html,/延べ件数は独立した卓数ではありません/);
+ assert.match(html,/相方・相手の段位差は未調整/);
+ assert.match(html,/100ptごとに降級を防ぐ下限があるため、段位は実力だけでなくプレイ量も反映します/);
+ assert.equal([...html.matchAll(/<th>狼側平均pt<\/th><th>村側平均pt<\/th>/g)].length,2);
+
+ $('nightAuditPeriod').value='24h';$('nightAuditPeriod').onchange();
+ assert.equal($('nightRankRows').children.length,1);
+ assert.deepEqual(values($('nightRankRows').children[0]),['初段','1000〜1099 pt','2','2','100.0％','1','2','0','2','0.0％','1','2']);
+ assert.deepEqual(values($('nightRankTableMeanRows').children[0]).slice(2),['1','1','0','100.0％','0.0％','—','—']);
+ assert.equal(text($('nightRankRows')).includes('10級'),false);
+ $('nightAuditPeriod').value='7d';$('nightAuditPeriod').onchange();
+ assert.match(text($('nightRankRows')),/データはまだありません/);
+ assert.match(text($('nightRankTableMeanRows')),/データはまだありません/);
+
+ // An older API can still render faction totals without a rank payload.
+ stats={asOf:Date.now(),retentionDays:30,periods:{all:base}};
+ $('nightAuditPeriod').value='all';await context.loadNightAuditPanel();
+ assert.match(text($('nightFactionMetrics')),/33\.3％/);
+ assert.match(text($('nightRankSummary')),/データはまだありません/);
+ assert.equal(text($('nightRankRows')).includes('100.0％'),false);
+ assert.match(text($('nightRankWolfMeanRows')),/データはまだありません/);
+ $('nightAuditPeriod').value='24h';$('nightAuditPeriod').onchange();
+ assert.equal($('nightFactionMetrics').children.length,0);
+ assert.match(text($('nightRankRows')),/データはまだありません/);
+ $('nightRankMeans').open=true;
+ context.clearNightAuditPanel();
+ for(const id of ['nightRankRows','nightRankTableMeanRows','nightRankWolfMeanRows'])assert.equal($(id).children.length,0);
+ assert.equal($('nightRankSummary').textContent,'');assert.equal($('nightRankMeans').open,false);
+});

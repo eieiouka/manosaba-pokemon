@@ -388,6 +388,8 @@ export function enableNightResume(dir){
     console.info('[onenight-faction-stats]',JSON.stringify({asOf:now,period,from,to,totalTables,knownTables,
      unknownWolfTables,quitTables,excludedTestTables,unfinishedTables,
      cells:cells.filter(c=>c.tables).map(({source,humans,wolves,tables,wolfWins,villageWins})=>({source,humans,wolves,tables,wolfWins,villageWins}))}))
+    const ranks=factions.periods[period].twoWolfRanks
+    if(ranks)console.info('[onenight-rank-stats]',JSON.stringify({asOf:now,period,...ranks}))
    }
   }catch(e){console.error('One Night population summary unavailable',e.code??e.name)}
  },5000).unref()

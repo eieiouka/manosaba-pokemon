@@ -189,12 +189,17 @@ try{
  assert.deepEqual(nightPopulation(liveNow),{waiting:0,playing:0,viewingResult:0,title:1,total:1,tables:0})
  assert.equal((await liveRequest('join')).phase,-1)
  assert.deepEqual(nightPopulation(liveNow),{waiting:1,playing:0,viewingResult:0,title:0,total:1,tables:0})
- liveNow+=11000
+ const began=liveNow
+ while(liveNow-began<80000){
+  liveNow+=1000
+  if((await liveRequest('poll')).phase===0){assert.ok(liveNow-began>=40000);break}
+ }
  assert.equal((await liveRequest('poll')).phase,0)
+ await liveRequest('presence',deviceKey,{atTitle:true})
  assert.deepEqual(nightPopulation(liveNow),{waiting:0,playing:1,viewingResult:0,title:0,total:1,tables:1})
  await liveRequest('leave')
  assert.deepEqual(nightPopulation(liveNow),{waiting:0,playing:0,viewingResult:0,title:1,total:1,tables:0})
- liveNow+=14001
+ liveNow+=25001
  assert.deepEqual(nightPopulation(liveNow),{waiting:0,playing:0,viewingResult:0,title:0,total:0,tables:0})
  await liveRequest('presence',deviceKey,{atTitle:false})
 }finally{Date.now=realNow}

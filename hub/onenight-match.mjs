@@ -300,8 +300,13 @@ export function startTime(now,head,draw=randomInt){
 }
 // Leave room for the 1 s scheduler tick and 800 ms client polling.
 const maxQueueMs=18000
+// A lone player gets a single private fallback deadline per queue entry.
+// Rebinding or polling the entry must never redraw it.
+export function soloStartTime(queuedAt,draw=randomInt){
+ return queuedAt+draw(40000,80001)
+}
 const sessions=new Map()
-const titlePresence=new Map(),titlePresenceMs=25000,titleHoldMs=10000
+const titlePresence=new Map(),titlePresenceMs=25000
 let queue=[],startAt=0,saveNight
 function queueContext(now){
  const population=nightPopulation(now)
@@ -350,6 +355,7 @@ export function enableNightResume(dir){
    s.queueId??=randomUUID()
    s.auditIncomplete=true
    s.queuedAt??=s.last
+   s.soloDeadline??=soloStartTime(s.queuedAt)
    if(s.second&&s.third){s.second+=delay;s.third+=delay}
    else Object.assign(s,fillTimes(Date.now()))
   }
@@ -426,7 +432,7 @@ function leave(s,now,reason='leave'){
   queueEvent(s,reason==='timeout'?'queue_expire':'queue_leave',now,
    {reason,waitMs:Math.max(0,now-s.queuedAt)})
   queue=queue.filter(x=>x!==s)
-  if(!queue.length)startAt=0
+  if(queue.length<2)startAt=0
  }
  sessions.delete(s.token)
 }
@@ -435,22 +441,8 @@ function leave(s,now,reason='leave'){
 function activeSession(s,now){
  return !!s.pid&&Number.isFinite(s.last)&&now-s.last<=(s.game?90000:30000)
 }
-export function needsHumanPartner(waiting,players,now){
- const head=waiting[0]
- if(!head)return false
- const humans=new Set(waiting.slice(0,4).filter(s=>activeSession(s,now)).map(s=>s.pid))
- if(humans.size>=2)return false
- // Result viewers remain active while their review heartbeat is arriving.
- // Several tabs or linked devices belonging to one player count once.
- for(const s of players)if(s.pid!==head.pid&&activeSession(s,now))return true
- return false
-}
 function pruneTitlePresence(now){
  for(const [key,p] of titlePresence)if(now-p.last>titlePresenceMs)titlePresence.delete(key)
-}
-function otherAtTitle(pid,now){
- for(const p of titlePresence.values())if(p.pid!==pid&&now-p.last<=titlePresenceMs)return true
- return false
 }
 function occupied(now){
  for(const s of sessions.values())if(s.game&&s.game.phase<8&&activeSession(s,now))return true
@@ -466,37 +458,35 @@ function waitingView(s,now){
  const offset=Math.floor(queue.indexOf(s)/4)*4
  const head=queue[offset]
  const humanCount=Math.min(4,queue.length-offset)
- const solo=humanCount===1&&head.solo
- const second=solo?head.queuedAt+solo.second:head.second
- const third=solo?head.queuedAt+solo.third:Math.min(head.third,head.solo?head.queuedAt+head.solo.third:Infinity)
- const reserved=now>=third?3:now>=second?2:1
- const humanWait=needsHumanPartner(queue.slice(offset,offset+4),sessions.values(),now)
- const titleWait=!humanWait&&humanCount===1&&now<head.titleWaitUntil&&otherAtTitle(head.pid,now)
- return {phase:-1,waiting:Math.max(humanCount,reserved),busy:offset>0||humanWait||titleWait||occupied(now)||reviewing(now),
-  ...(humanWait?{humanWait:true}:{}),...(titleWait?{titleWait:true}:{})}
+ const third=Math.min(head.third,head.solo?head.queuedAt+head.solo.third:Infinity)
+ const reserved=now>=third?3:now>=head.second?2:1
+ const humanWait=humanCount===1
+ return {phase:-1,waiting:humanWait?1:Math.max(humanCount,reserved),busy:offset>0||humanWait||occupied(now)||reviewing(now),
+  ...(humanWait?{humanWait:true}:{})}
 }
 function match(now){
  pruneTitlePresence(now)
+ // A disconnected or expired waiter must not count as a second human.
+ for(const s of [...queue])if(!activeSession(s,now))leave(s,now,'timeout')
  while(queue.length){
   const head=queue[0]
-  // The normal queue cap does not split an active population into solo tables.
-  if(needsHumanPartner(queue,sessions.values(),now)){startAt=0;return}
+  // With only one human, never use the normal 18-second cap. Start
+  // with three CPUs only when the fixed 40–80-second deadline is reached.
+  if(queue.length===1){
+   startAt=0
+   head.soloDeadline??=soloStartTime(head.queuedAt)
+   if(now<head.soloDeadline)return
+   startTable(now)
+   continue
+  }
   // A full human table needs no backfill. Never reset the oldest wait
   // when other tables enter review or players return for a rematch.
   if(queue.length<4&&now-head.queuedAt<maxQueueMs){
    if(occupied(now)||reviewing(now)){startAt=0;return}
    if(!startAt){
     startAt=startTime(now,head)
-    // Keep a short window for humans to replace reserved seats before backfill.
-    if(queue.length===1&&head.solo)startAt=Math.max(startAt,head.queuedAt+head.solo.third+1000)
    }
    if(now<startAt)return
-  }
-  if(queue.length===1&&otherAtTitle(head.pid,now)){
-   // One brief extension begins when this table would otherwise start.
-   // Further title heartbeats never move that deadline.
-   head.titleWaitUntil??=now+titleHoldMs
-   if(now<head.titleWaitUntil)return
   }
   startTable(now)
  }
@@ -593,7 +583,7 @@ export async function oneNight(req,res){
    const previous=[...sessions.values()].find(x=>x.pid===pid&&x.game?.phase===8)
    if(previous)leave(previous,now)
    if(sessions.size>=1000)return reply(503,{})
-   s={token,pid,last:now,queuedAt:now,queueId:randomUUID(),solo:soloPace(!!previous),...fillTimes(now)}
+   s={token,pid,last:now,queuedAt:now,queueId:randomUUID(),soloDeadline:soloStartTime(now),solo:soloPace(!!previous),...fillTimes(now)}
    sessions.set(token,s)
    queue.push(s)
    queueEvent(s,'queue_join',now,{rematch:!!previous})

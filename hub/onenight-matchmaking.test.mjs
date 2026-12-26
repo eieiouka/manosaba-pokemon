@@ -1,119 +1,147 @@
 import assert from 'node:assert/strict'
-import {needsHumanPartner,oneNight} from './onenight-match.mjs'
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {deserialize} from 'node:v8'
+import {soloStartTime,oneNight} from './onenight-match.mjs'
 import {identity,nightProfiles} from './night-profiles.mjs'
 
-// One player can have several tokens/devices; only distinct active pids matter.
-const clock=100000,head={pid:'same',last:clock,queuedAt:clock-18000}
-const active={pid:'other',last:clock,game:{phase:4}}
-assert.equal(needsHumanPartner([head],[head,active],clock),true)
-assert.equal(needsHumanPartner([head,{pid:'second',last:clock}],[head,active],clock),false)
-assert.equal(needsHumanPartner([head,{...head}],[head,{...head,game:{phase:8,end:clock}}],clock),false)
-assert.equal(needsHumanPartner([head,{...head}],[head,active],clock),true)
-
-// Current result viewers count, but expired game/result/queue sessions do not.
-assert.equal(needsHumanPartner([head],[head,{...active,game:{phase:8,end:clock}}],clock),true)
-assert.equal(needsHumanPartner([head],[head,{...active,last:clock-90000}],clock),true)
-assert.equal(needsHumanPartner([head],[head,{...active,last:clock-90001}],clock),false)
-assert.equal(needsHumanPartner([head],[head,{...active,last:clock-90001,game:{phase:8,end:clock}}],clock),false)
-assert.equal(needsHumanPartner([head],[head,{pid:'other',last:clock-30001}],clock),false)
+const clock=100000
+assert.equal(soloStartTime(clock,(lo,hi)=>lo),clock+40000)
+assert.equal(soloStartTime(clock,(lo,hi)=>hi-1),clock+80000)
 
 const realNow=Date.now
 let now=realNow()
 const keys={a:'a'.repeat(64),b:'b'.repeat(64)}
+let endpoint=oneNight
 async function request(id,op,extra={},expected=200){
  const profileKey=keys[id]
- if(op==='join')assert.ok(!nightProfiles.register(identity(profileKey),'presence-'+id).error)
+ if(op==='join'&&!nightProfiles.get(identity(profileKey)))assert.ok(!nightProfiles.register(identity(profileKey),'presence-'+id).error)
  const req={method:'POST',headers:{'content-type':'application/json'},async *[Symbol.asyncIterator](){
   yield JSON.stringify({profileKey,token:id.repeat(48),op,...extra})
  }}
  let body,status
- await oneNight(req,{writeHead(value){status=value;return this},end(value){body=JSON.parse(value)}})
+ await endpoint(req,{writeHead(value){status=value;return this},end(value){body=JSON.parse(value)}})
  assert.equal(status,expected,op+' response')
  return body
 }
-async function reachTitleHold(){
- const began=now
- while(now-began<=11000){
-  now+=250
-  const data=await request('a','poll')
-  assert.equal(data.phase,-1)
-  if(data.titleWait){assert.equal(data.busy,true);return now}
+const starts=[]
+const originalStart=nightProfiles.audit.start
+nightProfiles.audit.start=(game,at,context)=>{
+ starts.push({at,people:game.people.filter(Boolean).map(s=>({pid:s.pid,queuedAt:s.queuedAt,deadline:s.soloDeadline}))})
+ return originalStart(game,at,context)
+}
+async function waitForFallback(id,began,heartbeat=false){
+ while(now<began+80000){
+  now=Math.min(now+1000,began+80000)
+  if(heartbeat)await request('b','presence',{atTitle:true})
+  const data=await request(id,'poll')
+  if(data.phase===0){
+   const start=starts.at(-1)
+   assert.equal(start.people.length,1)
+   assert.equal(start.people[0].queuedAt,began)
+   assert.ok(start.people[0].deadline>=began+40000&&start.people[0].deadline<=began+80000)
+   assert.ok(start.at>=start.people[0].deadline&&start.at-start.people[0].deadline<1000)
+   return
+  }
+  assert.deepEqual(data,{phase:-1,waiting:1,busy:true,humanWait:true})
  }
- assert.fail('The title hold never began')
+ assert.fail('The queue did not start by its fallback deadline')
 }
 try{
  Date.now=()=>now
- // A lone waiter stays beyond 18 s, then starts when the last other human leaves.
- await request('a','join')
- now+=11000
- assert.equal((await request('a','poll')).phase,0)
- await request('b','join')
- now+=18001
- assert.equal((await request('b','poll')).humanWait,true)
- await request('a','leave')
- assert.equal((await request('b','poll')).phase,0)
- await request('b','leave')
-
- // An expired opponent cannot keep a fresh waiter blocked until the next cleanup tick.
- await request('a','join')
- now+=11000
- assert.equal((await request('a','poll')).phase,0)
- await request('b','join')
- now+=90001
- assert.equal((await request('b','poll')).phase,0)
- await request('a','leave')
- await request('b','leave')
-
- // A live title visitor adds one 10 s window, even if heartbeats continue.
- assert.deepEqual(await request('b','presence',{atTitle:true}),{ok:true})
- assert.equal((await request('a','join')).phase,-1)
- const hold=await reachTitleHold()
- for(let step=1;step<=9;step++){
-  now=hold+step*1000
-  await request('b','presence',{atTitle:true})
-  assert.equal((await request('a','poll')).titleWait,true)
- }
- now=hold+10000
+ // A lone player waits beyond the old cap, even when nobody else is playing.
+ // Active title heartbeats neither accelerate nor postpone the fallback deadline.
  await request('b','presence',{atTitle:true})
- assert.equal((await request('a','poll')).phase,0)
+ let began=now
+ await request('a','join')
+ for(let elapsed=5000;elapsed<40000;elapsed+=5000){
+  now=began+elapsed
+  await request('b','presence',{atTitle:true})
+  assert.deepEqual(await request('a','poll'),{phase:-1,waiting:1,busy:true,humanWait:true})
+ }
+ await waitForFallback('a',began,true)
  await request('a','leave')
  await request('b','presence',{atTitle:false})
 
- // Expired title presence has no effect on the normal solo start window.
- await request('b','presence',{atTitle:true})
- now+=25001
+ // Before that deadline a real partner is preferred and can backfill immediately
+ // once the normal pair queue cap has elapsed.
  await request('a','join')
- now+=11000
+ now+=20000
+ assert.equal((await request('a','poll')).phase,-1)
+ assert.equal((await request('b','join')).phase,0)
  assert.equal((await request('a','poll')).phase,0)
+ assert.equal(starts.at(-1).people.length,2)
+ await request('a','leave')
+ await request('b','leave')
+
+ // If a second waiter cancels, the original lone deadline still applies.
+ began=now
+ await request('a','join')
+ await request('b','join')
+ await request('b','leave')
+ now+=20000
+ assert.equal((await request('a','poll')).phase,-1)
+ await waitForFallback('a',began)
  await request('a','leave')
 
- // A linked device at the title is still the same human, not an opponent.
+ // An expired second waiter cannot be used to start a table early, even if
+ // the scheduler cleanup has not run yet.
+ await request('a','join')
+ await request('b','join')
+ now+=31000
+ assert.equal((await request('a','poll')).phase,-1)
+ await request('b','poll',{},410)
+ await request('a','leave')
+
+ // A second linked device cannot create an additional human seat.
+ // Rebinding retains the original place and deadline.
  const owner=identity(keys.a),guest=identity('c'.repeat(64))
  const {code}=nightProfiles.pairing('issueCode',owner)
  const {deviceKey}=nightProfiles.pairing('useCode',guest,code)
  assert.equal(typeof deviceKey,'string')
- await request('a','presence',{profileKey:deviceKey,atTitle:true})
+ began=now
  await request('a','join')
- now+=11000
- assert.equal((await request('a','poll')).phase,0)
- await request('a','leave')
- await request('a','presence',{profileKey:deviceKey,atTitle:false})
-
- // A title visitor who joins completes a human pair immediately once ready.
- await request('b','presence',{atTitle:true})
- await request('a','join')
- await reachTitleHold()
- assert.equal((await request('b','join')).phase,0)
- assert.equal((await request('a','poll')).phase,0)
- await request('a','leave')
+ now+=20000
+ assert.equal((await request('a','poll')).phase,-1)
+ await request('b','join',{profileKey:deviceKey},409)
+ assert.equal((await request('b','resume',{profileKey:deviceKey})).phase,-1)
+ await request('a','poll',{},410)
+ await waitForFallback('b',began)
  await request('b','leave')
+}finally{
+ nightProfiles.audit.start=originalStart
+ Date.now=realNow
+}
 
- // Explicitly leaving the title also releases an already-running title hold.
- await request('b','presence',{atTitle:true})
+// The random deadline is saved in the queue checkpoint, not regenerated
+// on a process restart or when the token changes.
+const dir=mkdtempSync(join(tmpdir(),'night-queue-deadline-'))
+try{
+ Date.now=()=>now
+ const before=await import('./onenight-match.mjs?lone-before-restart')
+ const save=before.enableNightResume(dir)
+ endpoint=before.oneNight
+ const began=now
  await request('a','join')
- await reachTitleHold()
- await request('b','presence',{atTitle:false})
- assert.equal((await request('a','poll')).phase,0)
- await request('a','leave')
-}finally{Date.now=realNow}
-console.log('One Night human matching and title presence checks passed')
+ const saved=()=>deserialize(readFileSync(join(dir,'onenight.bin'))).value.queue[0]
+ const deadline=saved().soloDeadline
+ assert.ok(deadline>=began+40000&&deadline<=began+80000)
+ now+=25000
+ assert.equal((await request('a','poll')).phase,-1)
+ assert.equal(save(true),true)
+ now+=1000
+ const after=await import('./onenight-match.mjs?lone-after-restart')
+ after.enableNightResume(dir)
+ endpoint=after.oneNight
+ assert.equal((await request('a','resume',{token:'c'.repeat(48)})).phase,-1)
+ assert.equal(saved().soloDeadline,deadline)
+ assert.equal(saved().queuedAt,began)
+ await request('a','poll',{},410)
+ now=deadline-1
+ assert.equal((await request('a','poll',{token:'c'.repeat(48)})).phase,-1)
+ now++
+ assert.equal((await request('a','poll',{token:'c'.repeat(48)})).phase,0)
+ await request('a','leave',{token:'c'.repeat(48)})
+}finally{Date.now=realNow;rmSync(dir,{recursive:true,force:true})}
+console.log('One Night matching: 40–80 second fallback, human priority, expiry, rebind and restart passed')

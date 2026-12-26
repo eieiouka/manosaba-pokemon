@@ -144,31 +144,25 @@ try{
   if(size<4){
    assert.equal((await request(1,'poll')).waiting,size)
    let last=size,elapsed=0
-   while(elapsed<10500){
+   const maxWait=size===1?80000:10500
+   while(elapsed<maxWait){
     now+=250
     elapsed+=250
     const state=await request(1,'poll')
-    if(state.phase===0){assert.ok(elapsed>=4500);break}
-    if(size===1){
-     if(elapsed<1500)assert.equal(state.waiting,1)
-     if(elapsed<4500)assert.ok(state.waiting<3)
-     if(elapsed>=7000)assert.equal(state.waiting,3)
-    }
+    if(state.phase===0){assert.ok(elapsed>=(size===1?40000:4500));break}
+    if(size===1)assert.equal(state.waiting,1)
     assert.ok(state.waiting>=last&&state.waiting<=3)
     last=state.waiting
    }
-   assert.equal(last,3)
+   assert.equal(last,size===1?1:3)
   }
   for(let id=1;id<=size;id++)assert.equal((await request(id,'poll')).phase,0)
   for(let id=1;id<=size;id++)await request(id,'leave')
  }
  // Staged seats cannot hold humans out of the next table.
  await request(1,'join')
- for(let t=0;t<7250;t+=250){
-  now+=250
-  if((await request(1,'poll')).waiting===3)break
- }
- assert.equal((await request(1,'poll')).waiting,3)
+ now+=7250
+ assert.equal((await request(1,'poll')).waiting,1)
  for(const id of [2,3])assert.equal((await request(id,'join')).phase,-1)
  assert.equal((await request(4,'join')).phase,0)
  // A second complete table starts right away during another game.
@@ -199,14 +193,14 @@ try{
  now+=state.left-12000
  await request(3,'join')
  now+=10000
- assert.deepEqual(await request(3,'poll'),{phase:-1,busy:true,waiting:3,humanWait:true})
+ assert.deepEqual(await request(3,'poll'),{phase:-1,busy:true,waiting:1,humanWait:true})
  now+=2000
  assert.equal((await request(1,'poll')).phase,8)
  await request(2,'poll')
  for(let k=0;k<3;k++){
   now+=1000
   await request(2,'review')
-  assert.deepEqual(await request(3,'poll'),{phase:-1,busy:true,waiting:3,humanWait:true})
+  assert.deepEqual(await request(3,'poll'),{phase:-1,busy:true,waiting:1,humanWait:true})
  }
  await request(1,'join',4)
  now+=1000
@@ -220,7 +214,7 @@ try{
  now++
  for(const id of [3,4,5])assert.equal((await request(id,'poll')).phase,0)
  for(const id of [3,4,5])await request(id,'leave')
- // A lone rematch fills to three quickly without starting past an active reviewer.
+ // A lone rematch waits for the same 40–80-second fallback.
  await request(1,'join')
  await request(2,'join')
  now+=10500
@@ -230,15 +224,21 @@ try{
   gameState=await request(1,'poll')
  }
  await request(2,'poll')
+ const loneStart=now
  assert.equal((await request(1,'join',4)).waiting,1)
  now+=2300
- assert.deepEqual(await request(4,'poll'),{phase:-1,waiting:2,busy:true,humanWait:true})
+ assert.deepEqual(await request(4,'poll'),{phase:-1,waiting:1,busy:true,humanWait:true})
  now+=2900
- assert.deepEqual(await request(4,'poll'),{phase:-1,waiting:3,busy:true,humanWait:true})
+ assert.deepEqual(await request(4,'poll'),{phase:-1,waiting:1,busy:true,humanWait:true})
  now+=5700
  assert.equal((await request(4,'poll')).phase,-1)
  await request(2,'leave')
  now+=7000
+ assert.equal((await request(4,'poll')).phase,-1)
+ while(now-loneStart<80000){
+  now=Math.min(loneStart+80000,now+1000)
+  if((await request(4,'poll')).phase===0){assert.ok(now-loneStart>=40000);break}
+ }
  assert.equal((await request(4,'poll')).phase,0)
  await request(4,'leave')
  // A missing tab token must not create another seat, forfeit, or reset a locked answer.

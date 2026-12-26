@@ -204,11 +204,13 @@ button.log:after{content:'›';font:22px Georgia;color:var(--gold)}
 .mobile .observed:not(:only-child) strong{font-size:11px}
 .board.judging .log{grid-template-columns:110px 1fr auto;cursor:default}
 .mobile .board.judging .log{grid-template-columns:66px 1fr auto}
-/* Keep the original seat and portrait columns through the final result. */
-.board.judging .log em{grid-template-columns:38px 1fr;gap:6px}
-.board.judging .log em img{width:44px;height:40px}
-.mobile .board.judging .log em{grid-template-columns:29px 1fr;gap:2px}
-.mobile .board.judging .log em img{width:28px;height:32px}
+/* Keep the portrait beside You/A/B/C at the left, including the final reveal. */
+.board.judging .log .verdictSeat{display:flex;flex-flow:row nowrap;justify-content:flex-start;align-items:center;width:max-content;min-width:0;gap:6px}
+.board.judging .log .verdictSeat .seatLabel{flex:0 0 38px;text-align:left}
+.board.judging .log .verdictSeat img{flex:none;width:44px;height:40px;margin:0;object-position:left center}
+.mobile .board.judging .log .verdictSeat{gap:2px}
+.mobile .board.judging .log .verdictSeat .seatLabel{flex-basis:29px}
+.mobile .board.judging .log .verdictSeat img{width:28px;height:32px}
 .board.judging .log:after{display:none}
 .judging .log .badge{font-weight:bold;color:#ffcbcf;letter-spacing:.12em;padding:0 6px}
 .judging .log.doomed{background:#771a35;box-shadow:inset 0 0 15px #f3385877;color:white;animation:sentence 1.05s ease-out both}
@@ -2081,13 +2083,14 @@ async function showVerdict({votes,out,won,outcome,tied}){
  label.textContent='投票先'
  const target=i=>seats[votes[i]]
  const via=i=>result.delegates?.[i]==null?'':'<small>'+seats[result.delegates[i]]+'にゆだねた </small>'
+ const portrait=(i,id)=>'<em class="verdictSeat"><b class="seatLabel">'+seatName(i)+'</b>'+img(id)+'</em>'
  for(const i of players){
   rows[i].disabled=true
   rows[i].classList.remove('honest','bluff')
-  rows[i].innerHTML='<em>'+seatName(i)+img(claims[i])+'</em><span>…</span>'
+  rows[i].innerHTML=portrait(i,claims[i])+'<span>…</span>'
  }
  for(const i of players){
-  rows[i].innerHTML='<em>'+seatName(i)+img(claims[i])+'</em><span class="ballot">'+via(i)+'→　'+target(i)+'</span>'
+  rows[i].innerHTML=portrait(i,claims[i])+'<span class="ballot">'+via(i)+'→　'+target(i)+'</span>'
   effect('battle/activate')
   await pause(320)
  }
@@ -2097,7 +2100,7 @@ async function showVerdict({votes,out,won,outcome,tied}){
  actions.textContent=out.length?(tied?'両吊り　':'処刑　')+out.map(i=>seats[i]).join('・'):'処刑なし'
  label.textContent='初期役職のCO'
  function paint(i,id){
-  rows[i].innerHTML='<em>'+seatName(i)+img(id)+'</em><span>'+coLabels[id]+'（'+N[rank(id)]+'）</span>'+(out.includes(i)?'<span class="badge">処刑</span>':'')
+  rows[i].innerHTML=portrait(i,id)+'<span>'+coLabels[id]+'（'+N[rank(id)]+'）</span>'+(out.includes(i)?'<span class="badge">処刑</span>':'')
  }
  for(const i of players){
   rows[i].disabled=true

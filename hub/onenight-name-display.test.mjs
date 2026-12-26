@@ -268,7 +268,7 @@ function verdictHarness(){
 
 function assertSeatRows(rows){
  for(const [i,row] of rows.entries()){
-  assert.match(row.innerHTML,new RegExp('<em>'+seats[i]))
+  assert.match(row.innerHTML,new RegExp('<em class="verdictSeat"><b class="seatLabel">'+seats[i]+'</b><img'))
   assert.ok(!row.innerHTML.includes(oldNames[0]))
   assert.doesNotMatch(row.innerHTML,/非公開|CPU|&lt;b&gt;|123pt|999pt|0pt|456pt/)
  }
@@ -291,6 +291,10 @@ test('ballot, verdict and finished rows keep seat labels while the own score is 
  assert.ok(stages>=4)
  assert.equal(title.textContent,'あなたの勝利')
  assertSeatRows(rows)
+ for(const [i,row] of rows.entries()){
+  assert.equal(row.classList.contains('doomed'),judgement.out.includes(i))
+  assert.equal(row.innerHTML.includes('<span class="badge">処刑</span>'),judgement.out.includes(i))
+ }
  for(const [i,row] of rows.entries())assert.equal(row.title,seats[i]+'の発言ログ')
  assert.ok(rows.every(row=>row.disabled===false))
  assert.deepEqual(scores,[judgement.score])

@@ -46,7 +46,8 @@ function renderNightTwoWolfRanks(ranks){
  }
 }
 function renderNightRankComparison(period){
- const groups=[period?.oneWolfRanks,period?.twoWolfRanks].map((r,i)=>r?.basis==='pre_result_points'&&r.humans===4&&r.wolves===i+1?r:null);
+ const all=$('nightRankScope').value!=='human4';
+ const groups=(all?[period?.oneWolfRanksAll??period?.oneWolfRanks,period?.twoWolfRanksAll??period?.twoWolfRanks]:[period?.oneWolfRanks,period?.twoWolfRanks]).map((r,i)=>r?.basis==='pre_result_points'&&r.wolves===i+1?r:null);
  const levels=new Map();
  groups.forEach((r,i)=>{for(const row of r?.byPlayerRank??[]){
   if(!levels.has(row.level))levels.set(row.level,{row,sides:[null,null]});
@@ -63,9 +64,10 @@ function renderNightFactionStatistics(){
   $('nightFactionSummary').textContent='この期間の集計データはまだありません。';return;
  }
  const cells=period.cells??[];
+ const all=$('nightRankScope').value!=='human4';
  const metrics=[2,1].map(wolves=>{
-  const chosen=cells.filter(c=>c.humans===4&&c.wolves===wolves),n=chosen.reduce((sum,c)=>sum+c.tables,0),wins=chosen.reduce((sum,c)=>sum+c.wolfWins,0);
-  const box=el('div','人間4人・最終人狼'+wolves+'人');box.className='metric';box.append(el('b',nightAuditPercent(n?wins/n:null)),el('span','人狼 '+wins+'勝 ／ '+n+'卓'));return box;
+  const chosen=cells.filter(c=>(all||c.humans===4)&&c.wolves===wolves),n=chosen.reduce((sum,c)=>sum+c.tables,0),wins=chosen.reduce((sum,c)=>sum+c.wolfWins,0);
+  const box=el('div',(all?'AI入り含む':'人間4人')+'・最終人狼'+wolves+'人');box.className='metric';box.append(el('b',nightAuditPercent(n?wins/n:null)),el('span','人狼 '+wins+'勝 ／ '+n+'卓'));return box;
  });
  $('nightFactionMetrics').replaceChildren(...metrics);
  $('nightFactionSummary').textContent='確定配役・退出なし '+period.knownTables+'卓 ／ 配役不明 '+period.unknownWolfTables+'卓 ／ 途中退出 '+period.quitTables+'卓 ／ テスト除外 '+period.excludedTestTables+'卓 ／ 未完了 '+period.unfinishedTables+'卓。集計時刻 '+nightAuditWhen(nightAuditStats.asOf)+'（JST）。';
@@ -163,6 +165,7 @@ function clearNightAuditPanel(){
  for(const id of ['nightAuditQuery','nightEventQuery','nightAuditHumans','nightAuditWolves'])$(id).value='';
 }
 $('nightAuditPeriod').onchange=renderNightFactionStatistics;
+$('nightRankScope').onchange=renderNightFactionStatistics;
 $('nightAuditRefresh').onclick=()=>loadNightAuditPanel().catch(fail);
 $('nightStatsExport').onclick=()=>{if(nightAuditStats)downloadNightJson({format:'manosaba-werewolf-faction-statistics',exportedAt:new Date().toISOString(),...nightAuditStats},'manosaba-werewolf-faction-statistics')};
 $('nightAuditSearch').onsubmit=event=>{event.preventDefault();nightAuditFilters={q:$('nightAuditQuery').value,humans:$('nightAuditHumans').value,wolves:$('nightAuditWolves').value};nightAuditOffset=0;loadNightAuditMatches().catch(fail)};

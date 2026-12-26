@@ -67,10 +67,12 @@ function pointRank(points){
  const rank=level<10?(10-level)+'級':(['','初段','二段','三段','四段','五段','六段','七段','八段','九段','十段'][n]??n+'段')
  return {level,rank,minPoints:level===0?null:level*100,maxPoints:(level+1)*100-1}
 }
-function wolfRankCollector(wolves){
- const result={basis:'pre_result_points',humans:4,wolves,eligibleTables:0,rankKnownTables:0,unknownRankTables:0,
+function wolfRankCollector(wolves,includeAI=false){
+ const result={basis:'pre_result_points',humans:includeAI?null:4,scope:includeAI?'all_online':'human4',wolves,eligibleTables:0,rankKnownTables:0,unknownRankTables:0,
+  humanWolfTables:0,humanWolfGames:0,humanWolfWins:0,
+  byHumanCount:[1,2,3,4].map(humans=>({humans,eligibleTables:0,rankKnownTables:0,unknownRankTables:0,humanWolfTables:0,humanWolfGames:0,humanWolfWins:0})),
   negativePoints:'Legacy negative before values count as level 0; means use the recorded values.',
-  units:{byPlayerRank:wolves===2?'human player-seat results; both wolves contribute':'human player-seat results; the sole wolf contributes',byTableMean:'one table',byWolfTeamMean:'one table',players:'distinct profile IDs within each side/rank; the same profile can appear in multiple ranks'},
+  units:{byPlayerRank:'human player-seat results; CPU seats have no rank and do not contribute',byTableMean:'one four-human table',byWolfTeamMean:'one four-human table',players:'distinct profile IDs within each side/rank; the same profile can appear in multiple ranks'},
   byPlayerRank:[],byTableMean:[],byWolfTeamMean:[]}
  const players=new Map(),tableMeans=new Map(),wolfMeans=new Map()
  function addTable(map,points,winner,wolfMeanPoints,villageMeanPoints){
@@ -83,13 +85,21 @@ function wolfRankCollector(wolves){
  }
  return {
   add(table,records){
-   result.eligibleTables++
-   const complete=Array.isArray(records)&&records.length===4&&new Set(records.map(r=>r.seat)).size===4&&new Set(records.map(r=>r.player)).size===4&&
+   const humans=includeAI?table.humans:4,group=result.byHumanCount.find(r=>r.humans===humans)
+   result.eligibleTables++;group.eligibleTables++
+   const humanWolves=Array.isArray(records)?records.filter(r=>r.final>=4).length:0
+   const complete=Array.isArray(records)&&records.length===humans&&new Set(records.map(r=>r.seat)).size===humans&&new Set(records.map(r=>r.player)).size===humans&&
     records.every(r=>integer(r.seat,0,3)!==null&&typeof r.player==='string'&&r.player.length>0&&typeof r.before==='number'&&Number.isFinite(r.before)&&
      integer(r.final,0,5)!==null&&normalReasons.has(r.reason)&&r.won===+(table.winner==='wolves'?r.final>=4:r.final<4))&&
-    new Set(records.map(r=>r.final)).size===4&&records.filter(r=>r.final>=4).length===wolves
-   if(!complete){result.unknownRankTables++;return}
-   result.rankKnownTables++
+    new Set(records.map(r=>r.final)).size===humans&&humanWolves<=wolves&&humanWolves+4-humans>=wolves&&
+    records.every(r=>table.participants.some(p=>!p.cpu&&p.seat===r.seat&&p.playerId===r.player))
+   if(!complete){result.unknownRankTables++;group.unknownRankTables++;return}
+   result.rankKnownTables++;group.rankKnownTables++
+   for(const bucket of [result,group]){
+    if(humanWolves)bucket.humanWolfTables++
+    bucket.humanWolfGames+=humanWolves
+    bucket.humanWolfWins+=table.winner==='wolves'?humanWolves:0
+   }
    for(const r of records){
     const rank=pointRank(r.before)
     if(!players.has(rank.level))players.set(rank.level,{...rank,wolfGames:0,wolfWins:0,villageGames:0,villageWins:0,
@@ -98,6 +108,7 @@ function wolfRankCollector(wolves){
     item[side+'Games']++;item[side+'Wins']+=r.won
     item.sets[side+'Tables'].add(table.id);item.sets[side+'Players'].add(r.player)
    }
+   if(humans!==4)return // AI has no points; retain the existing 4-human-only means.
    const wolfMean=records.filter(r=>r.final>=4).reduce((sum,r)=>sum+r.before/wolves,0)
    const villageMean=records.filter(r=>r.final<4).reduce((sum,r)=>sum+r.before/(4-wolves),0)
    addTable(tableMeans,records.reduce((sum,r)=>sum+r.before/4,0),table.winner,wolfMean,villageMean)
@@ -254,13 +265,13 @@ export function createNightAudit(db,limits={}){
   }
   if(rankRecords){
    // Legacy rows already fetched for their summary contain the original points.
-   for(const [id,records] of groups)if(records.every(r=>r.humans===4))rankRecords.set(id,records)
-   // Read only the needed result columns for newly archived four-human tables,
+   for(const [id,records] of groups)rankRecords.set(id,records)
+   // Read only the needed result columns for newly archived tables,
    // once per statistics request. The same map serves all time windows.
-   if(fresh.some(r=>r.status==='completed'&&r.humans===4&&[1,2].includes(r.wolves))){
+   if(fresh.some(r=>r.status==='completed'&&[1,2].includes(r.wolves))){
     for(const r of db.prepare(`SELECT g.match,g.player,g.seat,g.before,g.final,g.won,g.reason
      FROM games g JOIN night_audit_matches a ON a.id=g.match
-     WHERE g.humans=4 AND a.humans=4 AND a.wolves IN(1,2) AND a.status='completed' ORDER BY g.match,g.seat`).all()){
+     WHERE g.humans=a.humans AND a.wolves IN(1,2) AND a.status='completed' ORDER BY g.match,g.seat`).all()){
      if(!rankRecords.has(r.match))rankRecords.set(r.match,[])
      rankRecords.get(r.match).push(r)
     }
@@ -333,7 +344,7 @@ export function createNightAudit(db,limits={}){
   for(const [label,duration] of [['all',null],['24h',DAY],['7d',7*DAY]]){
    const from=duration===null?null:Math.max(0,now-duration)
    const p={from,to:now,totalTables:0,completedTables:0,knownTables:0,unknownWolfTables:0,quitTables:0,excludedTestTables:0,unfinishedTables:0,recordedTables:0,legacyTables:0,cells:[]}
-   const ranks=[null,wolfRankCollector(1),wolfRankCollector(2)]
+   const ranks=[null,wolfRankCollector(1),wolfRankCollector(2)],allRanks=[null,wolfRankCollector(1,true),wolfRankCollector(2,true)]
    for(const source of ['recorded','legacy'])for(const humans of [1,2,3,4])for(const wolves of [0,1,2])p.cells.push({source,humans,wolves,tables:0,villageWins:0,wolfWins:0,wolfWinRate:null,villageWinRate:null})
    for(const row of rows){
     const at=row.endedAt??row.lastAt
@@ -347,9 +358,10 @@ export function createNightAudit(db,limits={}){
     const cell=p.cells.find(c=>c.source===row.source&&c.humans===row.humans&&c.wolves===row.wolves)
     p.knownTables++;cell.tables++;cell[row.winner==='village'?'villageWins':'wolfWins']++
     if(row.humans===4&&ranks[row.wolves])ranks[row.wolves].add(row,rankRecords.get(row.id))
+    if(allRanks[row.wolves])allRanks[row.wolves].add(row,rankRecords.get(row.id))
    }
    for(const c of p.cells)if(c.tables){c.wolfWinRate=c.wolves?c.wolfWins/c.tables:null;c.villageWinRate=c.villageWins/c.tables}
-   p.oneWolfRanks=ranks[1].finish();p.twoWolfRanks=ranks[2].finish()
+   p.oneWolfRanks=ranks[1].finish();p.twoWolfRanks=ranks[2].finish();p.oneWolfRanksAll=allRanks[1].finish();p.twoWolfRanksAll=allRanks[2].finish()
    periods[label]=p
   }
   const archive=db.prepare('SELECT count(*) AS matches,coalesce(sum(length(CAST(payload AS BLOB))),0) AS bytes FROM night_audit_gameplay').get()

@@ -15,9 +15,11 @@ async function api(path,params={}){
 }
 function fail(e){if(e.message!=='stale')status(e.message,true)}
 const metrics=[['recent','滞在人数（10分）'],['connected','同時接続（概算）'],['cpuActive','CPU対戦中'],['cpuScreen','CPU戦画面'],['waiting','待機人数'],['rankedWaiting','ランク待機'],['privateWaiting','合言葉待機'],['guestWaiting','ゲスト待機'],['activeMatches','対人対戦組数'],['selectingMatches','選出中の組数'],['battlingMatches','対戦中の組数'],['onlinePlayers','対戦接続人数'],['building','構築中'],['title','タイトル画面']];
+const nightMetrics=[['total','同時接続（人間）'],['title','タイトル画面'],['waiting','マッチング待機中'],['playing','対戦中'],['viewingResult','結果画面'],['tables','対戦中の卓数']];
 async function loadLive(){
  const data=await api('live');characters=data.characters??{};
  $('metrics').replaceChildren(...metrics.map(([key,label])=>{const node=el('div',label);node.className='metric';node.append(el('b',data[key]??'—'));return node}));
+ $('nightMetrics').replaceChildren(...nightMetrics.map(([key,label])=>{const node=el('div',label);node.className='metric';node.append(el('b',data.onenight?.[key]??'—'));return node}));
  $('updated').textContent='更新 '+new Date(data.now).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo'});
 }
 function pager(prefix,offset,total){$(prefix+'Prev').disabled=offset===0;$(prefix+'Next').disabled=offset+50>=total;$(prefix+'Page').textContent=total?String(offset+1)+'〜'+Math.min(offset+50,total)+' / '+total:'0件'}
@@ -215,7 +217,7 @@ async function loadNight(){
 $('nightSearch').onsubmit=e=>{e.preventDefault();nightQuery=$('nightName').value;nightOffset=0;loadNight().catch(fail)};
 $('nightPrev').onclick=()=>{nightOffset=Math.max(0,nightOffset-50);loadNight().catch(fail)};
 $('nightNext').onclick=()=>{nightOffset+=50;loadNight().catch(fail)};
-function logout(){nightSeq++;nightOffset=0;nightQuery='';$('nightName').value='';$('nightPlayers').replaceChildren();$('nightRows').replaceChildren();$('nightCount').textContent='';$('nightPage').textContent='';generation++;clearInterval(interval);interval=null;password='';$('dashboard').hidden=true;$('login').hidden=false;$('password').value='';$('users').replaceChildren();$('records').replaceChildren();$('metrics').replaceChildren();$('abilityUsageRows').replaceChildren();$('abilityUsageSummary').textContent='';$('archives').replaceChildren();ownerSeq++;ownerCursors=[null];ownerPageIds=[];ownerNextCursor=null;$('ownerArchives').replaceChildren();$('ownerArchiveSummary').textContent='';$('ownerArchiveBulk').disabled=true;status('ログアウトしました')}
+function logout(){nightSeq++;nightOffset=0;nightQuery='';$('nightName').value='';$('nightPlayers').replaceChildren();$('nightRows').replaceChildren();$('nightCount').textContent='';$('nightPage').textContent='';generation++;clearInterval(interval);interval=null;password='';$('dashboard').hidden=true;$('login').hidden=false;$('password').value='';$('users').replaceChildren();$('records').replaceChildren();$('metrics').replaceChildren();$('nightMetrics').replaceChildren();$('abilityUsageRows').replaceChildren();$('abilityUsageSummary').textContent='';$('archives').replaceChildren();ownerSeq++;ownerCursors=[null];ownerPageIds=[];ownerNextCursor=null;$('ownerArchives').replaceChildren();$('ownerArchiveSummary').textContent='';$('ownerArchiveBulk').disabled=true;status('ログアウトしました')}
 async function refresh(){const jobs=await Promise.allSettled([loadNight(),loadLive(),loadUsers(),loadHistory(),loadAbilityUsage(),loadTop3Archives(),loadOwnerArchives()]);const rejected=jobs.find(j=>j.status==='rejected');if(rejected)fail(rejected.reason);else status('')}
 $('loginForm').onsubmit=async e=>{e.preventDefault();password=$('password').value;$('password').value='';generation++;status('認証中…');try{await loadLive();$('login').hidden=true;$('dashboard').hidden=false;status('');await refresh();if(password){clearInterval(interval);interval=setInterval(()=>loadLive().catch(fail),10000)}}catch(e){password='';fail(e)}};
 $('logout').onclick=logout;$('refresh').onclick=refresh;
@@ -283,4 +285,5 @@ $('ownerArchivePrompt').onclick=async()=>{
  const prompt='添付JSONの計画性のないナノカちゃんの対戦を分析してください。対戦時点の更新版、双方の全6人の技・特性・持ち物・育成・実数値、選出、ターンログを根拠に、勝率と相手別の選出傾向、苦手対面、敗因、改善すべき立ち回り、構築・育成の改善案を提示してください。更新前後を混合せず、標本数を明示し、未記録のことは断定しないでください。';
  try{await navigator.clipboard.writeText(prompt);status('AI解析用の依頼文をコピーしました')}catch(e){fail(e)}
 };
+
 

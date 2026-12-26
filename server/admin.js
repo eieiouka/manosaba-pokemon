@@ -1,4 +1,5 @@
 import {nightProfiles} from '../hub/night-profiles.mjs';
+import {nightPopulation} from '../hub/onenight-match.mjs';
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {roster} from '../src/data.js';
@@ -62,7 +63,7 @@ export function createAdmin({password='',profiles,handlePersistence,flush,live,r
    try{return json(200,nightProfiles.admin((url.searchParams.get('q')||'').slice(0,100),offset))}
    catch{return json(503,{error:'人狼の記録を読み込めませんでした'})}
   }
-  if(url.pathname==='/admin/live')return json(200,{...live(),characters:Object.fromEntries(roster.map(c=>[c.id,c.short]))});
+  if(url.pathname==='/admin/live')return json(200,{...live(),onenight:nightPopulation(),characters:Object.fromEntries(roster.map(c=>[c.id,c.short]))});
   if(!['/admin/users','/admin/history','/admin/parties','/admin/ability-usage','/admin/top3-archives','/admin/owner-archives'].includes(url.pathname))return json(404,{error:'not found'});
   try{
    if(url.pathname==='/admin/top3-archives'||url.pathname==='/admin/owner-archives'){
@@ -88,5 +89,6 @@ export function createAdmin({password='',profiles,handlePersistence,flush,live,r
   }catch(e){return json(e?.status===404?404:503,{error:e?.status===404?'ユーザーが見つかりません':'戦績を読み込めませんでした'})}
  };
 }
+
 
 

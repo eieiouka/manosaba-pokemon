@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
-import {mkdtempSync,rmSync} from 'node:fs'
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
-import {openNightProfiles} from './night-profiles.mjs'
+import {runInNewContext} from 'node:vm'
+import {identity,nightProfiles,openNightProfiles} from './night-profiles.mjs'
+import {nightPopulation,oneNight} from './onenight-match.mjs'
 
 const now=Date.UTC(2026,11,26),hour=3600000
 const empty=openNightProfiles()
@@ -102,3 +104,98 @@ try{
  assert.doesNotMatch(encoded,/profile-\d|User\d|"player"|"match"|"nickname"|"token"/)
  console.log('Night population: table deduplication, human-seat weights, exits, time boundaries, test exclusion and anonymous read-only output passed')
 }finally{raw?.close();profiles.close();rmSync(dir,{recursive:true,force:true})}
+
+// Exercise the actual collector with overlapping restored/device sessions that
+// the normal join API prevents creating. Keep its private maps out of the API.
+const source=readFileSync(new URL('./onenight-match.mjs',import.meta.url),'utf8')
+const collector=source.slice(source.indexOf('export function nightPopulation('),source.indexOf('export function enableNightResume(')).replace('export ','')
+const activity=source.match(/function activeSession\(s,now\)\{[\s\S]*?\n\}/)[0]
+function populationFixture(players,titles,aliases=new Map()){
+ const sessions=new Map(players.map((p,i)=>['session-'+i,p]))
+ const titlePresence=new Map(titles.map((p,i)=>['device-'+i,p]))
+ const read=runInNewContext(collector+'\n'+activity+'\nnightPopulation',{
+  sessions,titlePresence,titlePresenceMs:25000,
+  nightProfiles:{resolve:pid=>aliases.get(pid)??pid}
+ })
+ const before=structuredClone({sessions,titlePresence})
+ return at=>{
+  const result=JSON.parse(JSON.stringify(read(at)))
+  assert.deepEqual({sessions,titlePresence},before,'Population reads must not prune or mutate state')
+  assert.equal(result.total,result.waiting+result.playing+result.viewingResult+result.title)
+  assert.doesNotMatch(JSON.stringify(result),/pid|nickname|token|device-/)
+  return result
+ }
+}
+const tick=100000,playing={phase:4,people:[{},null,null,null]},finished={phase:8},aiOnly={phase:3,people:[null,null,null,null]}
+const aliases=new Map([['a-device','a'],['d-device','d']])
+const players=[
+ {pid:'a',last:tick,game:finished},
+ {pid:'a',last:tick},
+ {pid:'a-device',last:tick,game:playing},
+ {pid:'a',last:tick,game:playing},
+ {pid:'b',last:tick,game:finished},
+ {pid:'b',last:tick},
+ {pid:'c',last:tick,game:finished},
+ {pid:null,last:tick,game:aiOnly},
+ {last:tick,game:aiOnly}
+]
+const titles=['a','a-device','b','c','d','d-device'].map(pid=>({pid,last:tick}))
+const combined={waiting:1,playing:1,viewingResult:1,title:1,total:4,tables:1}
+assert.deepEqual(populationFixture(players,titles,aliases)(tick),combined)
+assert.deepEqual(populationFixture(players.toReversed(),titles.toReversed(),aliases)(tick),combined)
+
+// All TTL boundaries are inclusive. Neither expired humans nor invalid/AI
+// entries count, and an expired playing session cannot mask a live title visit.
+const boundaries=populationFixture([
+ {pid:'queue-boundary',last:tick-30000},
+ {pid:'playing-boundary',last:tick-90000,game:playing},
+ {pid:'result-boundary',last:tick-90000,game:finished},
+ {pid:'old-queue',last:tick-30001},
+ {pid:'old-playing',last:tick-90001,game:playing},
+ {pid:'old-result',last:tick-90001,game:finished},
+ {pid:'invalid',last:NaN,game:playing}
+],[
+ {pid:'title-boundary',last:tick-25000},
+ {pid:'old-title',last:tick-25001},
+ {pid:'invalid-title',last:NaN},
+ {pid:null,last:tick}
+])
+assert.deepEqual(boundaries(tick),combined)
+assert.deepEqual(boundaries(tick+1),{waiting:0,playing:0,viewingResult:0,title:0,total:0,tables:0})
+assert.deepEqual(populationFixture([{pid:'returning',last:tick-90001,game:playing}],[{pid:'returning',last:tick}])(tick),
+ {waiting:0,playing:0,viewingResult:0,title:1,total:1,tables:0})
+
+// Use the real endpoint and profile linking to verify that title visits reach
+// the collector, one human plus three backfill CPUs still counts as one, and
+// a linked title device is not counted again beside its owner's match.
+const realNow=Date.now,profileKey='d'.repeat(64),pid=identity(profileKey),token='d'.repeat(48)
+let liveNow=realNow(),deviceKey
+async function liveRequest(op,key=profileKey,extra={}){
+ const req={method:'POST',headers:{'content-type':'application/json'},async *[Symbol.asyncIterator](){
+  yield JSON.stringify({op,profileKey:key,token,...extra})
+ }}
+ let data
+ await oneNight(req,{writeHead(status){assert.equal(status,200,op);return this},end(body){data=JSON.parse(body)}})
+ return data
+}
+try{
+ Date.now=()=>liveNow
+ assert.ok(!nightProfiles.register(pid,'pop-owner').error)
+ const {code}=nightProfiles.pairing('issueCode',pid)
+ ;({deviceKey}=nightProfiles.pairing('useCode',identity('e'.repeat(64)),code))
+ assert.equal(typeof deviceKey,'string')
+ await liveRequest('presence',profileKey,{atTitle:true})
+ await liveRequest('presence',deviceKey,{atTitle:true})
+ assert.deepEqual(nightPopulation(liveNow),{waiting:0,playing:0,viewingResult:0,title:1,total:1,tables:0})
+ assert.equal((await liveRequest('join')).phase,-1)
+ assert.deepEqual(nightPopulation(liveNow),{waiting:1,playing:0,viewingResult:0,title:0,total:1,tables:0})
+ liveNow+=11000
+ assert.equal((await liveRequest('poll')).phase,0)
+ assert.deepEqual(nightPopulation(liveNow),{waiting:0,playing:1,viewingResult:0,title:0,total:1,tables:1})
+ await liveRequest('leave')
+ assert.deepEqual(nightPopulation(liveNow),{waiting:0,playing:0,viewingResult:0,title:1,total:1,tables:0})
+ liveNow+=14001
+ assert.deepEqual(nightPopulation(liveNow),{waiting:0,playing:0,viewingResult:0,title:0,total:0,tables:0})
+ await liveRequest('presence',deviceKey,{atTitle:false})
+}finally{Date.now=realNow}
+console.log('Night live population: title/session TTLs, canonical device deduplication, state priority, human-only CPU tables and read-only counts passed')

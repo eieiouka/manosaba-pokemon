@@ -264,15 +264,28 @@ const sessions=new Map()
 const titlePresence=new Map(),titlePresenceMs=25000,titleHoldMs=10000
 let queue=[],startAt=0,saveNight
 export function nightPopulation(now=Date.now()){
- const active=[...sessions.values()].filter(s=>now-s.last<=(s.game?90000:30000))
- const count=list=>new Set(list.map(s=>s.pid)).size
- return {
-  waiting:count(active.filter(s=>!s.game)),
-  playing:count(active.filter(s=>s.game&&s.game.phase<8)),
-  viewingResult:count(active.filter(s=>s.game?.phase===8)),
-  total:count(active),
-  tables:new Set(active.filter(s=>s.game&&s.game.phase<8).map(s=>s.game)).size
+ const people=new Map(),tables=new Set()
+ const priority={title:0,viewingResult:1,waiting:2,playing:3}
+ function include(pid,state){
+  pid=nightProfiles.resolve(pid)
+  if(!pid)return
+  const previous=people.get(pid)
+  if(previous===undefined||priority[state]>priority[previous])people.set(pid,state)
  }
+ for(const s of sessions.values()){
+  if(!activeSession(s,now))continue
+  if(!s.game)include(s.pid,'waiting')
+  else if(s.game.phase<8){include(s.pid,'playing');tables.add(s.game)}
+  else if(s.game.phase===8)include(s.pid,'viewingResult')
+ }
+ for(const p of titlePresence.values()){
+  if(p.pid&&Number.isFinite(p.last)&&now-p.last<=titlePresenceMs)include(p.pid,'title')
+ }
+ // A linked device can be at the title while another is playing. Count the
+ // person once in their highest-priority state, without pruning either map.
+ const result={waiting:0,playing:0,viewingResult:0,title:0,total:people.size,tables:tables.size}
+ for(const state of people.values())result[state]++
+ return result
 }
 export function enableNightResume(dir){
  const disk=checkpoint(dir,'onenight')

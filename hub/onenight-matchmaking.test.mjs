@@ -3,12 +3,20 @@ import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {deserialize} from 'node:v8'
-import {soloStartTime,oneNight} from './onenight-match.mjs'
+import {soloStartTime,soloFillTimes,oneNight} from './onenight-match.mjs'
 import {identity,nightProfiles} from './night-profiles.mjs'
 
 const clock=100000
 assert.equal(soloStartTime(clock,(lo,hi)=>lo),clock+40000)
 assert.equal(soloStartTime(clock,(lo,hi)=>hi-1),clock+80000)
+assert.deepEqual(soloFillTimes(clock,(lo,hi)=>lo),{second:clock+2000,third:clock+6000})
+assert.deepEqual(soloFillTimes(clock,(lo,hi)=>hi-1),{second:clock+4000,third:clock+10000})
+for(const [rolls,expected] of [
+ [[2001,9999],{second:clock+2001,third:clock+9999}],
+ [[3999,6001],{second:clock+3999,third:clock+6001}]
+]){
+ assert.deepEqual(soloFillTimes(clock,(lo,hi)=>{const x=rolls.shift();assert.ok(x>=lo&&x<hi);return x}),expected)
+}
 
 const realNow=Date.now
 let now=realNow()
@@ -28,7 +36,7 @@ async function request(id,op,extra={},expected=200){
 const starts=[]
 const originalStart=nightProfiles.audit.start
 nightProfiles.audit.start=(game,at,context)=>{
- starts.push({at,people:game.people.filter(Boolean).map(s=>({pid:s.pid,queuedAt:s.queuedAt,deadline:s.soloDeadline}))})
+ starts.push({at,people:game.people.filter(Boolean).map(s=>({pid:s.pid,queuedAt:s.queuedAt,deadline:s.soloDeadline,fill:s.soloFill}))})
  return originalStart(game,at,context)
 }
 function assertLoneWaiting(data){
@@ -46,9 +54,11 @@ async function waitForFallback(id,began,heartbeat=false,samples=[]){
    assert.equal(start.people[0].queuedAt,began)
    assert.ok(start.people[0].deadline>=began+40000&&start.people[0].deadline<=began+80000)
    assert.ok(start.at>=start.people[0].deadline&&start.at-start.people[0].deadline<1000)
-   const wait=start.people[0].deadline-began
+   const {second,third}=start.people[0].fill
+   assert.ok(second>=began+2000&&second<=began+4000)
+   assert.ok(third>=began+6000&&third<=began+10000)
    for(const [at,count] of samples){
-    assert.equal(count,Math.min(3,1+Math.floor(3*(at-began)/wait)))
+    assert.equal(count,at>=third?3:at>=second?2:1)
    }
    return
   }
@@ -139,9 +149,11 @@ try{
  await request('a','join')
  const saved=()=>deserialize(readFileSync(join(dir,'onenight.bin'))).value.queue[0]
  const deadline=saved().soloDeadline
+ const fill=saved().soloFill
  assert.ok(deadline>=began+40000&&deadline<=began+80000)
- now+=25000
- assert.equal((await request('a','poll')).phase,-1)
+ // Restart before the first reservation; both times must survive unchanged.
+ now+=1000
+ assert.equal((await request('a','poll')).waiting,1)
  assert.equal(save(true),true)
  now+=1000
  const after=await import('./onenight-match.mjs?lone-after-restart')
@@ -149,10 +161,14 @@ try{
  endpoint=after.oneNight
  const resumed=await request('a','resume',{token:'c'.repeat(48)})
  assertLoneWaiting(resumed)
- assert.equal(resumed.waiting,Math.min(3,1+Math.floor(3*(now-began)/(deadline-began))))
+ assert.equal(resumed.waiting,now>=fill.third?3:now>=fill.second?2:1)
  assert.equal(saved().soloDeadline,deadline)
+ assert.deepEqual(saved().soloFill,fill)
  assert.equal(saved().queuedAt,began)
  await request('a','poll',{},410)
+ now=fill.third
+ assert.equal((await request('a','poll',{token:'c'.repeat(48)})).waiting,3)
+ while(now+20000<deadline){now+=20000;assert.equal((await request('a','poll',{token:'c'.repeat(48)})).waiting,3)}
  now=deadline-1
  assert.equal((await request('a','poll',{token:'c'.repeat(48)})).waiting,3)
  now++

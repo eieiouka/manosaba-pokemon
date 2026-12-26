@@ -172,7 +172,7 @@ try{
  // Staged seats cannot hold humans out of the next table.
  await request(1,'join')
  now+=7250
- assert.equal((await request(1,'poll')).waiting,1)
+ assert.ok([2,3].includes((await request(1,'poll')).waiting))
  for(const id of [2,3])assert.equal((await request(id,'join')).phase,-1)
  assert.equal((await request(4,'join')).phase,0)
  // A second complete table starts right away during another game.
@@ -203,16 +203,14 @@ try{
  now+=state.left-12000
  await request(3,'join')
  now+=10000
- assert.deepEqual(await request(3,'poll'),{phase:-1,busy:true,waiting:1,humanWait:true})
+ assert.deepEqual(await request(3,'poll'),{phase:-1,busy:true,waiting:3,humanWait:true})
  now+=2000
  assert.equal((await request(1,'poll')).phase,8)
  await request(2,'poll')
  for(let k=0;k<3;k++){
   now+=1000
   await request(2,'review')
-  const waiting=await request(3,'poll')
-  assert.deepEqual(waiting,{phase:-1,busy:true,waiting:waiting.waiting,humanWait:true})
-  assert.ok(waiting.waiting>=1&&waiting.waiting<=2)
+  assert.deepEqual(await request(3,'poll'),{phase:-1,busy:true,waiting:3,humanWait:true})
  }
  await request(1,'join',4)
  now+=1000
@@ -239,9 +237,10 @@ try{
  const loneStart=now
  assert.equal((await request(1,'join',4)).waiting,1)
  now+=2300
- assert.deepEqual(await request(4,'poll'),{phase:-1,waiting:1,busy:true,humanWait:true})
+ const initial=await request(4,'poll')
+ assert.ok([1,2].includes(initial.waiting)&&initial.humanWait)
  now+=2900
- assert.deepEqual(await request(4,'poll'),{phase:-1,waiting:1,busy:true,humanWait:true})
+ assert.deepEqual(await request(4,'poll'),{phase:-1,waiting:2,busy:true,humanWait:true})
  now+=5700
  assert.equal((await request(4,'poll')).phase,-1)
  await request(2,'leave')

@@ -310,6 +310,11 @@ const maxQueueMs=18000
 export function soloStartTime(queuedAt,draw=randomInt){
  return queuedAt+draw(40000,80001)
 }
+// Draw the displayed CPU reservations once per entry. Separate windows
+// guarantee a visibly staged count without changing the fallback deadline.
+export function soloFillTimes(queuedAt,draw=randomInt){
+ return {second:queuedAt+draw(2000,4001),third:queuedAt+draw(6000,10001)}
+}
 const sessions=new Map()
 const titlePresence=new Map(),titlePresenceMs=25000
 let queue=[],startAt=0,saveNight
@@ -361,6 +366,7 @@ export function enableNightResume(dir){
    s.auditIncomplete=true
    s.queuedAt??=s.last
    s.soloDeadline??=soloStartTime(s.queuedAt)
+   s.soloFill??=soloFillTimes(s.queuedAt)
    if(s.second&&s.third){s.second+=delay;s.third+=delay}
    else Object.assign(s,fillTimes(Date.now()))
   }
@@ -469,8 +475,7 @@ function waitingView(s,now){
  const humanWait=humanCount===1
  // Stage replaceable CPU seat reservations over the full lone-player
  // wait, without changing actual humans, matchmaking or the deadline.
- const soloWait=Math.max(1,head.soloDeadline-head.queuedAt)
- const soloReserved=Math.min(3,1+Math.floor(3*Math.max(0,now-head.queuedAt)/soloWait))
+ const soloReserved=now>=head.soloFill.third?3:now>=head.soloFill.second?2:1
  return {phase:-1,waiting:humanWait?soloReserved:Math.max(humanCount,reserved),busy:offset>0||humanWait||occupied(now)||reviewing(now),
   ...(humanWait?{humanWait:true}:{})}
 }
@@ -593,7 +598,7 @@ export async function oneNight(req,res){
    const previous=[...sessions.values()].find(x=>x.pid===pid&&x.game?.phase===8)
    if(previous)leave(previous,now)
    if(sessions.size>=1000)return reply(503,{})
-   s={token,pid,last:now,queuedAt:now,queueId:randomUUID(),soloDeadline:soloStartTime(now),solo:soloPace(!!previous),...fillTimes(now)}
+   s={token,pid,last:now,queuedAt:now,queueId:randomUUID(),soloDeadline:soloStartTime(now),soloFill:soloFillTimes(now),solo:soloPace(!!previous),...fillTimes(now)}
    sessions.set(token,s)
    queue.push(s)
    queueEvent(s,'queue_join',now,{rematch:!!previous})

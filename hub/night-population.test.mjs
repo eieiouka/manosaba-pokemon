@@ -192,7 +192,11 @@ try{
  const began=liveNow
  while(liveNow-began<80000){
   liveNow+=1000
-  if((await liveRequest('poll')).phase===0){assert.ok(liveNow-began>=40000);break}
+  const waiting=await liveRequest('poll')
+  if(waiting.phase===0){assert.ok(liveNow-began>=40000);break}
+  assert.ok([1,2,3].includes(waiting.waiting))
+  // Display-only CPU reservations must never inflate the real population.
+  assert.deepEqual(nightPopulation(liveNow),{waiting:1,playing:0,viewingResult:0,title:0,total:1,tables:0})
  }
  assert.equal((await liveRequest('poll')).phase,0)
  await liveRequest('presence',deviceKey,{atTitle:true})

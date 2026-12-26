@@ -152,17 +152,19 @@ try{
   if(size<4){
    assert.equal((await request(1,'poll')).waiting,size)
    let last=size,elapsed=0
+   const visibleCounts=new Set([size])
    const maxWait=size===1?80000:10500
    while(elapsed<maxWait){
     now+=250
     elapsed+=250
     const state=await request(1,'poll')
     if(state.phase===0){assert.ok(elapsed>=(size===1?40000:4500));break}
-    if(size===1)assert.equal(state.waiting,1)
     assert.ok(state.waiting>=last&&state.waiting<=3)
     last=state.waiting
+    visibleCounts.add(last)
    }
-   assert.equal(last,size===1?1:3)
+   assert.equal(last,3)
+   if(size===1)assert.deepEqual([...visibleCounts],[1,2,3])
   }
   for(let id=1;id<=size;id++)assert.equal((await request(id,'poll')).phase,0)
   for(let id=1;id<=size;id++)await request(id,'leave')
@@ -208,7 +210,9 @@ try{
  for(let k=0;k<3;k++){
   now+=1000
   await request(2,'review')
-  assert.deepEqual(await request(3,'poll'),{phase:-1,busy:true,waiting:1,humanWait:true})
+  const waiting=await request(3,'poll')
+  assert.deepEqual(waiting,{phase:-1,busy:true,waiting:waiting.waiting,humanWait:true})
+  assert.ok(waiting.waiting>=1&&waiting.waiting<=2)
  }
  await request(1,'join',4)
  now+=1000

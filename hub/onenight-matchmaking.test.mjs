@@ -31,7 +31,11 @@ nightProfiles.audit.start=(game,at,context)=>{
  starts.push({at,people:game.people.filter(Boolean).map(s=>({pid:s.pid,queuedAt:s.queuedAt,deadline:s.soloDeadline}))})
  return originalStart(game,at,context)
 }
-async function waitForFallback(id,began,heartbeat=false){
+function assertLoneWaiting(data){
+ assert.deepEqual(data,{phase:-1,waiting:data.waiting,busy:true,humanWait:true})
+ assert.ok([1,2,3].includes(data.waiting))
+}
+async function waitForFallback(id,began,heartbeat=false,samples=[]){
  while(now<began+80000){
   now=Math.min(now+1000,began+80000)
   if(heartbeat)await request('b','presence',{atTitle:true})
@@ -42,9 +46,14 @@ async function waitForFallback(id,began,heartbeat=false){
    assert.equal(start.people[0].queuedAt,began)
    assert.ok(start.people[0].deadline>=began+40000&&start.people[0].deadline<=began+80000)
    assert.ok(start.at>=start.people[0].deadline&&start.at-start.people[0].deadline<1000)
+   const wait=start.people[0].deadline-began
+   for(const [at,count] of samples){
+    assert.equal(count,Math.min(3,1+Math.floor(3*(at-began)/wait)))
+   }
    return
   }
-  assert.deepEqual(data,{phase:-1,waiting:1,busy:true,humanWait:true})
+  assertLoneWaiting(data)
+  samples.push([now,data.waiting])
  }
  assert.fail('The queue did not start by its fallback deadline')
 }
@@ -54,13 +63,17 @@ try{
  // Active title heartbeats neither accelerate nor postpone the fallback deadline.
  await request('b','presence',{atTitle:true})
  let began=now
- await request('a','join')
+ assert.equal((await request('a','join')).waiting,1)
+ const samples=[[now,1]]
  for(let elapsed=5000;elapsed<40000;elapsed+=5000){
   now=began+elapsed
   await request('b','presence',{atTitle:true})
-  assert.deepEqual(await request('a','poll'),{phase:-1,waiting:1,busy:true,humanWait:true})
+  const data=await request('a','poll')
+  assertLoneWaiting(data)
+  samples.push([now,data.waiting])
  }
- await waitForFallback('a',began,true)
+ await waitForFallback('a',began,true,samples)
+ assert.deepEqual([...new Set(samples.map(([,count])=>count))],[1,2,3])
  await request('a','leave')
  await request('b','presence',{atTitle:false})
 
@@ -134,12 +147,14 @@ try{
  const after=await import('./onenight-match.mjs?lone-after-restart')
  after.enableNightResume(dir)
  endpoint=after.oneNight
- assert.equal((await request('a','resume',{token:'c'.repeat(48)})).phase,-1)
+ const resumed=await request('a','resume',{token:'c'.repeat(48)})
+ assertLoneWaiting(resumed)
+ assert.equal(resumed.waiting,Math.min(3,1+Math.floor(3*(now-began)/(deadline-began))))
  assert.equal(saved().soloDeadline,deadline)
  assert.equal(saved().queuedAt,began)
  await request('a','poll',{},410)
  now=deadline-1
- assert.equal((await request('a','poll',{token:'c'.repeat(48)})).phase,-1)
+ assert.equal((await request('a','poll',{token:'c'.repeat(48)})).waiting,3)
  now++
  assert.equal((await request('a','poll',{token:'c'.repeat(48)})).phase,0)
  await request('a','leave',{token:'c'.repeat(48)})

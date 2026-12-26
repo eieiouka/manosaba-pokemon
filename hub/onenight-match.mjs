@@ -467,7 +467,11 @@ function waitingView(s,now){
  const third=Math.min(head.third,head.solo?head.queuedAt+head.solo.third:Infinity)
  const reserved=now>=third?3:now>=head.second?2:1
  const humanWait=humanCount===1
- return {phase:-1,waiting:humanWait?1:Math.max(humanCount,reserved),busy:offset>0||humanWait||occupied(now)||reviewing(now),
+ // Stage replaceable CPU seat reservations over the full lone-player
+ // wait, without changing actual humans, matchmaking or the deadline.
+ const soloWait=Math.max(1,head.soloDeadline-head.queuedAt)
+ const soloReserved=Math.min(3,1+Math.floor(3*Math.max(0,now-head.queuedAt)/soloWait))
+ return {phase:-1,waiting:humanWait?soloReserved:Math.max(humanCount,reserved),busy:offset>0||humanWait||occupied(now)||reviewing(now),
   ...(humanWait?{humanWait:true}:{})}
 }
 function match(now){

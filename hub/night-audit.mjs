@@ -269,7 +269,7 @@ export function createNightAudit(db,limits={}){
    // Read only the needed result columns for newly archived tables,
    // once per statistics request. The same map serves all time windows.
    if(fresh.some(r=>r.status==='completed'&&[1,2].includes(r.wolves))){
-    for(const r of db.prepare(`SELECT g.match,g.player,g.seat,g.before,g.final,g.won,g.reason
+    for(const r of db.prepare(`SELECT g.match,g.player,g.seat,g.before,g.initial,g.final,g.won,g.reason
      FROM games g JOIN night_audit_matches a ON a.id=g.match
      WHERE g.humans=a.humans AND a.wolves IN(1,2) AND a.status='completed' ORDER BY g.match,g.seat`).all()){
      if(!rankRecords.has(r.match))rankRecords.set(r.match,[])
@@ -337,14 +337,34 @@ export function createNightAudit(db,limits={}){
   const rows=db.prepare('SELECT e.*,a.status AS matchStatus'+from+' ORDER BY e.at DESC,e.rowid DESC LIMIT ? OFFSET ?').all(...params,limit,offset)
   return {events:rows.map(r=>eventView(r,r.matchStatus!=='completed')),total,offset,limit,retentionDays:NIGHT_AUDIT_RETENTION_DAYS}
  }
+ // The thief acts before the grave robber. No later action changes the
+ // original thief's seat, so initial role 2 and final role 4/5 identifies theft.
+ const archivedRoles=db.prepare("SELECT json_extract(payload,'$.initial') AS initial,json_extract(payload,'$.final') AS final FROM night_audit_gameplay WHERE match=? AND status='completed'")
+ function thiefClassification(row,records){
+  let initial=null,final=null
+  if(row.gameplayArchived){
+   const r=archivedRoles.get(row.id)
+   initial=deck(parse(r?.initial))?.slice(0,4)??null
+   final=deck(parse(r?.final))?.slice(0,4)??null
+  }
+  if((!initial||!final)&&row.humans===4&&Array.isArray(records)&&records.length===4&&new Set(records.map(r=>r.seat)).size===4&&
+     new Set(records.map(r=>r.player)).size===4&&records.every(r=>integer(r.seat,0,3)!==null&&normalReasons.has(r.reason))){
+   const ordered=records.slice().sort((a,b)=>a.seat-b.seat)
+   initial=ordered.map(r=>r.initial);final=ordered.map(r=>r.final)
+  }
+  const valid=cards=>Array.isArray(cards)&&cards.length===4&&cards.every(r=>integer(r,0,5)!==null)&&new Set(cards).size===4
+  if(!valid(initial)||!valid(final)||final.filter(r=>r>=4).length!==row.wolves)return {initialWolves:null,status:'unknown'}
+  const initialWolves=initial.filter(r=>r>=4).length,seat=initial.indexOf(2)
+  return {initialWolves,status:seat<0?'absent':final[seat]>=4?'stoleWolf':'presentNoWolf'}
+ }
  function statistics(now=Date.now()){
   if(stamp(now)===null)throw Error('Invalid audit statistics timestamp')
   prune(now)
-  const rankRecords=new Map(),rows=summaries(rankRecords),periods={}
+  const rankRecords=new Map(),rows=summaries(rankRecords),periods={},thiefCache=new Map()
   for(const [label,duration] of [['all',null],['24h',DAY],['7d',7*DAY]]){
    const from=duration===null?null:Math.max(0,now-duration)
    const p={from,to:now,totalTables:0,completedTables:0,knownTables:0,unknownWolfTables:0,quitTables:0,excludedTestTables:0,unfinishedTables:0,recordedTables:0,legacyTables:0,cells:[]}
-   const ranks=[null,wolfRankCollector(1),wolfRankCollector(2)],allRanks=[null,wolfRankCollector(1,true),wolfRankCollector(2,true)]
+   const ranks=[null,wolfRankCollector(1),wolfRankCollector(2)],allRanks=[null,wolfRankCollector(1,true),wolfRankCollector(2,true)],thiefGroups=new Map()
    for(const source of ['recorded','legacy'])for(const humans of [1,2,3,4])for(const wolves of [0,1,2])p.cells.push({source,humans,wolves,tables:0,villageWins:0,wolfWins:0,wolfWinRate:null,villageWinRate:null})
    for(const row of rows){
     const at=row.endedAt??row.lastAt
@@ -359,10 +379,16 @@ export function createNightAudit(db,limits={}){
     p.knownTables++;cell.tables++;cell[row.winner==='village'?'villageWins':'wolfWins']++
     if(row.humans===4&&ranks[row.wolves])ranks[row.wolves].add(row,rankRecords.get(row.id))
     if(allRanks[row.wolves])allRanks[row.wolves].add(row,rankRecords.get(row.id))
+    if(row.wolves>0){
+     if(!thiefCache.has(row.id))thiefCache.set(row.id,thiefClassification(row,rankRecords.get(row.id)))
+     const {initialWolves,status}=thiefCache.get(row.id),key=[row.humans,initialWolves,row.wolves,row.winner].join(':')
+     if(!thiefGroups.has(key))thiefGroups.set(key,{humans:row.humans,initialWolves,finalWolves:row.wolves,winner:row.winner,tables:0,absent:0,presentNoWolf:0,stoleWolf:0,unknown:0})
+     const group=thiefGroups.get(key);group.tables++;group[status]++
+    }
    }
    for(const c of p.cells)if(c.tables){c.wolfWinRate=c.wolves?c.wolfWins/c.tables:null;c.villageWinRate=c.villageWins/c.tables}
    p.oneWolfRanks=ranks[1].finish();p.twoWolfRanks=ranks[2].finish();p.oneWolfRanksAll=allRanks[1].finish();p.twoWolfRanksAll=allRanks[2].finish()
-   periods[label]=p
+   p.thiefStats=[...thiefGroups.values()];periods[label]=p
   }
   const archive=db.prepare('SELECT count(*) AS matches,coalesce(sum(length(CAST(payload AS BLOB))),0) AS bytes FROM night_audit_gameplay').get()
   return {schemaVersion:1,asOf:now,captureStartedAt:started,gameplayArchive:{...archive,expires:false},retentionDays:NIGHT_AUDIT_RETENTION_DAYS,storageLimits:{detailBytes:maxDetailBytes,eventBytes:maxEventBytes,queueCandidatesPerEvent:100},unit:'one completed table',

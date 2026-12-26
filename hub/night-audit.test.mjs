@@ -291,4 +291,27 @@ assert.equal(auditOutcome([4,4,5,1,2,3],tied),null)
  assert.equal(period.unknownWolfTables,1)
  db.close()
 }
+{
+ const {db,audit}=fixture()
+ const final=[4,0,5,2,1,3],first=[2,0,5,4,1,3]
+ addLegacy(db,'thief-legacy-win',{final,village:false,votes:cycle})
+ for(let seat=0;seat<4;seat++)db.prepare('UPDATE games SET initial=? WHERE match=? AND seat=?').run(first[seat],'thief-legacy-win',seat)
+ const mixed=game('thief-cpu-win',{humans:2,final:[2,5,4,0,1,3],votes:cycle})
+ mixed.first=[4,5,2,0,1,3];audit.snapshot(mixed.complete(),NOW+100)
+ const non=game('thief-present-no-steal',{final:[4,5,2,0,1,3],votes:cycle})
+ audit.snapshot(non.complete(),NOW+100)
+ const absent=game('thief-absent',{final:[4,5,1,0,2,3],votes:cycle})
+ audit.snapshot(absent.complete(),NOW+100)
+ const incomplete=game('thief-unknown',{humans:2,final:[4,5,2,0,1,3],votes:cycle})
+ incomplete.first=null;audit.snapshot(incomplete.complete(),NOW+100)
+ const rows=audit.statistics(NOW+1000).periods.all.thiefStats
+ assert.equal(rows.reduce((n,r)=>n+r.tables,0),5)
+ assert.equal(rows.reduce((n,r)=>n+r.stoleWolf,0),2)
+ assert.equal(rows.find(r=>r.humans===2&&r.initialWolves===2).stoleWolf,1)
+ assert.equal(rows.reduce((n,r)=>n+r.absent,0),1)
+ assert.equal(rows.reduce((n,r)=>n+r.presentNoWolf,0),1)
+ assert.equal(rows.reduce((n,r)=>n+r.unknown,0),1)
+ assert.ok(rows.every(r=>r.winner==='wolves'&&r.finalWolves===2&&r.tables===r.stoleWolf+r.absent+r.presentNoWolf+r.unknown))
+ db.close()
+}
 console.log('One Night audit checks passed')

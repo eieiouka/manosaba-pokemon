@@ -399,6 +399,7 @@ export function enableNightResume(dir){
     console.info('[onenight-faction-stats]',JSON.stringify({asOf:now,period,from,to,totalTables,knownTables,
      unknownWolfTables,quitTables,excludedTestTables,unfinishedTables,
      cells:cells.filter(c=>c.tables).map(({source,humans,wolves,tables,wolfWins,villageWins})=>({source,humans,wolves,tables,wolfWins,villageWins}))}))
+    console.info('[onenight-thief-stats]',JSON.stringify({asOf:now,period,cells:factions.periods[period].thiefStats}))
     for(const ranks of [factions.periods[period].oneWolfRanks,factions.periods[period].twoWolfRanks,factions.periods[period].oneWolfRanksAll,factions.periods[period].twoWolfRanksAll])if(ranks)console.info('[onenight-rank-stats]',JSON.stringify({asOf:now,period,...ranks}))
    }
    if(factions?.gameplayArchive)console.info('[onenight-gameplay-archive]',JSON.stringify({asOf:now,...factions.gameplayArchive}))

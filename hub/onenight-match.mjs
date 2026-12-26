@@ -284,40 +284,33 @@ export function view(g,i,now){
  return data
 }
 
-// Draw two arrival times from the same window, then order them once per entry.
-export function fillTimes(now,draw=randomInt){
- const a=draw(600,5101),b=draw(600,5101)
- return {second:now+Math.min(a,b),third:now+Math.max(a,b)+500}
-}
-// Draw once per lone wait. Store offsets so reconnects keep the same pace.
-export function soloPace(rematch,draw=randomInt){
- const second=rematch?draw(1100,2301):draw(1500,3401)
- const third=rematch?draw(Math.max(3500,second+1800),5201):draw(Math.max(4500,second+2200),7001)
- return {second,third}
-}
-export function startTime(now,head,draw=randomInt){
- if(head.rematch){
-  const ready=Math.max(now,head.third)
-  return ready+(draw(2)===0?draw(400,1201):draw(2000,7001))
- }
- const earliest=Math.max(now+4500,head.third+1100)
- return draw(earliest,Math.max(earliest+1,now+10501))
-}
-// Leave room for the 1 s scheduler tick and 800 ms client polling.
-const maxQueueMs=18000
+// The waiting window starts when the current number of humans has assembled,
+// not when the first person entered the queue. A full table starts immediately.
+export const groupWait={2:{normal:20000,prospect:35000},3:{normal:5000,prospect:12000}}
 // A lone player gets a single private fallback deadline per queue entry.
 // Rebinding or polling the entry must never redraw it.
 export function soloStartTime(queuedAt,draw=randomInt){
  return queuedAt+draw(40000,80001)
 }
-// Draw the displayed CPU reservations once per entry. Separate windows
-// guarantee a visibly staged count without changing the fallback deadline.
+// Inverse CDF of a truncated exponential: short waits have a higher
+// probability density, while much longer waits remain possible.
+function earlyDelay(min,max,draw){
+ const u=draw(0,1000000)/1000000,decay=4
+ return min+Math.floor((max-min)*(-Math.log1p(-u*(1-Math.exp(-decay)))/decay))
+}
+// Draw replaceable visual reservations once per entry. Each stage is biased
+// early, with a gap so 2/4 is visible before 3/4. A rare third arrival can
+// take almost 20 seconds; the real fallback deadline is independent.
 export function soloFillTimes(queuedAt,draw=randomInt){
- return {second:queuedAt+draw(2000,4001),third:queuedAt+draw(6000,10001)}
+ // Select the third arrival first; the second's upper bound preserves
+ // the gap. Both marginal distributions therefore decrease with time.
+ const third=earlyDelay(4500,20000,draw)
+ const second=earlyDelay(1500,Math.min(10000,third-1800),draw)
+ return {second:queuedAt+second,third:queuedAt+third}
 }
 const sessions=new Map()
 const titlePresence=new Map(),titlePresenceMs=25000
-let queue=[],startAt=0,saveNight
+let queue=[],saveNight
 function queueContext(now){
  const population=nightPopulation(now)
  return {queuedPlayers:queue.map(s=>({playerId:s.pid,queueId:s.queueId,queuedAt:s.queuedAt})),
@@ -367,10 +360,7 @@ export function enableNightResume(dir){
    s.queuedAt??=s.last
    s.soloDeadline??=soloStartTime(s.queuedAt)
    s.soloFill??=soloFillTimes(s.queuedAt)
-   if(s.second&&s.third){s.second+=delay;s.third+=delay}
-   else Object.assign(s,fillTimes(Date.now()))
   }
-  startAt=value.startAt?Math.min(value.startAt+delay,Date.now()+10500):0
   const games=new Set()
   for(const s of value.players){
    s.queueId??=randomUUID()
@@ -394,8 +384,8 @@ export function enableNightResume(dir){
  }
  saveNight=(force=false)=>{
   const players=[...sessions.values()]
-  const key=players.length?JSON.stringify([startAt,players.map(s=>[s.token,s.game?.phase,s.game?.answers[s.index]!==null])]):''
-  return disk.save(key,()=>({players,queue,startAt}),force)
+  const key=players.length?JSON.stringify(players.map(s=>[s.token,s.game?.phase,s.game?.answers[s.index]!==null])):''
+  return disk.save(key,()=>({players,queue}),force)
  }
  // Private operational logs contain aggregate counts only, never player identities.
  setTimeout(()=>{
@@ -444,7 +434,6 @@ function leave(s,now,reason='leave'){
   queueEvent(s,reason==='timeout'?'queue_expire':'queue_leave',now,
    {reason,waitMs:Math.max(0,now-s.queuedAt)})
   queue=queue.filter(x=>x!==s)
-  if(queue.length<2)startAt=0
  }
  sessions.delete(s.token)
 }
@@ -466,17 +455,24 @@ function reviewing(now){
  }
  return false
 }
+// Title visitors and recent result viewers can enter right away. Players
+// in voting or just about to reach voting may be available shortly.
+function likelyJoiner(now){
+ if(nightPopulation(now).title>0||reviewing(now))return true
+ for(const s of sessions.values()){
+  if(!activeSession(s,now)||!s.game)continue
+  if(s.game.phase===7||s.game.phase===6&&s.game.end-now<=10000)return true
+ }
+ return false
+}
 function waitingView(s,now){
  const offset=Math.floor(queue.indexOf(s)/4)*4
  const head=queue[offset]
  const humanCount=Math.min(4,queue.length-offset)
- const third=Math.min(head.third,head.solo?head.queuedAt+head.solo.third:Infinity)
- const reserved=now>=third?3:now>=head.second?2:1
  const humanWait=humanCount===1
- // Stage replaceable CPU seat reservations over the full lone-player
- // wait, without changing actual humans, matchmaking or the deadline.
- const soloReserved=now>=head.soloFill.third?3:now>=head.soloFill.second?2:1
- return {phase:-1,waiting:humanWait?soloReserved:Math.max(humanCount,reserved),busy:offset>0||humanWait||occupied(now)||reviewing(now),
+ // Display-only slots remain replaceable by actual players.
+ const reserved=now>=head.soloFill.third?3:now>=head.soloFill.second?2:1
+ return {phase:-1,waiting:Math.max(humanCount,reserved),busy:offset>0||humanWait||occupied(now)||reviewing(now),
   ...(humanWait?{humanWait:true}:{})}
 }
 function match(now){
@@ -484,25 +480,18 @@ function match(now){
  // A disconnected or expired waiter must not count as a second human.
  for(const s of [...queue])if(!activeSession(s,now))leave(s,now,'timeout')
  while(queue.length){
-  const head=queue[0]
-  // With only one human, never use the normal 18-second cap. Start
-  // with three CPUs only when the fixed 40–80-second deadline is reached.
-  if(queue.length===1){
-   startAt=0
+  const head=queue[0],count=queue.length
+  if(count===1){
    head.soloDeadline??=soloStartTime(head.queuedAt)
    if(now<head.soloDeadline)return
-   startTable(now)
-   continue
+  }else if(count<4){
+   // Always give the newly formed group a chance to attract one more
+   // human, even if its oldest waiter has already waited a long time.
+   const elapsed=now-queue[count-1].queuedAt
+   const window=groupWait[count]
+   if(elapsed<window.normal||elapsed<window.prospect&&likelyJoiner(now))return
   }
-  // A full human table needs no backfill. Never reset the oldest wait
-  // when other tables enter review or players return for a rematch.
-  if(queue.length<4&&now-head.queuedAt<maxQueueMs){
-   if(occupied(now)||reviewing(now)){startAt=0;return}
-   if(!startAt){
-    startAt=startTime(now,head)
-   }
-   if(now<startAt)return
-  }
+  // Four humans never wait for either the CPU display or a future arrival.
   startTable(now)
  }
 }
@@ -522,7 +511,6 @@ function startTable(now){
  gameEvent(game,'match_start',now,{payload:context})
  gameEvent(game,'phase_start',now,{payload:{effectiveAt:now,deadline:game.end}})
  for(const s of people)if(s)queueEvent(s,'queue_match',now,{...context,waitMs:Math.max(0,now-s.queuedAt)})
- startAt=0
 }
 setInterval(()=>{
  try{
@@ -598,22 +586,10 @@ export async function oneNight(req,res){
    const previous=[...sessions.values()].find(x=>x.pid===pid&&x.game?.phase===8)
    if(previous)leave(previous,now)
    if(sessions.size>=1000)return reply(503,{})
-   s={token,pid,last:now,queuedAt:now,queueId:randomUUID(),soloDeadline:soloStartTime(now),soloFill:soloFillTimes(now),solo:soloPace(!!previous),...fillTimes(now)}
+   s={token,pid,last:now,queuedAt:now,queueId:randomUUID(),soloDeadline:soloStartTime(now),soloFill:soloFillTimes(now)}
    sessions.set(token,s)
    queue.push(s)
    queueEvent(s,'queue_join',now,{rematch:!!previous})
-   if(previous){
-    // Accelerate the whole group, even when a newcomer was first in line.
-    const offset=Math.floor((queue.length-1)/4)*4
-    const firstReturn=!queue[offset].rematch
-    const second=now+randomInt(200,851),third=now+randomInt(900,1901)
-    for(const member of queue.slice(offset)){
-     member.rematch=true
-     member.second=Math.min(member.second,second)
-     member.third=Math.min(member.third,third)
-    }
-    if(firstReturn&&offset===0&&startAt)startAt=Math.min(startAt,startTime(now,queue[0]))
-   }
   }
   if(!s)return reply(410,{})
   if(op==='resume'||rebound){

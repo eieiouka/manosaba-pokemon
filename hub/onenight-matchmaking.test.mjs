@@ -3,24 +3,34 @@ import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {deserialize} from 'node:v8'
-import {soloStartTime,soloFillTimes,oneNight} from './onenight-match.mjs'
+import {soloStartTime,soloFillTimes,groupWait,oneNight} from './onenight-match.mjs'
 import {identity,nightProfiles} from './night-profiles.mjs'
 
 const clock=100000
 assert.equal(soloStartTime(clock,(lo,hi)=>lo),clock+40000)
 assert.equal(soloStartTime(clock,(lo,hi)=>hi-1),clock+80000)
-assert.deepEqual(soloFillTimes(clock,(lo,hi)=>lo),{second:clock+2000,third:clock+6000})
-assert.deepEqual(soloFillTimes(clock,(lo,hi)=>hi-1),{second:clock+4000,third:clock+10000})
-for(const [rolls,expected] of [
- [[2001,9999],{second:clock+2001,third:clock+9999}],
- [[3999,6001],{second:clock+3999,third:clock+6001}]
-]){
- assert.deepEqual(soloFillTimes(clock,(lo,hi)=>{const x=rolls.shift();assert.ok(x>=lo&&x<hi);return x}),expected)
+assert.deepEqual(soloFillTimes(clock,(lo,hi)=>lo),{second:clock+1500,third:clock+4500})
+const latest=soloFillTimes(clock,(lo,hi)=>hi-1)
+assert.ok(latest.second>clock+9990&&latest.second<clock+10000)
+assert.ok(latest.third>clock+19990&&latest.third<clock+20000)
+const secondBins=Array(5).fill(0),thirdBins=Array(5).fill(0)
+for(let i=0;i<10000;i++){
+ // Use independent, evenly spaced quantiles for both draws.
+ const rolls=[Math.floor(i/100)*10000+5000,(i%100)*10000+5000]
+ const sample=soloFillTimes(clock,()=>rolls.shift())
+ assert.ok(sample.second>=clock+1500&&sample.second<clock+10000)
+ assert.ok(sample.third>=Math.max(clock+4500,sample.second+1800)&&sample.third<clock+20000)
+ secondBins[Math.floor(5*(sample.second-clock-1500)/8500)]++
+ thirdBins[Math.floor(5*(sample.third-clock-4500)/15500)]++
+}
+for(const bins of [secondBins,thirdBins]){
+ assert.ok(bins.every((n,i)=>i===0||n<bins[i-1]))
+ assert.ok(bins[4]<300)
 }
 
 const realNow=Date.now
 let now=realNow()
-const keys={a:'a'.repeat(64),b:'b'.repeat(64)}
+const keys={a:'a'.repeat(64),b:'b'.repeat(64),c:'d'.repeat(64),d:'e'.repeat(64)}
 let endpoint=oneNight
 async function request(id,op,extra={},expected=200){
  const profileKey=keys[id]
@@ -55,8 +65,8 @@ async function waitForFallback(id,began,heartbeat=false,samples=[]){
    assert.ok(start.people[0].deadline>=began+40000&&start.people[0].deadline<=began+80000)
    assert.ok(start.at>=start.people[0].deadline&&start.at-start.people[0].deadline<1000)
    const {second,third}=start.people[0].fill
-   assert.ok(second>=began+2000&&second<=began+4000)
-   assert.ok(third>=began+6000&&third<=began+10000)
+   assert.ok(second>=began+1500&&second<began+10000)
+   assert.ok(third>=Math.max(began+4500,second+1800)&&third<began+20000)
    for(const [at,count] of samples){
     assert.equal(count,at>=third?3:at>=second?2:1)
    }
@@ -75,7 +85,7 @@ try{
  let began=now
  assert.equal((await request('a','join')).waiting,1)
  const samples=[[now,1]]
- for(let elapsed=5000;elapsed<40000;elapsed+=5000){
+ for(let elapsed=1000;elapsed<40000;elapsed+=1000){
   now=began+elapsed
   await request('b','presence',{atTitle:true})
   const data=await request('a','poll')
@@ -87,16 +97,94 @@ try{
  await request('a','leave')
  await request('b','presence',{atTitle:false})
 
- // Before that deadline a real partner is preferred and can backfill immediately
- // once the normal pair queue cap has elapsed.
+ // A late second player must not trigger immediate backfill. The new
+ // pair receives a full 20-second window even after the oldest player waited.
  await request('a','join')
  now+=20000
  assert.equal((await request('a','poll')).phase,-1)
- assert.equal((await request('b','join')).phase,0)
+ assert.equal((await request('b','join')).phase,-1)
+ now+=groupWait[2].normal-1
+ assert.equal((await request('a','poll')).phase,-1)
+ assert.equal((await request('b','poll')).phase,-1)
+ now++
  assert.equal((await request('a','poll')).phase,0)
  assert.equal(starts.at(-1).people.length,2)
  await request('a','leave')
  await request('b','leave')
+
+ // A title-screen visitor keeps a pair open longer, then the third member
+ // gets a fresh shorter window and the fourth starts the table at once.
+ await request('c','presence',{atTitle:true})
+ await request('a','join')
+ await request('b','join')
+ now+=groupWait[2].normal
+ assert.equal((await request('a','poll')).phase,-1)
+ assert.equal((await request('b','poll')).phase,-1)
+ await request('d','presence',{atTitle:true})
+ assert.equal((await request('c','join')).phase,-1)
+ now+=groupWait[3].normal
+ assert.equal((await request('a','poll')).phase,-1)
+ assert.equal((await request('d','join')).phase,0)
+ assert.equal(starts.at(-1).people.length,4)
+ for(const id of ['a','b','c','d'])await request(id,'leave')
+
+ // Persistent title activity cannot block a pair indefinitely.
+ await request('c','presence',{atTitle:true})
+ await request('a','join')
+ await request('b','join')
+ now+=groupWait[2].normal
+ assert.equal((await request('a','poll')).phase,-1)
+ assert.equal((await request('b','poll')).phase,-1)
+ await request('c','presence',{atTitle:true})
+ now+=groupWait[2].prospect-groupWait[2].normal-1
+ assert.equal((await request('a','poll')).phase,-1)
+ assert.equal((await request('b','poll')).phase,-1)
+ now++
+ assert.equal((await request('a','poll')).phase,0)
+ assert.equal(starts.at(-1).people.length,2)
+ await request('a','leave')
+ await request('b','leave')
+ await request('c','presence',{atTitle:false})
+
+ // Three players wait only briefly, extended by a potential fourth.
+ await request('d','presence',{atTitle:true})
+ for(const id of ['a','b','c'])assert.equal((await request(id,'join')).phase,-1)
+ now+=groupWait[3].normal
+ assert.equal((await request('a','poll')).phase,-1)
+ now+=groupWait[3].prospect-groupWait[3].normal-1
+ assert.equal((await request('a','poll')).phase,-1)
+ now++
+ assert.equal((await request('a','poll')).phase,0)
+ assert.equal(starts.at(-1).people.length,3)
+ for(const id of ['a','b','c'])await request(id,'leave')
+ await request('d','presence',{atTitle:false})
+
+ // Humans in an active table's final vote are also potential returners.
+ // Once they leave, a pair that has already passed its normal window starts.
+ await request('a','join')
+ await request('b','join')
+ now+=groupWait[2].normal
+ let voting=await request('a','poll')
+ assert.equal(voting.phase,0)
+ await request('b','poll')
+ while(voting.phase<7){
+  now+=voting.left
+  voting=await request('a','poll')
+  await request('b','poll')
+ }
+ assert.equal(voting.phase,7)
+ await request('c','join')
+ await request('d','join')
+ now+=groupWait[2].normal
+ assert.equal((await request('c','poll')).phase,-1)
+ assert.equal((await request('d','poll')).phase,-1)
+ await request('a','leave')
+ assert.equal((await request('c','poll')).phase,-1)
+ await request('b','leave')
+ assert.equal((await request('c','poll')).phase,0)
+ assert.equal(starts.at(-1).people.length,2)
+ await request('c','leave')
+ await request('d','leave')
 
  // If a second waiter cancels, the original lone deadline still applies.
  began=now
@@ -175,4 +263,4 @@ try{
  assert.equal((await request('a','poll',{token:'c'.repeat(48)})).phase,0)
  await request('a','leave',{token:'c'.repeat(48)})
 }finally{Date.now=realNow;rmSync(dir,{recursive:true,force:true})}
-console.log('One Night matching: 40–80 second fallback, human priority, expiry, rebind and restart passed')
+console.log('One Night matching: biased visual arrivals, group windows, human priority, expiry, rebind and restart passed')

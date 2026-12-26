@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {advance,createGame,view,thinkTime,fillTimes,soloPace,startTime} from './onenight-match.mjs'
+import {advance,createGame,view,thinkTime,groupWait} from './onenight-match.mjs'
 
 const game=createGame([{},null,null,{}],0)
 game.due=[Infinity,1200,7500,Infinity]
@@ -118,21 +118,7 @@ assert.equal(knownWhite.risk[3],0)
 
 // Exercise the lobby through the same endpoint as the browser, without sleeping.
 const {oneNight}=await import('./onenight-match.mjs')
-for(const [a,b,second,third] of [[600,600,600,1100],[5100,600,600,5600],[5100,5100,5100,5600]]){
- const draws=[a,b]
- assert.deepEqual(fillTimes(100,()=>draws.shift()),{second:100+second,third:100+third})
-}
-for(const [retry,min2,max2,min3,max3,gap] of [[false,1500,3400,4500,7000,2200],[true,1100,2300,3500,5200,1800]]){
- for(const late of [false,true]){
-  const pace=soloPace(retry,(lo,hi)=>late?hi-1:lo)
-  assert.equal(pace.second,late?max2:min2)
-  assert.equal(pace.third,late?max3:min3)
-  assert.ok(pace.third-pace.second>=gap)
- }
-}
-const rematch={rematch:true,third:1800}
-assert.equal(startTime(0,rematch,(a,b)=>b?a:0),2200)
-assert.equal(startTime(5000,rematch,(a,b)=>b?b-1:1),12000)
+assert.deepEqual(groupWait,{2:{normal:20000,prospect:35000},3:{normal:5000,prospect:12000}})
 const realNow=Date.now
 let now=realNow()
 import {nightProfiles,identity} from './night-profiles.mjs'
@@ -153,17 +139,19 @@ try{
    assert.equal((await request(1,'poll')).waiting,size)
    let last=size,elapsed=0
    const visibleCounts=new Set([size])
-   const maxWait=size===1?80000:10500
+   const maxWait=size===1?80000:groupWait[size].prospect
    while(elapsed<maxWait){
     now+=250
     elapsed+=250
     const state=await request(1,'poll')
-    if(state.phase===0){assert.ok(elapsed>=(size===1?40000:4500));break}
+    for(let i=2;i<=size&&state.phase===-1;i++)await request(i,'poll')
+    if(state.phase===0){assert.ok(elapsed>=(size===1?40000:groupWait[size].normal));break}
     assert.ok(state.waiting>=last&&state.waiting<=3)
     last=state.waiting
     visibleCounts.add(last)
    }
-   assert.equal(last,3)
+   if(size!==2)assert.equal(last,3)
+   else assert.ok([2,3].includes(last)) // a very late visual draw can coincide with the pair deadline
    if(size===1)assert.deepEqual([...visibleCounts],[1,2,3])
   }
   for(let id=1;id<=size;id++)assert.equal((await request(id,'poll')).phase,0)
@@ -172,7 +160,7 @@ try{
  // Staged seats cannot hold humans out of the next table.
  await request(1,'join')
  now+=7250
- assert.ok([2,3].includes((await request(1,'poll')).waiting))
+ assert.ok([1,2,3].includes((await request(1,'poll')).waiting))
  for(const id of [2,3])assert.equal((await request(id,'join')).phase,-1)
  assert.equal((await request(4,'join')).phase,0)
  // A second complete table starts right away during another game.
@@ -185,15 +173,20 @@ try{
  now++
  assert.equal((await request(9,'poll')).phase,-1)
  assert.equal((await request(9,'poll')).humanWait,true)
- // The old 18 s cap cannot start one human while other humans are playing.
- // A second waiting human releases that guard without resetting the old wait.
- assert.equal((await request('a','join')).phase,0)
+ // A late second human is given a fresh group wait (not an immediate start).
+ assert.equal((await request('a','join')).phase,-1)
+ assert.equal((await request(9,'poll')).phase,-1)
+ now+=groupWait[2].normal-1
+ assert.equal((await request(9,'poll')).phase,-1)
+ await request('a','poll')
+ now++
  assert.equal((await request(9,'poll')).phase,0)
+ assert.equal((await request('a','poll')).phase,0)
  for(const id of [1,2,3,4,5,6,7,8,9,'a'])await request(id,'leave')
  // Two humans in the previous table, one waiting. Keep both CPU seats replaceable.
  await request(1,'join')
  await request(2,'join')
- now+=10500
+ now+=groupWait[2].normal
  let state=await request(1,'poll')
  while(state.phase<7){
   now+=state.left
@@ -203,31 +196,31 @@ try{
  now+=state.left-12000
  await request(3,'join')
  now+=10000
- assert.deepEqual(await request(3,'poll'),{phase:-1,busy:true,waiting:3,humanWait:true})
+ const soloState=await request(3,'poll')
+ assert.ok([1,2,3].includes(soloState.waiting)&&soloState.humanWait&&soloState.busy)
  now+=2000
  assert.equal((await request(1,'poll')).phase,8)
  await request(2,'poll')
  for(let k=0;k<3;k++){
   now+=1000
   await request(2,'review')
-  assert.deepEqual(await request(3,'poll'),{phase:-1,busy:true,waiting:3,humanWait:true})
+  const soloState=await request(3,'poll')
+  assert.ok([1,2,3].includes(soloState.waiting)&&soloState.humanWait&&soloState.busy)
  }
  await request(1,'join',4)
  now+=1000
  assert.equal((await request(3,'poll')).busy,true)
  assert.equal((await request(2,'join',5)).waiting,3)
- // A fast rematch can start after 400 ms, otherwise the 18 s queue cap applies.
- now+=399
+ // Three returning humans get the same short window for a fourth human.
+ now+=groupWait[3].normal-1
  assert.equal((await request(3,'poll')).phase,-1)
- now+=1600
- assert.ok([-1,0].includes((await request(3,'poll')).phase))
  now++
  for(const id of [3,4,5])assert.equal((await request(id,'poll')).phase,0)
  for(const id of [3,4,5])await request(id,'leave')
  // A lone rematch waits for the same 40–80-second fallback.
  await request(1,'join')
  await request(2,'join')
- now+=10500
+ now+=groupWait[2].normal
  let gameState=await request(1,'poll')
  while(gameState.phase<8){
   now+=gameState.left
@@ -240,7 +233,8 @@ try{
  const initial=await request(4,'poll')
  assert.ok([1,2].includes(initial.waiting)&&initial.humanWait)
  now+=2900
- assert.deepEqual(await request(4,'poll'),{phase:-1,waiting:2,busy:true,humanWait:true})
+ const next=await request(4,'poll')
+ assert.ok(next.waiting>=initial.waiting&&next.waiting<=3&&next.humanWait)
  now+=5700
  assert.equal((await request(4,'poll')).phase,-1)
  await request(2,'leave')

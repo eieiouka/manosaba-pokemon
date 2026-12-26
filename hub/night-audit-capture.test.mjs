@@ -142,7 +142,7 @@ try{
  // Once every human leaves an unfinished table, preserve an abandoned record.
  await request(7,'join')
  await request(8,'join')
- now+=18000
+ now+=20000
  assert.equal((await request(7,'poll')).phase,0)
  const abandonedMatch=starts.at(-1).matchId
  await request(7,'leave')

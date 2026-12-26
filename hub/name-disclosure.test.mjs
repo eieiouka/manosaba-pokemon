@@ -90,8 +90,13 @@ nightProfiles.settle(game)
 for(let viewer=0;viewer<4;viewer++){
  for(const phase of [0,1,2,3,4,5,5.5,6,7,8]){
   const state=view({...game,phase},viewer,game.end)
-  assert.equal(Object.hasOwn(state,'resultNames'),false)
-  assert.equal(Object.hasOwn(state,'resultPoints'),false)
+  if(phase===8){
+   assert.deepEqual(state.resultNames,['You','A','B','C'])
+   assert.deepEqual(state.resultPoints,[null,null,null,null])
+  }else{
+   assert.equal(Object.hasOwn(state,'resultNames'),false)
+   assert.equal(Object.hasOwn(state,'resultPoints'),false)
+  }
   const json=JSON.stringify(state)
   for(const name of ['<Ema&>','Hidden','Coco'])assert.equal(json.includes(name),false)
   assert.equal(Object.hasOwn(state,'members'),false)
@@ -99,10 +104,10 @@ for(let viewer=0;viewer<4;viewer++){
   assert.equal(Object.hasOwn(state,'revealName'),false)
  }
 }
-// Disconnects and legacy games do not re-enable the retired result payload.
+// Legacy clients receive the same seat aliases after disconnects or old games.
 game.people[0]=null
-assert.equal(Object.hasOwn(view(game,0,game.end),'resultNames'),false)
-assert.equal(Object.hasOwn(view({...game,members:undefined},0,game.end),'resultPoints'),false)
+assert.deepEqual(view(game,0,game.end).resultNames,['You','A','B','C'])
+assert.deepEqual(view({...game,members:undefined},0,game.end).resultPoints,[null,null,null,null])
 // The player's own score remains available and tied to the finished match.
 const points=nightProfiles.score(game.matchId,id).after
 const next={matchId:'disclosure-later',members:[{id},null,null,null],first:[0,1,4,2,3,5],final:[0,1,4,2,3,5],history:{7:[2,1,1,3]}}

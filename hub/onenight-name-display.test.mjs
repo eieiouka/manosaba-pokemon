@@ -37,6 +37,75 @@ test('the inline browser script remains valid JavaScript',()=>{
  assert.doesNotThrow(()=>new vm.Script(script))
 })
 
+test('title presence follows visibility and stops on the game screen',()=>{
+ const requests=[],document={hidden:false}
+ let atTitle=true
+ const context=browser(['titleHeartbeat'],{
+  net:null,document,main:{querySelector:()=>atTitle?{}:null},
+  titlePresenceActive:false,titlePresenceKey:null,accountKey:()=>'title-account',assetHost:'https://game.example',
+  fetch(url,options){requests.push({url,body:JSON.parse(options.body),keepalive:options.keepalive});return Promise.resolve({ok:true})}
+ })
+ context.titleHeartbeat()
+ context.titleHeartbeat()
+ assert.deepEqual(requests.map(r=>r.body),[
+  {op:'presence',profileKey:'title-account',atTitle:true},
+  {op:'presence',profileKey:'title-account',atTitle:true}
+ ])
+ document.hidden=true
+ context.titleHeartbeat()
+ assert.deepEqual(requests.at(-1).body,{op:'presence',profileKey:'title-account',atTitle:false})
+ assert.equal(requests.at(-1).keepalive,true)
+ context.titleHeartbeat()
+ assert.equal(requests.length,3)
+ document.hidden=false
+ context.titleHeartbeat()
+ atTitle=false
+ context.titleHeartbeat()
+ assert.equal(requests.at(-1).body.atTitle,false)
+ context.titleHeartbeat()
+ assert.equal(requests.length,5)
+ atTitle=true
+ context.net={phase:-1}
+ context.titleHeartbeat()
+ assert.equal(requests.length,5,'Online play must not announce title presence')
+})
+
+test('restoring or linking an account retires the previous title presence',()=>{
+ const requests=[]
+ const context=browser(['titleHeartbeat'],{
+  net:null,document:{hidden:false},main:{querySelector:()=>({})},assetHost:'',
+  titlePresenceActive:false,titlePresenceKey:null,accountKey:()=>'temporary-account',
+  fetch(url,options){requests.push(JSON.parse(options.body));return Promise.resolve({ok:true})}
+ })
+ context.titleHeartbeat()
+ context.accountKey=()=>'restored-account'
+ context.titleHeartbeat()
+ context.titleHeartbeat(false)
+ assert.deepEqual(requests,[
+  {op:'presence',profileKey:'temporary-account',atTitle:true},
+  {op:'presence',profileKey:'temporary-account',atTitle:false},
+  {op:'presence',profileKey:'restored-account',atTitle:true},
+  {op:'presence',profileKey:'restored-account',atTitle:false}
+ ])
+})
+
+test('title presence is a recoverable hint when storage or network is unavailable',async()=>{
+ const context=browser(['titleHeartbeat'],{
+  net:null,document:{hidden:false},main:{querySelector:()=>({})},
+  titlePresenceActive:false,titlePresenceKey:null,assetHost:'',
+  accountKey(){throw Error('Storage unavailable')},fetch(){assert.fail('No identity was available')}
+ })
+ assert.doesNotThrow(()=>context.titleHeartbeat())
+ context.accountKey=()=>'title-account'
+ let requests=0
+ context.fetch=()=>{requests++;return Promise.reject(Error('Offline'))}
+ context.titleHeartbeat()
+ await new Promise(resolve=>setImmediate(resolve))
+ context.titleHeartbeat()
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(requests,2,'A failed pulse must not prevent the next retry')
+})
+
 function profileHarness(initial=null,{request}={}){
  const defaults={points:0,next:100,rank:'10級',wins:0,losses:0,streak:0}
  let profile=initial?{...defaults,...initial}:null,key='profile-key',current
@@ -168,7 +237,7 @@ test('new online, offline, home, and resumed views reset the previous judgement 
   const context=browser([...namingFunctions,operation],{
    seats,players:[0,1,2,3],soloMatch:false,
    judgement:{resultNames:[...oldNames]},net:null,main,dlg:{open:false},
-   retryPortraits(){},endReview(){},disconnect(){},stopClock(){},effect(){},storeSession(){},
+   retryPortraits(){},endReview(){},disconnect(){},stopClock(){},effect(){},storeSession(){},titleHeartbeat(){},
    showNight(){},syncMatch(){},waitButton(){},setTimeout(){assert.fail('The retired disclosure notice must not be scheduled')},
    $:()=>node,ids:[0,1,2,3,4,5],card:()=>'',button:()=>'',rank:i=>Math.min(i,4)
   })
@@ -206,8 +275,10 @@ function assertSeatRows(rows){
 }
 
 test('ballot, verdict and finished rows keep seat labels while the own score is still shown',async()=>{
- const {context,judgement,waits,rows,title,scores}=verdictHarness()
+ const {context,judgement,waits,rows,board,title,scores}=verdictHarness()
+ board.classList.add('namesRevealed')
  const finished=context.showVerdict(judgement)
+ assert.equal(board.classList.contains('namesRevealed'),false)
  let stages=0
  while(waits.length){
   assert.notEqual(title.textContent,'あなたの勝利')

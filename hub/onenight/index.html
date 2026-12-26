@@ -204,6 +204,11 @@ button.log:after{content:'›';font:22px Georgia;color:var(--gold)}
 .mobile .observed:not(:only-child) strong{font-size:11px}
 .board.judging .log{grid-template-columns:110px 1fr auto;cursor:default}
 .mobile .board.judging .log{grid-template-columns:66px 1fr auto}
+/* Keep the original seat and portrait columns through the final result. */
+.board.judging .log em{grid-template-columns:38px 1fr;gap:6px}
+.board.judging .log em img{width:44px;height:40px}
+.mobile .board.judging .log em{grid-template-columns:29px 1fr;gap:2px}
+.mobile .board.judging .log em img{width:28px;height:32px}
 .board.judging .log:after{display:none}
 .judging .log .badge{font-weight:bold;color:#ffcbcf;letter-spacing:.12em;padding:0 6px}
 .judging .log.doomed{background:#771a35;box-shadow:inset 0 0 15px #f3385877;color:white;animation:sentence 1.05s ease-out both}
@@ -1396,6 +1401,24 @@ async function showScore(score,title){
 function modeMenu(){
  modal('<h2>対戦モードを選択</h2><div class="modes">'+button('対人戦','showProfile(true)','cta')+button('CPU戦','dlg.close();start()')+'</div><p style="font-size:14px;margin:8px auto">特定の人を狙うスナイプを防ぐため、<br>自分はYou、対戦相手は<br>A・B・Cと表示します。<br>対人戦の成績は、プロフィールに保存されます。</p>')
 }
+let titlePresenceActive=false,titlePresenceKey=null
+function titleHeartbeat(atTitle=!net&&!document.hidden&&!!main.querySelector('.hero')){
+ try{
+  atTitle=!!atTitle&&!document.hidden
+  if(!atTitle&&!titlePresenceActive)return
+  const profileKey=atTitle?accountKey():titlePresenceKey
+  if(!profileKey)return
+  const send=(profileKey,atTitle)=>fetch(assetHost+'/onenight-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'presence',profileKey,atTitle}),keepalive:!atTitle}).catch(()=>{})
+  if(atTitle&&titlePresenceActive&&titlePresenceKey!==profileKey)send(titlePresenceKey,false)
+  titlePresenceActive=atTitle
+  titlePresenceKey=profileKey
+  send(profileKey,atTitle)
+ }catch{}
+}
+setInterval(()=>titleHeartbeat(),10000)
+document.addEventListener('visibilitychange',()=>titleHeartbeat())
+window.addEventListener('pagehide',()=>titleHeartbeat(false))
+window.addEventListener('pageshow',()=>titleHeartbeat())
 let reviewToken,reviewTimer
 function reviewRequest(op){
  if(!reviewToken)return
@@ -1425,6 +1448,7 @@ function disconnect(review=false,notify=true){
  fetch(assetHost+'/onenight-api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'leave',token}),keepalive:true}).catch(()=>{})
 }
 function joinMatch(saved){
+ titleHeartbeat(false)
  resetJudgement()
  endReview(true)
  disconnect()
@@ -1497,6 +1521,8 @@ async function syncMatch(){
   $('.lobby button').hidden=false
   $('#waitingCount').textContent=data.waiting===4?3:(data.waiting??'…')
   $('#lobbyTitle').textContent=data.busy?'次の対戦を待っています…':'対戦相手を探しています…'
+  const status=$('.waitingStatus')
+  if(status)status.textContent=data.humanWait?'ほかのプレイヤーと一緒に開始できるまで待っています。':data.titleWait?'ほかのプレイヤーの参加を少し待っています。':'4人揃うと開始します。'
  }
  const end=s.last+data.left
  if(data.phase===s.phase&&data.phase>=0&&Math.abs(s.end-end)>1200){
@@ -1617,6 +1643,7 @@ function home(){
  stopClock()
  $('#exit').hidden=true
  main.innerHTML='<div class="hero"><h1>まのさば<span>人狼</span></h1><div class="line">一夜の魔女裁判</div></div><div class="deck">'+ids.map((_,i)=>card(i)).join('')+'</div><div class="play">'+button('ゲーム開始','modeMenu()','cta')+'<div class="titleLinks"><button class="rules" aria-haspopup="dialog" onclick="help()">ルール</button><button aria-haspopup="dialog" onclick="credits()">クレジット</button><button aria-haspopup="dialog" onclick="showProfile()">プロフィール</button></div></div><div class="titleCredits"><div>計画性のないナノカちゃん作</div><span>立ち絵：緑地モロヘイヤ</span></div>'
+ titleHeartbeat(true)
 }
 function showRoleDetails(i){modal(img(i)+'<h2 style="color:'+tones[i]+'">'+names[i]+'　'+N[rank(i)]+'</h2><p>'+D[rank(i)]+'</p>')}
 const seats=['You','A','B','C','墓地','墓地'],players=[0,1,2,3],pick=a=>a[Math.floor(Math.random()*a.length)],others=i=>players.filter(j=>i!==j)
@@ -1640,6 +1667,7 @@ function page(k,title,body){
  main.innerHTML='<div class="steps">'+['夜','裁判','投票','判決'].map((s,i)=>'<b class="'+(k===i?'now':'')+'">'+s+'</b>').join('<i>✦</i>')+'</div><h2>'+title+'</h2>'+body
 }
 function start(){
+ titleHeartbeat(false)
  resetJudgement()
  soloMatch=true
  endReview()
@@ -2036,6 +2064,7 @@ function resetJudgement(){
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 async function showVerdict({votes,out,won,outcome,tied}){
  const board=$('.board'),title=$('main h2'),actions=$('.actions')
+ board.classList.remove('namesRevealed')
  if(board.classList.contains('judging'))return
  const result=judgement
  $('#exit').hidden=true

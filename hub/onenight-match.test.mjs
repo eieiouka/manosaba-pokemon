@@ -143,8 +143,13 @@ try{
  now+=17999
  assert.equal((await request(9,'poll')).phase,-1)
  now++
+ assert.equal((await request(9,'poll')).phase,-1)
+ assert.equal((await request(9,'poll')).humanWait,true)
+ // The old 18 s cap cannot start one human while other humans are playing.
+ // A second waiting human releases that guard without resetting the old wait.
+ assert.equal((await request('a','join')).phase,0)
  assert.equal((await request(9,'poll')).phase,0)
- for(const id of [1,2,3,4,5,6,7,8,9])await request(id,'leave')
+ for(const id of [1,2,3,4,5,6,7,8,9,'a'])await request(id,'leave')
  // Two humans in the previous table, one waiting. Keep both CPU seats replaceable.
  await request(1,'join')
  await request(2,'join')
@@ -158,14 +163,14 @@ try{
  now+=state.left-12000
  await request(3,'join')
  now+=10000
- assert.deepEqual(await request(3,'poll'),{phase:-1,busy:true,waiting:3})
+ assert.deepEqual(await request(3,'poll'),{phase:-1,busy:true,waiting:3,humanWait:true})
  now+=2000
  assert.equal((await request(1,'poll')).phase,8)
  await request(2,'poll')
  for(let k=0;k<3;k++){
   now+=1000
   await request(2,'review')
-  assert.deepEqual(await request(3,'poll'),{phase:-1,busy:true,waiting:3})
+  assert.deepEqual(await request(3,'poll'),{phase:-1,busy:true,waiting:3,humanWait:true})
  }
  await request(1,'join',4)
  now+=1000
@@ -191,9 +196,9 @@ try{
  await request(2,'poll')
  assert.equal((await request(1,'join',4)).waiting,1)
  now+=2300
- assert.deepEqual(await request(4,'poll'),{phase:-1,waiting:2,busy:true})
+ assert.deepEqual(await request(4,'poll'),{phase:-1,waiting:2,busy:true,humanWait:true})
  now+=2900
- assert.deepEqual(await request(4,'poll'),{phase:-1,waiting:3,busy:true})
+ assert.deepEqual(await request(4,'poll'),{phase:-1,waiting:3,busy:true,humanWait:true})
  now+=5700
  assert.equal((await request(4,'poll')).phase,-1)
  await request(2,'leave')
@@ -398,3 +403,4 @@ for(const [card,prob,expectPP] of [[5,.5,true],[4,.32,false],[0,.98,false]]){
  assert.equal(g.answers[2],3)
 }
 console.log('One Night checks passed')
+

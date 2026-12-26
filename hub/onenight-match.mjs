@@ -176,11 +176,14 @@ function cpu(g,i){
  return result
 }
 // Keep the original timing through CO. After CO, every CPU independently
-// draws a fresh, role-independent delay for each phase.
+// draws a fresh, role-independent delay for each phase. Use a truncated
+// exponential distribution so longer waits are progressively less likely.
 export function thinkTime(phase,black,rand=Math.random){
  if(phase>3){
   const min=phase===7?5000:15000
-  return min+Math.floor(rand()*(60000-min))
+  const decay=5
+  const fraction=-Math.log1p(-rand()*(1-Math.exp(-decay)))/decay
+  return min+Math.floor((60000-min)*fraction)
  }
  const limit=duration[phase]*1000,roll=rand()
  if(roll<.006)return limit

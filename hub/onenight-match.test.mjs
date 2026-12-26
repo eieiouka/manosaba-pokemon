@@ -27,11 +27,12 @@ assert.deepEqual(swapped.history[3],[0,0,0,0]) // Both swaps drew wolves. The or
 assert.deepEqual(human.history[5][0],[7,7,7,0])
 assert.deepEqual(human.history[7],[1,1,1,1])
 assert.equal(thinkTime(5,false,()=>0),15000)
-assert.equal(thinkTime(5,false,()=>.5),37500)
+assert.equal(thinkTime(5,false,()=>.5),21177)
 assert.equal(thinkTime(7,false,()=>0),5000)
-assert.equal(thinkTime(7,false,()=>.5),32500)
+assert.equal(thinkTime(7,false,()=>.5),12550)
 // CO retains the former timing, but each real CPU decision after CO
-// has an independent randomized wait of at least 15 seconds (5 for voting).
+// has an independent randomized wait of at least 15 seconds (5 for voting),
+// with a steadily decreasing probability density up to the deadline.
 assert.ok(thinkTime(3,false,()=>.6)>=5000)
 assert.ok(thinkTime(3,true,()=>.6)>thinkTime(3,false,()=>.6))
 assert.ok(thinkTime(3,true,()=>.08)<5000)
@@ -43,6 +44,13 @@ for(const phase of [4,5,5.5,6,7]){
   assert.equal(draws[0],min)
   assert.equal(new Set(draws).size,1000)
   assert.ok(thinkTime(phase,black,()=>.999999)>59990)
+  // Evenly spaced quantiles make this distribution test deterministic.
+  const bins=Array(5).fill(0)
+  for(const t of draws)bins[Math.floor(5*(t-min)/(60000-min))]++
+  assert.ok(bins.every((n,i)=>i===0||n<bins[i-1]))
+  assert.ok(bins[0]>600) // over 60% in the earliest fifth
+  assert.ok(bins[4]<15)  // under 1.5% in the last fifth
+  assert.ok(draws.filter(t=>t>=50000).length<20)
  }
  assert.equal(thinkTime(phase,false,()=>.6),thinkTime(phase,true,()=>.6))
 }

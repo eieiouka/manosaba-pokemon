@@ -45,9 +45,19 @@ function renderNightTwoWolfRanks(ranks){
   $(id).replaceChildren(...(means.length?means.map(row=>nightAuditRow([row.rank??'未記録',nightRankPoints(row,true),nightRankCount(row.tables),nightRankCount(row.wolfWins),nightRankCount(row.villageWins),nightRankRate(row.wolfWins,row.tables),nightRankRate(row.villageWins,row.tables),nightRankMean(row.wolfMeanPoints),nightRankMean(row.villageMeanPoints)])):[nightAuditRow([empty])]));
  }
 }
+function renderNightRankComparison(period){
+ const groups=[period?.oneWolfRanks,period?.twoWolfRanks].map((r,i)=>r?.basis==='pre_result_points'&&r.humans===4&&r.wolves===i+1?r:null);
+ const levels=new Map();
+ groups.forEach((r,i)=>{for(const row of r?.byPlayerRank??[]){
+  if(!levels.has(row.level))levels.set(row.level,{row,sides:[null,null]});
+  levels.get(row.level).sides[i]=row;
+ }});
+ $('nightRankComparisonSummary').textContent=groups.map((r,i)=>'狼'+(i+1)+'人：'+(r?nightRankCount(r.rankKnownTables)+'／'+nightRankCount(r.eligibleTables)+'卓で段位確認（不明 '+nightRankCount(r.unknownRankTables)+'卓）':'未集計')).join(' ／ ');
+ $('nightRankComparisonRows').replaceChildren(...(levels.size?[...levels.values()].sort((a,b)=>a.row.level-b.row.level).map(({row,sides})=>nightAuditRow([row.rank,nightRankPoints(row),...sides.flatMap(r=>r?[nightRankCount(r.wolfWins)+'／'+nightRankCount(r.wolfGames),nightRankRate(r.wolfWins,r.wolfGames)]:['—','—'])])):[nightAuditRow(['この期間の段位データはありません。'])]));
+}
 function renderNightFactionStatistics(){
  const period=nightAuditStats?.periods?.[$('nightAuditPeriod').value];
- renderNightTwoWolfRanks(period?.twoWolfRanks);
+ renderNightRankComparison(period);renderNightTwoWolfRanks(period?.twoWolfRanks);
  if(!period){
   $('nightFactionMetrics').replaceChildren();$('nightFactionRows').replaceChildren();
   $('nightFactionSummary').textContent='この期間の集計データはまだありません。';return;
@@ -65,7 +75,7 @@ function renderNightFactionStatistics(){
  });
  $('nightFactionRows').replaceChildren(...(rows.length?rows:[nightAuditRow(['対象の記録はまだありません。'])]));
  $('nightStatsExport').disabled=false;
- $('nightAuditRetention').textContent='詳細・操作履歴は最大'+nightAuditStats.retentionDays+'日保存。容量上限に達した場合は古い詳細から整理します。対戦概要・参加者・勝率集計は保持します。旧対局の未保存の発言や待機操作は復元できません。';
+ $('nightAuditRetention').textContent='役職・夜の行動・CO・報告・推理・投票方針・投票・勝敗は期限を設けず保存（記録済み '+nightRankCount(nightAuditStats.gameplayArchive?.matches)+'卓）。その他の詳細操作履歴は最大'+nightAuditStats.retentionDays+'日・容量上限まで。旧対局の未収集項目は復元できません。';
 }
 function nightAuditSeat(match,seat){
  const p=match.participants?.find(p=>p.seat===seat);return '席'+(seat+1)+'（'+(p?.cpu?'CPU':p?.nicknameAtStart||p?.nickname||'名前未記録')+'）';
@@ -97,10 +107,10 @@ function renderNightEvents(events,match=null){
 function renderNightMatchDetail(match,target){
  target.replaceChildren();
  const rows=(match.participants??[]).map(p=>{
-  const vote=match.votes?.[p.seat],delegate=match.delegates?.[p.seat];
-  return nightAuditRow(['席'+(p.seat+1),p.cpu?'CPU':p.nicknameAtStart??p.nickname??'未記録',p.playerId??'—',nightAuditCard(match.initial?.[p.seat]),nightAuditCard(match.final?.[p.seat]),Number.isInteger(delegate)?nightAuditSeat(match,delegate):'なし／未記録',Number.isInteger(vote)?nightAuditSeat(match,vote):'未記録']);
+  const vote=match.votes?.[p.seat],delegate=match.delegates?.[p.seat],result=match.seatResults?.find(r=>r.seat===p.seat);
+  return nightAuditRow(['席'+(p.seat+1),p.cpu?'CPU':p.nicknameAtStart??p.nickname??'未記録',p.playerId??'—',nightAuditCard(match.initial?.[p.seat]),nightAuditCard(match.final?.[p.seat]),Number.isInteger(delegate)?nightAuditSeat(match,delegate):'なし／未記録',Number.isInteger(vote)?nightAuditSeat(match,vote):'未記録',result?(result.quit?'途中退出':result.won?'勝利':'敗北'):'未記録']);
  });
- target.append(nightAuditTable(['席','参加者','運営ID','初期役職','最終役職','委任先','解決後の票'],rows));
+ target.append(nightAuditTable(['席','参加者','運営ID','初期役職','最終役職','委任先','解決後の票','個人勝敗'],rows));
  target.append(el('p','中央の初期配役：'+(match.initial?.length===6?match.initial.slice(4).map(nightAuditCard).join('・'):'未記録')+' ／ 中央の最終配役：'+(match.final?.length===6?match.final.slice(4).map(nightAuditCard).join('・'):'未記録')));
  if(match.coverage!=='full')target.append(el('p',match.source==='legacy'?'旧記録から復元した対局です。発言・提出時刻・CPUの夜情報など、保存されていない項目は未記録です。':'収集開始前の段階や再開前の操作に欠損があります。記録された範囲だけを表示します。'));
  for(const phase of [1,3,4,5,6,7]){
@@ -108,11 +118,15 @@ function renderNightMatchDetail(match,target){
   const details=el('details');details.append(el('summary',nightAuditPhases[phase]+(phase===7?'（委任前の指定）':'')));
   for(let seat=0;seat<4;seat++)details.append(el('p',nightAuditSeat(match,seat)+'：'+nightAuditChoice(match,phase,seat,values[seat])));target.append(details);
  }
+ for(const [phase,values,label] of [[5,match.predictionsBeforeNarrowing,'PP絞り込み前の役職予想'],[5.5,match.ppMainChoices,'PP絞り込みの選択']])if(Array.isArray(values)){
+  const details=el('details');details.append(el('summary',label));for(let seat=0;seat<4;seat++)details.append(el('p',nightAuditSeat(match,seat)+'：'+nightAuditChoice(match,phase,seat,values[seat])));target.append(details);
+ }
  if(Array.isArray(match.notes)){
   const notes=el('details');notes.append(el('summary','各席が夜に得た情報'));
   match.notes.forEach((note,i)=>notes.append(el('p',nightAuditSeat(match,i)+'：'+String(note?.info??'未記録').replace(/^[ABC]/,letter=>nightAuditLocal(match,i,'ABC'.indexOf(letter)+1)))));target.append(notes);
  }
  const events=el('details');events.append(el('summary','提出時刻・退出・段階の履歴（'+(match.events?.length??0)+'件）'),renderNightEvents(match.events,match));target.append(events);
+ if(Array.isArray(match.answerActions)){const actions=el('details');actions.append(el('summary','長期保存の回答履歴（'+match.answerActions.length+'件）'),renderNightEvents(match.answerActions,match));target.append(actions);}
 }
 function renderNightMatch(match){
  const details=el('details');details.className='audit-detail';
@@ -142,8 +156,8 @@ async function loadNightAuditPanel(){
 }
 function clearNightAuditPanel(){
  nightAuditSequence++;nightEventSequence++;nightAuditStats=null;nightAuditPageMatches=[];nightEventPage=[];nightAuditOffset=nightEventOffset=0;nightAuditFilters={};nightEventFilter='';
- for(const id of ['nightFactionMetrics','nightFactionRows','nightRankRows','nightRankTableMeanRows','nightRankWolfMeanRows','nightAuditMatches','nightAuditEvents'])$(id).replaceChildren();
- for(const id of ['nightFactionSummary','nightRankSummary','nightAuditCount','nightAuditRetention','nightAuditPage','nightEventsPage'])$(id).textContent='';
+ for(const id of ['nightFactionMetrics','nightFactionRows','nightRankRows','nightRankComparisonRows','nightRankTableMeanRows','nightRankWolfMeanRows','nightAuditMatches','nightAuditEvents'])$(id).replaceChildren();
+ for(const id of ['nightFactionSummary','nightRankSummary','nightRankComparisonSummary','nightAuditCount','nightAuditRetention','nightAuditPage','nightEventsPage'])$(id).textContent='';
  $('nightRankMeans').open=false;
  for(const id of ['nightStatsExport','nightAuditExport','nightEventsExport','nightAuditPrev','nightAuditNext','nightEventsPrev','nightEventsNext'])$(id).disabled=true;
  for(const id of ['nightAuditQuery','nightEventQuery','nightAuditHumans','nightAuditWolves'])$(id).value='';

@@ -51,7 +51,7 @@ assert.equal(auditOutcome([4,4,5,1,2,3],tied),null)
  g.final=wolf1.slice();g.phase=0;assert.equal(audit.snapshot(g,NOW+200),false)
  g.complete(NOW+200);assert.equal(audit.snapshot(g,NOW+200),false)
  assert.deepEqual(audit.detail(g.matchId).final,wolf2)
- const raw=JSON.stringify([...db.prepare('SELECT * FROM night_audit_matches').all(),...db.prepare('SELECT * FROM night_audit_events').all()])
+ const raw=JSON.stringify([...db.prepare('SELECT * FROM night_audit_matches').all(),...db.prepare('SELECT * FROM night_audit_events').all(),...db.prepare('SELECT * FROM night_audit_gameplay').all()])
  assert.doesNotMatch(raw,/must-not-save/)
  assert.equal(audit.list({q:'プレイヤー0'}).total,1);assert.equal(audit.list({wolves:1}).total,0);assert.equal(audit.list({limit:1,offset:1}).matches.length,0)
  db.close()
@@ -66,7 +66,7 @@ assert.equal(auditOutcome([4,4,5,1,2,3],tied),null)
  assert.equal(s.periods.all.knownTables,2)
  assert.equal(s.periods['24h'].knownTables,0)
  assert.equal(audit.detail(g.matchId).detailExpired,true)
- assert.equal(audit.detail(g.matchId).final,null)
+ assert.deepEqual(audit.detail(g.matchId).final,wolf2)
  assert.equal(audit.events().total,0)
  assert.equal(db.prepare('SELECT count(*) AS n FROM games').get().n,4)
  db.close()
@@ -83,7 +83,7 @@ assert.equal(auditOutcome([4,4,5,1,2,3],tied),null)
  const eventBytes=db.prepare('SELECT coalesce(sum(length(CAST(payload AS BLOB))+700),0) AS n FROM night_audit_events').get().n
  assert.ok(bytes<=1500);assert.ok(eventBytes<=1800)
  assert.equal(db.prepare('SELECT count(*) AS n FROM night_audit_matches').get().n,4)
- assert.ok(audit.list().matches.some(x=>!x.detailAvailable))
+ assert.ok(audit.list().matches.every(x=>x.detailAvailable&&x.gameplayArchived))
  db.close()
 }
 {
@@ -232,6 +232,40 @@ assert.equal(auditOutcome([4,4,5,1,2,3],tied),null)
  assert.equal(r.byPlayerRank.find(x=>x.level===10).rank,'初段')
  assert.equal(r.byPlayerRank.find(x=>x.level===19).rank,'十段')
  assert.equal(r.byPlayerRank.find(x=>x.level===20).rank,'11段')
+ db.close()
+}
+{
+ const {db,audit}=fixture()
+ addLegacy(db,'one-win',{final:wolf1,village:false})
+ addLegacy(db,'one-loss',{final:wolf1,village:true})
+ for(const [id,points] of [['one-win',200],['one-loss',100]])db.prepare('UPDATE games SET before=? WHERE match=? AND seat=0').run(points,id)
+ const s=audit.statistics(NOW+1000).periods.all.oneWolfRanks
+ assert.equal(s.eligibleTables,2);assert.equal(s.rankKnownTables,2)
+ assert.deepEqual(s.byPlayerRank.filter(r=>r.wolfGames).map(r=>[r.level,r.wolfGames,r.wolfWins]),[[1,1,0],[2,1,1]])
+ assert.equal(s.byPlayerRank.reduce((n,r)=>n+r.villageGames,0),6)
+ assert.equal(s.byWolfTeamMean.reduce((n,r)=>n+r.tables,0),2)
+ db.close()
+}
+{
+ const {db,audit}=fixture(),g=game('full-archive')
+ audit.start(g,NOW)
+ g.history=[Array(4).fill(true),[-1,4,-1,2],Array(4).fill(true),[0,1,0,3],['行動なし','中央はエマ','行動なし','Aと交換'],[[0,1,2,0],[2,3,4,0],[5,2,1,0],[3,2,1,0]],[[1,2],[2,1],[1,3],[3,1]]]
+ g.predictionsBeforeNarrowing=[[10,10,2,0],[2,3,4,0],[5,2,1,0],[3,2,1,0]]
+ g.ppMainChoices=[1,0,0,0]
+ audit.event({id:'arch-a',type:'answer',at:NOW+10,matchId:g.matchId,seat:0,phase:5,source:'human',payload:{value:g.predictionsBeforeNarrowing[0],token:'must-not-save'}})
+ g.complete();audit.snapshot(g,NOW+100)
+ const before=audit.detail(g.matchId)
+ assert.equal(before.gameplayArchived,true);assert.equal(before.seatResults[0].won,false)
+ assert.deepEqual(before.predictionsBeforeNarrowing,g.predictionsBeforeNarrowing)
+ assert.deepEqual(before.ppMainChoices,g.ppMainChoices)
+ // Simulate a pre-migration row whose detailed data still exists.
+ db.prepare('DELETE FROM night_audit_gameplay WHERE match=?').run(g.matchId)
+ const migrated=createNightAudit(db)
+ assert.equal(migrated.statistics(NOW+31*DAY).gameplayArchive.matches,1)
+ const after=migrated.detail(g.matchId)
+ assert.equal(after.detailExpired,true);assert.equal(after.gameplayArchived,true)
+ for(const key of ['initial','final','notes','history','rawVotes','delegates','votes','outcome','seatResults','answerActions','predictionsBeforeNarrowing','ppMainChoices'])assert.deepEqual(after[key],before[key],key)
+ assert.doesNotMatch(JSON.stringify(after),/must-not-save/)
  db.close()
 }
 console.log('One Night audit checks passed')

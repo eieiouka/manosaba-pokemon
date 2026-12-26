@@ -240,6 +240,8 @@ export function advance(g,now){
   if(g.answers.includes(null))return
   const nextAt=Math.min(now,g.end)
   if(g.phase===narrow){
+   g.predictionsBeforeNarrowing=g.history[5].map(row=>row.slice())
+   g.ppMainChoices=g.answers.slice()
    // Publish all final choices together, never leak an early answer.
    for(const i of seats)if(g.answers[i]){
     const row=g.history[5][i]
@@ -397,9 +399,9 @@ export function enableNightResume(dir){
     console.info('[onenight-faction-stats]',JSON.stringify({asOf:now,period,from,to,totalTables,knownTables,
      unknownWolfTables,quitTables,excludedTestTables,unfinishedTables,
      cells:cells.filter(c=>c.tables).map(({source,humans,wolves,tables,wolfWins,villageWins})=>({source,humans,wolves,tables,wolfWins,villageWins}))}))
-    const ranks=factions.periods[period].twoWolfRanks
-    if(ranks)console.info('[onenight-rank-stats]',JSON.stringify({asOf:now,period,...ranks}))
+    for(const ranks of [factions.periods[period].oneWolfRanks,factions.periods[period].twoWolfRanks])if(ranks)console.info('[onenight-rank-stats]',JSON.stringify({asOf:now,period,...ranks}))
    }
+   if(factions?.gameplayArchive)console.info('[onenight-gameplay-archive]',JSON.stringify({asOf:now,...factions.gameplayArchive}))
   }catch(e){console.error('One Night population summary unavailable',e.code??e.name)}
  },5000).unref()
  return saveNight

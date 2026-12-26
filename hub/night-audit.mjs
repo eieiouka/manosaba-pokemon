@@ -48,8 +48,11 @@ function gameData(g){
   observations:Array.isArray(n?.observations)?n.observations.slice(0,2).map(x=>[text(x?.[0],80),integer(x?.[1],0,5)]):[]})):null
  const delegates=Array.isArray(g.delegates)&&g.delegates.length===4?g.delegates.map(n=>integer(n,0,3)):null
  const localVotes=four(g.history?.[7],1,3)
+ const perSeat=row=>Array.isArray(row)&&row.length===4?row.map(v=>answer(v)):null
  return {initial:deck(g.first),final:deck(g.final),notes,history,rawVotes:four(g.rawVotes,1,6),delegates,
-  votes:localVotes?.map((j,i)=>(j+i)%4)??null,quitSeats:Array.isArray(g.auditQuitSeats)?seats.filter(i=>g.auditQuitSeats.includes(i)):[]}
+  votes:localVotes?.map((j,i)=>(j+i)%4)??null,
+  predictionsBeforeNarrowing:perSeat(g.predictionsBeforeNarrowing),ppMainChoices:perSeat(g.ppMainChoices),
+  pendingPhase:g.phase<8?g.phase:null,pendingAnswers:g.phase<8?perSeat(g.answers):null,quitSeats:Array.isArray(g.auditQuitSeats)?seats.filter(i=>g.auditQuitSeats.includes(i)):[]}
 }
 export function auditOutcome(final,votes){
  if(!deck(final)||!four(votes,0,3)||votes.some((j,i)=>j===i))return null
@@ -64,10 +67,10 @@ function pointRank(points){
  const rank=level<10?(10-level)+'級':(['','初段','二段','三段','四段','五段','六段','七段','八段','九段','十段'][n]??n+'段')
  return {level,rank,minPoints:level===0?null:level*100,maxPoints:(level+1)*100-1}
 }
-function twoWolfRankCollector(){
- const result={basis:'pre_result_points',humans:4,wolves:2,eligibleTables:0,rankKnownTables:0,unknownRankTables:0,
+function wolfRankCollector(wolves){
+ const result={basis:'pre_result_points',humans:4,wolves,eligibleTables:0,rankKnownTables:0,unknownRankTables:0,
   negativePoints:'Legacy negative before values count as level 0; means use the recorded values.',
-  units:{byPlayerRank:'human player-seat results; both wolves contribute',byTableMean:'one table',byWolfTeamMean:'one table',players:'distinct profile IDs within each side/rank; the same profile can appear in multiple ranks'},
+  units:{byPlayerRank:wolves===2?'human player-seat results; both wolves contribute':'human player-seat results; the sole wolf contributes',byTableMean:'one table',byWolfTeamMean:'one table',players:'distinct profile IDs within each side/rank; the same profile can appear in multiple ranks'},
   byPlayerRank:[],byTableMean:[],byWolfTeamMean:[]}
  const players=new Map(),tableMeans=new Map(),wolfMeans=new Map()
  function addTable(map,points,winner,wolfMeanPoints,villageMeanPoints){
@@ -84,7 +87,7 @@ function twoWolfRankCollector(){
    const complete=Array.isArray(records)&&records.length===4&&new Set(records.map(r=>r.seat)).size===4&&new Set(records.map(r=>r.player)).size===4&&
     records.every(r=>integer(r.seat,0,3)!==null&&typeof r.player==='string'&&r.player.length>0&&typeof r.before==='number'&&Number.isFinite(r.before)&&
      integer(r.final,0,5)!==null&&normalReasons.has(r.reason)&&r.won===+(table.winner==='wolves'?r.final>=4:r.final<4))&&
-    new Set(records.map(r=>r.final)).size===4&&records.filter(r=>r.final>=4).length===2
+    new Set(records.map(r=>r.final)).size===4&&records.filter(r=>r.final>=4).length===wolves
    if(!complete){result.unknownRankTables++;return}
    result.rankKnownTables++
    for(const r of records){
@@ -95,8 +98,8 @@ function twoWolfRankCollector(){
     item[side+'Games']++;item[side+'Wins']+=r.won
     item.sets[side+'Tables'].add(table.id);item.sets[side+'Players'].add(r.player)
    }
-   const wolfMean=records.filter(r=>r.final>=4).reduce((sum,r)=>sum+r.before/2,0)
-   const villageMean=records.filter(r=>r.final<4).reduce((sum,r)=>sum+r.before/2,0)
+   const wolfMean=records.filter(r=>r.final>=4).reduce((sum,r)=>sum+r.before/wolves,0)
+   const villageMean=records.filter(r=>r.final<4).reduce((sum,r)=>sum+r.before/(4-wolves),0)
    addTable(tableMeans,records.reduce((sum,r)=>sum+r.before/4,0),table.winner,wolfMean,villageMean)
    addTable(wolfMeans,wolfMean,table.winner,wolfMean,villageMean)
   },
@@ -119,10 +122,44 @@ export function createNightAudit(db,limits={}){
  CREATE INDEX IF NOT EXISTS night_audit_event_match ON night_audit_events(match,at);
  CREATE INDEX IF NOT EXISTS night_audit_event_player ON night_audit_events(player,at);
  CREATE INDEX IF NOT EXISTS night_audit_event_recent ON night_audit_events(at DESC);
- CREATE TABLE IF NOT EXISTS night_audit_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);`)
+ CREATE TABLE IF NOT EXISTS night_audit_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS night_audit_gameplay(match TEXT PRIMARY KEY,status TEXT NOT NULL,saved INTEGER NOT NULL,payload TEXT NOT NULL);`)
  db.prepare('INSERT OR IGNORE INTO night_audit_meta(key,value) VALUES(?,?)').run('started',String(Date.now()))
  const started=Number(db.prepare("SELECT value FROM night_audit_meta WHERE key='started'").get().value)
- const find=db.prepare('SELECT * FROM night_audit_matches WHERE id=?'),nickname=db.prepare('SELECT nickname FROM users WHERE id=?')
+ const find=db.prepare('SELECT a.*,EXISTS(SELECT 1 FROM night_audit_gameplay p WHERE p.match=a.id) AS gameplay FROM night_audit_matches a WHERE a.id=?'),nickname=db.prepare('SELECT nickname FROM users WHERE id=?')
+ const getGameplay=db.prepare('SELECT payload FROM night_audit_gameplay WHERE match=?')
+ const putGameplay=db.prepare(`INSERT INTO night_audit_gameplay VALUES(?,?,?,?)
+  ON CONFLICT(match) DO UPDATE SET status=excluded.status,saved=excluded.saved,payload=excluded.payload
+  WHERE night_audit_gameplay.status!='completed'`)
+ const getAnswers=db.prepare("SELECT at,seat,phase,source,payload FROM night_audit_events WHERE match=? AND type='answer' ORDER BY at,rowid")
+ function saveGameplay(id,status,at,data){
+  if(!['completed','abandoned'].includes(status))return
+  // This small allowlisted record is never subject to the diagnostic log TTL.
+  // It excludes credentials, session/queue tokens and unrelated context.
+  const answerActions=getAnswers.all(id).map(r=>({type:'answer',at:r.at,seat:r.seat,phase:r.phase,source:r.source,payload:{value:answer(parse(r.payload,{})?.value)}}))
+  const rawChoices=phase=>{
+   const rows=answerActions.filter(r=>r.phase===phase&&integer(r.seat,0,3)!==null)
+   const bySeat=new Map(rows.map(r=>[r.seat,r.payload.value]))
+   return bySeat.size===4?seats.map(i=>bySeat.get(i)):null
+  }
+  const final=deck(data.final),outcome=data.outcome??null,quitSeats=data.quitSeats??[]
+  const seatResults=final&&outcome?seats.map(seat=>({seat,side:final[seat]>=4?'wolves':'village',
+   won:!quitSeats.includes(seat)&&((final[seat]>=4)===(outcome.winner==='wolves')),quit:quitSeats.includes(seat)})):null
+  const gameplay={gameplaySchemaVersion:1,gameRevision:revision(data.gameRevision),coordinateSystem:data.coordinateSystem,
+   initial:deck(data.initial),final,notes:data.notes??null,history:data.history??[],rawVotes:data.rawVotes??null,delegates:data.delegates??null,
+   votes:data.votes??null,quitSeats,outcome,seatResults,
+   predictionsBeforeNarrowing:data.predictionsBeforeNarrowing??(rawChoices(5.5)?rawChoices(5):null),
+   ppMainChoices:data.ppMainChoices??rawChoices(5.5),
+   pendingPhase:data.pendingPhase??null,pendingAnswers:data.pendingAnswers??null,answerActions}
+  putGameplay.run(id,status,at,JSON.stringify(gameplay))
+ }
+ // Recover only previously recorded details that still exist; missing historic
+ // statements cannot be reconstructed from a win/loss result.
+ for(const row of db.prepare(`SELECT id,status,last,detail FROM night_audit_matches a WHERE a.status IN('completed','abandoned')
+  AND a.detail IS NOT NULL AND NOT EXISTS(SELECT 1 FROM night_audit_gameplay p WHERE p.match=a.id)`).all()){
+  const previous=parse(row.detail)
+  if(previous)saveGameplay(row.id,row.status,row.last,previous)
+ }
  const settledEnd=db.prepare("SELECT max(ended) AS ended FROM games WHERE match=? AND reason IN('処刑','両吊り','処刑なし','平和村')")
  let lastPrune=null,dirtyBytes=0
  function prune(now){
@@ -167,6 +204,7 @@ export function createNightAudit(db,limits={}){
    coordinateSystem:'Seats 0..3 are fixed table seats. history/rawVotes are local to each speaker; votes/delegates are table seats. Center cards are initial/final[4..5].',
    participants:actors,...data,abandonedAt,effectiveEndAt:status==='completed'?stamp(g.end):null,startContext:previous.startContext??payload(context),outcome}
   const detailJson=JSON.stringify(detail)
+  if(status!=='in_progress')saveGameplay(id,status,at,detail)
   db.prepare(`INSERT INTO night_audit_matches(id,started,ended,last,humans,wolves,winner,reason,status,coverage,excluded,had_quit,phase,participants,detail,version)
    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET ended=excluded.ended,last=max(night_audit_matches.last,excluded.last),humans=excluded.humans,
    wolves=excluded.wolves,winner=excluded.winner,reason=excluded.reason,status=excluded.status,coverage=excluded.coverage,excluded=excluded.excluded,had_quit=excluded.had_quit,phase=excluded.phase,detail=excluded.detail`).run(
@@ -190,7 +228,7 @@ export function createNightAudit(db,limits={}){
  }
  function archived(row,flags){return {id:row.id,source:'recorded',startedAt:row.started,endedAt:row.ended,lastAt:row.last,humans:row.humans,wolves:row.wolves,winner:row.winner,reason:row.reason,
   coverage:row.coverage,excluded:!!row.excluded||!!flags?.excluded,hadQuit:!!row.had_quit||!!flags?.hadQuit,phase:row.phase,status:row.status,
-  detailAvailable:row.status==='completed'&&row.detail!==null,participants:parse(row.participants,[]),version:row.version}}
+  gameplayArchived:!!row.gameplay,detailAvailable:row.status==='completed'&&(row.detail!==null||!!row.gameplay),participants:parse(row.participants,[]),version:row.version}}
  function legacy(rows){
   const id=rows[0].match,lastAt=Math.max(...rows.map(r=>r.ended??0)),humansSet=new Set(rows.map(r=>r.humans))
   const humans=humansSet.size===1?integer(rows[0].humans,1,4):null,excluded=rows.some(r=>String(r.reason??'').startsWith('集計対象外')),hadQuit=rows.some(r=>quitReason(r.reason))
@@ -209,7 +247,7 @@ export function createNightAudit(db,limits={}){
  function summaries(rankRecords=null){
   const flags=new Map(db.prepare(`SELECT match,max(CASE WHEN reason LIKE '集計対象外%' THEN 1 ELSE 0 END) AS excluded,
    max(CASE WHEN instr(coalesce(reason,''),'途中退出')>0 OR instr(coalesce(reason,''),'切断')>0 THEN 1 ELSE 0 END) AS hadQuit FROM games GROUP BY match`).all().map(r=>[r.match,r]))
-  const fresh=db.prepare('SELECT id,started,ended,last,humans,wolves,winner,reason,status,coverage,excluded,had_quit,phase,participants,version,CASE WHEN detail IS NULL THEN NULL ELSE 1 END AS detail FROM night_audit_matches').all().map(r=>archived(r,flags.get(r.id))),groups=new Map()
+  const fresh=db.prepare('SELECT id,started,ended,last,humans,wolves,winner,reason,status,coverage,excluded,had_quit,phase,participants,version,CASE WHEN detail IS NULL THEN NULL ELSE 1 END AS detail,EXISTS(SELECT 1 FROM night_audit_gameplay p WHERE p.match=night_audit_matches.id) AS gameplay FROM night_audit_matches').all().map(r=>archived(r,flags.get(r.id))),groups=new Map()
   for(const r of db.prepare('SELECT g.*,u.nickname FROM games g LEFT JOIN users u ON u.id=g.player WHERE NOT EXISTS(SELECT 1 FROM night_audit_matches a WHERE a.id=g.match) ORDER BY g.match,g.seat').all()){
    if(!groups.has(r.match))groups.set(r.match,[])
    groups.get(r.match).push(r)
@@ -219,10 +257,10 @@ export function createNightAudit(db,limits={}){
    for(const [id,records] of groups)if(records.every(r=>r.humans===4))rankRecords.set(id,records)
    // Read only the needed result columns for newly archived four-human tables,
    // once per statistics request. The same map serves all time windows.
-   if(fresh.some(r=>r.status==='completed'&&r.humans===4&&r.wolves===2)){
+   if(fresh.some(r=>r.status==='completed'&&r.humans===4&&[1,2].includes(r.wolves))){
     for(const r of db.prepare(`SELECT g.match,g.player,g.seat,g.before,g.final,g.won,g.reason
      FROM games g JOIN night_audit_matches a ON a.id=g.match
-     WHERE g.humans=4 AND a.humans=4 AND a.wolves=2 AND a.status='completed' ORDER BY g.match,g.seat`).all()){
+     WHERE g.humans=4 AND a.humans=4 AND a.wolves IN(1,2) AND a.status='completed' ORDER BY g.match,g.seat`).all()){
      if(!rankRecords.has(r.match))rankRecords.set(r.match,[])
      rankRecords.get(r.match).push(r)
     }
@@ -261,8 +299,8 @@ export function createNightAudit(db,limits={}){
   if(summary.status==='abandoned')return {...summary,detailAvailable:true,schemaVersion:1,gameRevision:null,initial:null,final:null,notes:null,history:null,rawVotes:null,delegates:null,votes:null,
    events:timeline.filter(r=>safeTypes.has(r.type)).map(r=>eventView(r,true)),detailExpired:row?.detail===null,retentionDays:NIGHT_AUDIT_RETENTION_DAYS}
   if(row){
-   const stored=parse(row.detail,{})
-   return {...summary,schemaVersion:1,gameRevision:null,initial:null,final:null,notes:null,history:null,rawVotes:null,delegates:null,votes:null,...stored,...summary,
+   const stored=parse(row.detail,{}),gameplay=parse(getGameplay.get(id)?.payload,{})
+   return {...summary,schemaVersion:1,gameRevision:null,initial:null,final:null,notes:null,history:null,rawVotes:null,delegates:null,votes:null,...stored,...gameplay,...summary,
     events:timeline.map(r=>eventView(r)),detailExpired:row.detail===null,retentionDays:NIGHT_AUDIT_RETENTION_DAYS}
   }
   const initial=Array(6).fill(null),final=Array(6).fill(null)
@@ -295,7 +333,7 @@ export function createNightAudit(db,limits={}){
   for(const [label,duration] of [['all',null],['24h',DAY],['7d',7*DAY]]){
    const from=duration===null?null:Math.max(0,now-duration)
    const p={from,to:now,totalTables:0,completedTables:0,knownTables:0,unknownWolfTables:0,quitTables:0,excludedTestTables:0,unfinishedTables:0,recordedTables:0,legacyTables:0,cells:[]}
-   const ranks=twoWolfRankCollector()
+   const ranks=[null,wolfRankCollector(1),wolfRankCollector(2)]
    for(const source of ['recorded','legacy'])for(const humans of [1,2,3,4])for(const wolves of [0,1,2])p.cells.push({source,humans,wolves,tables:0,villageWins:0,wolfWins:0,wolfWinRate:null,villageWinRate:null})
    for(const row of rows){
     const at=row.endedAt??row.lastAt
@@ -308,13 +346,14 @@ export function createNightAudit(db,limits={}){
     if(integer(row.humans,1,4)===null||integer(row.wolves,0,2)===null||!['village','wolves'].includes(row.winner)){p.unknownWolfTables++;continue}
     const cell=p.cells.find(c=>c.source===row.source&&c.humans===row.humans&&c.wolves===row.wolves)
     p.knownTables++;cell.tables++;cell[row.winner==='village'?'villageWins':'wolfWins']++
-    if(row.humans===4&&row.wolves===2)ranks.add(row,rankRecords.get(row.id))
+    if(row.humans===4&&ranks[row.wolves])ranks[row.wolves].add(row,rankRecords.get(row.id))
    }
    for(const c of p.cells)if(c.tables){c.wolfWinRate=c.wolves?c.wolfWins/c.tables:null;c.villageWinRate=c.villageWins/c.tables}
-   p.twoWolfRanks=ranks.finish()
+   p.oneWolfRanks=ranks[1].finish();p.twoWolfRanks=ranks[2].finish()
    periods[label]=p
   }
-  return {schemaVersion:1,asOf:now,captureStartedAt:started,retentionDays:NIGHT_AUDIT_RETENTION_DAYS,storageLimits:{detailBytes:maxDetailBytes,eventBytes:maxEventBytes,queueCandidatesPerEvent:100},unit:'one completed table',
+  const archive=db.prepare('SELECT count(*) AS matches,coalesce(sum(length(CAST(payload AS BLOB))),0) AS bytes FROM night_audit_gameplay').get()
+  return {schemaVersion:1,asOf:now,captureStartedAt:started,gameplayArchive:{...archive,expires:false},retentionDays:NIGHT_AUDIT_RETENTION_DAYS,storageLimits:{detailBytes:maxDetailBytes,eventBytes:maxEventBytes,queueCandidatesPerEvent:100},unit:'one completed table',
    eligibility:'No test-excluded players or mid-game quits; final wolf count and faction outcome must be known.',
    legacyScope:'Only four-human tables with all normal completed results, distinct final cards, and consistent faction outcome.',
    exclusionCategories:'knownTables + unknownWolfTables + quitTables + excludedTestTables + unfinishedTables = totalTables',periods}

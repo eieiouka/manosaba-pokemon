@@ -141,7 +141,7 @@ try{
  const baseline=profiles.audit.statistics(now+100),retained=profiles.audit.statistics(now+91*DAY)
  assert.deepEqual(retained.periods.all.cells,baseline.periods.all.cells)
  assert.equal(profiles.audit.detail('recorded-and-legacy').detailExpired,true)
- assert.equal(profiles.audit.detail('recorded-and-legacy').final,null)
+ assert.deepEqual(profiles.audit.detail('recorded-and-legacy').final,[4,5,0,1,2,3])
  assert.equal(profiles.audit.detail('recorded-and-legacy').wolves,2)
  for(const p of Object.values(retained.periods))assert.equal(p.knownTables+p.unknownWolfTables+p.quitTables+p.excludedTestTables+p.unfinishedTables,p.totalTables)
  assert.equal(db.prepare('SELECT count(*) AS n FROM games').get().n,73,'Retention leaves historical game rows intact')

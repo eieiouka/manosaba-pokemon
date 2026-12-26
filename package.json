@@ -11,7 +11,8 @@
     "test:matchmaking-cpu": "node --test scripts/test-expert-cancel.mjs scripts/test-queue-practice.mjs scripts/test-cpu-practice-lifecycle.mjs",
     "test:presence": "node --test scripts/test-presence-count.mjs",
     "postinstall": "node -e \"if(process.env.RENDER==='true'||process.env.RENDER_SERVICE_ID)import('./hub/build.mjs')\"",
-    "test:hub": "node hub/test.mjs"
+    "test:hub": "node hub/test.mjs",
+    "test:night-audit": "node --test hub/night-audit*.test.mjs hub/onenight-match.test.mjs hub/onenight-matchmaking.test.mjs hub/night-profiles.test.mjs hub/night-population.test.mjs hub/resume.test.mjs"
   },
   "dependencies": {
     "@vercel/blob": "^2.9.0",

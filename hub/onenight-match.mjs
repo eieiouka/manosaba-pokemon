@@ -21,6 +21,37 @@ const targets=id=>[[-1],[1,2,3,4],other,[4,5],[-1]][role(id)]
 const narrow=5.5, PP=10
 const candidates=row=>other.filter(j=>row[j-1]===PP)
 const wolfGuess=n=>[4,5,6,9].includes(n)
+const gameRevision=/^[a-f0-9]{40}$/.test(process.env.RENDER_GIT_COMMIT??'')?process.env.RENDER_GIT_COMMIT:null
+// Operational records stay on the server. Never put these fields in view().
+// A failed audit write must not change a player's action or its game result.
+let auditWarningAt=-Infinity
+const auditFailed=Symbol('audit-write-failed')
+function auditWrite(method,args,owner){
+ try{return nightProfiles.audit?.[method](...args)}
+ catch(e){
+  if(owner){owner.auditCoverage='partial';owner.auditIncomplete=true;owner.auditNeedsSnapshot=true}
+  const now=Date.now()
+  if(now-auditWarningAt>=60000){
+   auditWarningAt=now
+   console.error('Night audit write failed',e.code??e.name)
+  }
+  return auditFailed
+ }
+}
+function gameEvent(g,type,now,entry={}){
+ if(!g.matchId)return
+ const stable=type==='match_start'||type==='match_end'
+ return auditWrite('event',[{id:stable?g.matchId+':'+type:randomUUID(),type,at:now,
+  matchId:g.matchId,phase:g.phase,source:'server',...entry}],g)
+}
+function gameSnapshot(g,now){
+ if(g.matchId&&auditWrite('snapshot',[g,now],g)!==auditFailed)g.auditNeedsSnapshot=false
+}
+function answer(g,i,value,source,now){
+ g.answers[i]=value
+ gameEvent(g,'answer',now,{seat:i,playerId:g.members?.[i]?.id??null,
+  queueId:g.people[i]?.queueId??null,source,payload:{value,deadline:g.end}})
+}
 function reports(id){
  const a=labels.slice(1,4),seer=names.filter((_,i)=>i!==1)
  if(!id)return ['行動なし']
@@ -160,42 +191,48 @@ export function thinkTime(phase,black,rand=Math.random){
  const tail=roll<.09?limit*.5:0
  return Math.floor(Math.min(limit*.88,base*1000+rand()**1.5*(range*1000+tail)*(black?1.32:1)))
 }
-function schedule(g,i,now){
- if(g.phase===narrow&&candidates(g.history[5][i]).length<2){g.answers[i]=0;return}
- if(g.phase===1&&targets(g.first[i])[0]===-1){g.answers[i]=-1;return}
+function schedule(g,i,now,observedAt=now){
+ if(g.phase===narrow&&candidates(g.history[5][i]).length<2){answer(g,i,0,'automatic',observedAt);return}
+ if(g.phase===1&&targets(g.first[i])[0]===-1){answer(g,i,-1,'automatic',observedAt);return}
  if(g.people[i])return
  const black=(g.notes?.[i]?.card??g.first[i])>=4
  g.due[i]=Math.min(g.end,now+thinkTime(g.phase,black))
 }
-function begin(g,phase,now){
+function begin(g,phase,now,observedAt=now){
  g.phase=phase
- if(phase===2)resolveNight(g)
+ if(phase===2){resolveNight(g);gameEvent(g,'night_resolved',observedAt)}
  if(phase===8){
   // Local choices 1..3 vote directly, 4..6 follow A..C respectively.
   const choices=g.history[7]
+  g.rawVotes=choices.slice()
   const targets=choices.map((v,i)=>toTable(i,v>3?v-3:v))
   const follow=choices.map(v=>v>3)
   g.delegates=targets.map((j,i)=>follow[i]?j:null)
   const votes=OneNightAI.resolveVotes(targets,follow,pick)
   g.history[7]=votes.map((j,i)=>local(i,j))
   g.end=now
+  gameEvent(g,'phase_start',observedAt,{payload:{effectiveAt:now,deadline:g.end}})
+  gameEvent(g,'match_end',observedAt)
+  gameSnapshot(g,observedAt)
   return
  }
  g.end=now+(phase===narrow?10:duration[phase])*1000
  g.answers=Array(4).fill(null)
  g.due=Array(4).fill(Infinity)
- for(const i of seats)schedule(g,i,now)
+ gameEvent(g,'phase_start',observedAt,{payload:{effectiveAt:now,deadline:g.end}})
+ for(const i of seats)schedule(g,i,now,observedAt)
+ gameSnapshot(g,observedAt)
 }
 export function createGame(people,now){
- const g={people,first:shuffle([0,1,2,3,4,5]),history:[]}
+ const g={people,first:shuffle([0,1,2,3,4,5]),history:[],startedAt:now,auditCoverage:'full',auditVersion:1,gameRevision}
  begin(g,0,now)
  return g
 }
 export function advance(g,now){
  while(g.phase<8){
   for(const i of seats)if(g.answers[i]===null){
-   if(now>=g.end&&g.due[i]>=g.end)g.answers[i]=fallback(g,i)
-   else if(now>=g.due[i])g.answers[i]=cpu(g,i)
+   if(now>=g.end&&g.due[i]>=g.end)answer(g,i,fallback(g,i),'timeout',now)
+   else if(now>=g.due[i])answer(g,i,cpu(g,i),'cpu',now)
   }
   if(g.answers.includes(null))return
   const nextAt=Math.min(now,g.end)
@@ -205,11 +242,11 @@ export function advance(g,now){
     const row=g.history[5][i]
     for(const j of candidates(row))if(j!==g.answers[i])row[j-1]=7
    }
-   begin(g,6,nextAt)
+   begin(g,6,nextAt,now)
   }else{
    g.history.push(g.answers)
    const multi=g.phase===5&&g.answers.some(row=>candidates(row).length>1)
-   begin(g,multi?narrow:g.phase+1,nextAt)
+   begin(g,multi?narrow:g.phase+1,nextAt,now)
   }
  }
 }
@@ -263,6 +300,17 @@ const maxQueueMs=18000
 const sessions=new Map()
 const titlePresence=new Map(),titlePresenceMs=25000,titleHoldMs=10000
 let queue=[],startAt=0,saveNight
+function queueContext(now){
+ const population=nightPopulation(now)
+ return {queuedPlayers:queue.map(s=>({playerId:s.pid,queueId:s.queueId,queuedAt:s.queuedAt})),
+  queueLength:queue.length,waitingHumans:population.waiting,playingHumans:population.playing,
+  titleHumans:population.title,resultHumans:population.viewingResult}
+}
+function queueEvent(s,type,now,payload={}){
+ return auditWrite('event',[{id:randomUUID(),type,at:now,playerId:s.pid,queueId:s.queueId,
+  matchId:s.game?.matchId??null,seat:s.game?s.index:null,phase:s.game?.phase??null,source:'server',
+  payload:{...queueContext(now),...payload}}],s.game??s)
+}
 export function nightPopulation(now=Date.now()){
  const people=new Map(),tables=new Set()
  const priority={title:0,viewingResult:1,waiting:2,playing:3}
@@ -293,8 +341,11 @@ export function enableNightResume(dir){
  const stored=disk.load()
  if(stored){
   const {value,elapsed}=stored,delay=elapsed+3000
+  const restoredAt=Date.now()
   queue=value.queue
   for(const s of queue){
+   s.queueId??=randomUUID()
+   s.auditIncomplete=true
    s.queuedAt??=s.last
    if(s.second&&s.third){s.second+=delay;s.third+=delay}
    else Object.assign(s,fillTimes(Date.now()))
@@ -302,6 +353,7 @@ export function enableNightResume(dir){
   startAt=value.startAt?Math.min(value.startAt+delay,Date.now()+10500):0
   const games=new Set()
   for(const s of value.players){
+   s.queueId??=randomUUID()
    s.last+=delay
    sessions.set(s.token,s)
    if(s.game)games.add(s.game)
@@ -309,7 +361,15 @@ export function enableNightResume(dir){
   for(const g of games){
    g.end+=delay
    g.due=g.due.map(t=>t+delay)
+   if(!Number.isSafeInteger(g.startedAt))g.startedAt=null
+   g.auditCoverage='partial'
+   g.auditVersion??=1
+   g.auditQuitSeats??=[]
+   auditWrite('start',[g,restoredAt,{restored:true}],g)
+   gameEvent(g,'restored',restoredAt,{payload:{restored:true}})
+   gameSnapshot(g,restoredAt)
   }
+  for(const s of queue)queueEvent(s,'restored',restoredAt,{restored:true})
   console.info('Restored One Night tables',games.size)
  }
  saveNight=(force=false)=>{
@@ -322,25 +382,44 @@ export function enableNightResume(dir){
   try{
    const now=Date.now()
    console.info('[onenight-population]',JSON.stringify({asOf:new Date(now).toISOString(),live:nightPopulation(now),history:nightProfiles.statistics(now)}))
+   const factions=nightProfiles.audit?.statistics(now)
+   if(factions)for(const period of ['all','24h']){
+    const {from,to,totalTables,knownTables,unknownWolfTables,quitTables,excludedTestTables,unfinishedTables,cells}=factions.periods[period]
+    console.info('[onenight-faction-stats]',JSON.stringify({asOf:now,period,from,to,totalTables,knownTables,
+     unknownWolfTables,quitTables,excludedTestTables,unfinishedTables,
+     cells:cells.filter(c=>c.tables).map(({source,humans,wolves,tables,wolfWins,villageWins})=>({source,humans,wolves,tables,wolfWins,villageWins}))}))
+   }
   }catch(e){console.error('One Night population summary unavailable',e.code??e.name)}
  },5000).unref()
  return saveNight
 }
 function record(g){
- if(g.phase===8&&!g.recorded){
+ if(g.phase!==8)return
+ if(!g.recorded||g.auditNeedsSnapshot)gameSnapshot(g,Date.now())
+ if(!g.recorded){
   nightProfiles.settle(g)
   g.recorded=true
  }
 }
-function leave(s,now){
+function leave(s,now,reason='leave'){
  if(s.game){
   const g=s.game
   advance(g,now)
   if(g.phase===8)record(g)
-  else nightProfiles.settle(g,s.index)
+  else{
+   g.auditQuitSeats??=[]
+   if(!g.auditQuitSeats.includes(s.index))g.auditQuitSeats.push(s.index)
+   gameEvent(g,'disconnect',now,{seat:s.index,playerId:s.pid,queueId:s.queueId,
+    source:reason==='timeout'?'timeout':'human',payload:{reason}})
+   nightProfiles.settle(g,s.index)
+  }
   g.people[s.index]=null
   if(g.phase<8&&g.answers[s.index]===null)schedule(g,s.index,now)
+  if(g.phase<8&&!g.people.some(Boolean))g.auditAbandonedAt=now
+  gameSnapshot(g,now)
  }else{
+  queueEvent(s,reason==='timeout'?'queue_expire':'queue_leave',now,
+   {reason,waitMs:Math.max(0,now-s.queuedAt)})
   queue=queue.filter(x=>x!==s)
   if(!queue.length)startAt=0
  }
@@ -418,21 +497,28 @@ function match(now){
  }
 }
 function startTable(now){
+ const context=queueContext(now)
  const people=queue.splice(0,4)
  while(people.length<4)people.push(null)
  shuffle(people)
  const game=createGame(people,now)
  game.matchId=randomUUID()
  game.members=people.map(s=>s?.pid?{id:s.pid}:null)
+ game.auditQuitSeats=[]
+ if(people.some(s=>s?.auditIncomplete))game.auditCoverage='partial'
  nightProfiles.markTestPlayers(game.members)
  people.forEach((s,index)=>{if(s)Object.assign(s,{index,game})})
+ auditWrite('start',[game,now,context],game)
+ gameEvent(game,'match_start',now,{payload:context})
+ gameEvent(game,'phase_start',now,{payload:{effectiveAt:now,deadline:game.end}})
+ for(const s of people)if(s)queueEvent(s,'queue_match',now,{...context,waitMs:Math.max(0,now-s.queuedAt)})
  startAt=0
 }
 setInterval(()=>{
  try{
  const now=Date.now()
  for(const s of sessions.values()){
-  if(now-s.last>(s.game?90000:30000))leave(s,now)
+  if(now-s.last>(s.game?90000:30000))leave(s,now,'timeout')
  }
  match(now)
  saveNight?.()
@@ -480,6 +566,7 @@ export async function oneNight(req,res){
   if(typeof token!=='string'||! /^[a-f0-9]{48}$/.test(token))return reply(400,{})
   const now=Date.now()
   let s=sessions.get(token)
+  let rebound=false
   // Rebind the existing seat in place. The old tab can no longer submit or leave.
   if(op==='join'||op==='resume'){
    if(!pid||!nightProfiles.get(pid)||s&&s.pid!==pid)return reply(403,{})
@@ -492,6 +579,7 @@ export async function oneNight(req,res){
      active.token=token
      sessions.set(token,active)
      s=active
+     rebound=true
     }
    }
   }
@@ -500,9 +588,10 @@ export async function oneNight(req,res){
    const previous=[...sessions.values()].find(x=>x.pid===pid&&x.game?.phase===8)
    if(previous)leave(previous,now)
    if(sessions.size>=1000)return reply(503,{})
-   s={token,pid,last:now,queuedAt:now,solo:soloPace(!!previous),...fillTimes(now)}
+   s={token,pid,last:now,queuedAt:now,queueId:randomUUID(),solo:soloPace(!!previous),...fillTimes(now)}
    sessions.set(token,s)
    queue.push(s)
+   queueEvent(s,'queue_join',now,{rematch:!!previous})
    if(previous){
     // Accelerate the whole group, even when a newcomer was first in line.
     const offset=Math.floor((queue.length-1)/4)*4
@@ -517,6 +606,10 @@ export async function oneNight(req,res){
    }
   }
   if(!s)return reply(410,{})
+  if(op==='resume'||rebound){
+   s.queueId??=randomUUID()
+   queueEvent(s,'resume',now,{restored:false})
+  }
   if(op==='leave'){leave(s,now);match(now);saveNight?.();return reply(200,{})}
   if(op==='review'){
    if(s.game?.phase!==8)return reply(400,{})
@@ -530,7 +623,8 @@ export async function oneNight(req,res){
   advance(g,now)
   if(op==='answer'&&phase===g.phase&&phase<8&&g.answers[i]===null){
    if(!valid(g,i,value))return reply(400,{})
-   g.answers[i]=value
+   answer(g,i,value,'human',now)
+   gameSnapshot(g,now)
    advance(g,now)
   }
   if(g.phase===8){record(g);match(now)}
@@ -544,4 +638,5 @@ export async function oneNight(req,res){
   return reply(503,{})
  }
 }
+
 

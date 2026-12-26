@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {roster} from '../src/data.js';
 const html=readFileSync(new URL('./admin.html',import.meta.url));
 const script=readFileSync(new URL('./admin-client.js',import.meta.url));
+const nightAuditScript=readFileSync(new URL('./admin-night.js',import.meta.url));
 const hash=s=>createHash('sha256').update(s).digest();
 const modes=new Set(['title','builder','cpu-screen','cpu','online','hidden']);
 export function createPresence(clock=Date.now,{ttl=45000,recentMs=600000,max=10000}={}){
@@ -47,6 +48,7 @@ export function createAdmin({password='',profiles,handlePersistence,flush,live,r
   if(req.method!=='GET')return json(405,{error:'GET only'});
   if(url.pathname==='/admin'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html);return true}
   if(url.pathname==='/admin/app.js'){res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'});res.end(script);return true}
+  if(url.pathname==='/admin/night-audit.js'){res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'});res.end(nightAuditScript);return true}
   if(!enabled)return json(503,{error:'管理者パスワードが未設定です（ADMIN_PASSWORD、16文字以上）'});
   const now=Date.now(),ip=req.socket.remoteAddress||'unknown';
   for(const [key,entry] of failures)if(now-entry.at>=60000)failures.delete(key);
@@ -58,6 +60,33 @@ export function createAdmin({password='',profiles,handlePersistence,flush,live,r
    return json(401,{error:'パスワードが違います'});
   }
   failures.delete(ip);
+  if(['/admin/onenight-statistics','/admin/onenight-matches','/admin/onenight-match','/admin/onenight-events'].includes(url.pathname)){
+   const q=(url.searchParams.get('q')||'').slice(0,100);
+   const pageNumber=(key,fallback,max)=>{
+    const raw=url.searchParams.get(key);if(raw===null||raw==='')return fallback;
+    const value=Number(raw);return Number.isSafeInteger(value)&&value>=0&&value<=max?value:NaN;
+   };
+   const offset=pageNumber('offset',0,1000000),limit=pageNumber('limit',50,100);
+   const selection=(key,min,max)=>{
+    const raw=url.searchParams.get(key);if(raw===null||raw==='')return undefined;
+    const value=Number(raw);return Number.isInteger(value)&&value>=min&&value<=max?value:NaN;
+   };
+   const humans=selection('humans',1,4),wolves=selection('wolves',0,2);
+   const identifier=key=>{
+    const value=url.searchParams.get(key);return value===null||value===''?undefined:/^[A-Za-z0-9_.:-]{1,160}$/.test(value)?value:null;
+   };
+   const id=identifier('id'),matchId=identifier('matchId'),playerId=identifier('playerId');
+   if(!Number.isFinite(offset)||!Number.isFinite(limit)||limit<1||Number.isNaN(humans)||Number.isNaN(wolves)||id===null||matchId===null||playerId===null)return json(400,{error:'検索条件を確認してください。'});
+   try{
+    const audit=nightProfiles.audit;
+    if(url.pathname==='/admin/onenight-statistics')return json(200,audit.statistics(now));
+    if(url.pathname==='/admin/onenight-matches')return json(200,audit.list({q,offset,limit,humans,wolves}));
+    if(url.pathname==='/admin/onenight-events')return json(200,audit.events({q,offset,limit,matchId,playerId}));
+    if(!id)return json(400,{error:'対戦IDを指定してください。'});
+    const match=audit.detail(id);
+    return match?json(200,{match}):json(404,{error:'終了済みの詳細記録がありません。進行中の配役は表示しません。'});
+   }catch(e){console.error('One Night audit read failed',e.code??e.name);return json(503,{error:'人狼の調査記録を読み込めませんでした。'})}
+  }
   if(url.pathname==='/admin/onenight'){
    const offset=Math.max(0,Math.trunc(Number(url.searchParams.get('offset'))||0));
    try{return json(200,nightProfiles.admin((url.searchParams.get('q')||'').slice(0,100),offset))}
@@ -89,6 +118,7 @@ export function createAdmin({password='',profiles,handlePersistence,flush,live,r
   }catch(e){return json(e?.status===404?404:503,{error:e?.status===404?'ユーザーが見つかりません':'戦績を読み込めませんでした'})}
  };
 }
+
 
 
 

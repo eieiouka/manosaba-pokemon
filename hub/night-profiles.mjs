@@ -1,6 +1,7 @@
 import {DatabaseSync} from 'node:sqlite'
 import {createHash,randomBytes,randomInt} from 'node:crypto'
 import {join} from 'node:path'
+import {createNightAudit} from './night-audit.mjs'
 export function rank(points){
  const level=Math.max(0,Math.floor(points/100))
  if(level<10)return (10-level)+'級'
@@ -36,6 +37,7 @@ export function openNightProfiles(dir){
  // Keep past result rows and win/loss statistics intact.
  db.exec('UPDATE users SET points=0 WHERE points<0')
  db.exec('CREATE INDEX IF NOT EXISTS scores ON users(points DESC,normalized)')
+ const audit=createNightAudit(db)
  const find=db.prepare('SELECT * FROM users WHERE id=?')
  const linked=db.prepare('SELECT player FROM devices WHERE digest=?')
  const linkDevice=db.prepare('INSERT INTO devices(digest,player) VALUES(?,?)')
@@ -213,13 +215,13 @@ export function openNightProfiles(dir){
  function admin(query,offset){
   const q=canonical(query)
   const users=db.prepare('SELECT * FROM users WHERE instr(normalized,?) ORDER BY points DESC,nickname LIMIT 50 OFFSET ?').all(q,offset).map(summary)
-  const records=db.prepare(`SELECT nickname,ended,seat,initial,final,won,reason,before,after,humans,votes,games.streak AS streak,bonus FROM games JOIN users ON users.id=games.player
+  const records=db.prepare(`SELECT games.match AS matchId,games.player AS playerId,nickname,ended,seat,initial,final,won,reason,before,after,humans,votes,games.streak AS streak,bonus FROM games JOIN users ON users.id=games.player
     WHERE instr(normalized,?) ORDER BY ended DESC,games.rowid DESC LIMIT 50 OFFSET ?`).all(q,offset)
   const total=db.prepare('SELECT count(*) AS n FROM users WHERE instr(normalized,?)').get(q).n
   const rows=db.prepare('SELECT count(*) AS n FROM games JOIN users ON users.id=games.player WHERE instr(normalized,?)').get(q).n
   return {users,records,offset,total,rows}
  }
- return {resolve,pairing,register,setRevealName,ranking,markTestPlayers,get:id=>summary(find.get(id)),settle,statistics,admin,close:()=>db.close(),
+ return {resolve,pairing,register,setRevealName,ranking,markTestPlayers,get:id=>summary(find.get(id)),settle,statistics,admin,audit,close:()=>db.close(),
   publicResult:(id,match)=>{
    const p=id?find.get(id):null
    if(p?.reveal_name!==1)return null
@@ -234,4 +236,5 @@ export function useNightDisk(dir){
  nightProfiles.close()
  nightProfiles=next
 }
+
 

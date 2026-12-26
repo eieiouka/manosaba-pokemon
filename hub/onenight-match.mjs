@@ -15,10 +15,10 @@ const shuffle=a=>{
  for(let n=a.length;n>1;n--){const j=randomInt(n);[a[j],a[n-1]]=[a[n-1],a[j]]}
  return a
 }
-const duration=[10,30,20,15,30,60,60,60]
+const duration=[10,30,20,15,60,60,60,60]
 const targets=id=>[[-1],[1,2,3,4],other,[4,5],[-1]][role(id)]
 // Between predictions and appeals. Keep history indices 0..7 stable for resumed games.
-const narrow=5.5, PP=10
+const narrow=5.5, PP=10, narrowSeconds=60
 const candidates=row=>other.filter(j=>row[j-1]===PP)
 const wolfGuess=n=>[4,5,6,9].includes(n)
 const gameRevision=/^[a-f0-9]{40}$/.test(process.env.RENDER_GIT_COMMIT??'')?process.env.RENDER_GIT_COMMIT:null
@@ -175,19 +175,22 @@ function cpu(g,i){
  if(g.phase===6)return [result.trust,result.target]
  return result
 }
-// Overlapping distributions keep the wait from identifying a side.
+// Keep the original timing through CO. After CO, every CPU independently
+// draws a fresh, role-independent delay for each phase.
 export function thinkTime(phase,black,rand=Math.random){
- if(phase===narrow)return 1500+Math.floor(rand()*5000)
+ if(phase>3){
+  const min=phase===7?5000:15000
+  return min+Math.floor(rand()*(60000-min))
+ }
  const limit=duration[phase]*1000,roll=rand()
  if(roll<.006)return limit
  if(roll<.02)return Math.floor(limit*(.89+.1*rand()))
- if(phase===3||phase===4){
+ if(phase===3){
   if(roll<.12)return Math.floor(1500+rand()*3400)
   if(!black)return Math.floor(5000+rand()*4700)
-  if(phase===3)return Math.floor(6500+Math.sqrt(rand())*3400)
-  return Math.floor(7000+Math.sqrt(rand())*20500)
+  return Math.floor(6500+Math.sqrt(rand())*3400)
  }
- const base=[1,2,1,1,2,3,2,1][phase],range=[3,7,4,4,8,12,9,6][phase]
+ const base=[1,2,1,1][phase],range=[3,7,4,4][phase]
  const tail=roll<.09?limit*.5:0
  return Math.floor(Math.min(limit*.88,base*1000+rand()**1.5*(range*1000+tail)*(black?1.32:1)))
 }
@@ -216,7 +219,7 @@ function begin(g,phase,now,observedAt=now){
   gameSnapshot(g,observedAt)
   return
  }
- g.end=now+(phase===narrow?10:duration[phase])*1000
+ g.end=now+(phase===narrow?narrowSeconds:duration[phase])*1000
  g.answers=Array(4).fill(null)
  g.due=Array(4).fill(Infinity)
  gameEvent(g,'phase_start',observedAt,{payload:{effectiveAt:now,deadline:g.end}})

@@ -1379,7 +1379,7 @@ async function showRanking(offset=0,join=false){
   })
   function renderRates(){
    const overall=rankingRateMode==='rate'
-   toggle.textContent=(overall?'全体勝率':'直近20戦勝率')+'\n⇄ 切替'
+   toggle.textContent=(overall?'全体勝率':'直近20戦')+'\n⇄ 切替'
    toggle.setAttribute('aria-label',(overall?'全体勝率。直近20戦勝率':'直近20戦勝率。全体勝率')+'に切り替える')
    for(const [i,p] of players.entries())rateCells[i].textContent=percent(p[rankingRateMode])
    hint.textContent=overall?'全期間の集計対象となる対戦で計算':'20戦未満の場合は対戦済みの試合で計算'
@@ -1890,7 +1890,7 @@ function guessControls(){
  return '<div class="panelPick">'+cells+'</div><button class="cta" '+(!multiEnabled()&&ppChoices().length>1?'disabled':'')+' onclick="submitTurn()">'+rounds[logs.length]+'　OK</button>'
 }
 function ppHelp(i){
- modal('<h2>PPとは？</h2><p>PP（パワープレイ）は、あえて自分が人狼だと名乗り、仲間の人狼に呼びかけて、村人サイドの1人に票を集める作戦です。</p><p>'+seats[i]+'にPPを付けると、全員にこう伝わります。</p><p>「'+ppMessage(i)+'」</p><p>'+(multiEnabled()?'複数選んだら、全員の予想を見てから'+(net?'10秒以内に':'')+'本命を1人選びます。他の候補は「？」に戻ります。':'投票先に指定できるのは1人だけです。')+'実際の投票は各自で行います。</p>')
+ modal('<h2>PPとは？</h2><p>PP（パワープレイ）は、あえて自分が人狼だと名乗り、仲間の人狼に呼びかけて、村人サイドの1人に票を集める作戦です。</p><p>'+seats[i]+'にPPを付けると、全員にこう伝わります。</p><p>「'+ppMessage(i)+'」</p><p>'+(multiEnabled()?'複数選んだら、全員の予想を見てから'+(net?'60秒以内に':'')+'本命を1人選びます。他の候補は「？」に戻ります。':'投票先に指定できるのは1人だけです。')+'実際の投票は各自で行います。</p>')
 }
 function guessDialog(i){
  const available=soloMatch||net?.canPP
@@ -2045,7 +2045,7 @@ function trial(){
  main.innerHTML='<h2 hidden></h2>'+nightMemo()+'<section class="panel board" aria-label="証言"></section><div class="turnHelp" role="status">'+(k===4&&canDelegate()?'直接投票するか、他の人に<button class="voteHelp" onclick="voteHelp()">ゆだねる</button>か選ぼう。':turnHelp[k])+'</div><div class="actions">'+actionControls()+'</div>'
  showLog()
  updatePPHelp()
- beginClock($('.actions'),narrowing()?10:[15,30,60,60,60][k])
+ beginClock($('.actions'),narrowing()?60:[15,60,60,60,60][k])
 }
 function submitTurn(){
  if(expireClock()||$('.board.judging'))return

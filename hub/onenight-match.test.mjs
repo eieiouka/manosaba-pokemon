@@ -16,7 +16,7 @@ assert.equal(game.phase,1)
 assert.equal(game.end,37700)
 const human=createGame([{}, {}, {}, {}],0)
 human.first=[2,1,3,4,0,5]
-advance(human,285000)
+advance(human,315000)
 assert.equal(human.phase,8)
 assert.deepEqual(human.history[3],[2,1,3,0])
 assert.deepEqual(human.history[4],human.notes.map(n=>n.card<4?n.info:'行動なし'))
@@ -26,12 +26,48 @@ while(swapped.phase<4)advance(swapped,swapped.end)
 assert.deepEqual(swapped.history[3],[0,0,0,0]) // Both swaps drew wolves. The original wolf cannot see the theft.
 assert.deepEqual(human.history[5][0],[7,7,7,0])
 assert.deepEqual(human.history[7],[1,1,1,1])
-assert.equal(thinkTime(5,false,()=>0),60000)
-assert.ok(thinkTime(5,false,()=>.015)>53000)
-for(const phase of [3,4]){
- assert.ok(thinkTime(phase,false,()=>.6)>=5000)
- assert.ok(thinkTime(phase,true,()=>.6)>thinkTime(phase,false,()=>.6))
- assert.ok(thinkTime(phase,true,()=>.08)<5000)
+assert.equal(thinkTime(5,false,()=>0),15000)
+assert.equal(thinkTime(5,false,()=>.5),37500)
+assert.equal(thinkTime(7,false,()=>0),5000)
+assert.equal(thinkTime(7,false,()=>.5),32500)
+// CO retains the former timing, but each real CPU decision after CO
+// has an independent randomized wait of at least 15 seconds (5 for voting).
+assert.ok(thinkTime(3,false,()=>.6)>=5000)
+assert.ok(thinkTime(3,true,()=>.6)>thinkTime(3,false,()=>.6))
+assert.ok(thinkTime(3,true,()=>.08)<5000)
+for(const phase of [4,5,5.5,6,7]){
+ const min=phase===7?5000:15000
+ for(const black of [false,true]){
+  const draws=Array.from({length:1000},(_,i)=>thinkTime(phase,black,()=>i/1000))
+  assert.ok(draws.every(t=>t>=min&&t<60000))
+  assert.equal(draws[0],min)
+  assert.equal(new Set(draws).size,1000)
+  assert.ok(thinkTime(phase,black,()=>.999999)>59990)
+ }
+ assert.equal(thinkTime(phase,false,()=>.6),thinkTime(phase,true,()=>.6))
+}
+// The scheduler draws separate delays for every seat, and a fast human
+// answer cannot force the CPU seats to reveal their reports early.
+{
+ const realRandom=Math.random
+ let seq=0
+ Math.random=()=>[.3,.1,.4,.5,.6,.7,.8,.9][seq++%8]
+ try{
+  const g=createGame([{},null,null,null],0)
+  g.first=[0,1,2,3,4,5]
+  while(g.phase<4)advance(g,g.end)
+  const start=g.end-60000
+  const waits=g.due.slice(1).map(t=>t-start)
+  assert.ok(waits.every(t=>t>=15000&&t<60000))
+  assert.equal(new Set(waits).size,3)
+  g.answers[0]='行動なし'
+  advance(g,start+14999)
+  assert.equal(g.phase,4)
+  assert.deepEqual(g.answers.slice(1),[null,null,null])
+  advance(g,Math.min(...g.due.slice(1)))
+  assert.equal(g.phase,4)
+  assert.equal(g.answers.slice(1).filter(a=>a!==null).length,1)
+ }finally{Math.random=realRandom}
 }
 for(let n=0;n<1000;n++){
  const g=createGame([null,null,null,null],0)
@@ -237,7 +273,7 @@ try{
  assert.equal((await request(1,'poll')).left,4000)
  for(const wolf of [4,5])await answer(1,3,wolf,400)
  for(const id of ids)await answer(id,3,id-1)
- now+=30000
+ now+=60000
  assert.equal((await request(1,'poll')).canPP,true)
  await answer(1,5,[10,10,7,1],400)
  await answer(1,5,[10,7,7,1],400)
@@ -273,7 +309,7 @@ try{
  await answer(3,5,[7,10,7,0])
  const waiting=await answer(4,5,[7,7,7,0])
  assert.equal(waiting.phase,5.5)
- assert.equal(waiting.left,10000)
+ assert.equal(waiting.left,60000)
  assert.equal(waiting.locked,true)
  assert.deepEqual(waiting.guesses.map(a=>a.values.filter(x=>x===10).length).sort(),[0,1,2,3])
  await answer(1,5.5,3,400)
@@ -282,7 +318,7 @@ try{
  assert.equal(early.ownAnswer,2)
  assert.equal((await request(1,'poll')).ownAnswer,2)
  assert.deepEqual((await request(2,'poll')).guesses.map(a=>a.values.filter(x=>x===10).length).sort(),[0,1,2,3])
- now+=9999
+ now+=59999
  assert.equal((await request(2,'poll')).phase,5.5)
  now++
  const done=await request(1,'poll')
@@ -370,6 +406,11 @@ for(const [card,prob,expectPP] of [[5,.5,true],[4,.32,false],[0,.98,false]]){
  assert.equal(g.phase,expectPP?5.5:6)
  if(expectPP){
   assert.deepEqual(g.history[5][0],[10,7,10,0])
+  const narrowStart=g.end-60000
+  assert.ok(g.due[0]>=narrowStart+15000&&g.due[0]<g.end)
+  advance(g,narrowStart+14999)
+  assert.equal(g.phase,5.5)
+  assert.equal(g.answers[0],null)
   advance(g,g.due[0])
   assert.equal(g.phase,6)
   assert.deepEqual(g.history[5][0],[10,7,7,0])

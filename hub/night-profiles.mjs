@@ -93,8 +93,8 @@ export function openNightProfiles(dir){
   const total=db.prepare('SELECT count(*) AS n FROM users WHERE wins+losses>0').get().n
   const players=db.prepare('SELECT *,rank() OVER(ORDER BY points DESC) AS position FROM users WHERE wins+losses>0 ORDER BY points DESC,normalized LIMIT 30 OFFSET ?').all(offset)
   return {total,offset,players:players.map(p=>{
-   const {nickname,points,recent,sample}=summary(p)
-   return {position:p.position,nickname,points,recent,sample}
+   const {nickname,points,rate,recent,sample}=summary(p)
+   return {position:p.position,nickname,points,rate,recent,sample}
   })}
  }
  const result=db.prepare('SELECT * FROM games WHERE match=? AND player=?')

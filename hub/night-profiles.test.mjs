@@ -42,7 +42,8 @@ try{
  assert.equal(db.get(other).losses,1)
  assert.equal(db.admin('another',0).records[0].reason,'途中退出')
  assert.equal(db.admin('renamed',0).rows,24)
- assert.deepEqual(db.ranking(0).players[0],{position:1,nickname:'Renamed',points:100,recent:40,sample:20})
+ assert.deepEqual(db.ranking(0).players[0],{position:1,nickname:'Renamed',points:100,rate:50,recent:40,sample:20})
+ assert.deepEqual(db.ranking(0).players[1],{position:2,nickname:'Another',points:0,rate:0,recent:0,sample:1})
  db.settle(game(25,true))
  assert.equal(db.get(id).points,110)
  const a=identity('c'.repeat(64)),b=identity('d'.repeat(64))
@@ -71,6 +72,7 @@ try{
  assert.equal(db.get(b).points,10)
  assert.equal(db.get(b).recent,100)
  assert.equal(db.get(b).sample,1)
+ assert.equal(db.ranking(0).players.find(p=>p.nickname==='計画性のないナノカちゃん').rate,100)
  const issue=()=>db.pairing('issueCode',id).code
  const expired=issue()
  assert.ok(db.pairing('issueCode',null).error)

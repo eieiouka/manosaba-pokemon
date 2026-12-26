@@ -632,6 +632,7 @@ dialog:has(.account){overflow:auto;padding:16px;width:min(430px,96vw)}
 .account table{width:100%;border-spacing:0;font-size:14px;font-variant-numeric:tabular-nums}
 .account td,.account th{padding:7px 3px;border-bottom:1px solid #ffffff20}
 .account th{color:var(--gold);position:sticky;top:0;background:#1e1d35;white-space:nowrap}
+.account .rankingRateToggle{min-height:44px;min-width:84px;padding:3px 5px;font:bold 12px/1.3 system-ui,sans-serif;white-space:pre-line;color:var(--gold);border-color:#bc9b64;background:#2b233d}
 .account td:nth-child(2){overflow-wrap:anywhere;text-align:left}
 .account td:first-child,.account td:nth-child(3){color:var(--gold)}
 .account .deviceLink{display:block;width:100%;color:#bcf2ed;border-color:#70bcb9aa;background:#153446;font-size:15px;margin-top:8px;padding:5px 0;min-height:36px}
@@ -1358,6 +1359,7 @@ async function showProfile(join=false){
   }
  }catch(e){box.textContent='';noticeError(error,e)}
 }
+let rankingRateMode='rate'
 async function showRanking(offset=0,join=false){
  const limit=100,pageSize=30
  offset=Math.max(0,Math.min(offset,Math.floor((limit-1)/pageSize)*pageSize))
@@ -1368,12 +1370,25 @@ async function showRanking(offset=0,join=false){
   if(!box.isConnected)return
   const total=Math.min(limit,data.total),players=data.players.slice(0,Math.max(0,total-offset))
   if(!players.length){box.textContent='まだ対戦記録がありません。';return}
-  box.innerHTML='<div class="ladderScroll"><table><thead><tr><th>順位</th><th>名前</th><th>pt</th><th>直近20戦<br>勝率</th></tr></thead><tbody></tbody></table></div><small>20戦未満の場合は対戦済みの試合で計算</small>'
-  const body=box.querySelector('tbody')
-  for(const p of players){
+  box.innerHTML='<div class="ladderScroll"><table><thead><tr><th>順位</th><th>名前</th><th>pt</th><th><button type="button" class="rankingRateToggle"></button></th></tr></thead><tbody></tbody></table></div><small class="rankingRateHint" aria-live="polite"></small>'
+  const body=box.querySelector('tbody'),toggle=box.querySelector('.rankingRateToggle'),hint=box.querySelector('.rankingRateHint')
+  const rateCells=players.map(p=>{
    const row=body.insertRow()
-   for(const value of [p.position,p.nickname,p.points,percent(p.recent)])row.insertCell().textContent=value
+   for(const value of [p.position,p.nickname,p.points])row.insertCell().textContent=value
+   return row.insertCell()
+  })
+  function renderRates(){
+   const overall=rankingRateMode==='rate'
+   toggle.textContent=(overall?'全体勝率':'直近20戦勝率')+'\n⇄ 切替'
+   toggle.setAttribute('aria-label',(overall?'全体勝率。直近20戦勝率':'直近20戦勝率。全体勝率')+'に切り替える')
+   for(const [i,p] of players.entries())rateCells[i].textContent=percent(p[rankingRateMode])
+   hint.textContent=overall?'全期間の集計対象となる対戦で計算':'20戦未満の場合は対戦済みの試合で計算'
   }
+  toggle.onclick=()=>{
+   rankingRateMode=rankingRateMode==='recent'?'rate':'recent'
+   renderRates()
+  }
+  renderRates()
   if(total>pageSize)box.insertAdjacentHTML('beforeend','<div class="row">'+(offset?button('前へ','showRanking('+(offset-pageSize)+','+join+')'):'')+(offset+pageSize<total?button('次へ','showRanking('+(offset+pageSize)+','+join+')'):'')+'</div>')
  }catch(e){noticeError(box,e)}
 }
@@ -1636,6 +1651,15 @@ function readyForTrial(){
  if(net)return sendDecision(true)
  trial()
 }
+const rankingNoticeKey='onenight-notice-winrate-20261226'
+let rankingNoticeSeen=false
+function showRankingNotice(){
+ if(rankingNoticeSeen||dlg.open||!main.querySelector('.hero'))return
+ try{if(localStorage.getItem(rankingNoticeKey)==='1')return}catch{}
+ modal('<section class="account"><h2>お知らせ</h2><p>ランキングの勝率ボタンを押すと、全体勝率と直近20戦勝率を切り替えられるようになりました。</p><p>運営では対人戦の対戦統計をすべて記録しています。<br><strong>スナイプ行為による勝敗操作は処罰の対象になります。</strong></p></section>')
+ rankingNoticeSeen=true
+ try{localStorage.setItem(rankingNoticeKey,'1')}catch{}
+}
 function home(){
  resetJudgement()
  soloMatch=false
@@ -1646,6 +1670,7 @@ function home(){
  $('#exit').hidden=true
  main.innerHTML='<div class="hero"><h1>まのさば<span>人狼</span></h1><div class="line">一夜の魔女裁判</div></div><div class="deck">'+ids.map((_,i)=>card(i)).join('')+'</div><div class="play">'+button('ゲーム開始','modeMenu()','cta')+'<div class="titleLinks"><button class="rules" aria-haspopup="dialog" onclick="help()">ルール</button><button aria-haspopup="dialog" onclick="credits()">クレジット</button><button aria-haspopup="dialog" onclick="showProfile()">プロフィール</button></div></div><div class="titleCredits"><div>計画性のないナノカちゃん作</div><span>立ち絵：緑地モロヘイヤ</span></div>'
  titleHeartbeat(true)
+ queueMicrotask(showRankingNotice)
 }
 function showRoleDetails(i){modal(img(i)+'<h2 style="color:'+tones[i]+'">'+names[i]+'　'+N[rank(i)]+'</h2><p>'+D[rank(i)]+'</p>')}
 const seats=['You','A','B','C','墓地','墓地'],players=[0,1,2,3],pick=a=>a[Math.floor(Math.random()*a.length)],others=i=>players.filter(j=>i!==j)

@@ -231,14 +231,14 @@ test('all seats stay You A B C even with legacy result names and point totals',(
  assert.deepEqual(seats,['You','A','B','C','墓地','墓地'])
 })
 
-test('new online, offline, home, and resumed views reset the previous judgement without a notice',()=>{
+test('new online, offline, home, and resumed views reset the previous judgement without the retired disclosure notice',()=>{
  for(const operation of ['start','joinMatch','home','renderMatch']){
   const node=element(),main=element()
   const context=browser([...namingFunctions,operation],{
    seats,players:[0,1,2,3],soloMatch:false,
    judgement:{resultNames:[...oldNames]},net:null,main,dlg:{open:false},
    retryPortraits(){},endReview(){},disconnect(){},stopClock(){},effect(){},storeSession(){},titleHeartbeat(){},
-   showNight(){},syncMatch(){},waitButton(){},setTimeout(){assert.fail('The retired disclosure notice must not be scheduled')},
+   showNight(){},syncMatch(){},waitButton(){},showRankingNotice(){},queueMicrotask(callback){assert.equal(operation,'home');callback()},setTimeout(){assert.fail('The retired disclosure notice must not be scheduled')},
    $:()=>node,ids:[0,1,2,3,4,5],card:()=>'',button:()=>'',rank:i=>Math.min(i,4)
   })
   if(operation==='joinMatch')context.joinMatch({token:'saved-session'})
@@ -362,4 +362,56 @@ test('the network result ignores old names and points but keeps score and delega
  assert.equal(shown.score,data.score)
  assert.equal(shown.delegates,data.delegates)
  assert.equal(context.displayName(0),'You')
+})
+
+test('ranking defaults to all-time win rate and toggles existing rows without changing order',async()=>{
+ assert.match(script,/^let rankingRateMode='rate'$/m)
+ const rows=[],body={insertRow(){const cells=[];rows.push(cells);return {insertCell(){const cell=element();cells.push(cell);return cell}}}}
+ const toggle=element(),hint=element(),box=element()
+ box.querySelector=selector=>({'tbody':body,'.rankingRateToggle':toggle,'.rankingRateHint':hint})[selector]
+ box.insertAdjacentHTML=()=>{}
+ const players=[{position:1,nickname:'First',points:200,rate:75,recent:45},{position:2,nickname:'Second',points:100,rate:0,recent:0}]
+ let requests=0
+ const context=browser(['percent','showRanking'],{
+  rankingRateMode:'rate',modal(){rows.length=0},button:()=>'',$:()=>box,
+  profileApi:async(op,{offset})=>{assert.equal(op,'ranking');requests++;return {total:60,players}},
+  noticeError(node,error){throw error}
+ })
+ const values=()=>rows.map(row=>row.map(cell=>cell.textContent))
+ await context.showRanking()
+ assert.match(toggle.textContent,/全体勝率/)
+ assert.deepEqual(values(),[[1,'First',200,'75.0%'],[2,'Second',100,'0.0%']])
+ toggle.onclick()
+ assert.match(toggle.textContent,/直近20戦勝率/)
+ assert.deepEqual(values(),[[1,'First',200,'45.0%'],[2,'Second',100,'0.0%']])
+ assert.match(hint.textContent,/20戦未満/)
+ assert.equal(requests,1)
+ await context.showRanking(30)
+ assert.match(toggle.textContent,/直近20戦勝率/,'Changing page preserves the selected win-rate mode')
+ toggle.onclick()
+ assert.match(toggle.textContent,/全体勝率/)
+ assert.deepEqual(values(),[[1,'First',200,'75.0%'],[2,'Second',100,'0.0%']])
+})
+
+test('the win-rate and fair-play notice opens once on the title, never over another dialog or game',()=>{
+ const storage=new Map(),shown=[],dlg={open:false}
+ let atTitle=false
+ const bindings={rankingNoticeSeen:false,rankingNoticeKey:'winrate-notice',dlg,main:{querySelector:()=>atTitle?{}:null},
+  localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)},modal:body=>shown.push(body)}
+ const context=browser(['showRankingNotice'],bindings)
+ context.showRankingNotice()
+ assert.equal(shown.length,0)
+ atTitle=true;dlg.open=true
+ context.showRankingNotice()
+ assert.equal(shown.length,0)
+ dlg.open=false
+ context.showRankingNotice()
+ assert.equal(shown.length,1)
+ assert.match(shown[0],/全体勝率と直近20戦勝率/)
+ assert.match(shown[0],/スナイプ行為による勝敗操作は処罰の対象/)
+ context.showRankingNotice()
+ assert.equal(shown.length,1)
+ const reloaded=browser(['showRankingNotice'],{...bindings,rankingNoticeSeen:false})
+ reloaded.showRankingNotice()
+ assert.equal(shown.length,1)
 })

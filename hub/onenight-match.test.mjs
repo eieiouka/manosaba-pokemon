@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
-import {advance,createGame,view,thinkTime,groupWait} from './onenight-match.mjs'
+import {advance,createGame,view,thinkTime,groupWait,valid} from './onenight-match.mjs'
 
+// Grave-to-wolf is code 11. Existing protocol codes, including PP=10, remain stable.
+assert.equal(valid({phase:5},0,[11,7,7,1]),true)
+assert.equal(valid({phase:5},0,[7,11,7,2]),true)
+assert.equal(valid({phase:5},0,[7,7,11,3]),true)
+assert.equal(valid({phase:5},0,[10,7,7,1]),false)
+assert.equal(valid({phase:5},0,[12,7,7,0]),false)
+assert.equal(valid({phase:5},0,[11,7,7,4]),false)
+assert.equal(valid({phase:5},0,[9,7,7,1]),true)
+assert.equal(valid({phase:5},0,[10,7,7,0]),true)
 const game=createGame([{},null,null,{}],0)
 game.due=[Infinity,1200,7500,Infinity]
 game.answers[0]=true
@@ -282,10 +291,14 @@ try{
  assert.equal((await request(1,'poll')).canPP,true)
  await answer(1,5,[10,10,7,1],400)
  await answer(1,5,[10,7,7,1],400)
- await answer(1,5,[11,7,7,0],400)
+ await answer(1,5,[12,7,7,0],400)
  await answer(1,5,[10,7,7,0])
  assert.equal((await request(2,'poll')).guesses,undefined)
- for(const id of [2,3,4])await answer(id,5,[7,7,7,0])
+ await answer(2,5,[11,7,7,1])
+ for(const id of [3,4])await answer(id,5,[7,7,7,0])
+ const graveGuess=await request(2,'poll')
+ assert.equal(graveGuess.guesses[0].values[1],11)
+ assert.equal(graveGuess.guesses[0].star,1)
  await answer(1,6,[0,2],400)
  await answer(2,6,[0,1],400)
  await answer(1,6,[0,1])

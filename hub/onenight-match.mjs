@@ -20,7 +20,7 @@ const targets=id=>[[-1],[1,2,3,4],other,[4,5],[-1]][role(id)]
 // Between predictions and appeals. Keep history indices 0..7 stable for resumed games.
 const narrow=5.5, PP=10, narrowSeconds=60
 const candidates=row=>other.filter(j=>row[j-1]===PP)
-const wolfGuess=n=>[4,5,6,9].includes(n)
+const wolfGuess=n=>[4,5,6,9,11].includes(n)
 const gameRevision=/^[a-f0-9]{40}$/.test(process.env.RENDER_GIT_COMMIT??'')?process.env.RENDER_GIT_COMMIT:null
 // Operational records stay on the server. Never put these fields in view().
 // A failed audit write must not change a player's action or its game result.
@@ -95,13 +95,13 @@ function fallback(g,i){
  default:return true
  }
 }
-function valid(g,i,v){
+export function valid(g,i,v){
  const integer=(x,max)=>Number.isInteger(x)&&x>=0&&x<=max
  switch(g.phase){
  case 1:return targets(g.first[i]).includes(v)
  case 3:return integer(v,3)
  case 4:return reports(g.history[3][i]).includes(v)
- case 5:return Array.isArray(v)&&v.length===4&&v.every(x=>integer(x,10))&&integer(v[3],3)&&(!v[3]||wolfGuess(v[v[3]-1]))
+ case 5:return Array.isArray(v)&&v.length===4&&v.slice(0,3).every(x=>integer(x,11))&&integer(v[3],3)&&(!v[3]||wolfGuess(v[v[3]-1]))
  case narrow:return candidates(g.history[5][i]).includes(v)
  case 6:
   if(!Array.isArray(v)||v.length!==2||!other.includes(v[1]))return false

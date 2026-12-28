@@ -394,11 +394,12 @@ main:has(.board:not(.judging)){justify-content:flex-start;gap:10px;padding-botto
 .priority b:before{content:'★';color:#ffda6b}
 .predictions .priority{justify-content:center}.mobile .guessCell .star{letter-spacing:0}
 .swapHint{white-space:nowrap;color:#ffe3ac!important;font:bold 14px sans-serif}
-.inlinePick.guessPick{grid-template-columns:repeat(10,1fr)}
+.swapHint.graveWolfHint{color:#deccff!important}
+.inlinePick.guessPick{grid-template-columns:repeat(11,1fr)}
 .log .policy{display:flex;justify-content:space-between;align-items:center;gap:2px}
 .policy b{white-space:nowrap;color:white}
 .mobile .guessCell .star{font-size:11px;padding:1px 0;min-height:28px}
-.mobile .inlinePick.guessPick{grid-template-columns:repeat(5,1fr)}
+.mobile .inlinePick.guessPick{grid-template-columns:repeat(6,1fr)}
 .mobile .swapHint{font-size:10px;letter-spacing:-.5px}
 .mobile .predictions .priority b:before{font-size:10px}
 .mobile .predictions .priority{gap:1px}
@@ -648,8 +649,8 @@ dialog:has(.account){overflow:auto;padding:16px;width:min(430px,96vw)}
 .scoreLine.reward{animation:award .45s ease-out;color:#aef8cb}
 .mobile .scoreLine{font-size:15px}
 @keyframes award{from{transform:scale(.85);opacity:.3}to{transform:scale(1);opacity:1}}
-.inlinePick.guessPick.withPP{grid-template-columns:repeat(12,minmax(0,1fr))}
-.mobile .inlinePick.guessPick.withPP{grid-template-columns:repeat(6,minmax(0,1fr))}
+.inlinePick.guessPick.withPP{grid-template-columns:repeat(13,minmax(0,1fr))}
+.mobile .inlinePick.guessPick.withPP{grid-template-columns:repeat(7,minmax(0,1fr))}
 .withPP .pair img{width:26px}
 .withPP .swapHint{font-size:12px}
 .withPP button.ppHelp{flex-direction:column;color:#bdf4ff;font:bold 14px/1.2 sans-serif;text-decoration:underline}
@@ -1828,9 +1829,9 @@ function selectReading(target,a,b){
 const rounds=['CO','報告','推理','吊り方針']
 const deduction=k=>k===2
 const planning=k=>k===3
-const robbed='元人狼→怪盗',stealer='怪盗→人狼'
+const robbed='元人狼→怪盗',stealer='怪盗→人狼',graveWolf='墓荒らし→人狼'
 const PP='PP'
-const guessesList=[...coLabels,wolfPair,null,robbed,stealer,PP]
+const guessesList=[...coLabels,wolfPair,null,robbed,stealer,PP,graveWolf]
 const ppMessage=j=>'私は人狼です。人狼のみなさん、'+seats[j]+'に投票してください'
 const ppChoices=()=>others(0).filter(j=>guesses[j]===PP)
 const multiEnabled=()=>soloMatch||net?.multiPP
@@ -1868,11 +1869,12 @@ function togglePP(){
  myPlan=myPlan.pp?{}:{trust:0,target,pp:true}
  restoreControls()
 }
-const wolf=n=>n===wolfPair||n===coLabels[4]||n===coLabels[5]||n===stealer
+const wolf=n=>n===wolfPair||n===coLabels[4]||n===coLabels[5]||n===stealer||n===graveWolf
 let favorite=null,stars=[],requests=[]
 let guesses={},publicGuesses=[],myPlan={},selectedSeats=[]
 function faces(n){
  if(n===PP)return '<span class="ppIcon">PP</span>'
+ if(n===graveWolf)return '<span class="swapHint graveWolfHint" aria-label="'+n+'">墓→狼</span>'
  if(n===robbed||n===stealer)return '<span class="swapHint" aria-label="'+n+'">'+(n===robbed?'狼→怪盗':'怪盗→狼')+'</span>'
  const pair=n===wolfPair
  return '<span class="faces '+(pair?'pair':'')+'">'+(pair?img(5)+img(4):n?img(coLabels.indexOf(n)):'？')+'</span>'
@@ -1895,7 +1897,7 @@ function ppHelp(i){
 function guessDialog(i){
  const available=soloMatch||net?.canPP
  if(available)$('.turnHelp').textContent='PPを選ぶと人狼を名乗り、'+seats[i]+'への投票を呼びかけます。'
- $('.actions').innerHTML='<div class="inlinePick guessPick '+(available?'withPP':'')+'">'+(available?guessesList:guessesList.slice(0,-1)).map((n,j)=>'<button class="'+(guesses[i]==n?'selected':'')+'" aria-label="'+(n||'不明')+'" onclick="setGuess('+i+','+j+')">'+faces(n)+'</button>').join('')+
+ $('.actions').innerHTML='<div class="inlinePick guessPick '+(available?'withPP':'')+'">'+guessesList.map((n,j)=>({n,j})).filter(({n})=>available||n!==PP).sort((a,b)=>Number(a.n===PP)-Number(b.n===PP)).map(({n,j})=>'<button class="'+(guesses[i]==n?'selected':'')+'" aria-label="'+(n||'不明')+'" onclick="setGuess('+i+','+j+')">'+faces(n)+'</button>').join('')+
   (available?button('<span>PP</span><span>とは？</span>','ppHelp('+i+')','ppHelp'):'')+'</div>'+button(seats[i]+'　戻る','restoreControls()','cancelPick')
 }
 function setGuess(i,j){

@@ -30,7 +30,7 @@ globalThis.OneNightAI=(()=>{
   return line===labels[Math.min(4,t)]+'と交換して'+names[cards[t]]+'になった'
  }
  function infer(me,id,info,claims,lines){
-  const mass=seats.map(()=>Array(6).fill(0)),stolen=seats.map(()=>0)
+  const mass=seats.map(()=>Array(6).fill(0)),stolen=seats.map(()=>0),dug=seats.map(()=>0)
   let total=0
   for(const cards of deals){
    if(cards[me]!==id)continue
@@ -56,6 +56,7 @@ globalThis.OneNightAI=(()=>{
      const current=j===grave?cards[d]:j===thief?cards[t]:j===t?2:cards[j]
      mass[j][current]+=weight
      if(j===t&&cards[j]>=4)stolen[j]+=weight
+     if(j===grave&&current>=4)dug[j]+=weight
     }
    }
   }
@@ -65,11 +66,12 @@ globalThis.OneNightAI=(()=>{
   const cleared=others(me).find(j=>claims[me]===1&&lines[me]===labels[j]+'は'+names[claims[j]]&&claims[j]<4)
   const accused=others(me).find(j=>claims[me]===1&&[4,5].some(n=>lines[me]===labels[j]+'は'+names[n]))
   const cover=seats.map(j=>(rival.includes(j) ? .32 : 0)+(accused===j ? .48 : 0)-(cleared===j ? .42 : 0))
-  return {cover,prob,risk:prob.map(row=>row[4]+row[5]),stolen:stolen.map(x=>x/(total||1))}
+  return {cover,prob,risk:prob.map(row=>row[4]+row[5]),stolen:stolen.map(x=>x/(total||1)),graveWolf:dug.map(x=>x/(total||1))}
  }
  function decide(me,belief,guesses,plans){
   const {risk,prob,stolen}=belief,black=risk[me]>.5,options=others(me)
   const value=j=>black?1-risk[j]+belief.cover[j]:risk[j]
+  const genericWolf=j=>(belief.graveWolf?.[j]??0)>.5?11:6
   if(!guesses){
    const star=best(options,value)
    const values=seats.map(j=>{
@@ -77,10 +79,10 @@ globalThis.OneNightAI=(()=>{
     if(j===star){
      if(!black&&risk[j]>.5&&prob[j][4]>.8)return 4
      if(!black&&risk[j]>.5&&prob[j][5]>.8)return 5
-     return 6
+     return genericWolf(j)
     }
     if(!black&&stolen[j]>.65)return 8
-    if(!black&&risk[j]>.6)return 6
+    if(!black&&risk[j]>.6)return genericWolf(j)
     const white=best(seats,k=>prob[j][k])
     return prob[j][white]>.52?white:7
    })
@@ -89,7 +91,7 @@ globalThis.OneNightAI=(()=>{
   const suspicion=j=>options.reduce((sum,k)=>{
    const a=guesses[k]
    const credibility=black?1:1-risk[k]
-   return sum+credibility*(a.star===j?1:[4,5,6,9].includes(a.values[j]) ? .5 : 0)
+   return sum+credibility*(a.star===j?1:[4,5,6,9,11].includes(a.values[j]) ? .5 : 0)
   },0)
   if(!plans){
    const target=best(options,j=>value(j)+suspicion(j)*.17)

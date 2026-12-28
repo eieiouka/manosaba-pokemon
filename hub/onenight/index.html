@@ -340,6 +340,8 @@ dialog:has(.speaker) .speech{padding-block:5px}
 .mobile .inlinePick .faces{height:36px}
 .mobile .inlinePick .pair img{width:26px}
 .mobile .cancelPick{padding:2px 6px;align-self:stretch;font-size:14px}
+.mobile .guessBack .guessBackSeat,.mobile .guessBack .guessBackText{display:block;white-space:nowrap;line-height:1.4}
+.mobile .guessBack .guessBackGap{display:none}
 .mobile .inlineReports{grid-template-columns:1fr;gap:3px}
 .mobile .inlineReports button{min-height:31px;font-size:13px}
 .mobile .reportNav{display:grid;grid-template-columns:1fr 1fr;gap:2px}
@@ -1908,7 +1910,7 @@ function guessDialog(i){
  const available=soloMatch||net?.canPP
  if(available)$('.turnHelp').textContent='PPを選ぶと人狼を名乗り、'+seats[i]+'への投票を呼びかけます。'
  $('.actions').innerHTML='<div class="inlinePick guessPick '+(available?'withPP':'')+'">'+guessOrder.map(j=>({n:guessesList[j],j})).filter(({n})=>available||n!==PP).map(({n,j})=>'<button class="'+(guesses[i]==n?'selected':'')+'" aria-label="'+(n||'不明')+'" onclick="setGuess('+i+','+j+')">'+faces(n)+'</button>').join('')+
-  (available?button('<span>PP</span><span>とは？</span>','ppHelp('+i+')','ppHelp'):'')+'</div>'+button(seats[i]+'　戻る','restoreControls()','cancelPick')
+  (available?button('<span>PP</span><span>とは？</span>','ppHelp('+i+')','ppHelp'):'')+'</div>'+button('<span class="guessBackSeat">'+seats[i]+'</span><span class="guessBackGap">　</span><span class="guessBackText">戻る</span>','restoreControls()','cancelPick guessBack')
 }
 function setGuess(i,j){
  if(guessesList[j])guesses[i]=guessesList[j]

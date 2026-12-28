@@ -395,11 +395,14 @@ main:has(.board:not(.judging)){justify-content:flex-start;gap:10px;padding-botto
 .predictions .priority{justify-content:center}.mobile .guessCell .star{letter-spacing:0}
 .swapHint{white-space:nowrap;color:#ffe3ac!important;font:bold 14px sans-serif}
 .swapHint.graveWolfHint{color:#deccff!important}
-.inlinePick.guessPick{grid-template-columns:repeat(11,1fr)}
+.swapHint.graveWhiteHint{color:#a7efff!important}
+.swapHint.thiefWhiteHint{color:#a7ffd2!important}
+.swapHint.robbedHint{color:#d8fff0!important}
+.inlinePick.guessPick{grid-template-columns:repeat(7,minmax(0,1fr))}
 .log .policy{display:flex;justify-content:space-between;align-items:center;gap:2px}
 .policy b{white-space:nowrap;color:white}
 .mobile .guessCell .star{font-size:11px;padding:1px 0;min-height:28px}
-.mobile .inlinePick.guessPick{grid-template-columns:repeat(6,1fr)}
+.mobile .inlinePick.guessPick{grid-template-columns:repeat(5,minmax(0,1fr))}
 .mobile .swapHint{font-size:10px;letter-spacing:-.5px}
 .mobile .predictions .priority b:before{font-size:10px}
 .mobile .predictions .priority{gap:1px}
@@ -649,8 +652,8 @@ dialog:has(.account){overflow:auto;padding:16px;width:min(430px,96vw)}
 .scoreLine.reward{animation:award .45s ease-out;color:#aef8cb}
 .mobile .scoreLine{font-size:15px}
 @keyframes award{from{transform:scale(.85);opacity:.3}to{transform:scale(1);opacity:1}}
-.inlinePick.guessPick.withPP{grid-template-columns:repeat(13,minmax(0,1fr))}
-.mobile .inlinePick.guessPick.withPP{grid-template-columns:repeat(7,minmax(0,1fr))}
+.inlinePick.guessPick.withPP{grid-template-columns:repeat(8,minmax(0,1fr))}
+.mobile .inlinePick.guessPick.withPP{grid-template-columns:repeat(5,minmax(0,1fr))}
 .withPP .pair img{width:26px}
 .withPP .swapHint{font-size:12px}
 .withPP button.ppHelp{flex-direction:column;color:#bdf4ff;font:bold 14px/1.2 sans-serif;text-decoration:underline}
@@ -658,6 +661,11 @@ dialog:has(.account){overflow:auto;padding:16px;width:min(430px,96vw)}
 .mobile .withPP .pair img{width:min(19px,5vw)}
 .mobile .withPP .swapHint{white-space:normal;word-break:keep-all;line-height:1.2}
 .mobile .withPP button{padding:0}
+.mobile .guessPick button{min-height:35px;padding:0}
+.mobile .guessPick .faces{height:30px;min-width:0}
+.mobile .guessPick button img{height:30px;width:28px}
+.mobile .guessPick .pair img{width:min(18px,5vw)}
+.mobile .guessPick .swapHint{font-size:10px;letter-spacing:-.5px;white-space:normal;overflow-wrap:anywhere;line-height:1.15}
 .ppIcon{display:inline-grid;place-items:center;background:linear-gradient(#b53350,#6c1636);color:#fff0b9;border:1px solid #ffd898;border-radius:7px;padding:3px 6px;font:bold 18px Georgia;cursor:pointer}
 .mobile .ppIcon{font-size:15px;padding:2px 4px}
 .predictions .ppIcon{font-size:16px;padding:2px 6px}
@@ -1829,9 +1837,10 @@ function selectReading(target,a,b){
 const rounds=['CO','報告','推理','吊り方針']
 const deduction=k=>k===2
 const planning=k=>k===3
-const robbed='元人狼→怪盗',stealer='怪盗→人狼',graveWolf='墓荒らし→人狼'
+const robbed='元人狼→怪盗',stealer='怪盗→人狼',graveWolf='墓荒らし→人狼',graveWhite='墓荒らし→白陣営',thiefWhite='怪盗→白陣営'
 const PP='PP'
-const guessesList=[...coLabels,wolfPair,null,robbed,stealer,PP,graveWolf]
+const guessesList=[...coLabels,wolfPair,null,robbed,stealer,PP,graveWolf,graveWhite,thiefWhite]
+const guessOrder=[0,1,2,3,4,5,6,7,8,9,13,11,12,10]
 const ppMessage=j=>'私は人狼です。人狼のみなさん、'+seats[j]+'に投票してください'
 const ppChoices=()=>others(0).filter(j=>guesses[j]===PP)
 const multiEnabled=()=>soloMatch||net?.multiPP
@@ -1875,7 +1884,8 @@ let guesses={},publicGuesses=[],myPlan={},selectedSeats=[]
 function faces(n){
  if(n===PP)return '<span class="ppIcon">PP</span>'
  if(n===graveWolf)return '<span class="swapHint graveWolfHint" aria-label="'+n+'">墓→狼</span>'
- if(n===robbed||n===stealer)return '<span class="swapHint" aria-label="'+n+'">'+(n===robbed?'狼→怪盗':'怪盗→狼')+'</span>'
+ if(n===graveWhite||n===thiefWhite)return '<span class="swapHint '+(n===graveWhite?'graveWhiteHint':'thiefWhiteHint')+'" aria-label="'+n+'">'+(n===graveWhite?'墓→白':'怪盗→白')+'</span>'
+ if(n===robbed||n===stealer)return '<span class="swapHint'+(n===robbed?' robbedHint':'')+'" aria-label="'+n+'">'+(n===robbed?'狼→怪盗':'怪盗→狼')+'</span>'
  const pair=n===wolfPair
  return '<span class="faces '+(pair?'pair':'')+'">'+(pair?img(5)+img(4):n?img(coLabels.indexOf(n)):'？')+'</span>'
 }
@@ -1897,7 +1907,7 @@ function ppHelp(i){
 function guessDialog(i){
  const available=soloMatch||net?.canPP
  if(available)$('.turnHelp').textContent='PPを選ぶと人狼を名乗り、'+seats[i]+'への投票を呼びかけます。'
- $('.actions').innerHTML='<div class="inlinePick guessPick '+(available?'withPP':'')+'">'+guessesList.map((n,j)=>({n,j})).filter(({n})=>available||n!==PP).sort((a,b)=>Number(a.n===PP)-Number(b.n===PP)).map(({n,j})=>'<button class="'+(guesses[i]==n?'selected':'')+'" aria-label="'+(n||'不明')+'" onclick="setGuess('+i+','+j+')">'+faces(n)+'</button>').join('')+
+ $('.actions').innerHTML='<div class="inlinePick guessPick '+(available?'withPP':'')+'">'+guessOrder.map(j=>({n:guessesList[j],j})).filter(({n})=>available||n!==PP).map(({n,j})=>'<button class="'+(guesses[i]==n?'selected':'')+'" aria-label="'+(n||'不明')+'" onclick="setGuess('+i+','+j+')">'+faces(n)+'</button>').join('')+
   (available?button('<span>PP</span><span>とは？</span>','ppHelp('+i+')','ppHelp'):'')+'</div>'+button(seats[i]+'　戻る','restoreControls()','cancelPick')
 }
 function setGuess(i,j){

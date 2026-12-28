@@ -30,7 +30,7 @@ globalThis.OneNightAI=(()=>{
   return line===labels[Math.min(4,t)]+'と交換して'+names[cards[t]]+'になった'
  }
  function infer(me,id,info,claims,lines){
-  const mass=seats.map(()=>Array(6).fill(0)),stolen=seats.map(()=>0),dug=seats.map(()=>0)
+  const mass=seats.map(()=>Array(6).fill(0)),stolen=seats.map(()=>0),dug=seats.map(()=>0),graveWhite=seats.map(()=>0),thiefWhite=seats.map(()=>0)
   let total=0
   for(const cards of deals){
    if(cards[me]!==id)continue
@@ -57,6 +57,7 @@ globalThis.OneNightAI=(()=>{
      mass[j][current]+=weight
      if(j===t&&cards[j]>=4)stolen[j]+=weight
      if(j===grave&&current>=4)dug[j]+=weight
+     if(current<4){if(j===grave)graveWhite[j]+=weight;if(j===thief)thiefWhite[j]+=weight}
     }
    }
   }
@@ -66,7 +67,7 @@ globalThis.OneNightAI=(()=>{
   const cleared=others(me).find(j=>claims[me]===1&&lines[me]===labels[j]+'は'+names[claims[j]]&&claims[j]<4)
   const accused=others(me).find(j=>claims[me]===1&&[4,5].some(n=>lines[me]===labels[j]+'は'+names[n]))
   const cover=seats.map(j=>(rival.includes(j) ? .32 : 0)+(accused===j ? .48 : 0)-(cleared===j ? .42 : 0))
-  return {cover,prob,risk:prob.map(row=>row[4]+row[5]),stolen:stolen.map(x=>x/(total||1)),graveWolf:dug.map(x=>x/(total||1))}
+  return {cover,prob,risk:prob.map(row=>row[4]+row[5]),stolen:stolen.map(x=>x/(total||1)),graveWolf:dug.map(x=>x/(total||1)),graveWhite:graveWhite.map(x=>x/(total||1)),thiefWhite:thiefWhite.map(x=>x/(total||1))}
  }
  function decide(me,belief,guesses,plans){
   const {risk,prob,stolen}=belief,black=risk[me]>.5,options=others(me)
@@ -84,7 +85,12 @@ globalThis.OneNightAI=(()=>{
     if(!black&&stolen[j]>.65)return 8
     if(!black&&risk[j]>.6)return genericWolf(j)
     const white=best(seats,k=>prob[j][k])
-    return prob[j][white]>.52?white:7
+    const old=prob[j][white]>.52?white:7
+    if(old<4||old===7){
+     if((belief.graveWhite?.[j]??0)>.6)return 12
+     if((belief.thiefWhite?.[j]??0)>.6)return 13
+    }
+    return old
    })
    return {values,star}
   }

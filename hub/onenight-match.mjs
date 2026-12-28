@@ -101,7 +101,7 @@ export function valid(g,i,v){
  case 1:return targets(g.first[i]).includes(v)
  case 3:return integer(v,3)
  case 4:return reports(g.history[3][i]).includes(v)
- case 5:return Array.isArray(v)&&v.length===4&&v.slice(0,3).every(x=>integer(x,11))&&integer(v[3],3)&&(!v[3]||wolfGuess(v[v[3]-1]))
+ case 5:return Array.isArray(v)&&v.length===4&&v.slice(0,3).every(x=>integer(x,13))&&integer(v[3],3)&&(!v[3]||wolfGuess(v[v[3]-1]))
  case narrow:return candidates(g.history[5][i]).includes(v)
  case 6:
   if(!Array.isArray(v)||v.length!==2||!other.includes(v[1]))return false

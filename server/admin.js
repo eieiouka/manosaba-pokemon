@@ -60,7 +60,7 @@ export function createAdmin({password='',profiles,handlePersistence,flush,live,r
    return json(401,{error:'パスワードが違います'});
   }
   failures.delete(ip);
-  if(['/admin/onenight-statistics','/admin/onenight-matches','/admin/onenight-match','/admin/onenight-events'].includes(url.pathname)){
+  if(['/admin/onenight-statistics','/admin/onenight-matches','/admin/onenight-match','/admin/onenight-events','/admin/onenight-analysis-export'].includes(url.pathname)){
    const q=(url.searchParams.get('q')||'').slice(0,100);
    const pageNumber=(key,fallback,max)=>{
     const raw=url.searchParams.get(key);if(raw===null||raw==='')return fallback;
@@ -80,6 +80,7 @@ export function createAdmin({password='',profiles,handlePersistence,flush,live,r
    try{
     const audit=nightProfiles.audit;
     if(url.pathname==='/admin/onenight-statistics')return json(200,audit.statistics(now));
+    if(url.pathname==='/admin/onenight-analysis-export')return json(200,audit.analysisExport(now));
     if(url.pathname==='/admin/onenight-matches')return json(200,audit.list({q,offset,limit,humans,wolves}));
     if(url.pathname==='/admin/onenight-events')return json(200,audit.events({q,offset,limit,matchId,playerId}));
     if(!id)return json(400,{error:'対戦IDを指定してください。'});

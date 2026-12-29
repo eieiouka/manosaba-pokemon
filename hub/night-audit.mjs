@@ -396,5 +396,52 @@ export function createNightAudit(db,limits={}){
    legacyScope:'Only four-human tables with all normal completed results, distinct final cards, and consistent faction outcome.',
    exclusionCategories:'knownTables + unknownWolfTables + quitTables + excludedTestTables + unfinishedTables = totalTables',periods}
  }
- return {start,snapshot,event,list,detail,events,statistics}
+
+ // Compact, read-only export for offline strategy analysis. Deliberately do not
+ // call detail()/events(): their participant names, identifiers and diagnostic
+ // logs are not needed for analysis, and each detail call does extra queries.
+ function analysisExport(now=Date.now()){
+  const rows=db.prepare(`WITH flags AS (
+   SELECT match,max(CASE WHEN reason LIKE '集計対象外%' THEN 1 ELSE 0 END) AS excluded,
+   max(CASE WHEN instr(coalesce(reason,''),'途中退出')>0 OR instr(coalesce(reason,''),'切断')>0 THEN 1 ELSE 0 END) AS hadQuit
+   FROM games GROUP BY match
+  )
+  SELECT a.id,a.started,a.ended,a.humans,a.wolves,a.winner,a.reason,a.coverage,a.excluded,a.had_quit,a.participants,
+   p.payload,coalesce(f.excluded,0) AS game_excluded,coalesce(f.hadQuit,0) AS game_quit
+  FROM night_audit_gameplay p JOIN night_audit_matches a ON a.id=p.match
+  LEFT JOIN flags f ON f.match=a.id
+  WHERE a.status='completed' AND p.status='completed'
+  ORDER BY a.ended DESC,a.id`);
+  const reportName='(?:エマ|ココ|ミリア|シェリー|ナノカ|ヒロ)';
+  const reportPattern=new RegExp('^(?:行動なし|[ABC]は'+reportName+'|墓地は'+reportName+'と'+reportName+'|(?:[ABC]|墓地)と交換して'+reportName+'になった)$');
+  const numericAnswer=(v,depth=0)=>v===null||typeof v==='boolean'?v:
+   Number.isInteger(v)&&v>=-1&&v<=13?v:Array.isArray(v)&&depth<2&&v.length<=4?v.map(x=>numericAnswer(x,depth+1)):null;
+  const rowOf=(v,fn)=>Array.isArray(v)&&v.length===4?v.map(fn):null;
+  const matches=[];let skipped=0;
+  for(const r of rows.iterate()){
+   const g=parse(r.payload);
+   if(!g||typeof g!=='object'||Array.isArray(g)){skipped++;continue}
+   const history=Array.isArray(g.history)?g.history.slice(0,8).map((row,phase)=>rowOf(row,v=>phase===4?
+    (typeof v==='string'&&reportPattern.test(v)?v:null):numericAnswer(v))):[];
+   const initial=deck(g.initial),final=deck(g.final),votes=four(g.votes,0,3);
+   const actors=parse(r.participants,[]);
+   const participants=Array.isArray(actors)?actors.filter(x=>integer(x?.seat,0,3)!==null&&typeof x?.cpu==='boolean')
+    .map(x=>({seat:x.seat,cpu:x.cpu,excluded:x.excluded===true})):[];
+   const quitSeats=Array.isArray(g.quitSeats)?seats.filter(i=>g.quitSeats.includes(i)):[];
+   const winner=['village','wolves'].includes(r.winner)?r.winner:null;
+   matches.push({id:r.id,source:'recorded',status:'completed',coverage:r.coverage==='full'?'full':'partial',
+    gameplayArchived:true,detailAvailable:true,excluded:!!r.excluded||!!r.game_excluded,hadQuit:!!r.had_quit||!!r.game_quit,
+    startedAt:stamp(r.started),endedAt:stamp(r.ended),humans:integer(r.humans,1,4),wolves:integer(r.wolves,0,2),winner,
+    reason:normalReasons.has(r.reason)?r.reason:null,participants,gameRevision:revision(g.gameRevision),gameplaySchemaVersion:1,
+    initial,final,history,rawVotes:four(g.rawVotes,1,6),delegates:rowOf(g.delegates,v=>integer(v,0,3)),votes,
+    predictionsBeforeNarrowing:rowOf(g.predictionsBeforeNarrowing,v=>numericAnswer(v)),
+    ppMainChoices:rowOf(g.ppMainChoices,v=>numericAnswer(v)),
+    quitSeats,outcome:auditOutcome(final,votes),
+    seatResults:final&&winner?seats.map(seat=>({seat,side:final[seat]>=4?'wolves':'village',won:!quitSeats.includes(seat)&&((final[seat]>=4)===(winner==='wolves')),quit:quitSeats.includes(seat)})):null});
+  }
+  return {format:'manosaba-werewolf-investigation',schemaVersion:1,exportedAt:new Date(now).toISOString(),
+   scope:'all-completed-gameplay',anonymized:true,coordinateSystem:'Seats 0..3 are fixed table seats. history/rawVotes are local to each speaker; votes/delegates are table seats. Center cards are initial/final[4..5].',
+   filters:{},count:matches.length,skipped,matches};
+ }
+ return {start,snapshot,event,list,detail,events,statistics,analysisExport}
 }

@@ -7,6 +7,7 @@ const nightAuditSources={human:'本人の操作',cpu:'CPU',timeout:'時間切れ
 const nightAuditTypes={queue_join:'待機参加',queue_leave:'待機取消',queue_cancel:'待機取消',queue_timeout:'待機切断',queue_expire:'待機切断',queue_match:'卓へ参加',resume:'復帰',match_start:'対局開始',match_end:'対局終了',match_finish:'対局終了',phase:'段階開始',phase_start:'段階開始',answer:'回答',night_resolved:'夜の解決',leave:'退出',quit:'途中退出',disconnect:'切断',abandoned:'全員退出',restore:'サーバー再開',restored:'サーバー再開'};
 const nightAuditDate=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',dateStyle:'medium',timeStyle:'medium'});
 let nightAuditStats=null,nightAuditOffset=0,nightAuditFilters={},nightAuditPageMatches=[],nightAuditSequence=0;
+let nightAuditBulkBusy=false;
 let nightEventOffset=0,nightEventFilter='',nightEventPage=[],nightEventSequence=0;
 const nightAuditPercent=value=>Number.isFinite(value)?(value*100).toFixed(1)+'％':'—';
 const nightAuditWhen=value=>Number.isFinite(value)?nightAuditDate.format(value)+'.'+String(value%1000).padStart(3,'0'):'未記録';
@@ -147,7 +148,7 @@ async function loadNightAuditMatches(){
  const seq=++nightAuditSequence,data=await api('onenight-matches',{...nightAuditFilters,offset:nightAuditOffset,limit:50});if(seq!==nightAuditSequence)return;
  nightAuditPageMatches=data.matches??[];$('nightAuditCount').textContent='検索対象 '+data.total+'卓。対戦中の詳細は非表示です。';
  $('nightAuditMatches').replaceChildren(...(nightAuditPageMatches.length?nightAuditPageMatches.map(renderNightMatch):[el('p','該当する対局はありません。')]));
- pager('nightAudit',data.offset,data.total);$('nightAuditExport').disabled=!nightAuditPageMatches.some(m=>m.detailAvailable&&m.status!=='in_progress');
+ pager('nightAudit',data.offset,data.total);$('nightAuditExport').disabled=!nightAuditPageMatches.some(m=>m.detailAvailable&&m.status!=='in_progress');$('nightAuditBulkExport').disabled=nightAuditBulkBusy;
 }
 async function loadNightAuditEvents(){
  const seq=++nightEventSequence,data=await api('onenight-events',{q:nightEventFilter,offset:nightEventOffset,limit:50});if(seq!==nightEventSequence)return;
@@ -157,11 +158,11 @@ async function loadNightAuditPanel(){
  const jobs=await Promise.allSettled([(async()=>{nightAuditStats=await api('onenight-statistics');renderNightFactionStatistics()})(),loadNightAuditMatches(),loadNightAuditEvents()]);const rejected=jobs.find(job=>job.status==='rejected');if(rejected)throw rejected.reason;
 }
 function clearNightAuditPanel(){
- nightAuditSequence++;nightEventSequence++;nightAuditStats=null;nightAuditPageMatches=[];nightEventPage=[];nightAuditOffset=nightEventOffset=0;nightAuditFilters={};nightEventFilter='';
+ nightAuditSequence++;nightEventSequence++;nightAuditBulkBusy=false;nightAuditStats=null;nightAuditPageMatches=[];nightEventPage=[];nightAuditOffset=nightEventOffset=0;nightAuditFilters={};nightEventFilter='';
  for(const id of ['nightFactionMetrics','nightFactionRows','nightRankRows','nightRankComparisonRows','nightRankTableMeanRows','nightRankWolfMeanRows','nightAuditMatches','nightAuditEvents'])$(id).replaceChildren();
  for(const id of ['nightFactionSummary','nightRankSummary','nightRankComparisonSummary','nightAuditCount','nightAuditRetention','nightAuditPage','nightEventsPage'])$(id).textContent='';
  $('nightRankMeans').open=false;
- for(const id of ['nightStatsExport','nightAuditExport','nightEventsExport','nightAuditPrev','nightAuditNext','nightEventsPrev','nightEventsNext'])$(id).disabled=true;
+ for(const id of ['nightStatsExport','nightAuditExport','nightAuditBulkExport','nightEventsExport','nightAuditPrev','nightAuditNext','nightEventsPrev','nightEventsNext'])$(id).disabled=true;
  for(const id of ['nightAuditQuery','nightEventQuery','nightAuditHumans','nightAuditWolves'])$(id).value='';
 }
 $('nightAuditPeriod').onchange=renderNightFactionStatistics;
@@ -186,4 +187,18 @@ $('nightAuditExport').onclick=async()=>{
   }
   if(current!==generation)throw Error('stale');downloadNightJson({format:'manosaba-werewolf-investigation',schemaVersion:1,exportedAt:new Date().toISOString(),filters,count:matches.length,matches},'manosaba-werewolf-investigation');status(matches.length+'卓の調査用JSONを保存しました。');
  }catch(e){fail(e)}finally{button.disabled=!nightAuditPageMatches.some(m=>m.detailAvailable&&m.status!=='in_progress')}
+};
+
+$('nightAuditBulkExport').onclick=async()=>{
+ if(nightAuditBulkBusy)return;
+ const button=$('nightAuditBulkExport'),current=generation;
+ nightAuditBulkBusy=true;button.disabled=true;status('全対局の分析用記録を取得中…');
+ try{
+  const data=await api('onenight-analysis-export');
+  if(current!==generation)return;
+  if(data.format!=='manosaba-werewolf-investigation'||data.scope!=='all-completed-gameplay'||!Array.isArray(data.matches)||data.count!==data.matches.length)throw Error('一括保存用データの形式を確認できませんでした。');
+  if(!data.count){status('一括保存できる終了済み対局がありません。');return}
+  downloadNightJson(data,'manosaba-werewolf-investigation-all');
+  status(data.count+'卓の分析用JSONを一括保存しました。'+(data.skipped?' 読み取れない記録 '+data.skipped+'卓は除外しました。':''));
+ }catch(e){fail(e)}finally{if(current===generation){nightAuditBulkBusy=false;button.disabled=false}}
 };

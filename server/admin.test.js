@@ -46,6 +46,10 @@ test('admin protects user records, does not expose account keys and has a read-o
  assert.equal((await fetch(root+'/admin/users')).status,401);
  assert.equal((await fetch(root+'/admin/history')).status,401);
  assert.equal((await fetch(root+'/admin/ability-usage')).status,401);
+ assert.equal((await fetch(root+'/admin/onenight-analysis-export')).status,401);
+ assert.equal((await fetch(root+'/admin/onenight-analysis-export',{headers:auth,method:'POST'})).status,405);
+ const bulk=await fetch(root+'/admin/onenight-analysis-export',{headers:auth});assert.equal(bulk.status,200);assert.equal(bulk.headers.get('cache-control'),'private, no-store');
+ const bulkData=await bulk.json();assert.equal(bulkData.format,'manosaba-werewolf-investigation');assert.equal(bulkData.count,bulkData.matches.length);assert.equal(bulkData.anonymized,true);
  const abilityStats=await (await fetch(root+'/admin/ability-usage',{headers:auth})).json();
  assert.equal(abilityStats.matches,0);assert.equal(abilityStats.characters.length,13);
  assert.equal((await fetch(root+'/admin/live',{headers:auth,method:'POST'})).status,405);
@@ -63,6 +67,7 @@ test('admin endpoints remain disabled without a configured password',async t=>{
  assert.equal((await fetch(root+'/admin')).status,200);
  assert.equal((await fetch(root+'/admin/live',{headers:{Authorization:'Bearer any-password'}})).status,503);
  assert.equal((await fetch(root+'/admin/users')).status,503);
+ assert.equal((await fetch(root+'/admin/onenight-analysis-export')).status,503);
 });
 
 test('admin archive saves both submitted six-character loadouts, keeps them out of player history and survives restart',async t=>{

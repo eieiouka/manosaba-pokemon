@@ -287,11 +287,6 @@ export function view(g,i,now){
 // The waiting window starts when the current number of humans has assembled,
 // not when the first person entered the queue. A full table starts immediately.
 export const groupWait={2:{normal:20000,prospect:35000},3:{normal:5000,prospect:12000}}
-// A lone player gets a single private fallback deadline per queue entry.
-// Rebinding or polling the entry must never redraw it.
-export function soloStartTime(queuedAt,draw=randomInt){
- return queuedAt+draw(40000,80001)
-}
 // Inverse CDF of a truncated exponential: short waits have a higher
 // probability density, while much longer waits remain possible.
 function earlyDelay(min,max,draw){
@@ -300,7 +295,7 @@ function earlyDelay(min,max,draw){
 }
 // Draw replaceable visual reservations once per entry. Each stage is biased
 // early, with a gap so 2/4 is visible before 3/4. A rare third arrival can
-// take almost 20 seconds; the real fallback deadline is independent.
+// take almost 20 seconds; these reservations never authorize a start.
 export function soloFillTimes(queuedAt,draw=randomInt){
  // Select the third arrival first; the second's upper bound preserves
  // the gap. Both marginal distributions therefore decrease with time.
@@ -358,7 +353,7 @@ export function enableNightResume(dir){
    s.queueId??=randomUUID()
    s.auditIncomplete=true
    s.queuedAt??=s.last
-   s.soloDeadline??=soloStartTime(s.queuedAt)
+   delete s.soloDeadline // Ignore legacy single-player start deadlines.
    s.soloFill??=soloFillTimes(s.queuedAt)
   }
   const games=new Set()
@@ -479,12 +474,11 @@ function match(now){
  pruneTitlePresence(now)
  // A disconnected or expired waiter must not count as a second human.
  for(const s of [...queue])if(!activeSession(s,now))leave(s,now,'timeout')
- while(queue.length){
-  const head=queue[0],count=queue.length
-  if(count===1){
-   head.soloDeadline??=soloStartTime(head.queuedAt)
-   if(now<head.soloDeadline)return
-  }else if(count<4){
+ // A table must contain at least two current human players, however long
+ // a lone player has waited. Virtual reservations are not queue entries.
+ while(queue.length>=2){
+  const count=queue.length
+  if(count<4){
    // Always give the newly formed group a chance to attract one more
    // human, even if its oldest waiter has already waited a long time.
    const elapsed=now-queue[count-1].queuedAt
@@ -492,10 +486,13 @@ function match(now){
    if(elapsed<window.normal||elapsed<window.prospect&&likelyJoiner(now))return
   }
   // Four humans never wait for either the CPU display or a future arrival.
-  startTable(now)
+  if(!startTable(now))return
  }
 }
 function startTable(now){
+ // Guard the actual table creation as well as the scheduling loop.
+ const entrants=queue.slice(0,4)
+ if(new Set(entrants.filter(s=>activeSession(s,now)&&sessions.get(s.token)===s).map(s=>s.pid)).size<2)return false
  const context=queueContext(now)
  const people=queue.splice(0,4)
  while(people.length<4)people.push(null)
@@ -511,6 +508,7 @@ function startTable(now){
  gameEvent(game,'match_start',now,{payload:context})
  gameEvent(game,'phase_start',now,{payload:{effectiveAt:now,deadline:game.end}})
  for(const s of people)if(s)queueEvent(s,'queue_match',now,{...context,waitMs:Math.max(0,now-s.queuedAt)})
+ return true
 }
 setInterval(()=>{
  try{
@@ -586,7 +584,7 @@ export async function oneNight(req,res){
    const previous=[...sessions.values()].find(x=>x.pid===pid&&x.game?.phase===8)
    if(previous)leave(previous,now)
    if(sessions.size>=1000)return reply(503,{})
-   s={token,pid,last:now,queuedAt:now,queueId:randomUUID(),soloDeadline:soloStartTime(now),soloFill:soloFillTimes(now)}
+   s={token,pid,last:now,queuedAt:now,queueId:randomUUID(),soloFill:soloFillTimes(now)}
    sessions.set(token,s)
    queue.push(s)
    queueEvent(s,'queue_join',now,{rematch:!!previous})

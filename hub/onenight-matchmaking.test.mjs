@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict'
-import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
+import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {deserialize} from 'node:v8'
-import {soloStartTime,soloFillTimes,groupWait,oneNight} from './onenight-match.mjs'
+import {deserialize,serialize} from 'node:v8'
+import {soloFillTimes,groupWait,oneNight} from './onenight-match.mjs'
 import {identity,nightProfiles} from './night-profiles.mjs'
 
 const clock=100000
-assert.equal(soloStartTime(clock,(lo,hi)=>lo),clock+40000)
-assert.equal(soloStartTime(clock,(lo,hi)=>hi-1),clock+80000)
 assert.deepEqual(soloFillTimes(clock,(lo,hi)=>lo),{second:clock+1500,third:clock+4500})
 const latest=soloFillTimes(clock,(lo,hi)=>hi-1)
 assert.ok(latest.second>clock+9990&&latest.second<clock+10000)
@@ -46,41 +44,30 @@ async function request(id,op,extra={},expected=200){
 const starts=[]
 const originalStart=nightProfiles.audit.start
 nightProfiles.audit.start=(game,at,context)=>{
- starts.push({at,people:game.people.filter(Boolean).map(s=>({pid:s.pid,queuedAt:s.queuedAt,deadline:s.soloDeadline,fill:s.soloFill}))})
+ const people=game.people.filter(Boolean).map(s=>({pid:s.pid,queuedAt:s.queuedAt,fill:s.soloFill}))
+ assert.ok(new Set(people.map(s=>s.pid)).size>=2,'A ranked table must start with two humans')
+ starts.push({at,people})
  return originalStart(game,at,context)
 }
 function assertLoneWaiting(data){
  assert.deepEqual(data,{phase:-1,waiting:data.waiting,busy:true,humanWait:true})
  assert.ok([1,2,3].includes(data.waiting))
 }
-async function waitForFallback(id,began,heartbeat=false,samples=[]){
- while(now<began+80000){
-  now=Math.min(now+1000,began+80000)
+async function waitWithoutStarting(id,began,heartbeat=false,samples=[]){
+ const initialStarts=starts.length
+ while(now<began+120000){
+  now=Math.min(now+1000,began+120000)
   if(heartbeat)await request('b','presence',{atTitle:true})
   const data=await request(id,'poll')
-  if(data.phase===0){
-   const start=starts.at(-1)
-   assert.equal(start.people.length,1)
-   assert.equal(start.people[0].queuedAt,began)
-   assert.ok(start.people[0].deadline>=began+40000&&start.people[0].deadline<=began+80000)
-   assert.ok(start.at>=start.people[0].deadline&&start.at-start.people[0].deadline<1000)
-   const {second,third}=start.people[0].fill
-   assert.ok(second>=began+1500&&second<began+10000)
-   assert.ok(third>=Math.max(began+4500,second+1800)&&third<began+20000)
-   for(const [at,count] of samples){
-    assert.equal(count,at>=third?3:at>=second?2:1)
-   }
-   return
-  }
   assertLoneWaiting(data)
   samples.push([now,data.waiting])
  }
- assert.fail('The queue did not start by its fallback deadline')
+ assert.equal(starts.length,initialStarts)
 }
 try{
  Date.now=()=>now
  // A lone player waits beyond the old cap, even when nobody else is playing.
- // Active title heartbeats neither accelerate nor postpone the fallback deadline.
+ // Active title heartbeats never count as a queued human.
  await request('b','presence',{atTitle:true})
  let began=now
  assert.equal((await request('a','join')).waiting,1)
@@ -92,7 +79,7 @@ try{
   assertLoneWaiting(data)
   samples.push([now,data.waiting])
  }
- await waitForFallback('a',began,true,samples)
+ await waitWithoutStarting('a',began,true,samples)
  assert.deepEqual([...new Set(samples.map(([,count])=>count))],[1,2,3])
  await request('a','leave')
  await request('b','presence',{atTitle:false})
@@ -186,14 +173,14 @@ try{
  await request('c','leave')
  await request('d','leave')
 
- // If a second waiter cancels, the original lone deadline still applies.
+ // If a second waiter cancels, the remaining player waits indefinitely.
  began=now
  await request('a','join')
  await request('b','join')
  await request('b','leave')
  now+=20000
  assert.equal((await request('a','poll')).phase,-1)
- await waitForFallback('a',began)
+ await waitWithoutStarting('a',began)
  await request('a','leave')
 
  // An expired second waiter cannot be used to start a table early, even if
@@ -206,7 +193,7 @@ try{
  await request('a','leave')
 
  // A second linked device cannot create an additional human seat.
- // Rebinding retains the original place and deadline.
+ // Rebinding retains the original place and cannot trigger a solo start.
  const owner=identity(keys.a),guest=identity('c'.repeat(64))
  const {code}=nightProfiles.pairing('issueCode',owner)
  const {deviceKey}=nightProfiles.pairing('useCode',guest,code)
@@ -218,15 +205,15 @@ try{
  await request('b','join',{profileKey:deviceKey},409)
  assert.equal((await request('b','resume',{profileKey:deviceKey})).phase,-1)
  await request('a','poll',{},410)
- await waitForFallback('b',began)
+ await waitWithoutStarting('b',began)
  await request('b','leave')
 }finally{
  nightProfiles.audit.start=originalStart
  Date.now=realNow
 }
 
-// The random deadline is saved in the queue checkpoint, not regenerated
-// on a process restart or when the token changes.
+// A restarted lone queue must preserve reservations but never start solo,
+// even when restoring a legacy checkpoint with a solo fallback deadline.
 const dir=mkdtempSync(join(tmpdir(),'night-queue-deadline-'))
 try{
  Date.now=()=>now
@@ -236,13 +223,15 @@ try{
  const began=now
  await request('a','join')
  const saved=()=>deserialize(readFileSync(join(dir,'onenight.bin'))).value.queue[0]
- const deadline=saved().soloDeadline
  const fill=saved().soloFill
- assert.ok(deadline>=began+40000&&deadline<=began+80000)
+ assert.equal(saved().soloDeadline,undefined)
  // Restart before the first reservation; both times must survive unchanged.
  now+=1000
  assert.equal((await request('a','poll')).waiting,1)
  assert.equal(save(true),true)
+ const legacy=deserialize(readFileSync(join(dir,'onenight.bin')))
+ legacy.value.queue[0].soloDeadline=began+40000
+ writeFileSync(join(dir,'onenight.bin'),serialize(legacy))
  now+=1000
  const after=await import('./onenight-match.mjs?lone-after-restart')
  after.enableNightResume(dir)
@@ -250,17 +239,21 @@ try{
  const resumed=await request('a','resume',{token:'c'.repeat(48)})
  assertLoneWaiting(resumed)
  assert.equal(resumed.waiting,now>=fill.third?3:now>=fill.second?2:1)
- assert.equal(saved().soloDeadline,deadline)
+ assert.equal(saved().soloDeadline,undefined)
  assert.deepEqual(saved().soloFill,fill)
  assert.equal(saved().queuedAt,began)
  await request('a','poll',{},410)
  now=fill.third
  assert.equal((await request('a','poll',{token:'c'.repeat(48)})).waiting,3)
- while(now+20000<deadline){now+=20000;assert.equal((await request('a','poll',{token:'c'.repeat(48)})).waiting,3)}
- now=deadline-1
- assert.equal((await request('a','poll',{token:'c'.repeat(48)})).waiting,3)
- now++
+ while(now<began+120000){
+  now=Math.min(now+10000,began+120000)
+  assertLoneWaiting(await request('a','poll',{token:'c'.repeat(48)}))
+ }
+ assert.equal((await request('b','join')).phase,-1)
+ now+=groupWait[2].normal
  assert.equal((await request('a','poll',{token:'c'.repeat(48)})).phase,0)
+ assert.equal((await request('b','poll')).phase,0)
+ await request('b','leave')
  await request('a','leave',{token:'c'.repeat(48)})
 }finally{Date.now=realNow;rmSync(dir,{recursive:true,force:true})}
 console.log('One Night matching: biased visual arrivals, group windows, human priority, expiry, rebind and restart passed')

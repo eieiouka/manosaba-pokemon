@@ -1482,13 +1482,36 @@ function joinMatch(saved){
  disconnect()
  stopClock()
  const token=saved?.token??Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('')
- net={token,phase:-1,joining:saved?!!saved.joining:true,recovering:!!saved?.recovering,last:Date.now(),pending:saved?.pending,answerPhase:saved?.phase}
+ net={token,phase:-1,joining:saved?!!saved.joining:true,recovering:!!saved?.recovering,last:Date.now(),pending:saved?.pending,answerPhase:saved?.phase,resumeInGame:!!saved&&(saved.phase>=0||saved.recovering)}
  if(saved)$('#networkNote').hidden=false
  storeSession()
  $('#exit').hidden=true
- main.innerHTML='<section class="panel lobby"><h2 id="lobbyTitle">'+(saved?'対戦に再接続しています…':'対戦相手を探しています…')+'</h2><p class="waitingCount" role="status">待機：<span id="waitingCount">…</span>/4人</p><p class="waitingStatus">4人集まったら開始します</p>'+button('キャンセル','home()')+'</section>'
+ main.innerHTML='<section class="panel lobby"><h2 id="lobbyTitle">'+(saved?'対戦に再接続しています…':'対戦相手を探しています…')+'</h2><p class="waitingCount" role="status">待機：<span id="waitingCount">1</span>/4人</p><p class="waitingStatus">4人集まったら開始します</p>'+button('キャンセル','home()')+'</section>'
  if(saved)$('.lobby button').hidden=true
  syncMatch()
+}
+// Advance one displayed seat at a time, even if several humans arrive
+// simultaneously or the very first join response already contains a game.
+async function animateWaitingCount(s,controller,target,starting=false){
+ const node=$('#waitingCount')
+ if(!node)return net===s&&s.controller===controller
+ const current=()=>net===s&&s.controller===controller&&node.isConnected
+ const wait=()=>pause(180+Math.floor(Math.random()*330))
+ let count=Number(node.textContent)||1
+ target=Math.min(3,Math.max(1,target))
+ // Poll responses can also remove provisional slots.
+ if(count>target)node.textContent=String(count=target)
+ while(count<target){
+  await wait()
+  if(!current())return false
+  node.textContent=String(++count)
+ }
+ // Always let 3/4 be visible before showing the first game screen.
+ if(starting){
+  await pause(250+Math.floor(Math.random()*350))
+  if(!current())return false
+ }
+ return current()
 }
 async function syncMatch(){
  const s=net
@@ -1545,12 +1568,17 @@ async function syncMatch(){
  s.answerPhase=undefined
  if(data.phase===5){s.canPP=data.canPP;s.multiPP=data.multiPP}
  if(data.phase===7)s.canDelegate=data.canDelegate
- if(data.phase===-1){
-  $('.lobby button').hidden=false
-  $('#waitingCount').textContent=data.waiting===4?3:(data.waiting??'…')
-  $('#lobbyTitle').textContent='対戦相手を探しています…'
- }
  const end=s.last+data.left
+ if(data.phase===-1){
+  s.resumeInGame=false
+  $('.lobby button').hidden=false
+  $('#lobbyTitle').textContent='対戦相手を探しています…'
+  if(!await animateWaitingCount(s,controller,data.waiting??1))return
+ }else if(data.phase===0&&s.phase<0&&!s.resumeInGame){
+  const cancel=$('.lobby button')
+  if(cancel)cancel.disabled=true
+  if(!await animateWaitingCount(s,controller,3,true))return
+ }
  if(data.phase===s.phase&&data.phase>=0&&Math.abs(s.end-end)>1200){
   s.end=end
   if(turnClock)turnClock.end=end
@@ -1565,7 +1593,7 @@ async function syncMatch(){
   s.phase=data.phase
   s.pending=null
   s.locked=data.locked
-  s.end=Date.now()+data.left
+  s.end=end
   renderMatch(data)
   if(data.locked&&data.phase>=2){
    const answer=data.ownAnswer

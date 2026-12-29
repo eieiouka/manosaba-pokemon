@@ -3,7 +3,8 @@ import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {deserialize,serialize} from 'node:v8'
-import {soloFillTimes,groupWait,oneNight} from './onenight-match.mjs'
+import {runInNewContext} from 'node:vm'
+import {soloFillTimes,waitingSlots,groupWait,oneNight} from './onenight-match.mjs'
 import {identity,nightProfiles} from './night-profiles.mjs'
 
 const clock=100000
@@ -24,6 +25,70 @@ for(let i=0;i<10000;i++){
 for(const bins of [secondBins,thirdBins]){
  assert.ok(bins.every((n,i)=>i===0||n<bins[i-1]))
  assert.ok(bins[4]<300)
+}
+
+// Deterministic clocks and draws: initial growth, subsequent reversals,
+// a rare empty-looking slot, and a real-human floor of two or three.
+{
+ const head={soloFill:soloFillTimes(clock,lo=>lo)}
+ const low=lo=>lo
+ assert.equal(waitingSlots(head,1,clock,low),1)
+ assert.equal(waitingSlots(head,1,clock+1500,low),2)
+ assert.equal(waitingSlots(head,1,clock+4500,low),3)
+ const first=head.waitDisplay.nextAt
+ let draws=0
+ assert.equal(waitingSlots(head,1,first-1,()=>{draws++;return 0}),3)
+ assert.equal(draws,0)
+ assert.equal(waitingSlots(head,1,first,low),2)
+ assert.equal(waitingSlots(head,1,first,low),2)
+ assert.equal(waitingSlots(head,1,head.waitDisplay.nextAt,low),1)
+ assert.equal(waitingSlots(head,1,head.waitDisplay.nextAt,low),2)
+ assert.equal(waitingSlots(head,2,head.waitDisplay.nextAt-1,low),2)
+ assert.equal(waitingSlots(head,2,head.waitDisplay.nextAt,low),3)
+ assert.equal(waitingSlots(head,2,head.waitDisplay.nextAt,low),2)
+ assert.equal(waitingSlots(head,3,head.waitDisplay.nextAt,low),3)
+ assert.equal(waitingSlots(head,4,head.waitDisplay.nextAt,low),4)
+}
+{
+ const samples=new Set()
+ for(let k=0;k<100;k++){
+  const head={soloFill:{second:clock-2000,third:clock}}
+  const draw=(lo,hi)=>lo+Math.floor((hi-lo)*k/100)
+  waitingSlots(head,1,clock,draw)
+  samples.add(head.waitDisplay.nextAt-clock)
+ }
+ assert.ok(samples.size>90,'Reservation dwell must not be fixed')
+}
+
+// Test the actual browser's transition function, including an immediate
+// server-side match (the first response may already be phase 0).
+{
+ const html=readFileSync(new URL('./onenight/index.html',import.meta.url),'utf8')
+ const anim=html.slice(html.indexOf('async function animateWaitingCount('),html.indexOf('async function syncMatch('))
+ for(const first of [1,2,3]){
+  const changes=[],delays=[]
+  let count=String(first)
+  const node={isConnected:true,get textContent(){return count},set textContent(n){count=n;changes.push(+n)}}
+  const s={controller:{}}
+  let k=0
+  const run=runInNewContext(anim+';animateWaitingCount',{
+   $:()=>node,net:s,Math:{floor:Math.floor,min:Math.min,max:Math.max,random:()=>[.1,.8,.4][k++%3]},
+   pause:async ms=>delays.push(ms)
+  })
+  assert.equal(await run(s,s.controller,4,true),true)
+  assert.deepEqual(changes,[2,3].filter(n=>n>first))
+  assert.equal(count,'3')
+  assert.equal(delays.length,4-first)
+  assert.ok(delays.every(n=>n>=180&&n<600))
+  assert.ok(delays.at(-1)>=250)
+  assert.equal(await run(s,s.controller,first,false),true)
+  assert.equal(count,String(first))
+ }
+ const s={controller:{}},old=s.controller
+ const node={isConnected:true,textContent:'1'}
+ const run=runInNewContext(anim+';animateWaitingCount',{$:()=>node,net:s,Math,pause:async()=>{s.controller={}}})
+ assert.equal(await run(s,old,3,true),false)
+ assert.equal(node.textContent,'1','A cancelled poll must not continue animating')
 }
 
 const realNow=Date.now
@@ -81,6 +146,7 @@ try{
  }
  await waitWithoutStarting('a',began,true,samples)
  assert.deepEqual([...new Set(samples.map(([,count])=>count))],[1,2,3])
+ assert.ok(samples.some(([,n],i)=>i>0&&n<samples[i-1][1]),'Display must not stall at 3/4')
  await request('a','leave')
  await request('b','presence',{atTitle:false})
 
@@ -90,7 +156,16 @@ try{
  now+=20000
  assert.equal((await request('a','poll')).phase,-1)
  assert.equal((await request('b','join')).phase,-1)
- now+=groupWait[2].normal-1
+ const pairCounts=new Set()
+ for(let k=0;k<19;k++){
+  now+=1000
+  const a=await request('a','poll'),b=await request('b','poll')
+  assert.equal(a.phase,-1);assert.equal(b.phase,-1)
+  assert.equal(a.waiting,b.waiting);assert.ok([2,3].includes(a.waiting))
+  pairCounts.add(a.waiting)
+ }
+ assert.deepEqual([...pairCounts].sort(),[2,3])
+ now+=999
  assert.equal((await request('a','poll')).phase,-1)
  assert.equal((await request('b','poll')).phase,-1)
  now++
@@ -256,4 +331,4 @@ try{
  await request('b','leave')
  await request('a','leave',{token:'c'.repeat(48)})
 }finally{Date.now=realNow;rmSync(dir,{recursive:true,force:true})}
-console.log('One Night matching: biased visual arrivals, group windows, human priority, expiry, rebind and restart passed')
+console.log('One Night matching: fluctuating visual reservations, group windows, human priority, expiry, rebind and restart passed')

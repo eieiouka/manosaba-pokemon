@@ -303,6 +303,34 @@ export function soloFillTimes(queuedAt,draw=randomInt){
  const second=earlyDelay(1500,Math.min(10000,third-1800),draw)
  return {second:queuedAt+second,third:queuedAt+third}
 }
+// After the initial arrivals, provisional CPU slots can come and go until
+// the real human group is ready. Draw a deadline only at a transition, not
+// on each heartbeat; everyone waiting in the same group sees the same state.
+function reservationDwell(count,draw){
+ return count===3?earlyDelay(4500,16000,draw):count===2?earlyDelay(3000,13000,draw):earlyDelay(3500,12000,draw)
+}
+export function waitingSlots(head,humans,now,draw=randomInt){
+ const floor=Math.min(3,humans)
+ if(now<head.soloFill.third){
+  return Math.max(humans,now>=head.soloFill.second?2:1)
+ }
+ const state=head.waitDisplay??={count:3,floor,nextAt:head.soloFill.third+reservationDwell(3,draw)}
+ // A real join/leave changes only the lower bound; reservations cannot
+ // displace a human or change the independently scheduled match start.
+ if(state.floor!==floor){
+  state.floor=floor
+  state.count=Math.max(floor,state.count)
+  state.nextAt=now+reservationDwell(state.count,draw)
+ }
+ if(floor===3)return humans
+ if(now>=state.nextAt){
+  state.count=state.count===3?2:state.count===1?2:
+   floor===1&&draw(0,100)<22?1:3
+  state.count=Math.max(floor,state.count)
+  state.nextAt=now+reservationDwell(state.count,draw)
+ }
+ return Math.max(humans,state.count)
+}
 const sessions=new Map()
 const titlePresence=new Map(),titlePresenceMs=25000
 let queue=[],saveNight
@@ -466,8 +494,7 @@ function waitingView(s,now){
  const humanCount=Math.min(4,queue.length-offset)
  const humanWait=humanCount===1
  // Display-only slots remain replaceable by actual players.
- const reserved=now>=head.soloFill.third?3:now>=head.soloFill.second?2:1
- return {phase:-1,waiting:Math.max(humanCount,reserved),busy:offset>0||humanWait||occupied(now)||reviewing(now),
+ return {phase:-1,waiting:waitingSlots(head,humanCount,now),busy:offset>0||humanWait||occupied(now)||reviewing(now),
   ...(humanWait?{humanWait:true}:{})}
 }
 function match(now){

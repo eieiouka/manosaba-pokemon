@@ -159,12 +159,13 @@ try{
     const state=await request(1,'poll')
     for(let i=2;i<=size&&state.phase===-1;i++)await request(i,'poll')
     if(state.phase===0){assert.notEqual(size,1);assert.ok(elapsed>=groupWait[size].normal);break}
-    assert.ok(state.waiting>=last&&state.waiting<=3)
+    assert.ok(state.waiting>=size&&state.waiting<=3)
+    assert.ok(Math.abs(state.waiting-last)<=1)
     last=state.waiting
     visibleCounts.add(last)
    }
-   if(size!==2)assert.equal(last,3)
-   else assert.ok([2,3].includes(last)) // a very late visual draw can coincide with the pair deadline
+   if(size===3)assert.equal(last,3)
+   else assert.ok(last>=size&&last<=3)
    if(size===1)assert.deepEqual([...visibleCounts],[1,2,3])
   }
   for(let id=1;id<=size;id++)assert.equal((await request(id,'poll')).phase,size===1?-1:0)
@@ -247,7 +248,7 @@ try{
  assert.ok([1,2].includes(initial.waiting)&&initial.humanWait)
  now+=2900
  const next=await request(4,'poll')
- assert.ok(next.waiting>=initial.waiting&&next.waiting<=3&&next.humanWait)
+ assert.ok(next.waiting>=1&&next.waiting<=3&&next.humanWait)
  now+=5700
  assert.equal((await request(4,'poll')).phase,-1)
  await request(2,'leave')

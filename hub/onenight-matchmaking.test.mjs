@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {deserialize} from 'node:v8'
 import {runInNewContext} from 'node:vm'
-import {soloStartTime,soloFillTimes,waitingSlots,groupWait,oneNight} from './onenight-match.mjs'
+import {soloStartTime,soloFillTimes,sparseFillTimes,waitingSlots,groupWait,nightPopulation,oneNight} from './onenight-match.mjs'
 import {identity,nightProfiles} from './night-profiles.mjs'
 
 const clock=100000
@@ -29,6 +29,25 @@ for(const bins of [secondBins,thirdBins]){
  assert.ok(bins[4]<300)
 }
 
+// Sparse lobbies stretch both arrivals using the same random sample.
+// This timing is only a display effect, and cannot undo an already
+// displayed arrival when title visitors connect or disconnect.
+{
+ const low=lo=>lo
+ const head={queuedAt:clock,soloFill:soloFillTimes(clock,low)}
+ assert.deepEqual(sparseFillTimes(clock,head.soloFill),{second:clock+3000,third:clock+9000})
+ assert.equal(waitingSlots(head,1,clock+2999,low,true),1)
+ assert.equal(waitingSlots(head,1,clock+3000,low,true),2)
+ assert.equal(waitingSlots(head,1,clock+8999,low,true),2)
+ assert.equal(waitingSlots(head,1,clock+9000,low,true),3)
+ const changed={queuedAt:clock,soloFill:soloFillTimes(clock,low)}
+ assert.equal(waitingSlots(changed,1,clock+1500,low,false),2)
+ assert.equal(waitingSlots(changed,1,clock+1600,low,true),2)
+ assert.equal(waitingSlots(changed,1,clock+4500,low,false),3)
+ assert.equal(waitingSlots(changed,1,clock+4501,low,true),3)
+ const late=sparseFillTimes(clock,soloFillTimes(clock,(lo,hi)=>hi-1))
+ assert.ok(late.second<clock+20000&&late.third<clock+40000)
+}
 // The first 2/4 and 3/4 reservations still arrive in order. After that a
 // full-looking lobby usually stays put; releases are rare and brief.
 {
@@ -142,8 +161,9 @@ async function waitForFallback(id,began,heartbeat=false,samples=[]){
    const {second,third}=start.people[0].fill
    assert.ok(second>=began+1500&&second<began+10000)
    assert.ok(third>=Math.max(began+4500,second+1800)&&third<began+20000)
+   const fill=heartbeat?{second,third}:sparseFillTimes(began,{second,third})
    for(const [at,count] of samples){
-    if(at<third)assert.equal(count,at>=second?2:1)
+    if(at<fill.third)assert.equal(count,at>=fill.second?2:1)
     else assert.ok([2,3].includes(count))
    }
    return
@@ -172,6 +192,26 @@ try{
  assert.deepEqual([...new Set(samples.map(([,count])=>count))],[1,2,3])
  await request('a','leave')
  await request('b','presence',{atTitle:false})
+
+ // Players in ongoing tables do not accelerate a lone waiting player's
+ // provisional arrivals. The same 40–80s start window still applies.
+ await request('a','join')
+ await request('b','join')
+ now+=groupWait[2].normal
+ assert.equal((await request('a','poll')).phase,0)
+ assert.equal((await request('b','poll')).phase,0)
+ began=now
+ assert.equal((await request('c','join')).waiting,1)
+ assert.equal(nightPopulation(now).total-nightPopulation(now).playing,1)
+ const sparseSamples=[[now,1]]
+ await waitForFallback('c',began,false,sparseSamples)
+ const sparseSeen=[...new Set(sparseSamples.map(([,count])=>count))]
+ // The last server poll may coincide with a very late third reservation;
+ // the browser animation is separately tested to show 3/4 before entry.
+ const slowThird=sparseFillTimes(began,starts.at(-1).people[0].fill).third
+ assert.ok(sparseSeen.includes(1)&&sparseSeen.includes(2))
+ if(starts.at(-1).at-slowThird>1000)assert.ok(sparseSeen.includes(3))
+ for(const id of ['a','b','c'])await request(id,'leave')
 
  // A late second player must not trigger immediate backfill. The new
  // pair receives a full 20-second window even after the oldest player waited.
@@ -314,6 +354,7 @@ try{
  const saved=()=>deserialize(readFileSync(join(dir,'onenight.bin'))).value.queue[0]
  const deadline=saved().soloDeadline
  const fill=saved().soloFill
+ const slow=sparseFillTimes(began,fill)
  assert.ok(deadline>=began+40000&&deadline<=began+80000)
  // Restart before the first reservation; both times must survive unchanged.
  now+=1000
@@ -325,12 +366,13 @@ try{
  endpoint=after.oneNight
  const resumed=await request('a','resume',{token:'c'.repeat(48)})
  assertLoneWaiting(resumed)
- assert.equal(resumed.waiting,now>=fill.third?3:now>=fill.second?2:1)
+ assert.equal(resumed.waiting,now>=slow.third?3:now>=slow.second?2:1)
  assert.equal(saved().soloDeadline,deadline)
  assert.deepEqual(saved().soloFill,fill)
  assert.equal(saved().queuedAt,began)
  await request('a','poll',{},410)
- now=fill.third
+ while(now+10000<slow.third){now+=10000;assertLoneWaiting(await request('a','poll',{token:'c'.repeat(48)}))}
+ now=slow.third
  assert.equal((await request('a','poll',{token:'c'.repeat(48)})).waiting,3)
  while(now+20000<deadline){now+=20000;assert.ok([2,3].includes((await request('a','poll',{token:'c'.repeat(48)})).waiting))}
  now=deadline-1

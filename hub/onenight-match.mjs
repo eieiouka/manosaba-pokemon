@@ -316,12 +316,24 @@ export function soloFillTimes(queuedAt,draw=randomInt){
 function reservationDwell(count,draw){
  return count===3?earlyDelay(15000,35000,draw):earlyDelay(1200,3500,draw)
 }
-export function waitingSlots(head,humans,now,draw=randomInt){
+// Sparse lobbies use the same sampled arrival times stretched twofold.
+// Keep the sample fixed across polls and mode changes, without changing
+// the independently scheduled solo fallback deadline.
+export function sparseFillTimes(queuedAt,fill){
+ return {second:queuedAt+2*(fill.second-queuedAt),third:queuedAt+2*(fill.third-queuedAt)}
+}
+export function waitingSlots(head,humans,now,draw=randomInt,sparse=false){
  const floor=Math.min(3,humans)
- if(now<head.soloFill.third){
-  return Math.max(humans,now>=head.soloFill.second?2:1)
+ if(!head.waitDisplay){
+  const fill=sparse?sparseFillTimes(head.queuedAt,head.soloFill):head.soloFill
+  const reserved=now>=fill.third?3:now>=fill.second?2:1
+  // If population changes while waiting, never undo an arrival already
+  // displayed (or reduce the count below actual queued humans).
+  const count=head.waitInitialCount=Math.max(head.waitInitialCount??1,floor,reserved)
+  if(count<3)return Math.max(humans,count)
+  head.waitDisplay={count:3,floor,nextAt:now+reservationDwell(3,draw)}
  }
- const state=head.waitDisplay??={count:3,floor,nextAt:head.soloFill.third+reservationDwell(3,draw)}
+ const state=head.waitDisplay
  // A real join/leave changes only the lower bound; reservations cannot
  // displace a human or change the independently scheduled match start.
  if(state.floor!==floor){
@@ -502,8 +514,10 @@ function waitingView(s,now){
  const humanCount=Math.min(4,queue.length-offset)
  const humanWait=humanCount===1
  const titleWait=humanCount>1&&humanCount<4&&likelyJoiner(now)
+ const population=nightPopulation(now)
+ const sparse=population.total-population.playing===1
  // Display-only slots remain replaceable by actual players.
- return {phase:-1,waiting:waitingSlots(head,humanCount,now),busy:offset>0||humanWait||occupied(now)||reviewing(now),
+ return {phase:-1,waiting:waitingSlots(head,humanCount,now,randomInt,sparse),busy:offset>0||humanWait||occupied(now)||reviewing(now),
   ...(humanWait?{humanWait:true}:titleWait?{titleWait:true}:{})}
 }
 function match(now){

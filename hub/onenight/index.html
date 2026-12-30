@@ -1486,7 +1486,7 @@ function joinMatch(saved){
  if(saved)$('#networkNote').hidden=false
  storeSession()
  $('#exit').hidden=true
- main.innerHTML='<section class="panel lobby"><h2 id="lobbyTitle">'+(saved?'対戦に再接続しています…':'対戦相手を探しています…')+'</h2><p class="waitingCount" role="status">待機：<span id="waitingCount">1</span>/4人</p><p class="waitingStatus">4人集まったら開始します</p>'+button('キャンセル','home()')+'</section>'
+ main.innerHTML='<section class="panel lobby"><h2 id="lobbyTitle">'+(saved?'対戦に再接続しています…':'対戦相手を探しています…')+'</h2><p class="waitingCount" role="status">待機：<span id="waitingCount">1</span>/4人</p><p class="waitingStatus">4人揃うと開始します。</p>'+button('キャンセル','home()')+'</section>'
  if(saved)$('.lobby button').hidden=true
  syncMatch()
 }
@@ -1572,7 +1572,9 @@ async function syncMatch(){
  if(data.phase===-1){
   s.resumeInGame=false
   $('.lobby button').hidden=false
-  $('#lobbyTitle').textContent='対戦相手を探しています…'
+  $('#lobbyTitle').textContent=data.busy?'次の対戦を待っています…':'対戦相手を探しています…'
+  const status=$('.waitingStatus')
+  if(status)status.textContent=data.humanWait?'ほかのプレイヤーの参加を待っています。':data.titleWait?'ほかのプレイヤーの参加を少し待っています。':'4人揃うと開始します。'
   if(!await animateWaitingCount(s,controller,data.waiting??1))return
  }else if(data.phase===0&&s.phase<0&&!s.resumeInGame){
   const cancel=$('.lobby button')

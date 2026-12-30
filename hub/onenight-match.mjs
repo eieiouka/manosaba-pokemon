@@ -287,6 +287,11 @@ export function view(g,i,now){
 // The waiting window starts when the current number of humans has assembled,
 // not when the first person entered the queue. A full table starts immediately.
 export const groupWait={2:{normal:20000,prospect:35000},3:{normal:5000,prospect:12000}}
+// Draw a single independent fallback deadline for a lone queued player.
+// Heartbeats, rebinds and checkpoint restores never reset it.
+export function soloStartTime(queuedAt,draw=randomInt){
+ return queuedAt+draw(40000,80001)
+}
 // Inverse CDF of a truncated exponential: short waits have a higher
 // probability density, while much longer waits remain possible.
 function earlyDelay(min,max,draw){
@@ -307,7 +312,7 @@ export function soloFillTimes(queuedAt,draw=randomInt){
 // the real human group is ready. Draw a deadline only at a transition, not
 // on each heartbeat; everyone waiting in the same group sees the same state.
 function reservationDwell(count,draw){
- return count===3?earlyDelay(4500,16000,draw):count===2?earlyDelay(3000,13000,draw):earlyDelay(3500,12000,draw)
+ return count===3?earlyDelay(15000,35000,draw):earlyDelay(1200,3500,draw)
 }
 export function waitingSlots(head,humans,now,draw=randomInt){
  const floor=Math.min(3,humans)
@@ -324,8 +329,9 @@ export function waitingSlots(head,humans,now,draw=randomInt){
  }
  if(floor===3)return humans
  if(now>=state.nextAt){
-  state.count=state.count===3?2:state.count===1?2:
-   floor===1&&draw(0,100)<22?1:3
+  // Most checks keep a nearly full lobby intact. A rare release of a
+  // provisional seat is brief; do not cascade downward to 1/4.
+  state.count=state.count===3?(draw(0,100)<10?2:3):state.count+1
   state.count=Math.max(floor,state.count)
   state.nextAt=now+reservationDwell(state.count,draw)
  }
@@ -381,7 +387,7 @@ export function enableNightResume(dir){
    s.queueId??=randomUUID()
    s.auditIncomplete=true
    s.queuedAt??=s.last
-   delete s.soloDeadline // Ignore legacy single-player start deadlines.
+   s.soloDeadline??=soloStartTime(s.queuedAt)
    s.soloFill??=soloFillTimes(s.queuedAt)
   }
   const games=new Set()
@@ -493,19 +499,23 @@ function waitingView(s,now){
  const head=queue[offset]
  const humanCount=Math.min(4,queue.length-offset)
  const humanWait=humanCount===1
+ const titleWait=humanCount>1&&humanCount<4&&likelyJoiner(now)
  // Display-only slots remain replaceable by actual players.
  return {phase:-1,waiting:waitingSlots(head,humanCount,now),busy:offset>0||humanWait||occupied(now)||reviewing(now),
-  ...(humanWait?{humanWait:true}:{})}
+  ...(humanWait?{humanWait:true}:titleWait?{titleWait:true}:{})}
 }
 function match(now){
  pruneTitlePresence(now)
  // A disconnected or expired waiter must not count as a second human.
  for(const s of [...queue])if(!activeSession(s,now))leave(s,now,'timeout')
- // A table must contain at least two current human players, however long
- // a lone player has waited. Virtual reservations are not queue entries.
- while(queue.length>=2){
-  const count=queue.length
-  if(count<4){
+ // Prefer human opponents, but allow a lone player to start after the
+ // independent 40–80 second window. Reservations do not authorize a start.
+ while(queue.length){
+  const head=queue[0],count=queue.length
+  if(count===1){
+   head.soloDeadline??=soloStartTime(head.queuedAt)
+   if(now<head.soloDeadline)return
+  }else if(count<4){
    // Always give the newly formed group a chance to attract one more
    // human, even if its oldest waiter has already waited a long time.
    const elapsed=now-queue[count-1].queuedAt
@@ -519,7 +529,7 @@ function match(now){
 function startTable(now){
  // Guard the actual table creation as well as the scheduling loop.
  const entrants=queue.slice(0,4)
- if(new Set(entrants.filter(s=>activeSession(s,now)&&sessions.get(s.token)===s).map(s=>s.pid)).size<2)return false
+ if(!entrants.length||entrants.some(s=>!activeSession(s,now)||sessions.get(s.token)!==s))return false
  const context=queueContext(now)
  const people=queue.splice(0,4)
  while(people.length<4)people.push(null)
@@ -611,7 +621,7 @@ export async function oneNight(req,res){
    const previous=[...sessions.values()].find(x=>x.pid===pid&&x.game?.phase===8)
    if(previous)leave(previous,now)
    if(sessions.size>=1000)return reply(503,{})
-   s={token,pid,last:now,queuedAt:now,queueId:randomUUID(),soloFill:soloFillTimes(now)}
+   s={token,pid,last:now,queuedAt:now,queueId:randomUUID(),soloDeadline:soloStartTime(now),soloFill:soloFillTimes(now)}
    sessions.set(token,s)
    queue.push(s)
    queueEvent(s,'queue_join',now,{rematch:!!previous})

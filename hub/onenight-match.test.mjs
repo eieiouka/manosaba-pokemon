@@ -152,23 +152,23 @@ try{
    assert.equal((await request(1,'poll')).waiting,size)
    let last=size,elapsed=0
    const visibleCounts=new Set([size])
-   const maxWait=size===1?120000:groupWait[size].prospect
+   const maxWait=size===1?80000:groupWait[size].prospect
    while(elapsed<maxWait){
     now+=250
     elapsed+=250
     const state=await request(1,'poll')
     for(let i=2;i<=size&&state.phase===-1;i++)await request(i,'poll')
-    if(state.phase===0){assert.notEqual(size,1);assert.ok(elapsed>=groupWait[size].normal);break}
+    if(state.phase===0){assert.ok(elapsed>=(size===1?40000:groupWait[size].normal));break}
     assert.ok(state.waiting>=size&&state.waiting<=3)
     assert.ok(Math.abs(state.waiting-last)<=1)
     last=state.waiting
     visibleCounts.add(last)
    }
    if(size===3)assert.equal(last,3)
-   else assert.ok(last>=size&&last<=3)
+   else assert.ok(last>=Math.max(size,2)&&last<=3)
    if(size===1)assert.deepEqual([...visibleCounts],[1,2,3])
   }
-  for(let id=1;id<=size;id++)assert.equal((await request(id,'poll')).phase,size===1?-1:0)
+  for(let id=1;id<=size;id++)assert.equal((await request(id,'poll')).phase,0)
   for(let id=1;id<=size;id++)await request(id,'leave')
  }
  // Staged seats cannot hold humans out of the next table.
@@ -231,7 +231,7 @@ try{
  now++
  for(const id of [3,4,5])assert.equal((await request(id,'poll')).phase,0)
  for(const id of [3,4,5])await request(id,'leave')
- // A lone rematch must keep waiting, even beyond the old fallback.
+ // A lone rematch waits for the same 40–80-second fallback.
  await request(1,'join')
  await request(2,'join')
  now+=groupWait[2].normal
@@ -254,11 +254,11 @@ try{
  await request(2,'leave')
  now+=7000
  assert.equal((await request(4,'poll')).phase,-1)
- while(now-loneStart<120000){
-  now=Math.min(loneStart+120000,now+1000)
-  assert.equal((await request(4,'poll')).phase,-1)
+ while(now-loneStart<80000){
+  now=Math.min(loneStart+80000,now+1000)
+  if((await request(4,'poll')).phase===0){assert.ok(now-loneStart>=40000);break}
  }
- assert.equal((await request(4,'poll')).phase,-1)
+ assert.equal((await request(4,'poll')).phase,0)
  await request(4,'leave')
  // A missing tab token must not create another seat, forfeit, or reset a locked answer.
  await request(1,'resume',5,{},410)

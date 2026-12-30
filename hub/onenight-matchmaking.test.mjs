@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
-import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {deserialize,serialize} from 'node:v8'
+import {deserialize} from 'node:v8'
 import {runInNewContext} from 'node:vm'
-import {soloFillTimes,waitingSlots,groupWait,oneNight} from './onenight-match.mjs'
+import {soloStartTime,soloFillTimes,waitingSlots,groupWait,oneNight} from './onenight-match.mjs'
 import {identity,nightProfiles} from './night-profiles.mjs'
 
 const clock=100000
+assert.equal(soloStartTime(clock,(lo,hi)=>lo),clock+40000)
+assert.equal(soloStartTime(clock,(lo,hi)=>hi-1),clock+80000)
 assert.deepEqual(soloFillTimes(clock,(lo,hi)=>lo),{second:clock+1500,third:clock+4500})
 const latest=soloFillTimes(clock,(lo,hi)=>hi-1)
 assert.ok(latest.second>clock+9990&&latest.second<clock+10000)
@@ -27,23 +29,24 @@ for(const bins of [secondBins,thirdBins]){
  assert.ok(bins[4]<300)
 }
 
-// Deterministic clocks and draws: initial growth, subsequent reversals,
-// a rare empty-looking slot, and a real-human floor of two or three.
+// The first 2/4 and 3/4 reservations still arrive in order. After that a
+// full-looking lobby usually stays put; releases are rare and brief.
 {
  const head={soloFill:soloFillTimes(clock,lo=>lo)}
- const low=lo=>lo
+ const low=lo=>lo,high=(lo,hi)=>hi-1
  assert.equal(waitingSlots(head,1,clock,low),1)
  assert.equal(waitingSlots(head,1,clock+1500,low),2)
  assert.equal(waitingSlots(head,1,clock+4500,low),3)
  const first=head.waitDisplay.nextAt
- let draws=0
- assert.equal(waitingSlots(head,1,first-1,()=>{draws++;return 0}),3)
- assert.equal(draws,0)
- assert.equal(waitingSlots(head,1,first,low),2)
- assert.equal(waitingSlots(head,1,first,low),2)
- assert.equal(waitingSlots(head,1,head.waitDisplay.nextAt,low),1)
- assert.equal(waitingSlots(head,1,head.waitDisplay.nextAt,low),2)
- assert.equal(waitingSlots(head,2,head.waitDisplay.nextAt-1,low),2)
+ assert.equal(first,clock+4500+15000)
+ assert.equal(waitingSlots(head,1,first-1,()=>{assert.fail('Heartbeat redrew the transition')}),3)
+ assert.equal(waitingSlots(head,1,first,high),3)
+ const release=head.waitDisplay.nextAt
+ assert.ok(release-first>=15000&&release-first<35000)
+ assert.equal(waitingSlots(head,1,release,low),2)
+ assert.equal(head.waitDisplay.nextAt,release+1200)
+ assert.equal(waitingSlots(head,1,release+1199,low),2)
+ assert.equal(waitingSlots(head,1,release+1200,low),3)
  assert.equal(waitingSlots(head,2,head.waitDisplay.nextAt,low),3)
  assert.equal(waitingSlots(head,2,head.waitDisplay.nextAt,low),2)
  assert.equal(waitingSlots(head,3,head.waitDisplay.nextAt,low),3)
@@ -51,13 +54,22 @@ for(const bins of [secondBins,thirdBins]){
 }
 {
  const samples=new Set()
+ let drops=0
  for(let k=0;k<100;k++){
   const head={soloFill:{second:clock-2000,third:clock}}
   const draw=(lo,hi)=>lo+Math.floor((hi-lo)*k/100)
   waitingSlots(head,1,clock,draw)
-  samples.add(head.waitDisplay.nextAt-clock)
+  const dwell=head.waitDisplay.nextAt-clock
+  samples.add(dwell)
+  assert.ok(dwell>=15000&&dwell<35000)
+  const count=waitingSlots(head,1,head.waitDisplay.nextAt,draw)
+  if(count===2){
+   drops++
+   assert.equal(waitingSlots(head,1,head.waitDisplay.nextAt,draw),3)
+  }else assert.equal(count,3)
  }
  assert.ok(samples.size>90,'Reservation dwell must not be fixed')
+ assert.equal(drops,10,'Only one in ten 3/4 transitions can release a seat')
 }
 
 // Test the actual browser's transition function, including an immediate
@@ -109,30 +121,42 @@ async function request(id,op,extra={},expected=200){
 const starts=[]
 const originalStart=nightProfiles.audit.start
 nightProfiles.audit.start=(game,at,context)=>{
- const people=game.people.filter(Boolean).map(s=>({pid:s.pid,queuedAt:s.queuedAt,fill:s.soloFill}))
- assert.ok(new Set(people.map(s=>s.pid)).size>=2,'A ranked table must start with two humans')
- starts.push({at,people})
+ starts.push({at,people:game.people.filter(Boolean).map(s=>({pid:s.pid,queuedAt:s.queuedAt,deadline:s.soloDeadline,fill:s.soloFill}))})
  return originalStart(game,at,context)
 }
 function assertLoneWaiting(data){
  assert.deepEqual(data,{phase:-1,waiting:data.waiting,busy:true,humanWait:true})
  assert.ok([1,2,3].includes(data.waiting))
 }
-async function waitWithoutStarting(id,began,heartbeat=false,samples=[]){
- const initialStarts=starts.length
- while(now<began+120000){
-  now=Math.min(now+1000,began+120000)
+async function waitForFallback(id,began,heartbeat=false,samples=[]){
+ while(now<began+80000){
+  now=Math.min(now+1000,began+80000)
   if(heartbeat)await request('b','presence',{atTitle:true})
   const data=await request(id,'poll')
+  if(data.phase===0){
+   const start=starts.at(-1)
+   assert.equal(start.people.length,1)
+   assert.equal(start.people[0].queuedAt,began)
+   assert.ok(start.people[0].deadline>=began+40000&&start.people[0].deadline<=began+80000)
+   assert.ok(start.at>=start.people[0].deadline&&start.at-start.people[0].deadline<1000)
+   const {second,third}=start.people[0].fill
+   assert.ok(second>=began+1500&&second<began+10000)
+   assert.ok(third>=Math.max(began+4500,second+1800)&&third<began+20000)
+   for(const [at,count] of samples){
+    if(at<third)assert.equal(count,at>=second?2:1)
+    else assert.ok([2,3].includes(count))
+   }
+   return
+  }
   assertLoneWaiting(data)
   samples.push([now,data.waiting])
  }
- assert.equal(starts.length,initialStarts)
+ assert.fail('The queue did not start by its fallback deadline')
 }
 try{
  Date.now=()=>now
  // A lone player waits beyond the old cap, even when nobody else is playing.
- // Active title heartbeats never count as a queued human.
+ // Active title heartbeats neither accelerate nor postpone the fallback deadline.
  await request('b','presence',{atTitle:true})
  let began=now
  assert.equal((await request('a','join')).waiting,1)
@@ -144,9 +168,8 @@ try{
   assertLoneWaiting(data)
   samples.push([now,data.waiting])
  }
- await waitWithoutStarting('a',began,true,samples)
+ await waitForFallback('a',began,true,samples)
  assert.deepEqual([...new Set(samples.map(([,count])=>count))],[1,2,3])
- assert.ok(samples.some(([,n],i)=>i>0&&n<samples[i-1][1]),'Display must not stall at 3/4')
  await request('a','leave')
  await request('b','presence',{atTitle:false})
 
@@ -156,16 +179,7 @@ try{
  now+=20000
  assert.equal((await request('a','poll')).phase,-1)
  assert.equal((await request('b','join')).phase,-1)
- const pairCounts=new Set()
- for(let k=0;k<19;k++){
-  now+=1000
-  const a=await request('a','poll'),b=await request('b','poll')
-  assert.equal(a.phase,-1);assert.equal(b.phase,-1)
-  assert.equal(a.waiting,b.waiting);assert.ok([2,3].includes(a.waiting))
-  pairCounts.add(a.waiting)
- }
- assert.deepEqual([...pairCounts].sort(),[2,3])
- now+=999
+ now+=groupWait[2].normal-1
  assert.equal((await request('a','poll')).phase,-1)
  assert.equal((await request('b','poll')).phase,-1)
  now++
@@ -248,14 +262,14 @@ try{
  await request('c','leave')
  await request('d','leave')
 
- // If a second waiter cancels, the remaining player waits indefinitely.
+ // If a second waiter cancels, the original lone deadline still applies.
  began=now
  await request('a','join')
  await request('b','join')
  await request('b','leave')
  now+=20000
  assert.equal((await request('a','poll')).phase,-1)
- await waitWithoutStarting('a',began)
+ await waitForFallback('a',began)
  await request('a','leave')
 
  // An expired second waiter cannot be used to start a table early, even if
@@ -268,7 +282,7 @@ try{
  await request('a','leave')
 
  // A second linked device cannot create an additional human seat.
- // Rebinding retains the original place and cannot trigger a solo start.
+ // Rebinding retains the original place and deadline.
  const owner=identity(keys.a),guest=identity('c'.repeat(64))
  const {code}=nightProfiles.pairing('issueCode',owner)
  const {deviceKey}=nightProfiles.pairing('useCode',guest,code)
@@ -280,15 +294,15 @@ try{
  await request('b','join',{profileKey:deviceKey},409)
  assert.equal((await request('b','resume',{profileKey:deviceKey})).phase,-1)
  await request('a','poll',{},410)
- await waitWithoutStarting('b',began)
+ await waitForFallback('b',began)
  await request('b','leave')
 }finally{
  nightProfiles.audit.start=originalStart
  Date.now=realNow
 }
 
-// A restarted lone queue must preserve reservations but never start solo,
-// even when restoring a legacy checkpoint with a solo fallback deadline.
+// The random deadline is saved in the queue checkpoint, not regenerated
+// on a process restart or when the token changes.
 const dir=mkdtempSync(join(tmpdir(),'night-queue-deadline-'))
 try{
  Date.now=()=>now
@@ -298,15 +312,13 @@ try{
  const began=now
  await request('a','join')
  const saved=()=>deserialize(readFileSync(join(dir,'onenight.bin'))).value.queue[0]
+ const deadline=saved().soloDeadline
  const fill=saved().soloFill
- assert.equal(saved().soloDeadline,undefined)
+ assert.ok(deadline>=began+40000&&deadline<=began+80000)
  // Restart before the first reservation; both times must survive unchanged.
  now+=1000
  assert.equal((await request('a','poll')).waiting,1)
  assert.equal(save(true),true)
- const legacy=deserialize(readFileSync(join(dir,'onenight.bin')))
- legacy.value.queue[0].soloDeadline=began+40000
- writeFileSync(join(dir,'onenight.bin'),serialize(legacy))
  now+=1000
  const after=await import('./onenight-match.mjs?lone-after-restart')
  after.enableNightResume(dir)
@@ -314,21 +326,17 @@ try{
  const resumed=await request('a','resume',{token:'c'.repeat(48)})
  assertLoneWaiting(resumed)
  assert.equal(resumed.waiting,now>=fill.third?3:now>=fill.second?2:1)
- assert.equal(saved().soloDeadline,undefined)
+ assert.equal(saved().soloDeadline,deadline)
  assert.deepEqual(saved().soloFill,fill)
  assert.equal(saved().queuedAt,began)
  await request('a','poll',{},410)
  now=fill.third
  assert.equal((await request('a','poll',{token:'c'.repeat(48)})).waiting,3)
- while(now<began+120000){
-  now=Math.min(now+10000,began+120000)
-  assertLoneWaiting(await request('a','poll',{token:'c'.repeat(48)}))
- }
- assert.equal((await request('b','join')).phase,-1)
- now+=groupWait[2].normal
+ while(now+20000<deadline){now+=20000;assert.ok([2,3].includes((await request('a','poll',{token:'c'.repeat(48)})).waiting))}
+ now=deadline-1
+ assert.ok([2,3].includes((await request('a','poll',{token:'c'.repeat(48)})).waiting))
+ now++
  assert.equal((await request('a','poll',{token:'c'.repeat(48)})).phase,0)
- assert.equal((await request('b','poll')).phase,0)
- await request('b','leave')
  await request('a','leave',{token:'c'.repeat(48)})
 }finally{Date.now=realNow;rmSync(dir,{recursive:true,force:true})}
-console.log('One Night matching: fluctuating visual reservations, group windows, human priority, expiry, rebind and restart passed')
+console.log('One Night matching: 40–80 second fallback, rare reservation releases, staged start, human priority, expiry, rebind and restart passed')

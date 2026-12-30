@@ -40,9 +40,22 @@ assert.deepEqual(swapped.history[3],[0,0,0,0]) // Both swaps drew wolves. The or
 assert.deepEqual(human.history[5][0],[7,7,7,0])
 assert.deepEqual(human.history[7],[1,1,1,1])
 assert.equal(thinkTime(5,false,()=>0),15000)
-assert.equal(thinkTime(5,false,()=>.5),21177)
+assert.equal(thinkTime(5,false,()=>.5),20180)
 assert.equal(thinkTime(7,false,()=>0),5000)
-assert.equal(thinkTime(7,false,()=>.5),12550)
+assert.equal(thinkTime(7,false,()=>.5),11331)
+// Reduce the slow tail only during predictions and votes; preserve the
+// original distribution in other daytime phases and both timing bounds.
+for(const phase of [4,5,5.5,6,7]){
+ const min=phase===7?5000:15000
+ const previous=u=>min+Math.floor((60000-min)*(-Math.log1p(-u*(1-Math.exp(-5)))/5))
+ for(const roll of [.25,.5,.9,.95,.99]){
+  const time=thinkTime(phase,false,()=>roll)
+  if(phase===5||phase===7)assert.ok(time<previous(roll))
+  else assert.equal(time,previous(roll))
+ }
+ assert.equal(thinkTime(phase,false,()=>0),min)
+ assert.ok(thinkTime(phase,false,()=>.999999)>59990)
+}
 // CO retains the former timing, but each real CPU decision after CO
 // has an independent randomized wait of at least 15 seconds (5 for voting),
 // with a steadily decreasing probability density up to the deadline.

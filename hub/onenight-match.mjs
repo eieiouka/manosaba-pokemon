@@ -181,7 +181,9 @@ function cpu(g,i){
 export function thinkTime(phase,black,rand=Math.random){
  if(phase>3){
   const min=phase===7?5000:15000
-  const decay=5
+  // Predictions and votes have a slightly lighter long-wait tail. The
+  // minimum and 60-second ceiling stay unchanged in every phase.
+  const decay=phase===5||phase===7?6:5
   const fraction=-Math.log1p(-rand()*(1-Math.exp(-decay)))/decay
   return min+Math.floor((60000-min)*fraction)
  }
